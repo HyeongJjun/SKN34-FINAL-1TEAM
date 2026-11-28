@@ -41,7 +41,7 @@ import { VendorDialog, type VendorOpen } from "./VendorDialog";
 import { Reselect } from "@/components/confirm/Reselect";
 import { CancelSheet } from "@/components/visit/CancelSheet";
 import { HalfCalendar } from "@/components/visit/HalfCalendar";
-import { Windows, type Win, type WinData } from "./Windows";
+import { scheduleViewOf, Windows, type Win, type WinData } from "./Windows";
 import { SiteInfoCard } from "@/components/project/SiteInfoCard";
 import { AiActionContext } from "@/components/ai/AiAnswer";
 import s from "./flow.module.css";
@@ -141,7 +141,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [win, setWin] = useState<Win>(() => {
     const w = data.openWin;
     if (!w) return null;
-    if (w === "schedule") return { kind: "schedule", view: data.scheduleView ?? "dates" };
+    if (w === "schedule") return { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView) };
     return { kind: w };
   });
   /** 실측 요청 · 실측 취소 창(UC-VND-06) */
@@ -195,7 +195,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     lastNow.current = now;
     if (data.step != null) setTab(data.step);
     setVOpen(data.openVendor ?? null);
-    setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: data.scheduleView ?? "dates" } : { kind: data.openWin }) : null);
+    setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView) } : { kind: data.openWin }) : null);
     setStdOpen(data.openStd && !!std);
     if (data.step != null || data.openVendor) {
       setOpen(true); // 폰은 대화 위에 플랜을 펼쳐요

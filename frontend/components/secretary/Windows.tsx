@@ -8,9 +8,10 @@ import { FinalPlanAside, FinalPlanBody } from "@/components/plan/FinalPlanView";
 import { DocsTable } from "@/components/docs/DocsTable";
 import { LogList } from "@/components/project/LogList";
 import { ReviewForm } from "@/components/schedule/ReviewForm";
+import { Button } from "@/components/ui/Button";
 import { ScheduleGoProvider, type ScheduleGo } from "@/components/schedule/nav";
 import { datesView, doneView, extraView } from "@/components/schedule/views";
-import type { ScheduleView } from "@/components/schedule/v3text";
+import { currentExtra, defaultView, VIEW_TITLE, type ScheduleView } from "@/components/schedule/v3text";
 import { InfoLocked } from "@/components/start/InfoLocked";
 import { StepForm } from "@/components/start/StepForm";
 import { Conversation } from "@/components/thread/Conversation";
@@ -71,6 +72,11 @@ export type WinData = {
   startDate: string | null;
 };
 
+/** 공사 일정 · 리뷰 창이 보는 확정(도배, 없으면 첫 공정). 옛 공사 일정 · 리뷰 화면과 같아요(#237) */
+export const mainTrade = (sch: ApiSchedule | null) => sch?.trades.find((x) => x.deal.trade === "dobae") ?? sch?.trades[0] ?? null;
+/** 공사 일정 창을 보기 없이 열면 가장 급한 것(공사 끝 확인 > 추가 금액 답 > 공사 날짜). 옛 공사 일정 화면과 같아요(#237) */
+export const scheduleViewOf = (sch: ApiSchedule | null, asked: ScheduleView | null | undefined): ScheduleView => asked ?? defaultView(mainTrade(sch));
+
 const TITLE: Record<NonNullable<Win>["kind"], string> = { edit: "기본 정보 고치기", plan: "공정표", chat: "업체 채팅", review: "리뷰 쓰기", schedule: "공사 일정", term: "믿집 백과", log: "결정 기록", docs: "서류" };
 
 export function Windows({ win, onClose, onDone, onOpen, data }: { win: Win; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; data: WinData }) {
@@ -89,7 +95,7 @@ export function Windows({ win, onClose, onDone, onOpen, data }: { win: Win; onCl
       {win?.kind === "plan" ? <PlanBody data={data} /> : null}
       {win?.kind === "chat" ? <ChatBody key={`${win.visitId ?? ""}|${win.threadId ?? ""}`} data={data} vendorName={win.vendorName} visitId={win.visitId ?? null} threadId={win.threadId ?? null} /> : null}
       {win?.kind === "review" ? <ReviewBody data={data} onDone={() => onDone("리뷰를 올렸어요")} /> : null}
-      {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} /></ScheduleGoProvider> : null}
+      {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} onView={(view) => onOpen({ kind: "schedule", view })} /></ScheduleGoProvider> : null}
       {win?.kind === "term" ? <TermBody name={win.name} /> : null}
       {win?.kind === "log" ? <LogBody data={data} /> : null}
       {win?.kind === "docs" ? <DocsBody data={data} /> : null}
@@ -154,20 +160,33 @@ function ChatBody({ data, vendorName, visitId, threadId }: { data: WinData; vend
 
 function ReviewBody({ data, onDone }: { data: WinData; onDone: () => void }) {
   // 옛 리뷰 화면과 같은 조건(#237 리뷰): 공사 끝을 확인한 뒤(review_open)만 쓰고, 이미 썼으면 쓴 안내
-  const deal = (data.schedule?.trades.find((x) => x.deal.trade === "dobae") ?? data.schedule?.trades[0])?.deal ?? null;
+  const deal = mainTrade(data.schedule)?.deal ?? null;
   const st = reviewState(deal);
   if (st === "form" && deal) return <ReviewForm projectId={data.projectId} dealId={deal.id} vendorId={deal.vendor_id} onDone={onDone} />;
   if (st === "done") return <p className={s.note}>리뷰를 썼어요. 공사마다 리뷰는 한 번 써요.</p>;
   return <p className={s.note}>공사 끝을 확인하면 리뷰를 쓸 수 있어요. 믿집에서 공사를 끝낸 고객만 써요.</p>;
 }
 
-function ScheduleBody({ data, view }: { data: WinData; view: ScheduleView }) {
+function ScheduleBody({ data, view, onView }: { data: WinData; view: ScheduleView; onView: (v: ScheduleView) => void }) {
   const sch = data.schedule;
-  const t = sch?.trades.find((x) => x.deal.trade === "dobae");
+  const t = mainTrade(sch);
   if (!sch || !t) return <p className={s.note}>업체를 확정하면 공사 날짜가 여기에 와요.</p>;
   const ctx = { projectId: data.projectId, t, holidays: sch.holidays, finalVersion: sch.final_version, today: data.today, startDate: data.startDate, requestDue: sch.request_due_preview ?? null };
   const v = view === "extra" ? extraView(ctx) : view === "done" ? doneView(ctx) : datesView(ctx);
-  return <>{v.body}{v.bar}</>;
+  // 다른 일로 가는 줄(공사 날짜 ↔ 추가 금액 ↔ 공사 끝). 옛 공사 일정 화면과 같은 조건이고 창 안에서 바꿔요(#237)
+  const x = currentExtra(t);
+  const others: { view: ScheduleView; label: string }[] = [
+    ...(view !== "dates" ? [{ view: "dates" as const, label: VIEW_TITLE.dates }] : []),
+    ...(view !== "extra" && x ? [{ view: "extra" as const, label: x.answer === "pending" ? "추가 금액 · 답을 기다려요" : VIEW_TITLE.extra }] : []),
+    ...(view !== "done" && ["checking", "fixing", "done"].includes(t.deal.status) ? [{ view: "done" as const, label: VIEW_TITLE.done }] : []),
+  ];
+  return (
+    <>
+      {v.body}
+      {others.map((o) => <Button key={o.view} variant="text" arrow onClick={() => onView(o.view)}>{o.label}</Button>)}
+      {v.bar}
+    </>
+  );
 }
 
 /** 결정 기록(C63): 실측 일정 · 견적서 · 공사 이력을 시간 순으로. 열 때 GET /projects/{id}/log로 새로 읽어요 */
