@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -266,13 +266,15 @@ test("옛 화면에서 넘어온 재재 화면 주소: 읽는 값과 정리할 �
     ["?open=log&trade=mokgong", { step: null, openWin: "log", scheduleView: null, openVendor: null, openStd: false }],
     ["?open=schedule&view=done&trade=mokgong", { step: null, openWin: "schedule", scheduleView: "done", openVendor: null, openStd: false }],
     ["?open=plan", { step: null, openWin: "plan", scheduleView: null, openVendor: null, openStd: false }],
-    [`?step=2&vendor=${V}&trade=mokgong`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null }, openStd: false }],
-    [`?step=2&vendor=${V}`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null }, openStd: false }],
+    [`?step=2&vendor=${V}&trade=mokgong`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false }],
+    [`?step=2&vendor=${V}`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: null }, openStd: false }],
     ["?step=4", { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false }],
     ["?open=standard", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: true }],
     // 옛 업체 화면의 벽지 · 사진(#237 리뷰). 벽지는 도배만
-    [`?step=2&vendor=${V}&grade=economy&photo=3`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: "economy", photo: 3 }, openStd: false }],
-    [`?step=2&vendor=${V}&trade=mokgong&grade=economy&photo=0`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null }, openStd: false }],
+    [`?step=2&vendor=${V}&grade=economy&photo=3`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: "economy", photo: 3, sort: null }, openStd: false }],
+    [`?step=2&vendor=${V}&trade=mokgong&grade=economy&photo=0`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false }],
+    // 옛 업체 리뷰 화면의 정렬(?sort=low)
+    [`?step=2&vendor=${V}&sort=low`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: "low" }, openStd: false }],
     // 모르는 값은 무시
     ["?open=admin&step=9&view=x&vendor=../x", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: false }],
   ];
@@ -289,4 +291,23 @@ test("리뷰 창은 공사 끝 확인 뒤에만 쓰고, 썼으면 쓴 안내(#23
   assert.equal(reviewState({ review_open: false, review_id: null }), "wait"); // 공사 끝 확인 전
   assert.equal(reviewState({ review_open: true, review_id: null }), "form");
   assert.equal(reviewState({ review_open: false, review_id: "r1" }), "done"); // 이미 씀
+});
+
+test("업체 창 가견적 상태는 옛 업체 화면과 같은 규칙(#237 리뷰)", () => {
+  const v3 = (paper_ok: boolean) => ({ paper_ok });
+  // 공사 벽지(실크)는 하지만 미리 본 합지를 안 하는 업체: 서버 state는 ok여도 '이 벽지는 안 해요', 담기 막음
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: v3(false) }, "dobae"), { state: "paper_unsupported", canAdd: false, showGrade: true });
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: v3(true) }, "dobae"), { state: "ok", canAdd: true, showGrade: true });
+  // 가견적이 없으면 벽지 칸도 숨겨요
+  assert.deepEqual(vendorView({ state: "no_estimate", estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
+  assert.deepEqual(vendorView({ state: null, estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
+  // 목공은 기존 가견적(estimate)만 보고 벽지 칸이 없어요
+  assert.deepEqual(vendorView({ state: "paper_unsupported", estimate_v3: v3(false), estimate: {} }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
+  assert.deepEqual(vendorView({ state: "ok", estimate: null }, "mokgong"), { state: "no_estimate", canAdd: false, showGrade: false });
+});
+
+test("업체 창에서 담을 때 고른 벽지로 담아요(도배만, #237 리뷰)", () => {
+  assert.deepEqual(shortlistBody("dobae", "v1", "economy"), { trade: "dobae", vendor_id: "v1", grade: "economy" });
+  assert.deepEqual(shortlistBody("dobae", "v1", null), { trade: "dobae", vendor_id: "v1" });
+  assert.deepEqual(shortlistBody("mokgong", "v1", "economy"), { trade: "mokgong", vendor_id: "v1" });
 });

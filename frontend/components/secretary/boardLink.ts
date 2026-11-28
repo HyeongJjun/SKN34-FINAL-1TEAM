@@ -137,7 +137,7 @@ export function withTrade(href: string, trade: string | null | undefined): strin
   return `${href}${tradeQuery(trade, href.includes("?") ? "&" : "?")}`;
 }
 /** 재재 화면이 한 번만 쓰고 지우는 주소 값(옛 화면 · 다른 화면에서 넘어옴). 읽기(cameFrom)와 지우기(ProjectFlow)가 이 목록 하나를 같이 써요(#237) */
-export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo"] as const;
+export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo", "sort"] as const;
 const WINS = ["plan", "schedule", "docs", "review", "log"] as const;
 const VIEWS = ["dates", "extra", "done"] as const;
 type Q = Record<string, string | string[] | undefined>;
@@ -146,11 +146,11 @@ export function cameFrom(q: Q): {
   step: number | null;
   openWin: (typeof WINS)[number] | null;
   scheduleView: (typeof VIEWS)[number] | null;
-  openVendor: { vendorId: string; trade: "dobae" | "mokgong"; grade: "basic" | "economy" | null; photo: number | null } | null;
+  openVendor: { vendorId: string; trade: "dobae" | "mokgong"; grade: "basic" | "economy" | null; photo: number | null; sort: "low" | null } | null;
   openStd: boolean;
 } {
   const one = (k: string) => { const v = q[k]; return Array.isArray(v) ? v[0] : v; };
-  const step = one("step"), open = one("open"), view = one("view"), vendor = one("vendor"), grade = one("grade"), photo = one("photo");
+  const step = one("step"), open = one("open"), view = one("view"), vendor = one("vendor"), grade = one("grade"), photo = one("photo"), sort = one("sort");
   const trade = one("trade") === "mokgong" ? "mokgong" : "dobae";
   return {
     step: step && /^[0-7]$/.test(step) ? Number(step) : null,
@@ -162,6 +162,8 @@ export function cameFrom(q: Q): {
       // 벽지 고르기는 도배만이에요(옛 업체 화면과 같아요)
       grade: trade === "dobae" && (grade === "basic" || grade === "economy") ? grade : null,
       photo: photo && /^[1-9][0-9]?$/.test(photo) ? Number(photo) : null,
+      // 옛 리뷰 화면의 낮은 별점부터(최신순이 기본)
+      sort: sort === "low" ? "low" : null,
     } : null,
     openStd: open === "standard",
   };
@@ -170,6 +172,24 @@ export function cameFrom(q: Q): {
 export function reviewState(deal: { review_open?: boolean | null; review_id?: string | null } | null): "form" | "done" | "wait" {
   if (deal?.review_open) return "form";
   return deal?.review_id ? "done" : "wait";
+}
+/** 업체 창 가견적 상태(옛 업체 화면과 같은 규칙, #237 리뷰).
+ *  도배: 고른 벽지를 업체가 안 하면(estimate_v3.paper_ok false) 서버 state가 ok여도 paper_unsupported예요(서버 state는 공사 벽지 기준).
+ *  목공: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만 */
+export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?: boolean | null } | null; estimate?: unknown }, trade: "dobae" | "mokgong"): {
+  state: "ok" | "no_estimate" | "paper_unsupported" | "blocked_retry";
+  canAdd: boolean;
+  showGrade: boolean;
+} {
+  if (trade === "mokgong") { const ok = d.estimate != null; return { state: ok ? "ok" : "no_estimate", canAdd: ok, showGrade: false }; }
+  const v3 = d.estimate_v3 ?? null;
+  const known = ["ok", "no_estimate", "paper_unsupported", "blocked_retry"] as const;
+  const state = v3 && v3.paper_ok === false ? "paper_unsupported" : known.find((k) => k === d.state) ?? (v3 ? "ok" : "no_estimate");
+  return { state, canAdd: state === "ok", showGrade: state !== "no_estimate" };
+}
+/** 업체 담기 요청 몸통: 도배는 고른 벽지로 가견적이 고정돼요(옛 업체 화면 DetailActions와 같아요) */
+export function shortlistBody(trade: "dobae" | "mokgong", vendorId: string, grade: "basic" | "economy" | null) {
+  return trade === "dobae" && grade ? { trade, vendor_id: vendorId, grade } : { trade, vendor_id: vendorId };
 }
 /** 주소의 다른 값은 그대로 두고 준 값만 바꿔요(null이면 지워요). 공정 탭을 바꿔도 화면 상태(?tab · ?view · ?sort)가 남게(#234 리뷰) */
 export function withQuery(path: string, search: string, set: Record<string, string | null>): string {
