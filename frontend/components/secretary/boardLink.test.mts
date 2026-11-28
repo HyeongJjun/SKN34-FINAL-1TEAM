@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -310,4 +310,14 @@ test("업체 창에서 담을 때 고른 벽지로 담아요(도배만, #237 리
   assert.deepEqual(shortlistBody("dobae", "v1", "economy"), { trade: "dobae", vendor_id: "v1", grade: "economy" });
   assert.deepEqual(shortlistBody("dobae", "v1", null), { trade: "dobae", vendor_id: "v1" });
   assert.deepEqual(shortlistBody("mokgong", "v1", "economy"), { trade: "mokgong", vendor_id: "v1" });
+});
+
+test("업체 창 비교 기준 금액은 비교율과 같은 벽지일 때만(#237 리뷰)", () => {
+  // 공사 벽지(실크) 기준 시장 단가 407만 원
+  assert.equal(compareBasis("basic", "basic", 4_070_000), 4_070_000);
+  // 합지로 미리 보면 %는 합지 기준인데 서버 standard_total은 실크 기준이라 금액을 숨겨요
+  assert.equal(compareBasis("economy", "basic", 4_070_000), null);
+  // 공사 벽지를 모르면(옛 주소 ?grade=로 바로 열림) 숨겨요
+  assert.equal(compareBasis("economy", null, 4_070_000), null);
+  assert.equal(compareBasis(null, null, 4_070_000), null);
 });

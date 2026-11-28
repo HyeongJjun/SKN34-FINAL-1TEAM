@@ -23,7 +23,7 @@ import { VendorMenu } from "@/components/vendors/VendorMenu";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { won, wonDelta } from "@/lib/format";
 import { bizNoText } from "@/lib/labels";
-import { pickRule, shortlistBody, vendorView, type PickState } from "./boardLink";
+import { compareBasis, pickRule, shortlistBody, vendorView, type PickState } from "./boardLink";
 import d from "./StandardDialog.module.css";
 import s from "./flow.module.css";
 
@@ -45,6 +45,8 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   const [rv, setRv] = useState<Reviews | null>(null);
   /** 고른 벽지(도배만). 바꾸면 그 벽지 가견적을 서버에서 다시 받아요(화면은 금액을 더하거나 빼지 않아요) */
   const [grade, setGrade] = useState<"basic" | "economy" | null>(null);
+  /** 공사 벽지(벽지를 고르지 않고 받은 응답의 grade). 비교 기준 금액이 이 벽지 기준이에요 */
+  const [baseGrade, setBaseGrade] = useState<"basic" | "economy" | null>(null);
   /** 크게 보는 시공 사례(0부터) */
   const [at, setAt] = useState<number | null>(null);
   /** 리뷰 순서(옛 리뷰 화면 ?sort=와 같아요) */
@@ -56,14 +58,14 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   /** 사진 창이 닫힌 때(같은 Esc로 이 창 cancel이 바로 뒤에 와요) */
   const photoShut = useRef(0);
   // 옛 리뷰 주소(?sort=low)로 오면 리뷰를 펼친 채로 열어요
-  useEffect(() => { setGrade(open?.grade ?? null); setAt(null); setSort(open?.sort ?? "latest"); setAllRv(!!open?.sort); }, [open]);
+  useEffect(() => { setGrade(open?.grade ?? null); setBaseGrade(null); setAt(null); setSort(open?.sort ?? "latest"); setAllRv(!!open?.sort); }, [open]);
   useEffect(() => {
     if (!open) return;
     let live = true;
     setErr(null);
     const g = open.trade === "dobae" && grade ? `&grade=${grade}` : "";
     call<Detail>("GET", `/projects/${pid}/vendors/${encodeURIComponent(open.vendorId)}?trade=${open.trade}${g}`)
-      .then((x) => { if (live) setV(x); })
+      .then((x) => { if (!live) return; setV(x); if (!g) setBaseGrade(x.grade ?? null); })
       .catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
   }, [open, pid, grade]);
@@ -94,6 +96,10 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   const vv = v ? vendorView(v, t) : null;
   const shownGrade = v?.grade ?? grade ?? "basic";
   const lines = est && vv?.state === "ok" ? estimateLines(est.lines, shownGrade) : null;
+  // %는 보여 준 벽지 기준이에요. 기준 금액은 같은 벽지일 때만(서버 standard_total은 공사 벽지 기준), 다르면 어느 벽지로 견줬는지만 알려요
+  const basis = est ? compareBasis(shownGrade, baseGrade, v?.standard_total ?? null) : null;
+  const cmp = compareText(est?.vs_standard_pct) ?? "";
+  const compareLine = basis != null ? `${cmp} · 기준 ${TRADE_WORD[t]} 시장 단가 ${won(basis)}` : cmp.replace("표준견적서", `${shownGrade === "economy" ? "합지" : "실크"} 시장 단가`);
   const pr = v?.profile;
   const biz = pr ? [
     { key: "name", label: "상호 · 대표자", value: [pr.biz_name, pr.owner_name].filter(Boolean).join(" · ") },
@@ -131,7 +137,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                       {mok ? <b className="mj-num">{won(mok.total)}</b>
                         : vv?.state === "ok" && est ? <b className="mj-num">{won(est.total)}</b>
                         : <b>{vv?.state === "paper_unsupported" ? "이 벽지는 안 해요" : "가견적 준비 중"}</b>}
-                      {vv?.state === "ok" && est?.vs_standard_pct != null ? <span className={s.note}>{compareText(est.vs_standard_pct) ?? ""} · 기준 {TRADE_WORD[t]} 시장 단가 {won(v.standard_total)}</span> : null}
+                      {vv?.state === "ok" && est?.vs_standard_pct != null ? <span className={s.note}>{compareLine}</span> : null}
                       {vv?.state === "no_estimate" ? <span className={s.note}>업체가 단가를 확인하면 보여요</span> : null}
                     </div>
                   </div>

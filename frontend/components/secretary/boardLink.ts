@@ -187,6 +187,11 @@ export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?
   const state = v3 && v3.paper_ok === false ? "paper_unsupported" : known.find((k) => k === d.state) ?? (v3 ? "ok" : "no_estimate");
   return { state, canAdd: state === "ok", showGrade: state !== "no_estimate" };
 }
+/** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.
+ *  다른 벽지를 미리 보면 %는 그 벽지 기준이라 금액을 숨겨요(#237 리뷰). 공사 벽지를 모르면 숨겨요 */
+export function compareBasis(shown: "basic" | "economy" | null, base: "basic" | "economy" | null, standardTotal: number | null): number | null {
+  return shown && base && shown === base ? standardTotal : null;
+}
 /** 업체 담기 요청 몸통: 도배는 고른 벽지로 가견적이 고정돼요(옛 업체 화면 DetailActions와 같아요) */
 export function shortlistBody(trade: "dobae" | "mokgong", vendorId: string, grade: "basic" | "economy" | null) {
   return trade === "dobae" && grade ? { trade, vendor_id: vendorId, grade } : { trade, vendor_id: vendorId };
