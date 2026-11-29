@@ -31,6 +31,7 @@ import { askAi, newClientKey, type AiButton, type AiTurnOut } from "@/lib/api/ch
 import type { ApiCompare, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
 import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/lib/api/visit";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
+import { send } from "@/lib/mock/v3b/client";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
@@ -587,7 +588,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
                     <div className={s.row}>
                       <Button size="sm" variant="secondary" disabled={busy === `c${r.visit_id}`} onClick={() => setConfirmAsk(null)}>닫기</Button>
                       <Button size="sm" busy={busy === `c${r.visit_id}`}
-                        onClick={() => act(`c${r.visit_id}`, () => call("POST", `/projects/${pid}/quotes/${enc(r.visit_id)}/confirm`, { seen_ver: r.seen_ver }), `${euro(r.vendor_name)} 확정했어요`)}>{euro(r.vendor_name)} 확정</Button>
+                        // 옛 업체 확정(ConfirmCard)과 같이 send: 모의 모드는 API를 부르지 않고 '확정' 단계로 넘어가요(#237 리뷰)
+                        onClick={() => act(`c${r.visit_id}`, () => send("POST", `/projects/${pid}/quotes/${enc(r.visit_id)}/confirm`, { seen_ver: r.seen_ver }, { step: "confirmed" }), `${euro(r.vendor_name)} 확정했어요`)}>{euro(r.vendor_name)} 확정</Button>
                     </div>
                   </div>
                 ) : null}
