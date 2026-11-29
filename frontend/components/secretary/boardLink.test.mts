@@ -309,6 +309,14 @@ test("업체 창 가견적 상태는 옛 업체 화면과 같은 규칙(#237 리
   assert.deepEqual(vendorView({ state: "ok", estimate: null }, "mokgong"), { state: "no_estimate", canAdd: false, showGrade: false });
 });
 
+test("서버가 blocked_retry면 가견적이 있어도 담기를 막아요(#247)", () => {
+  // 목공: 가견적이 있어도 서버 상태가 먼저
+  assert.deepEqual(vendorView({ state: "blocked_retry", estimate: {} }, "mokgong"), { state: "blocked_retry", canAdd: false, showGrade: false });
+  // 도배: 고른 벽지를 안 하는 것보다 서버 상태가 먼저
+  assert.deepEqual(vendorView({ state: "blocked_retry", estimate_v3: { paper_ok: false } }, "dobae"), { state: "blocked_retry", canAdd: false, showGrade: true });
+  assert.deepEqual(vendorView({ state: "blocked_retry", estimate_v3: { paper_ok: true } }, "dobae"), { state: "blocked_retry", canAdd: false, showGrade: true });
+});
+
 test("업체 창에서 담을 때 고른 벽지로 담아요(도배만, #237 리뷰)", () => {
   assert.deepEqual(shortlistBody("dobae", "v1", "economy"), { trade: "dobae", vendor_id: "v1", grade: "economy" });
   assert.deepEqual(shortlistBody("dobae", "v1", null), { trade: "dobae", vendor_id: "v1" });
