@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -337,4 +337,14 @@ test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 �
   assert.deepEqual(quotesTarget(["dobae"], "dobae"), { trade: "dobae", step: 4 });
   assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "dobae", step: 4 });
   assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 3 });
+});
+
+test("공정을 바꾸며 고른 보드 칸은 지금 단계로 덮지 않아요(#237 리뷰)", () => {
+  // 목공 탭(업체 2) → 실측 견적서 보기: 도배 탭으로 바뀌어 now가 3이 돼도 고른 4칸을 지켜요
+  assert.equal(followNow(2, 3, 4), null);
+  // 공정이 그대로(now 같음)면 그대로
+  assert.equal(followNow(3, 3, null), null);
+  // 고른 칸이 없으면 지금 단계로(8칸 보드는 7까지)
+  assert.equal(followNow(2, 3, null), 3);
+  assert.equal(followNow(5, 9, null), 7);
 });

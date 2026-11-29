@@ -266,3 +266,10 @@ export function quotesTarget(trades: ("dobae" | "mokgong")[], active: "dobae" | 
   const trade = trades.includes("dobae") ? "dobae" : active;
   return { trade, step: trade === "mokgong" ? 3 : 4 };
 }
+
+/** 지금 단계(now)가 바뀌면 보드가 따라갈 칸(#237 리뷰). 단추가 공정을 바꾸며 칸을 정했으면(pinned) 그 칸을 지켜요.
+ *  null이면 칸을 그대로 둬요 */
+export function followNow(last: number, now: number, pinned: number | null): number | null {
+  if (pinned != null || last === now) return null;
+  return Math.min(now, 7);
+}

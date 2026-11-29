@@ -31,7 +31,7 @@ import { dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
-import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
+import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
 import { Jaejae } from "./Jaejae";
 import { MOK_TODO, Plan, PLAN_STEPS } from "./Plan";
@@ -214,11 +214,20 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     router.replace(withQuery(`/projects/${pid}/assistant`, window.location.search, { ...Object.fromEntries(CAME_KEYS.map((k) => [k, null])), trade: multi ? active : null }), { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 넘어온 값(cameKey)이 바뀔 때만
   }, [cameKey]);
-  // 단계가 넘어가면 보드도 지금 단계로 옮겨요. 지금 칸 값이 실제로 바뀔 때만(개발 모드 StrictMode는 effect를 두 번 돌려요)
-  useEffect(() => { if (lastNow.current === now) return; lastNow.current = now; setTab(Math.min(now, 7)); }, [now]);
+  // 단계가 넘어가면 보드도 지금 단계로 옮겨요. 지금 칸 값이 실제로 바뀔 때만(개발 모드 StrictMode는 effect를 두 번 돌려요).
+  // 단추가 공정 탭을 바꾸며 칸을 골랐으면(pinTab) 그 칸을 지켜요. 공정이 바뀌어 now가 달라져도 덮지 않아요(#237 리뷰)
+  const pinTab = useRef<number | null>(null);
+  useEffect(() => {
+    const to = followNow(lastNow.current, now, pinTab.current);
+    lastNow.current = now;
+    pinTab.current = null;
+    if (to != null) setTab(to);
+  }, [now, active]);
 
-  /** 대화의 '오른쪽에서 보기': 보드를 그 단계로 바꾸고(폰은 펼쳐) 그 자리로 옮겨요 */
-  function toBoard(step: number) {
+  /** 대화의 '오른쪽에서 보기': 보드를 그 단계로 바꾸고(폰은 펼쳐) 그 자리로 옮겨요.
+   *  trade를 주면 공정 탭도 바꿔요(공정이 바뀌어도 고른 칸을 지켜요) */
+  function toBoard(step: number, trade?: Trade) {
+    if (trade && multi && trade !== active) { pinTab.current = step; pickTrade(trade); }
     setTab(step);
     setOpen(true);
     requestAnimationFrame(() => document.getElementById("jj-board")?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -687,7 +696,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       {std ? <StandardDialog open={stdOpen} onClose={() => setStdOpen(false)} onPick={() => { setStdOpen(false); toBoard(2); }} data={std} pid={pid} locked={p.locked} basis={vendors?.standard_total ?? null} trade={multi ? active : undefined}
         onEdit={() => { setStdOpen(false); setWin({ kind: "edit" }); }} onPlan={() => { setStdOpen(false); setWin({ kind: "plan" }); }} /> : null}
       <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onVendor={(vendorId) => { setWin(null); setVOpen({ vendorId, trade: mainTrade(schedule)?.deal.trade === "mokgong" ? "mokgong" : "dobae" }); }}
-        onBoard={(to) => { const q = to === "quotes" ? quotesTarget(tradeKeys, active) : { trade: active, step: 2 }; setWin(null); if (multi && q.trade !== active) pickTrade(q.trade); toBoard(q.step); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate,
+        onBoard={(to) => { const q = to === "quotes" ? quotesTarget(tradeKeys, active) : { trade: active, step: 2 }; setWin(null); toBoard(q.step, q.trade); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate,
         mock: !!data.mock, projectName: p.name, sizeText: sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), trades: tradeKeys,
         warrantyMonths: compare?.vendors.find((r) => r.visit_id === mainTrade(schedule)?.deal.visit_id)?.latest?.warranty_months ?? null }}
         onDone={(said) => { setWin(null); setDone((x) => [...x, said]); startRefresh(() => router.refresh()); }} />
