@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 export const metadata = { title: "업체 확정" };
 
 export default async function Page({ params }: { params: Promise<{ id: string; visitId: string }> }) {
-  const { id } = await params;
-  redirect(`/projects/${encodeURIComponent(id)}/assistant?step=4`);
+  const { id, visitId } = await params;
+  // 알림이 가리킨 견적서를 비교 칸에서 짚어요(#237)
+  redirect(`/projects/${encodeURIComponent(id)}/assistant?step=4&visit=${encodeURIComponent(visitId)}`);
 }

@@ -29,7 +29,7 @@ import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
-import { TRADE_ORDER } from "@/lib/labels";
+import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
@@ -41,7 +41,7 @@ import { VendorDialog, type VendorOpen } from "./VendorDialog";
 import { Reselect } from "@/components/confirm/Reselect";
 import { CancelSheet } from "@/components/visit/CancelSheet";
 import { HalfCalendar } from "@/components/visit/HalfCalendar";
-import { scheduleViewOf, Windows, type Win, type WinData } from "./Windows";
+import { mainTrade, scheduleViewOf, Windows, type Win, type WinData } from "./Windows";
 import { SiteInfoCard } from "@/components/project/SiteInfoCard";
 import { AiActionContext } from "@/components/ai/AiAnswer";
 import s from "./flow.module.css";
@@ -61,6 +61,8 @@ export type FlowData = {
   schedule: ApiSchedule | null;
   /** 공사 일정 조회가 실패했나(null인 schedule과 나눠요, #237 리뷰) */
   scheduleFailed?: boolean;
+  /** 시연(모의) 공사(공정표 할 일 체크를 서버에 쓰지 않아요) */
+  mock?: boolean;
   visits: ProjectVisits | null;
   vendors: ProjectVendors | null;
   draft: VisitDraft | null;
@@ -80,6 +82,8 @@ export type FlowData = {
   scheduleView?: "dates" | "extra" | "done" | null;
   /** 업체 자세히 창(옛 업체 화면 주소) */
   openVendor?: VendorOpen;
+  /** 옛 업체 확정 주소에서 온 견적서(비교 칸에서 짚어요) */
+  focusVisit?: string | null;
   /** 다른 화면에서 넘어올 때 열 보드 칸(?step=2 업체 · 3 실측). 업체 보기 · 실측 요청 화면은 이 화면으로 와요(2026-11-26) */
   step: number | null;
   /** 창에 쓰는 값: 기본 정보 고치기(지역 · 저장된 답 · 잠김) · 공정표 · 공사 전 체크(서버가 읽어 넘겨요) */
@@ -139,6 +143,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   useEffect(() => { activeRef.current = active; setHi([]); }, [active]);
   /** 업체 자세히 창(보드에서 업체 이름을 누르면) */
   const [vOpen, setVOpen] = useState<VendorOpen>(data.openVendor ?? null);
+  /** 옛 업체 확정 주소에서 온 견적서(visit_id). 비교 칸에서 그 줄을 짚어요 */
+  const [focus, setFocus] = useState<string | null>(data.focusVisit ?? null);
   /** 재재 화면 창(기본 정보 · 공정표 · 채팅 · 리뷰 · 공사 일정 · 용어). 다른 화면으로 옮기지 않아요 */
   const [win, setWin] = useState<Win>(() => {
     const w = data.openWin;
@@ -183,20 +189,21 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }, [asks.length, now, done.length]);
   // 비교 칸에서 재재가 말한 업체가 보이게 옮겨요(업체 칸은 VendorRows가 옮겨요)
   useEffect(() => {
-    if ((tab === 3 || tab === 4) && hi.length) requestAnimationFrame(() => document.querySelector("#jj-board [data-hi]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-  }, [tab, hi]);
+    if ((tab === 3 || tab === 4) && (hi.length || focus)) requestAnimationFrame(() => document.querySelector("#jj-board [data-hi]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }, [tab, hi, focus]);
   // 주소로 넘어온 값(?step 보드 칸 · ?vendor 업체 창 · ?open 창 · ?view 공사 일정 화면 · ?open=standard)은 여기 한 곳에서만 적용해요(#237 리뷰).
   // 재재 화면에 있는 채로 이런 주소로 다시 오면 화면을 새로 만들지 않아 useState 처음 값이 안 바뀌어요. 그래서 값이 바뀔 때마다
   // ① 주소가 가리키는 칸 · 창만 열고(다른 창은 닫아요) ② 지금 단계(now) 자동 이동이 덮지 않게 맞춘 뒤 ③ 주소를 정리해요
   const lastNow = useRef(now);
   const came = data.step != null || data.openVendor || data.openWin || data.openStd;
-  const cameKey = came ? JSON.stringify([data.step, data.openVendor, data.openWin, data.scheduleView, data.openStd]) : "";
+  const cameKey = came ? JSON.stringify([data.step, data.openVendor, data.openWin, data.scheduleView, data.openStd, data.focusVisit]) : "";
   useEffect(() => {
     if (!cameKey) return;
     // 다른 공정 주소로 오면 공정 탭이 바뀌어 now도 같이 바뀌어요. 바로 뒤 now effect가 주소 칸을 지금 단계로 덮지 않게 맞춰 둬요
     lastNow.current = now;
     if (data.step != null) setTab(data.step);
     setVOpen(data.openVendor ?? null);
+    setFocus(data.focusVisit ?? null);
     setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView) } : { kind: data.openWin }) : null);
     setStdOpen(data.openStd && !!std);
     if (data.step != null || data.openVendor) {
@@ -526,10 +533,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         {quoted.length && !deal ? (
           <>
             {quoted.map((r) => {
-              const on = !!r.vendor_id && hi.includes(r.vendor_id);
+              const said = !!r.vendor_id && hi.includes(r.vendor_id);
+              const on = said || focus === r.visit_id;
               return (
               <div key={r.visit_id} data-hi={on ? "1" : undefined} className={on ? `${s.card} ${s.vrowHi}` : s.card}>
-                <h4>{r.vendor_name}{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}</h4>
+                <h4>{r.vendor_name}{said ? <span className={s.hiTag}>재재가 말한 업체</span> : null}</h4>
                 <b className="mj-num">{r.latest!.total != null ? won(r.latest!.total) : "—"}</b>
                 <span className={s.note}>실측 견적서 · 확정 전 금액{r.vs_direction !== "same" && vsPct(r.vs_standard, r.vs_direction) ? ` · 표준견적서보다 ${vsPct(r.vs_standard, r.vs_direction)}` : ""}</span>
                 {r.estimate_total != null ? <span className={s.note}>가견적(실측 전) {won(r.estimate_total)}</span> : null}
@@ -678,7 +686,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         pick={pickOf(vOpen?.trade ?? "dobae")} />
       {std ? <StandardDialog open={stdOpen} onClose={() => setStdOpen(false)} onPick={() => { setStdOpen(false); toBoard(2); }} data={std} pid={pid} locked={p.locked} basis={vendors?.standard_total ?? null} trade={multi ? active : undefined}
         onEdit={() => { setStdOpen(false); setWin({ kind: "edit" }); }} onPlan={() => { setStdOpen(false); setWin({ kind: "plan" }); }} /> : null}
-      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onQuotes={() => { const q = quotesTarget(tradeKeys, active); setWin(null); if (multi && q.trade !== active) pickTrade(q.trade); toBoard(q.step); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate }}
+      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onVendor={(vendorId) => { setWin(null); setVOpen({ vendorId, trade: mainTrade(schedule)?.deal.trade === "mokgong" ? "mokgong" : "dobae" }); }}
+        onBoard={(to) => { const q = to === "quotes" ? quotesTarget(tradeKeys, active) : { trade: active, step: 2 }; setWin(null); if (multi && q.trade !== active) pickTrade(q.trade); toBoard(q.step); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate,
+        mock: !!data.mock, projectName: p.name, sizeText: sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), trades: tradeKeys,
+        warrantyMonths: compare?.vendors.find((r) => r.visit_id === mainTrade(schedule)?.deal.visit_id)?.latest?.warranty_months ?? null }}
         onDone={(said) => { setWin(null); setDone((x) => [...x, said]); startRefresh(() => router.refresh()); }} />
     </div>
   );

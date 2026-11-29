@@ -18,7 +18,7 @@ export const metadata = { title: "재재와 진행하기" };
 export default async function SecretaryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   // 옛 화면 · 다른 화면에서 넘어온 보드 칸 · 창 · 업체 창(#236). 읽는 값과 ProjectFlow가 지우는 값은 boardLink.CAME_KEYS 하나예요
-  const { step: board, openWin, scheduleView, openVendor, openStd } = cameFrom(q);
+  const { step: board, openWin, scheduleView, openVendor, openStd, focusVisit } = cameFrom(q);
   await requireRole("customer", `/projects/${encodeURIComponent(id)}/assistant`);
   const [p, ov] = await Promise.all([getVisitProject(id), getOverview(id)]);
   if (!p || !ov) notFound();
@@ -42,7 +42,7 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
   return (
     <>
       <AppHeader only="phone" phone={{ title: "재재와 진행하기", back: "/my" }} />
-      <ProjectFlow data={{ p, ov, compare, schedule, scheduleFailed: sched === "failed", visits, vendors, mokVendors, draft, mokDraft, today, std, openStd, step: board, openWin, scheduleView, openVendor,
+      <ProjectFlow data={{ p, ov, compare, schedule, scheduleFailed: sched === "failed", mock: !!shell?.mock, visits, vendors, mokVendors, draft, mokDraft, today, std, openStd, step: board, openWin, scheduleView, openVendor, focusVisit,
         win: { regions, draft: shell?.home ? fromSaved(shell.home) : null, plan, checks } }} />
       <LiveRefresh projectId={p.id} />
     </>

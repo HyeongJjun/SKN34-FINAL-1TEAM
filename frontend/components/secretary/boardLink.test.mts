@@ -263,20 +263,23 @@ test("옛 화면에서 넘어온 재재 화면 주소: 읽는 값과 정리할 �
   const V = "01a2155a-0987-7356-9f26-e16437c75c8c";
   // 옛 화면 넘기기가 만드는 주소 → 열 창 · 칸
   const cases: [string, ReturnType<typeof cameFrom>][] = [
-    ["?open=log&trade=mokgong", { step: null, openWin: "log", scheduleView: null, openVendor: null, openStd: false }],
-    ["?open=schedule&view=done&trade=mokgong", { step: null, openWin: "schedule", scheduleView: "done", openVendor: null, openStd: false }],
-    ["?open=plan", { step: null, openWin: "plan", scheduleView: null, openVendor: null, openStd: false }],
-    [`?step=2&vendor=${V}&trade=mokgong`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false }],
-    [`?step=2&vendor=${V}`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: null }, openStd: false }],
-    ["?step=4", { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false }],
-    ["?open=standard", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: true }],
+    ["?open=log&trade=mokgong", { step: null, openWin: "log", scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    ["?open=schedule&view=done&trade=mokgong", { step: null, openWin: "schedule", scheduleView: "done", openVendor: null, openStd: false, focusVisit: null }],
+    ["?open=plan", { step: null, openWin: "plan", scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    [`?step=2&vendor=${V}&trade=mokgong`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false, focusVisit: null }],
+    [`?step=2&vendor=${V}`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: null }, openStd: false, focusVisit: null }],
+    ["?step=4", { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    ["?open=standard", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: true, focusVisit: null }],
     // 옛 업체 화면의 벽지 · 사진(#237 리뷰). 벽지는 도배만
-    [`?step=2&vendor=${V}&grade=economy&photo=3`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: "economy", photo: 3, sort: null }, openStd: false }],
-    [`?step=2&vendor=${V}&trade=mokgong&grade=economy&photo=0`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false }],
+    [`?step=2&vendor=${V}&grade=economy&photo=3`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: "economy", photo: 3, sort: null }, openStd: false, focusVisit: null }],
+    [`?step=2&vendor=${V}&trade=mokgong&grade=economy&photo=0`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false, focusVisit: null }],
     // 옛 업체 리뷰 화면의 정렬(?sort=low)
-    [`?step=2&vendor=${V}&sort=low`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: "low" }, openStd: false }],
+    [`?step=2&vendor=${V}&sort=low`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: "low" }, openStd: false, focusVisit: null }],
+    // 옛 업체 확정 주소의 견적서(#237)
+    [`?step=4&visit=${V}`, { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: V }],
+    [`?step=4&visit=x`, { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
     // 모르는 값은 무시
-    ["?open=admin&step=9&view=x&vendor=../x", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: false }],
+    ["?open=admin&step=9&view=x&vendor=../x", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
   ];
   for (const [q, want] of cases) {
     assert.deepEqual(cameFrom(Object.fromEntries(new URLSearchParams(q))), want, q);

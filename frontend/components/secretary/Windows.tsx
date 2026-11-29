@@ -4,9 +4,12 @@
 // 금액 · 날짜는 모두 API 값 그대로예요. 쓰기는 각 조각이 원래 부르던 API 그대로(StepForm PATCH · ReviewForm · DatesActions …).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ExpectedPlan } from "@/components/plan/ExpectedPlan";
-import { FinalPlanAside, FinalPlanBody } from "@/components/plan/FinalPlanView";
+import { FinalPlanAside, FinalPlanBody, finalHead } from "@/components/plan/FinalPlanView";
 import { DocsTable } from "@/components/docs/DocsTable";
 import { LogList } from "@/components/project/LogList";
+import { Strip } from "@/components/project/Kit";
+import { warrantyText } from "@/components/compare/v3";
+import { Badge } from "@/components/ui/Badge";
 import { ReviewForm } from "@/components/schedule/ReviewForm";
 import { Button } from "@/components/ui/Button";
 import { ScheduleGoProvider, type ScheduleGo } from "@/components/schedule/nav";
@@ -21,6 +24,7 @@ import type { ApiCheck, ApiPlan, Region } from "@/lib/api/project";
 import type { ApiDocs, ApiLogItem, ApiSchedule } from "@/lib/api/schedule";
 import type { Message, Thread } from "@/lib/api/thread";
 import { call, errorText } from "@/lib/backend/client";
+import { dateLong } from "@/lib/format";
 import { placeText, type InfoDraft } from "@/lib/guest/info";
 import { termByName } from "@/lib/guide";
 import { reviewState, scheduleState, threadOf } from "./boardLink";
@@ -73,6 +77,14 @@ export type WinData = {
   scheduleFailed: boolean;
   /** 고객이 넣은 공사 시작 희망일(업체가 정한 날짜가 아니에요, 옛 공사 일정 화면과 같아요) */
   startDate: string | null;
+  /** 시연(모의) 공사면 공정표 할 일 체크를 서버에 쓰지 않아요(옛 공정표 화면과 같아요) */
+  mock: boolean;
+  projectName: string;
+  /** 서류 창 머리 줄 면적 · 공정(옛 서류 화면과 같아요) */
+  sizeText: string;
+  trades: ("dobae" | "mokgong")[];
+  /** 리뷰 창 '하자가 보이면' 줄: 확정 견적서의 하자 보수 기간(개월) */
+  warrantyMonths: number | null;
 };
 
 /** 공사 일정 · 리뷰 창이 보는 확정(도배, 없으면 첫 공정). 옛 공사 일정 · 리뷰 화면과 같아요(#237) */
@@ -82,7 +94,7 @@ export const scheduleViewOf = (sch: ApiSchedule | null, asked: ScheduleView | nu
 
 const TITLE: Record<NonNullable<Win>["kind"], string> = { edit: "기본 정보 고치기", plan: "공정표", chat: "업체 채팅", review: "리뷰 쓰기", schedule: "공사 일정", term: "믿집 백과", log: "결정 기록", docs: "서류" };
 
-export function Windows({ win, onClose, onDone, onOpen, onQuotes, data }: { win: Win; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; /** 보드 실측 견적서 칸으로 */ onQuotes: () => void; data: WinData }) {
+export function Windows({ win, onClose, onDone, onOpen, onBoard, onVendor, data }: { win: Win; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; /** 보드 실측 견적서 · 업체 칸으로 */ onBoard: (to: "quotes" | "vendors") => void; /** 업체 자세히 창 */ onVendor: (vendorId: string) => void; data: WinData }) {
   // 공사 일정 창에서 공정표 · 리뷰 · 채팅 · 공사 날짜로 갈 때 재재 화면 밖으로 나가지 않고 창만 바꿔요(#222 리뷰)
   const go = (to: ScheduleGo) => {
     if (to.kind === "plan") onOpen({ kind: "plan" });
@@ -95,10 +107,10 @@ export function Windows({ win, onClose, onDone, onOpen, onQuotes, data }: { win:
   return (
     <JjWindow open={!!win} title={title} onClose={onClose}>
       {win?.kind === "edit" ? <EditBody data={data} onDone={() => onDone("기본 정보를 고쳤어요")} /> : null}
-      {win?.kind === "plan" ? <PlanBody data={data} /> : null}
+      {win?.kind === "plan" ? <PlanBody data={data} onVendors={() => onBoard("vendors")} /> : null}
       {win?.kind === "chat" ? <ChatBody key={`${win.visitId ?? ""}|${win.threadId ?? ""}`} data={data} vendorName={win.vendorName} visitId={win.visitId ?? null} threadId={win.threadId ?? null} /> : null}
-      {win?.kind === "review" ? <ReviewBody data={data} onDone={() => onDone("리뷰를 올렸어요")} /> : null}
-      {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} onView={(view) => onOpen({ kind: "schedule", view })} onQuotes={onQuotes} /></ScheduleGoProvider> : null}
+      {win?.kind === "review" ? <ReviewBody data={data} onDone={() => onDone("리뷰를 올렸어요")} onOpen={onOpen} onVendor={onVendor} /> : null}
+      {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} onView={(view) => onOpen({ kind: "schedule", view })} onQuotes={() => onBoard("quotes")} /></ScheduleGoProvider> : null}
       {win?.kind === "term" ? <TermBody name={win.name} /> : null}
       {win?.kind === "log" ? <LogBody data={data} /> : null}
       {win?.kind === "docs" ? <DocsBody data={data} /> : null}
@@ -112,14 +124,17 @@ function EditBody({ data, onDone }: { data: WinData; onDone: () => void }) {
   return <StepForm bare regions={data.regions} today={data.today} mode="edit" projectId={data.projectId} initial={data.draft} mock={false} crumbs={[]} onDone={onDone} />;
 }
 
-function PlanBody({ data }: { data: WinData }) {
+function PlanBody({ data, onVendors }: { data: WinData; onVendors: () => void }) {
   const p = data.plan;
   if (!p) return <p className={s.note}>공정표를 불러오지 못했어요.</p>;
   if (p.kind === "final") {
+    // 옛 확정 공정표 머리(확정 배지 · 만든 날)를 같이 보여요(#237)
+    const h = finalHead(p);
     return (
       <>
-        <FinalPlanBody plan={p} projectId={data.projectId} checks={data.checks} mock={false} />
-        <FinalPlanAside plan={p} projectId={data.projectId} checks={data.checks} mock={false} />
+        <p className={s.note}><Badge tone="ok">{h.badge}</Badge> <span className="mj-num">{h.made}</span></p>
+        <FinalPlanBody plan={p} projectId={data.projectId} checks={data.checks} mock={data.mock} />
+        <FinalPlanAside plan={p} projectId={data.projectId} checks={data.checks} mock={data.mock} />
       </>
     );
   }
@@ -127,6 +142,8 @@ function PlanBody({ data }: { data: WinData }) {
     <>
       <p className={s.note}>예상 공정표예요. 업체를 확정하고 공사 날짜를 수락하면 확정 공정표로 바뀌어요.</p>
       <ExpectedPlan plan={p} />
+      {/* 옛 예상 공정표 화면의 '업체 보기'(보드 업체 칸으로) */}
+      <Button variant="secondary" onClick={onVendors}>업체 보기</Button>
     </>
   );
 }
@@ -161,13 +178,39 @@ function ChatBody({ data, vendorName, visitId, threadId }: { data: WinData; vend
   return <div className={s.chatWin}><Conversation role="customer" thread={got.thread} visit={null} visitLabel={got.label} initial={got.msgs} today={data.today} /></div>;
 }
 
-function ReviewBody({ data, onDone }: { data: WinData; onDone: () => void }) {
+function ReviewBody({ data, onDone, onOpen, onVendor }: { data: WinData; onDone: () => void; onOpen: (w: Win) => void; onVendor: (vendorId: string) => void }) {
   // 옛 리뷰 화면과 같은 조건(#237 리뷰): 공사 끝을 확인한 뒤(review_open)만 쓰고, 이미 썼으면 쓴 안내
   const deal = mainTrade(data.schedule)?.deal ?? null;
   const st = reviewState(deal);
-  if (st === "form" && deal) return <ReviewForm projectId={data.projectId} dealId={deal.id} vendorId={deal.vendor_id} onDone={onDone} />;
-  if (st === "done") return <p className={s.note}>리뷰를 썼어요. 공사마다 리뷰는 한 번 써요.</p>;
-  return <p className={s.note}>공사 끝을 확인하면 리뷰를 쓸 수 있어요. 믿집에서 공사를 끝낸 고객만 써요.</p>;
+  const months = data.warrantyMonths;
+  if (st === "form" && deal) {
+    // 옛 리뷰 화면의 머리(업체 · 공사 · 공사 끝 날)와 '하자가 보이면' 줄(#237)
+    const thread = deal.thread_id;
+    return (
+      <ReviewForm projectId={data.projectId} dealId={deal.id} vendorId={deal.vendor_id} onDone={onDone}
+        top={<p className={s.note}>{deal.vendor_name} · {data.projectName}{deal.work_done_on ? <> · <span className="mj-num">{dateLong(deal.work_done_on)}</span> 공사 끝</> : null}</p>}
+        after={
+          <Strip label="하자가 보이면"
+            sub={months ? `견적서의 하자 보수 기간(${warrantyText(months)}) 안에 채팅으로 접수해요` : "견적서의 하자 보수 기간 안에 채팅으로 접수해요"}
+            action={thread ? <Button variant="text" arrow onClick={() => onOpen({ kind: "chat", vendorName: deal.vendor_name, threadId: thread })}>하자 접수</Button> : undefined} />
+        } />
+    );
+  }
+  const vid = deal?.vendor_id;
+  if (st === "done") {
+    return (
+      <>
+        <p className={s.note}>리뷰를 썼어요. 공사마다 리뷰는 한 번 써요.</p>
+        {vid ? <Button variant="text" arrow onClick={() => onVendor(vid)}>업체 리뷰 보기</Button> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <p className={s.note}>공사 끝을 확인하면 리뷰를 쓸 수 있어요. 믿집에서 공사를 끝낸 고객만 써요.</p>
+      <Button variant="text" arrow onClick={() => onOpen({ kind: "schedule", view: "done" })}>공사 끝 확인</Button>
+    </>
+  );
 }
 
 function ScheduleBody({ data, view, onView, onQuotes }: { data: WinData; view: ScheduleView; onView: (v: ScheduleView) => void; onQuotes: () => void }) {
@@ -227,8 +270,13 @@ function DocsBody({ data }: { data: WinData }) {
   }, [data.pid]);
   if (err) return <p className="mj-error" role="alert">{err}</p>;
   if (!docs) return <p className={s.note}>서류를 불러오는 중이에요</p>;
-  const trades = (["mokgong", "dobae"] as const).filter((t) => docs.standard.some((x) => x.trade === t));
-  return <DocsTable docs={docs} trades={[...trades]} deals={(data.schedule?.trades ?? []).map((t) => t.deal)} />;
+  // 공정은 옛 서류 화면처럼 이 공사가 고른 공정, 머리 줄(지역 · 면적 · 공사 번호)도 같아요(#237)
+  return (
+    <>
+      <p className={`${s.note} mj-num`}>{docs.region} · {data.sizeText} · 공사 번호 <span className="mj-code">{docs.code}</span></p>
+      <DocsTable docs={docs} trades={data.trades} deals={(data.schedule?.trades ?? []).map((t) => t.deal)} />
+    </>
+  );
 }
 
 function TermBody({ name }: { name: string }) {

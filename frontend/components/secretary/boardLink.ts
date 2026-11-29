@@ -137,7 +137,7 @@ export function withTrade(href: string, trade: string | null | undefined): strin
   return `${href}${tradeQuery(trade, href.includes("?") ? "&" : "?")}`;
 }
 /** 재재 화면이 한 번만 쓰고 지우는 주소 값(옛 화면 · 다른 화면에서 넘어옴). 읽기(cameFrom)와 지우기(ProjectFlow)가 이 목록 하나를 같이 써요(#237) */
-export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo", "sort"] as const;
+export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo", "sort", "visit"] as const;
 const WINS = ["plan", "schedule", "docs", "review", "log"] as const;
 const VIEWS = ["dates", "extra", "done"] as const;
 type Q = Record<string, string | string[] | undefined>;
@@ -148,9 +148,11 @@ export function cameFrom(q: Q): {
   scheduleView: (typeof VIEWS)[number] | null;
   openVendor: { vendorId: string; trade: "dobae" | "mokgong"; grade: "basic" | "economy" | null; photo: number | null; sort: "low" | null } | null;
   openStd: boolean;
+  /** 옛 업체 확정 주소(/quotes/{visitId}/confirm)의 견적서: 비교 칸에서 이 견적서를 짚어요 */
+  focusVisit: string | null;
 } {
   const one = (k: string) => { const v = q[k]; return Array.isArray(v) ? v[0] : v; };
-  const step = one("step"), open = one("open"), view = one("view"), vendor = one("vendor"), grade = one("grade"), photo = one("photo"), sort = one("sort");
+  const step = one("step"), open = one("open"), view = one("view"), vendor = one("vendor"), grade = one("grade"), photo = one("photo"), sort = one("sort"), visit = one("visit");
   const trade = one("trade") === "mokgong" ? "mokgong" : "dobae";
   return {
     step: step && /^[0-7]$/.test(step) ? Number(step) : null,
@@ -166,6 +168,7 @@ export function cameFrom(q: Q): {
       sort: sort === "low" ? "low" : null,
     } : null,
     openStd: open === "standard",
+    focusVisit: visit && /^[0-9a-f-]{36}$/i.test(visit) ? visit : null,
   };
 }
 /** 리뷰 창: 쓸 수 있으면 "form", 이미 썼으면 "done", 아직이면 "wait"(옛 리뷰 화면과 같은 조건, #237 리뷰) */
