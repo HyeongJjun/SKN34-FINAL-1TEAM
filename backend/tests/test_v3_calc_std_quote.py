@@ -54,7 +54,7 @@ def test_c07_total_is_2060625():
         "paper-market-2026.11",
     )
     assert v.qty == dobae.QtyV3(D("21.0"), D("63.0"), D("5.0"))
-    assert FORMULA_VERSION == "2026.11.2"
+    assert FORMULA_VERSION == "2026.11.3"
 
 
 def test_old_engine_number_changes_only_by_the_paper_line():

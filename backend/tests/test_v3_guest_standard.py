@@ -44,7 +44,7 @@ def test_guest_standard_without_login_writes_nothing(api):
         None,
         "2026H2",
     )
-    assert g["formula_ver"] == "2026.11.2" and g["budget_fit"] is None
+    assert g["formula_ver"] == "2026.11.3" and g["budget_fit"] is None
     assert (g["man_day"], g["days"]) == ("5.0", "2.0")
     paper = next(ln for ln in g["lines"] if ln["key"] == "paper")
     assert (paper["qty"], paper["unit"], paper["unit_price"], paper["amount"], paper["basis"]) == (
@@ -74,6 +74,38 @@ def test_budget_fit_and_partial_scope(api):
     assert (ceiling["state"], ceiling["qty"], ceiling["amount"]) == ("excluded", None, None)
     hapji = api.post(URL, json={**HOME, "grade": "economy"}).json()
     assert hapji["total"] == 1_632_905
+
+
+def test_mokgong_doors_follow_rooms_and_partial_share(api):
+    # 전체 목공: 방문은 평형으로 어림한 방 + 욕실(21평 = 방 3 + 욕실 1 = 4개, 시장 단가 표준견적서와 같음)
+    full = api.post(URL, json={**HOME, "mokgong": ["door", "molding"]})
+    assert full.status_code == 200, full.text
+    fm = full.json()["parts"][0]
+    door = next(ln for ln in fm["lines"] if ln["key"] == "door")
+    assert float(door["qty"]) == 4
+    # 부분 목공: 고른 방 수(안방 · 작은방 1 = 2개), 몰딩은 고른 공간 몫만큼 줄어요
+    body = {**HOME, "mokgong": ["door", "molding"], "mokgong_scope": "partial",
+            "mokgong_spaces": ["master", "room1", "living"]}  # fmt: skip
+    part = api.post(URL, json=body)
+    assert part.status_code == 200, part.text
+    pm = part.json()["parts"][0]
+    assert next(ln for ln in pm["lines"] if ln["key"] == "door")["qty"] in ("2", "2.0")
+    mold = lambda g: next(ln for ln in g["lines"] if ln["key"] == "molding")["qty"]
+    assert float(mold(pm)) < float(mold(fm))
+    assert pm["total"] < fm["total"]
+
+
+def test_mokgong_partial_shape_is_422(api):
+    m = {**HOME, "mokgong": ["door"]}
+    bad = (
+        {**m, "mokgong_scope": "partial"},  # 공간 없음
+        {**m, "mokgong_scope": "partial", "mokgong_spaces": ["living"]},  # 방문인데 방 없음
+        {**m, "mokgong_spaces": ["master"]},  # 전체인데 공간
+        {**HOME, "mokgong_scope": "partial", "mokgong_spaces": ["master"]},  # 할 곳 없음
+        {**m, "mokgong_scope": "partial", "mokgong_spaces": ["master", "master"]},
+    )
+    for b in bad:
+        assert api.post(URL, json=b).status_code == 422, b
 
 
 def test_unknown_fields_and_bad_shapes_are_422(api):

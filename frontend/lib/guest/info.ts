@@ -36,12 +36,27 @@ export type InfoDraft = {
   /** 목공도 해요(#193). 켜면 할 곳을 하나 이상 골라요 */
   mok: boolean;
   mokgong: MokItem[];
+  /** 목공 범위(전체 · 부분)와 부분일 때 고른 공간. 옛 기기 답에는 없어서 비면 전체 */
+  mokScope?: "full" | "partial";
+  mokSpaces?: SpaceKind[];
 };
 
 export const EMPTY_DRAFT: InfoDraft = {
   scope: "full", spaces: [], faces: ["wall", "ceiling"], sido: "", sgg: "", emd: "",
   area: "", basis: "supply", occupied: null, grade: null, budget: "", start: null, mok: false, mokgong: [],
+  mokScope: "full", mokSpaces: [],
 };
+
+/** 방(안방 · 작은방 1 · 2). '방 개수'는 이 순서로 앞에서부터 채워요(서버 calc.space_share.ROOM_KINDS와 같음) */
+export const ROOM_KINDS: readonly SpaceKind[] = ["master", "room1", "room2"];
+/** 방 말고 고르는 곳 */
+export const OTHER_SPACES: readonly SpaceKind[] = ["living", "kitchen", "hall", "entry", "dress"];
+/** 고른 공간 중 방 수 */
+export const roomCount = (spaces: readonly string[]) => ROOM_KINDS.filter((k) => spaces.includes(k)).length;
+/** 방 개수를 바꾸면 방만 앞에서부터 n개로 바꾸고 나머지 곳은 그대로 */
+export function withRooms(spaces: readonly SpaceKind[], n: number): SpaceKind[] {
+  return [...ROOM_KINDS.slice(0, n), ...spaces.filter((k) => !ROOM_KINDS.includes(k))];
+}
 
 export const SPACES: { key: SpaceKind; label: string }[] = [
   { key: "living", label: "거실" }, { key: "kitchen", label: "주방" }, { key: "master", label: "안방" },
@@ -88,10 +103,10 @@ export function budgetWon(budget: string): number | null {
   return t ? Number(t) * 10000 : null;
 }
 
-export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong", string>>;
+export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong" | "mokSpaces", string>>;
 /** 틀린 칸 순서(첫 칸으로 초점을 옮겨요, I6 B) */
-export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "budget"];
-export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳" };
+export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "mokSpaces", "budget"];
+export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", mokSpaces: "목공 공간" };
 
 /** 제출할 때 한 번 검사해요(I6 B). 오류 글은 [무엇이 문제] + [고치는 법](U5) */
 export function checkDraft(d: InfoDraft): InfoErrors {
@@ -116,6 +131,11 @@ export function checkDraft(d: InfoDraft): InfoErrors {
   if (d.occupied === null) e.occupied = "공사할 때 집에 사는지 골라 주세요.";
   if (!d.grade) e.grade = "벽지를 골라 주세요. 합지 · 실크 중 하나예요.";
   if (d.mok && !d.mokgong.length) e.mokgong = "목공 할 곳을 하나 이상 골라 주세요.";
+  if (d.mok && d.mokScope === "partial") {
+    const ms = d.mokSpaces ?? [];
+    if (!ms.length) e.mokSpaces = "목공할 방이나 곳을 하나 이상 골라 주세요.";
+    else if (d.mokgong.includes("door") && !roomCount(ms)) e.mokSpaces = "방문을 바꿀 방을 하나 이상 골라 주세요.";
+  }
   const b = d.budget.replace(/[,\s]/g, "");
   if (b) {
     if (!/^\d{1,6}$/.test(b)) e.budget = "예산은 만 원 단위 숫자로 넣어 주세요. 예: 300";
@@ -127,6 +147,7 @@ export function checkDraft(d: InfoDraft): InfoErrors {
 /** 검사를 지난 답 → API 몸통(POST /guest/standard · POST /projects와 같은 칸) */
 export function toHomeInfo(d: InfoDraft): HomeInfo {
   const partial = d.scope === "partial";
+  const mokPartial = d.mok && d.mokScope === "partial";
   return {
     trade: "dobae",
     scope: d.scope,
@@ -142,6 +163,8 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
     budget_won: budgetWon(d.budget),
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],
+    mokgong_scope: mokPartial ? "partial" : "full",
+    mokgong_spaces: mokPartial ? d.mokSpaces ?? [] : [],
   };
 }
 
@@ -162,6 +185,8 @@ export function fromSaved(h: HomeInfoSaved): InfoDraft {
     start: h.start_date,
     mok: (h.mokgong ?? []).length > 0,
     mokgong: h.mokgong ?? [],
+    mokScope: h.mokgong_scope ?? "full",
+    mokSpaces: h.mokgong_spaces ?? [],
   };
 }
 

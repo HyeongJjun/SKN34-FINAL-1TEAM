@@ -130,13 +130,14 @@ def _fill_home(p: Project, data: HomeInfoIn) -> None:
 
 async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> None:
     """도배 공정 한 줄(범위 · 면 · 벽지) + 부분 공사면 고른 공간(종류)과 공정 × 공간 연결.
-    목공 할 곳을 골랐으면 목공 공정 한 줄(항목만, 공간 연결 없음)을 더한다(#193)."""
-    ids: list[uuid.UUID] = []
-    for i, kind in enumerate(data.spaces):
+    목공 할 곳을 골랐으면 목공 공정 한 줄(#193). 부분 목공이면 목공 × 공간 연결도 둔다(공간 행은 공정끼리 같이 씀)."""
+    kind_id: dict[str, uuid.UUID] = {}
+    for i, kind in enumerate(dict.fromkeys([*data.spaces, *data.mokgong_spaces])):
         row = ProjectSpace(project_id=p.id, name=SPACE_NAMES[kind], sort=i, kind=kind)
         s.add(row)
         await s.flush()
-        ids.append(row.id)
+        kind_id[kind] = row.id
+    ids = [kind_id[k] for k in data.spaces]
     s.add(
         ProjectTrade(
             project_id=p.id,
@@ -148,9 +149,23 @@ async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> No
         )
     )
     if data.mokgong:
-        s.add(ProjectTrade(project_id=p.id, trade="mokgong", items=list(data.mokgong)))
+        s.add(
+            ProjectTrade(
+                project_id=p.id,
+                trade="mokgong",
+                items=list(data.mokgong),
+                scope=data.mokgong_scope,
+            )
+        )
     await s.flush()
     s.add_all([ProjectTradeSpace(project_id=p.id, trade=data.trade, space_id=i) for i in ids])
+    if data.mokgong:
+        s.add_all(
+            [
+                ProjectTradeSpace(project_id=p.id, trade="mokgong", space_id=kind_id[k])
+                for k in data.mokgong_spaces
+            ]
+        )
 
 
 async def _write_parts(s: AsyncSession, p: Project, data: ProjectCreate) -> None:
@@ -325,6 +340,8 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
     if p.source == "v2" or t is None or p.area_m2 is None or p.area_basis is None:
         return None
     linked = {link.space_id for link in links if link.trade == "dobae"}
+    mok_linked = {link.space_id for link in links if link.trade == "mokgong"}
+    mok = next((x for x in trades if x.trade == "mokgong"), None)
     return HomeInfoOut(
         trade=t.trade,
         scope=t.scope,
@@ -340,7 +357,9 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
         grade=t.grade,
         budget_won=p.budget_won,
         start_date=p.start_date,
-        mokgong=next((list(x.items) for x in trades if x.trade == "mokgong"), []),
+        mokgong=list(mok.items) if mok else [],
+        mokgong_scope=mok.scope if mok else "full",
+        mokgong_spaces=[sp.kind for sp in spaces if sp.kind and sp.id in mok_linked],
     )
 
 
@@ -352,7 +371,7 @@ async def _out(s: AsyncSession, p: Project) -> ProjectOut:
         if t.trade == "dobae":
             tr.dobae = DobaeOut(spaces=ids, grade=t.grade)
         else:
-            tr.mokgong = MokgongOut(spaces=ids, items=list(t.items))
+            tr.mokgong = MokgongOut(spaces=ids, items=list(t.items), scope=t.scope)
     return ProjectOut(
         source=p.source,
         emd=p.emd,
