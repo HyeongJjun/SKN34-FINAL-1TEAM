@@ -33,8 +33,8 @@ const DOBAE_WORD = /도배|벽지|초배|실크|합지/;
 /** 업체 이름이 나오면
  *  1) 공종: 물은 말에 적은 공종(도배 · 목공 하나만)이 먼저. 안 적었으면 그 업체가 하는 공종,
  *     둘 다 하는 업체는 도배 실측 · 견적서가 있으면 도배, 도배 업체를 이미 골랐으면 목공, 아니면 도배
- *  2) 칸: 도배는 그 업체 상태대로(견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸, 아직 없음 → 업체 칸), 목공은 업체 칸 목공 탭
- *  (비교 칸 · 실측 칸은 도배 견적서 · 실측만 보여요) */
+ *  2) 칸: 그 공정 업체 상태대로(견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸, 아직 없음 · 확정 뒤 → 업체 칸).
+ *     목공도 비교 · 실측 칸이 있어서 도배와 같아요(#249 리뷰) */
 export function boardTarget(question: string, a: BoardAnswer, vendors: BoardVendor[], st: BoardState): BoardTarget {
   const pick = (text: string) => vendors.filter((v) => norm(v.name).length >= 2 && text.includes(norm(v.name)));
   // 물은 말에 나온 업체가 먼저예요(답이 다른 공정 업체를 같이 말해도 물은 업체 칸으로)
@@ -54,7 +54,7 @@ export function boardTarget(question: string, a: BoardAnswer, vendors: BoardVend
     else if (!of("mokgong").length) trade = "dobae";
     else trade = of("dobae").some((v) => v.stage) ? "dobae" : st.chosen || st.quoted || st.deal ? "mokgong" : "dobae";
     const xs = of(trade);
-    if (trade === "mokgong" || st.deal) return { tab: 2, hi: ids(xs), trade };
+    if (st.deal) return { tab: 2, hi: ids(xs), trade };
     const sent = xs.filter((v) => v.stage === "quoted");
     if (sent.length) return { tab: 4, hi: ids(sent), trade };
     const going = xs.filter((v) => v.stage === "visit");
@@ -263,9 +263,9 @@ export function scheduleState(sch: { trades: unknown[] } | null, failed: boolean
   if (failed) return "failed";
   return sch?.trades.length ? "ok" : "no_deal";
 }
-/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 비교 칸(4, #206) */
+/** '실측 견적서 보기'가 갈 보드 칸: 지금 공정 탭의 비교 칸(4). 목공도 비교 칸이 있어요(#206 · #249 리뷰) */
 export function quotesTarget(trades: ("dobae" | "mokgong")[], active: "dobae" | "mokgong"): { trade: "dobae" | "mokgong"; step: number } {
-  const trade = trades.includes("dobae") ? "dobae" : active;
+  const trade = trades.includes(active) ? active : trades[0] ?? "dobae";
   return { trade, step: 4 };
 }
 

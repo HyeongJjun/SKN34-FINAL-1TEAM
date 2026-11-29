@@ -310,16 +310,21 @@ export function ProjectFlow({ data }: { data: FlowData }) {
    *  apply가 false면 칸만 골라요(답을 기다리는 사이 다른 공정 탭으로 바꿨으면 그 탭 보드를 건드리지 않아요, #234 리뷰) */
   function linkBoard(q: string, out: AiTurnOut, apply = true): number | undefined {
     // 견적서를 낸 업체는 업체 목록에 없을 수도 있어 비교 줄 이름도 같이 봐요
-    // 도배 업체 상태: 견적서를 보냄(비교 칸) · 실측 진행 중(실측 칸)
-    const got = new Set((compare?.vendors ?? []).filter((r) => r.latest && r.status === "quoted" && r.vendor_id).map((r) => r.vendor_id!));
-    const going = new Set(vs.flatMap((v) => (v.vendor_id ? [v.vendor_id] : [])));
-    const stage = (id: string) => (got.has(id) ? "quoted" as const : going.has(id) ? "visit" as const : undefined);
-    const sent = (compare?.vendors ?? []).flatMap((r) => (r.vendor_id ? [{ vendor_id: r.vendor_id, name: r.vendor_name, trade: "dobae" as Trade, stage: stage(r.vendor_id) }] : []));
-    const names = [...(["dobae", "mokgong"] as Trade[]).flatMap((t) => listOf(t).map((v) => ({ vendor_id: v.vendor_id, name: v.name, trade: t, stage: t === "dobae" ? stage(v.vendor_id) : undefined }))), ...sent];
+    // 공정마다 업체 상태: 견적서를 보냄(비교 칸) · 실측 진행 중(실측 칸). 목공도 도배와 같아요(#249 리뷰)
+    const rowsOf = (t: Trade) => (t === "dobae" ? compare : data.mokCompare)?.vendors ?? [];
+    const stageOf = (t: Trade) => {
+      const got = new Set(rowsOf(t).filter((r) => r.latest && r.status === "quoted" && r.vendor_id).map((r) => r.vendor_id!));
+      const going = new Set((t === "dobae" ? vs : mvs).flatMap((v) => (v.vendor_id ? [v.vendor_id] : [])));
+      return { got, at: (id: string) => (got.has(id) ? "quoted" as const : going.has(id) ? "visit" as const : undefined) };
+    };
+    const by = { dobae: stageOf("dobae"), mokgong: stageOf("mokgong") };
+    const trades = ["dobae", "mokgong"] as Trade[];
+    const sent = trades.flatMap((t) => rowsOf(t).flatMap((r) => (r.vendor_id ? [{ vendor_id: r.vendor_id, name: r.vendor_name, trade: t, stage: by[t].at(r.vendor_id) }] : [])));
+    const names = [...trades.flatMap((t) => listOf(t).map((v) => ({ vendor_id: v.vendor_id, name: v.name, trade: t, stage: by[t].at(v.vendor_id) }))), ...sent];
     // 공정 탭이면 그 탭 공정 업체만 맞춰 봐요(다른 공정 업체 이름으로 보드가 탭과 다른 공정이 되지 않게)
     // 칸 판단은 고른 공정 탭의 상태로(목공 탭이면 목공 확정 · 실측만, 보드는 실측 칸까지, #234 리뷰)
-    const st = boardStateFor(isMok, { quoted: got.size > 0, deal: !!deal, chosen: vs.length > 0 },
-      { quoted: (data.mokCompare?.vendors ?? []).some((r) => r.latest && r.status === "quoted"), deal: !!schedule?.trades.some((d) => d.deal.trade === "mokgong"), chosen: mvs.length > 0 });
+    const st = boardStateFor(isMok, { quoted: by.dobae.got.size > 0, deal: !!deal, chosen: vs.length > 0 },
+      { quoted: by.mokgong.got.size > 0, deal: !!schedule?.trades.some((d) => d.deal.trade === "mokgong"), chosen: mvs.length > 0 });
     const to = clampTarget(boardTarget(q, out.answer, tabVendors(names, multi, active), st), st.maxTab);
     if (!to) return undefined;
     if (!apply) return to.tab;
@@ -472,7 +477,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         <p>기다리는 동안 미리 해 두면 좋은 것들이에요. 다른 업체도 둘러보고 더 담으면 실측을 같이 물어볼 수 있어요(공정마다 3곳까지).</p>
         <div className={s.row}>
           <button type="button" className={s.boardLink} onClick={() => toBoard(2)}>다른 업체 둘러보기</button>
-          <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "term", name: multi && isMok ? "천장 몰딩" : "실크 벽지" })}>{multi && isMok ? "몰딩 알아보기" : "벽지 자재 알아보기"}</button>
+          <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "term", name: isMok ? "천장 몰딩" : "실크 벽지" })}>{isMok ? "몰딩 알아보기" : "벽지 자재 알아보기"}</button>
           <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "plan" })}>공사 순서 다시 보기</button>
           {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>표준견적서 다시 보기</button> : null}
         </div>
@@ -727,7 +732,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 
   // 재재가 챙긴 일은 고른 공정 탭 상태로(목공 탭은 목공 실측 · 확정, 보드는 실측 칸까지, #234 리뷰)
   const auto = autoDone({ asked: both.length > 0, quoted: quoted.length > 0, deal: !!myDeal, maxTab: 7 });
-  const terms = (multi && isMok ? ["천장 몰딩", "걸레받이", "가견적", "실측 견적서", "하자담보책임기간"] : ["실크 벽지", "가견적", "실측 견적서", "보양", "하자담보책임기간"]).map((n) => termByName(n)).filter((t) => t !== undefined);
+  const terms = (isMok ? ["천장 몰딩", "걸레받이", "가견적", "실측 견적서", "하자담보책임기간"] : ["실크 벽지", "가견적", "실측 견적서", "보양", "하자담보책임기간"]).map((n) => termByName(n)).filter((t) => t !== undefined);
   // 입력칸 위 질문 버튼(#180): 마지막 답의 추천 질문, 없으면 지금 칸의 시작 질문. 물은 건 빼요
   const lastOut = [...asks].reverse().find((a) => a.out)?.out ?? null;
   const quick = quickChips(now, asks.filter((a) => !a.err).map((a) => a.q), lastOut?.answer.suggest ?? null, active); // 오류로 끝난 질문은 다시 누를 수 있게 남겨요
@@ -783,7 +788,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           {/* 새 말이 오면 여기까지 내려요. 입력칸(dock) 뒤에 두어 마지막 말풍선이 입력칸에 가려지지 않아요 */}
           <div ref={end} />
         </section>
-        <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={multi && isMok ? MOK_TODO : undefined} now={now} scope={multi && isMok ? `${p.id}_mokgong` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
+        <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : undefined} now={now} scope={isMok ? `${p.id}_mokgong` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
           extra={<div className={s.row}><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />
       </div>
       <div className={s.chips} aria-label="믿집 백과">

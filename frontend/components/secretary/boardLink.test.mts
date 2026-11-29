@@ -39,6 +39,20 @@ test("도배 견적서가 와도 목공 업체를 물으면 업체 칸 목공 �
   assert.deepEqual(boardTarget("나무손 가견적 봐 줘", A({ lead: "마루와벽 견적서도 왔어요" }), Q, sq), { tab: 2, hi: ["m1"], trade: "mokgong" });
 });
 
+test("목공 업체도 그 업체 상태대로: 견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸(#249 리뷰)", () => {
+  const M = [
+    { vendor_id: "m1", name: "나무손", trade: "mokgong" as const, stage: "quoted" as const },
+    { vendor_id: "m2", name: "한뼘목공", trade: "mokgong" as const, stage: "visit" as const },
+    { vendor_id: "m3", name: "결목수", trade: "mokgong" as const },
+  ];
+  const ms = { quoted: true, deal: false, chosen: true };
+  assert.deepEqual(boardTarget("나무손 견적서 어때요?", A(), M, ms), { tab: 4, hi: ["m1"], trade: "mokgong" });
+  assert.deepEqual(boardTarget("한뼘목공은 언제 와요?", A(), M, ms), { tab: 3, hi: ["m2"], trade: "mokgong" });
+  assert.deepEqual(boardTarget("결목수는 어때요?", A(), M, ms), { tab: 2, hi: ["m3"], trade: "mokgong" });
+  // 목공 업체를 확정했으면 업체 칸
+  assert.deepEqual(boardTarget("나무손 견적서 어때요?", A(), M, { ...ms, deal: true }), { tab: 2, hi: ["m1"], trade: "mokgong" });
+});
+
 test("도배 · 목공을 둘 다 하는 업체: 물은 공종이 먼저", () => {
   // 리뷰(#220): '도배'라고 물었는데 목공 탭으로 가던 것 → 도배 업체 칸(아직 실측 · 견적서 없음)
   assert.deepEqual(boardTarget("솜씨공방 도배 가견적은요?", A(), Q, sq), { tab: 2, hi: ["b1"], trade: "dobae" });
@@ -343,10 +357,14 @@ test("공사 일정 창 상태: 조회 실패와 업체 미확정을 나눠요(#
   assert.equal(scheduleState({ trades: [{}] }, false), "ok");
 });
 
-test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 없으면 목공 비교 칸(#237 리뷰 · #206)", () => {
+test("실측 견적서 보기: 지금 공정 탭의 비교 칸(#206 · #249 리뷰)", () => {
   assert.deepEqual(quotesTarget(["dobae"], "dobae"), { trade: "dobae", step: 4 });
-  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "dobae", step: 4 });
+  // 도배 · 목공 공사의 목공 일정 창이면 목공 비교 칸(도배 비교 칸으로 가던 것)
+  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "mokgong", step: 4 });
+  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "dobae"), { trade: "dobae", step: 4 });
   assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 4 });
+  // 공사에 없는 공정 탭이면 그 공사의 첫 공정
+  assert.deepEqual(quotesTarget(["mokgong"], "dobae"), { trade: "mokgong", step: 4 });
 });
 
 test("공정을 바꾸며 고른 보드 칸은 지금 단계로 덮지 않아요(#237 리뷰)", () => {
