@@ -20,6 +20,9 @@ export type MyCard = { p: ApiMyProject; name: string; rows: BoardRow[] | null };
 /** 이 사이트 안 경로만 단추로 이어요(할 일 link는 API 값) */
 const inSite = (v: string) => v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\");
 
+/** 고객 차례 업체 줄의 큰 단추 말(상태 → 할 일) */
+const TURN_WORD: Record<string, string> = { offered: "실측 날짜 고르기", proposed: "제안한 날 고르기", booked: "실측 받았는지 알려 주기", quoted: "견적서 보고 확정하기" };
+
 /** 업체 줄 아래 작은 글: 기간 · 고른 날 · 제안한 날 · 실측 날 · 견적서 금액 + 기한 */
 function rowSub(r: BoardRow): string | undefined {
   const due = r.next.due_at ? dueText(r.next.due_at) : null;
@@ -58,6 +61,9 @@ function Card({ c }: { c: MyCard }) {
   const todo = p.todo && p.todo.text ? p.todo : null;
   const todoHref = todo && inSite(todo.link) ? withTrade(todo.link, todo.trade) : null;
   const picked = p.vendors.length > 0;
+  // 11/29 점검: 고객 차례인 업체 줄이 있으면 큰 단추는 그 일 하나(할 일 줄 단추와 둘이 겹치지 않게)
+  const turn = picked ? myVendorRows(base, p.vendors, c.rows).find(({ vendor: v }) => v.next.who === "customer") : undefined;
+  const turnLabel = turn ? `${turn.row?.vendor_name ?? turn.vendor.vendor_name} ${TURN_WORD[turn.row?.status ?? turn.vendor.status] ?? "확인하기"}` : null;
   return (
     <li>
       <Group as="article" className={s.card}>
@@ -78,7 +84,8 @@ function Card({ c }: { c: MyCard }) {
             {todo ? (
               <div className={s.todo}>
                 <p className={s.todoText}>{todo.text}</p>
-                {todo.action && todoHref ? <div className={s.todoBtn}><Button size="sm" href={todoHref}>{todo.action}</Button></div> : null}
+                {turn && turnLabel ? <div className={s.todoBtn}><Button size="sm" href={turn.href}>{turnLabel}</Button></div>
+                  : todo.action && todoHref ? <div className={s.todoBtn}><Button size="sm" href={todoHref}>{todo.action}</Button></div> : null}
               </div>
             ) : null}
             <VendorRows c={c} base={base} />

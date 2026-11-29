@@ -379,17 +379,27 @@ async def block_for_report(s: AsyncSession, user: User, thread_id: uuid.UUID) ->
 # ---- 화면 API ----
 
 
+_TRADE_WORD = {"dobae": "도배", "mokgong": "목공"}
+
+
+def _project_label(sgg: str | None, trade: str | None) -> str | None:
+    """고객 채팅 목록 둘째 줄: '노원구 · 도배'. 업체에는 주지 않는다."""
+    parts = [x for x in (sgg, _TRADE_WORD.get(trade or "")) if x]
+    return " · ".join(parts) or None
+
+
 async def rows(s: AsyncSession, user: User) -> list[ThreadRowOut]:
     side = side_of(user)
     found = await repo.rows(s, side, user.id)
     last = await repo.last_messages(s, [(t.id, t.last_seq) for t, *_ in found if t.last_seq > 0])
     out = []
-    for t, read_seq, v_status, day, half in found:
+    for t, read_seq, v_status, day, half, trade, sgg in found:
         m = last.get(t.id)
         out.append(
             ThreadRowOut(
                 thread_id=t.id,
                 title=t.vendor_label if side == "customer" else t.customer_label,
+                project_label=_project_label(sgg, trade) if side == "customer" else None,
                 visit_label=visit_label(v_status, day, half),
                 last=ThreadLastOut(kind=m.kind, preview=_preview(m), at=m.created_at)
                 if m is not None

@@ -74,7 +74,7 @@ export function nextText(r: BoardRow): string {
   const v = r.vendor_name;
   switch (r.status) {
     case "requested": return `${iGa(v)} 기간을 답해요`;
-    case "offered": return "날짜 고르기";
+    case "offered": return "실측 날짜 고르기";
     case "picked": return `${iGa(v)} 수락해요`;
     case "proposed": return "제안한 날 고르기";
     case "booked": return r.can.visited ? "실측 받았는지 알려 주기" : r.change?.status === "open" ? `${iGa(v)} 일정 바꾸기에 답해요` : "실측 날 기다리기";
@@ -103,7 +103,7 @@ export function headText(head: { sent_at: string; wish_start: string | null; wis
 
 /** 날짜 고르기 화면 제목(폰 머리 · 웹 제목이 같아요): '마루와벽 날짜 고르기' · '결도배가 제안한 날' · '실측 일정' */
 export function pickTitle(p: { status: string; vendor_name: string; proposal: unknown }): string {
-  if (p.status === "offered") return `${p.vendor_name} 날짜 고르기`;
+  if (p.status === "offered") return `${p.vendor_name} 실측 날짜 고르기`;
   if (p.status === "proposed" && p.proposal) return `${iGa(p.vendor_name)} 제안한 날`;
   return "실측 일정";
 }

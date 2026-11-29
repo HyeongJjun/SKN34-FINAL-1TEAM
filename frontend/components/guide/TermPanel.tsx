@@ -43,7 +43,8 @@ export function TermLink({ term, inPanel, ...rest }: Omit<ComponentProps<typeof 
   );
 }
 
-export function TermPanel({ id, label, head, children }: { id: string; label: string; head: ReactNode; children: ReactNode }) {
+/** onClose: 주소(?term=)를 쓰지 않고 그 화면이 직접 여닫을 때(표준견적서 받기 도움말 '자세히') */
+export function TermPanel({ id, label, head, children, onClose }: { id: string; label: string; head: ReactNode; children: ReactNode; onClose?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -53,7 +54,8 @@ export function TermPanel({ id, label, head, children }: { id: string; label: st
   const back = useRef(fromLink);
   useEffect(() => { openedAt = 0; }, []);
   const close = () => {
-    if (back.current) {
+    if (onClose) onClose();
+    else if (back.current) {
       back.current = false;
       router.back();
     } else router.replace(closeHref, { scroll: false });

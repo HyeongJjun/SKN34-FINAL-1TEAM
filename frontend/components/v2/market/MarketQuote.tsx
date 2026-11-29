@@ -86,16 +86,17 @@ function body(f: Form): In | null {
 }
 
 /** 큰 합계 카드(+ 조건 바꾸기). 내 공사 표준견적서와 같은 모양 */
-export function MarketTotal({ q, changeHref, caption, onChange }: { q: Out; changeHref: string; caption?: string; /** 재재 화면 창: 옮기지 않고 그 자리에서 고치기 */ onChange?: () => void }) {
+export function MarketTotal({ q, changeHref, caption, onChange, locked }: { q: Out; changeHref: string; caption?: string; /** 재재 화면 창: 옮기지 않고 그 자리에서 고치기 */ onChange?: () => void; /** 실측 요청 뒤 잠긴 공사: 고치기 대신 넣은 조건 보기 */ locked?: boolean }) {
+  const act = locked ? "조건 보기" : "조건 바꾸기";
   return (
     <section className={s.group} aria-label="표준견적서 합계">
       <div className={s.totalRow}>
         <BigFigure
           value={q.total}
           caption={caption ?? `부가세 포함 · 평당 약 ${won(q.per_pyeong)}`}
-          sub={`${numText(q.pyeong)}평형 · 방 ${q.rooms} · 욕실 ${q.baths}${q.rooms_auto ? " (어림)" : ""} · ${q.trades.map((t) => `${t.name} ${won(t.total)}`).join(" + ")}`}
+          sub={`${numText(q.pyeong)}평형 · 방 ${q.rooms} · 욕실 ${q.baths}${q.rooms_auto ? " (어림)" : ""} · ${q.trades.map((t) => `${t.name} ${wonFull(t.total)}`).join(" + ")}`}
         />
-        {onChange ? <Button variant="text" onClick={onChange}>조건 바꾸기</Button> : <Button variant="text" href={changeHref}>조건 바꾸기</Button>}
+        {onChange ? <Button variant="text" onClick={onChange}>{act}</Button> : <Button variant="text" href={changeHref}>{act}</Button>}
       </div>
     </section>
   );
@@ -227,7 +228,8 @@ export function MarketSheet({ q }: { q: Out }) {
           <h3 className={s.tradeHead}>
             <span>
               {t.name}
-              <small className="mj-num">자재 {won(t.material)} · 인건비 {won(t.labor)} · 경비 {won(t.expense)}</small>
+              {/* 11/29 점검: 줄이 바뀌어도 '·'가 줄 맨 앞에 오지 않게 항목마다 묶어요 */}
+              <small className="mj-num"><span className={s.nowrap}>자재 {wonFull(t.material)}&nbsp;·</span> <span className={s.nowrap}>인건비 {wonFull(t.labor)}&nbsp;·</span> <span className={s.nowrap}>경비 {wonFull(t.expense)}</span></small>
             </span>
             <b className="mj-num">{wonFull(t.total)}</b>
           </h3>
