@@ -19,6 +19,7 @@ from app.shared.regions import is_region
 SizeBand = Literal["10", "20", "30", "40", "50"]
 Budget = Literal["u300", "300-500", "500-700", "700-1000", "o1000", "undecided"]
 MokItem = Literal["molding", "base", "door", "flatten"]
+FloorKind = Literal["jangpan", "maru", "deco"]  # 장판 · 강마루 · 데코타일
 DobaeGrade = Literal["economy", "basic"]  # 저가형 · 기본형 (v3 화면 말: 합지 · 실크)
 # v3 기본 정보
 Scope = Literal["full", "partial"]  # 전체 · 부분 공사
@@ -169,9 +170,14 @@ class MokgongOut(BaseModel):
     items: list[MokItem]
 
 
+class FloorOut(BaseModel):
+    kind: FloorKind
+
+
 class TradesOut(BaseModel):
     dobae: DobaeOut | None = None
     mokgong: MokgongOut | None = None
+    floor: FloorOut | None = None
 
 
 class PhotoOut(BaseModel):
@@ -219,6 +225,9 @@ class HomeInfoIn(BaseModel):
         default=[],
         max_length=4,
         description="목공 할 곳(몰딩 · 걸레받이 · 문 · 벽 평탄화). 비우면 도배만",
+    )
+    floor: FloorKind | None = Field(
+        default=None, description="바닥재(장판 · 강마루 · 데코타일). 비우면 바닥 공사 안 함"
     )
 
     @field_validator("emd")
@@ -294,6 +303,7 @@ class HomeInfoOut(BaseModel):
     budget_won: int | None
     start_date: date | None
     mokgong: list[MokItem] = []
+    floor: FloorKind | None = None
 
 
 class EmdOut(BaseModel):
