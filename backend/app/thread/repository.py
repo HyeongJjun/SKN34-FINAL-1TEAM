@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.files.models import File
 from app.schedule.models import Deal
 from app.thread.models import Thread, ThreadMessage, ThreadRead
-from app.visit.models import Visit, VisitChange
+from app.visit.models import LIVE, Visit, VisitChange
 
 LIST_MAX = 200  # 채팅 목록 한 번에 (사람마다 대화는 공사 · 업체 수만큼이라 적다)
 
@@ -69,6 +69,28 @@ async def read_seq(s: AsyncSession, thread_id: uuid.UUID, user_id: uuid.UUID) ->
         ThreadRead.thread_id == thread_id, ThreadRead.user_id == user_id
     )
     return int((await s.execute(q)).scalar_one_or_none() or 0)
+
+
+async def other_trade_live(
+    s: AsyncSession, project_id: uuid.UUID, vendor_id: uuid.UUID, trade: str
+) -> bool:
+    """그 업체가 이 공사의 다른 공정에서 아직 일하는지(살아 있는 요청 · 다시 고르지 않은 확정).
+    대화는 (공사, 업체)마다 하나라 도배 · 목공을 다 하는 업체는 같은 대화를 같이 써요"""
+    v = select(Visit.id).where(
+        Visit.project_id == project_id,
+        Visit.vendor_id == vendor_id,
+        Visit.trade != trade,
+        Visit.status.in_(LIVE),
+    )
+    if (await s.execute(v.limit(1))).first() is not None:
+        return True
+    d = select(Deal.id).where(
+        Deal.project_id == project_id,
+        Deal.vendor_id == vendor_id,
+        Deal.trade != trade,
+        Deal.status != "reselected",
+    )
+    return (await s.execute(d.limit(1))).first() is not None
 
 
 async def visit_state(

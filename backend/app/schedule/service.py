@@ -240,7 +240,7 @@ async def _end_threads(
         if v.vendor_id is None:
             continue
         await thread_service.set_read_only(
-            s, reason=reason, project_id=project_id, vendor_id=v.vendor_id
+            s, reason=reason, project_id=project_id, vendor_id=v.vendor_id, trade=v.trade
         )
         if reason == "other_chosen":
             cards += await _card(s, project_id, v.vendor_id, "other_chosen", v.id)

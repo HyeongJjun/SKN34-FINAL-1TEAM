@@ -2273,7 +2273,11 @@ async def end_visit(
     await jobs_service.cancel_refs(s, now=now, ref_ids=refs)
     if thread_reason is not None and v.vendor_id is not None:
         await thread_service.set_read_only(
-            s, reason=thread_reason, project_id=v.project_id, vendor_id=v.vendor_id
+            s,
+            reason=thread_reason,
+            project_id=v.project_id,
+            vendor_id=v.vendor_id,
+            trade=v.trade,
         )
 
 
