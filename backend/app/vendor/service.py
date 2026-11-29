@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import service as auth_service
 from app.auth.models import User
-from app.calc import dobae, estimate, mokgong
+from app.calc import dobae, estimate, floor, mokgong
 from app.calc.schedule import days_since
 from app.calc.space_share import SPACE_SHARE_2026_11
 from app.calc.standard_quote import house_area
@@ -29,7 +29,7 @@ from app.files import service as files_service
 from app.files.models import File
 from app.notify import service as notify_service
 from app.refprice import market_basis
-from app.refprice.book import DOBAE_2026H2, MOKGONG_2026H2
+from app.refprice.book import DOBAE_2026H2, FLOOR_2026H2, MOKGONG_2026H2
 from app.refprice.house import HOUSE_2026H2
 from app.refprice.vendor_baseline import price_warning, vendor_base
 from app.refprice.wallpaper_market import paper_market
@@ -803,10 +803,15 @@ def estimate_out(
 
 
 def _example_lines(trade: str) -> list:
-    """고객에게 보이는 모습 예: 32평 아파트 · 빈 집 · 도배 기본형(천장 포함) · 목공 몰딩 · 걸레받이"""
+    """고객에게 보이는 모습 예: 32평 아파트 · 빈 집 · 도배 기본형(천장 포함) · 목공 몰딩 · 걸레받이 ·
+    바닥 강마루"""
     if trade == "dobae":
         inp = dobae.DobaeInput(EXAMPLE_M2, "supply", "basic", True, False)
         return dobae.quote(inp, DOBAE_2026H2).lines
+    if trade == "floor":
+        return floor.quote(
+            floor.FloorInput(EXAMPLE_M2, "supply", "maru", False), FLOOR_2026H2
+        ).lines
     inp = mokgong.MokgongInput(EXAMPLE_M2, "supply", ("molding", "base"), False)
     return mokgong.quote(inp, MOKGONG_2026H2).lines
 
