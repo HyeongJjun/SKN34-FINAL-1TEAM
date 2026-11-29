@@ -197,6 +197,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 다 읽기 전에는 묻지 않아요(읽는 중에 물으면 chat_id 없이 새 대화가 생겨 이전 대화가 가려져요, #244 리뷰)
   const [restored, setRestored] = useState(false);
   useEffect(() => {
+    // 예시 데이터(모의 시나리오)는 저장된 대화가 없어요. 실제 API를 부르지 않아요
+    if (data.mock) { setRestored(true); return; }
     let off = false;
     (async () => {
       let list: { chat_id: string; updated_at: string }[] = [];
@@ -226,7 +228,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       if (!off) setRestored(true);
     })();
     return () => { off = true; };
-  }, [pid]);
+  }, [pid, data.mock]);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   // 보드 칸(?step) · 업체 창(?vendor)으로 넘어온 첫 화면은 대화 끝으로 내리지 않아요(폰에서 위에 펼친 플랜이 가려져요, #237 리뷰)
