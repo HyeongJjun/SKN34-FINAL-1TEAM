@@ -97,8 +97,10 @@ CAL_FULL_DAYS = 28  # 꽉 찬 업체: 4주는 칸을 모두 채우고 그 뒤 2�
 # 지난 공사 집(공급 ㎡): 명세 history.quote_won의 순서와 같다
 HOMES = tuple(Decimal(x) for x in ("59.9", "84.9", "105.8", "134.0"))
 HOME_WEIGHTS = (25, 40, 25, 10)
-WORK_DAYS = {"dobae": (2, 2, 3, 3), "mokgong": (1, 1, 2, 2)}  # 집 크기마다 공사 일수
+WORK_DAYS = {"dobae": (2, 2, 3, 3), "mokgong": (1, 1, 2, 2), "floor": (1, 2, 2, 3)}  # 집 크기마다
 MOK_ITEMS = (["molding", "base"], ["door"], ["molding"], ["molding", "base", "door"])
+FLOOR_KINDS = ("jangpan", "maru", "deco")
+PRICE_PDF_NAME = {"mokgong": "목공단가표.pdf", "floor": "바닥단가표.pdf"}
 IP_NET = "198.51.100."  # 문서용 주소(TEST-NET-2): 가입 요청 한도를 업체마다 따로 센다
 # 명세 상태 → 관리자 결정(보완해서 다시 보냄 · 거절 뒤 다시 신청은 결정 뒤 업체가 한 번 더 낸다)
 DECIDE = {
@@ -380,20 +382,20 @@ async def _profile(s, v: dict, user: User, admin: User, now: datetime) -> bool:
             with _at(at + timedelta(minutes=30)):
                 await vendor_service.confirm_prices_v3(s, user, "dobae", data)
             changed = True
-    if v["mokgong_prices"] and not await vendor_repo.price_sets(
-        s, [user.id], "mokgong", ("confirmed",)
-    ):
-        with _at(at + timedelta(minutes=40)):
-            if not await vendor_repo.price_files(s, [user.id], "mokgong"):
+    for i, trade in enumerate(("mokgong", "floor")):  # 옛 단가표 길(줄 키 = 계산 엔진 줄 키)
+        if not v.get(f"{trade}_prices") or await vendor_repo.price_sets(
+            s, [user.id], trade, ("confirmed",)
+        ):
+            continue
+        with _at(at + timedelta(minutes=40 + 5 * i)):
+            if not await vendor_repo.price_files(s, [user.id], trade):
                 fid = await _put(
-                    s, user, "price_doc", PRICE_PDF, "application/pdf", "목공단가표.pdf"
+                    s, user, "price_doc", PRICE_PDF, "application/pdf", PRICE_PDF_NAME[trade]
                 )
-                await vendor_service.add_price_file(
-                    s, user, PriceFileIn(file_id=fid, trade="mokgong")
-                )
-            lines = [PriceLineIn(key=k, unit_price=p) for k, _, p in v["mokgong_prices"]]
-            await vendor_service.save_prices(s, user, "mokgong", PriceSetIn(lines=lines))
-            await vendor_service.confirm_prices(s, user, "mokgong")
+                await vendor_service.add_price_file(s, user, PriceFileIn(file_id=fid, trade=trade))
+            lines = [PriceLineIn(key=k, unit_price=p) for k, _, p in v[f"{trade}_prices"]]
+            await vendor_service.save_prices(s, user, trade, PriceSetIn(lines=lines))
+            await vendor_service.confirm_prices(s, user, trade)
         changed = True
     links = await vendor_service.review_links(s, user)
     for link in links:  # 승인 업체의 외부 리뷰 링크는 관리자가 열어 보고 '보여요'로 확인했다
@@ -448,7 +450,11 @@ def _plan_jobs(v: dict, now: datetime, off: frozenset[date]) -> list[dict]:
     out = []
     for j in range(n):
         rng = random.Random(f"v4m-{v['no']}-{j}")
-        trade = "mokgong" if rng.random() < h["mok_share"] else "dobae"
+        kind = None
+        if h.get("floor_kinds"):  # 바닥 업체: 고른 바닥재 중 하나(바닥만 하는 업체)
+            trade, kind = "floor", rng.choice(h["floor_kinds"])
+        else:
+            trade = "mokgong" if rng.random() < h["mok_share"] else "dobae"
         k = rng.choices(range(len(HOMES)), weights=HOME_WEIGHTS)[0]
         grade = None
         if trade == "dobae":
@@ -459,6 +465,7 @@ def _plan_jobs(v: dict, now: datetime, off: frozenset[date]) -> list[dict]:
                 "j": j,
                 "rng": rng,
                 "trade": trade,
+                "kind": kind,
                 "home": k,
                 "grade": grade,
                 "area": areas[j % len(areas)],
@@ -468,6 +475,20 @@ def _plan_jobs(v: dict, now: datetime, off: frozenset[date]) -> list[dict]:
             }
         )
     return out
+
+
+def _items(trade: str, rng: random.Random, kind: str | None) -> list[str]:
+    """공사 공정 줄 items: 목공은 할 곳, 바닥은 바닥재 하나, 도배는 없음"""
+    if trade == "mokgong":
+        return list(rng.choice(MOK_ITEMS))
+    return [kind] if trade == "floor" and kind else []
+
+
+def _won_key(trade: str, x: dict) -> str:
+    """명세 history.quote_won 키: 도배는 벽지, 목공은 mokgong, 바닥은 floor_바닥재"""
+    if trade == "floor":
+        return f"floor_{x['kind']}"
+    return "mokgong" if trade == "mokgong" else x["grade"]
 
 
 async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, off) -> int:
@@ -526,7 +547,7 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
             ProjectTrade(
                 project_id=pid,
                 trade=trade,
-                items=list(rng.choice(MOK_ITEMS)) if trade == "mokgong" else [],
+                items=_items(trade, rng, x["kind"]),
                 grade=x["grade"],
             ),
             Visit(
@@ -560,7 +581,7 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
                 pick_due_at=answered + timedelta(days=7),
             ),
         ]
-        won = h["quote_won"]["mokgong" if trade == "mokgong" else x["grade"]][x["home"]]
+        won = h["quote_won"][_won_key(trade, x)][x["home"]]
         mode, money = _money(won, v["tax_kind"])
         rows.append(
             VendorQuote(
@@ -579,7 +600,7 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
                 valid_until=booked + timedelta(days=14),
                 created_at=sent - timedelta(hours=1),
                 updated_at=sent,
-                incl_removal=trade == "dobae",
+                incl_removal=trade == "dobae" or (trade == "floor" and rng.random() < 0.6),
                 incl_waste=rng.random() < 0.7,
                 warranty_months=12,
             )
