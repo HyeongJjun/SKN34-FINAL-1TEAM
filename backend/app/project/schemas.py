@@ -20,6 +20,7 @@ from app.shared.regions import is_region
 SizeBand = Literal["10", "20", "30", "40", "50"]
 Budget = Literal["u300", "300-500", "500-700", "700-1000", "o1000", "undecided"]
 MokItem = Literal["molding", "base", "door", "flatten"]
+FloorKind = Literal["jangpan", "maru", "deco"]  # 장판 · 강마루 · 데코타일
 DobaeGrade = Literal["economy", "basic"]  # 저가형 · 기본형 (v3 화면 말: 합지 · 실크)
 # v3 기본 정보
 Scope = Literal["full", "partial"]  # 전체 · 부분 공사
@@ -171,9 +172,14 @@ class MokgongOut(BaseModel):
     scope: Scope = "full"  # v3: 부분이면 spaces만 센다(몰딩 · 걸레받이 몫 · 방문 수)
 
 
+class FloorOut(BaseModel):
+    kind: FloorKind
+
+
 class TradesOut(BaseModel):
     dobae: DobaeOut | None = None
     mokgong: MokgongOut | None = None
+    floor: FloorOut | None = None
 
 
 class PhotoOut(BaseModel):
@@ -225,6 +231,9 @@ class HomeInfoIn(BaseModel):
     mokgong_scope: Scope = Field(default="full", description="목공 전체 · 부분(고른 공간만)")
     mokgong_spaces: list[SpaceKind] = Field(
         default=[], max_length=8, description="부분 목공일 때 고른 공간 (전체면 비움)"
+    )
+    floor: FloorKind | None = Field(
+        default=None, description="바닥재(장판 · 강마루 · 데코타일). 비우면 바닥 공사 안 함"
     )
 
     @field_validator("emd")
@@ -313,6 +322,7 @@ class HomeInfoOut(BaseModel):
     mokgong: list[MokItem] = []
     mokgong_scope: Scope = "full"
     mokgong_spaces: list[SpaceKind] = []
+    floor: FloorKind | None = None
 
 
 class EmdOut(BaseModel):
