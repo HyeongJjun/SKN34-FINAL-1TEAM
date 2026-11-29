@@ -1,0 +1,75 @@
+"""바닥 공정: v3 기본 정보에 바닥재(floor)를 같이 받으면 공사가 도배 · 바닥 공정으로 만들어진다.
+고치기에서 빼면 바닥 공정이 없어지고, 손님 계산도 가입 뒤처럼 바닥을 센다. 모르는 바닥재는 422."""
+
+from tests.helpers import signup
+from tests.test_v3_project_home import HOME, create
+
+FLOOR = {**HOME, "floor": "maru"}
+ALL = {**HOME, "mokgong": ["molding"], "floor": "jangpan"}
+
+
+def test_home_with_floor_makes_floor_trade(api):
+    signup(api)
+    r = create(api, FLOOR)
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert p["trades"]["floor"] == {"kind": "maru"}
+    assert p["home"]["floor"] == "maru"
+
+    st = api.get(f"/projects/{p['id']}/standard").json()
+    assert [t["trade"] for t in st["trades"]] == ["dobae", "floor"]  # 공사 순서: 도배 → 바닥
+    fl = st["trades"][1]
+    assert [ln["key"] for ln in fl["lines"]][:2] == ["maru", "maru_mat"]
+    assert st["total"] == sum(t["total"] for t in st["trades"])
+
+
+def test_three_trades_in_order(api):
+    signup(api)
+    p = create(api, ALL).json()
+    st = api.get(f"/projects/{p['id']}/standard").json()
+    assert [t["trade"] for t in st["trades"]] == ["mokgong", "dobae", "floor"]
+
+
+def test_patch_can_drop_floor(api):
+    signup(api)
+    p = create(api, FLOOR).json()
+    r = api.patch(f"/projects/{p['id']}", json=HOME)
+    assert r.status_code == 200, r.text
+    assert r.json()["trades"]["floor"] is None and r.json()["home"]["floor"] is None
+    st = api.get(f"/projects/{p['id']}/standard").json()
+    assert [t["trade"] for t in st["trades"]] == ["dobae"]
+
+
+def test_guest_matches_member(api):
+    """손님 계산 합계 · 일수 = 가입 뒤 표준견적서 합계 · 일수"""
+    signup(api)
+    for home in (FLOOR, ALL, {**HOME, "floor": "deco", "occupied": True}):
+        home = {**home, "start_date": None}
+        g = api.post("/guest/standard", json=home)
+        assert g.status_code == 200, g.text
+        g = g.json()
+        assert g["parts"][-1]["trade"] == "floor"
+        p = create(api, home)
+        assert p.status_code == 201, p.text
+        st = api.get(f"/projects/{p.json()['id']}/standard").json()
+        assert (g["sum"]["supply"], g["sum"]["vat"], g["sum"]["total"]) == (
+            st["supply"],
+            st["vat"],
+            st["total"],
+        )
+        assert g["days"] == st["days"]
+
+
+def test_unknown_floor_kind_is_422(api):
+    r = api.post("/guest/standard", json={**HOME, "floor": "tile"})
+    assert r.status_code == 422
+
+
+def test_plan_puts_floor_after_dobae(api):
+    signup(api)
+    p = create(api, FLOOR).json()
+    r = api.get(f"/projects/{p['id']}/plan")
+    assert r.status_code == 200, r.text
+    work = [b for b in r.json()["blocks"] if b["kind"] == "work"]
+    assert [b["trade"] for b in work] == ["dobae", "floor"]
+    assert work[1]["start"] > work[0]["end"]
