@@ -21,7 +21,7 @@ from app.auth.models import User
 from app.calc import deadline, dobae, market_quote, mokgong
 from app.calc.common import FORMULA_VERSION, Money, Step, from_entered, sum_days, sum_won
 from app.calc.quote_diff import budget_fit, budget_gap
-from app.calc.space_share import SPACE_SHARE_2026_11
+from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
 from app.calc.standard_quote import house_area, house_pyeong
 from app.files import service as files_service
 from app.files.models import File
@@ -109,6 +109,36 @@ def standard_v3(h: dobae.HomeV3, crew: int | None = None) -> dobae.StandardV3:
     return dobae.standard_v3(h, dp, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2)
 
 
+def mok_doors_share(p: ProjectOut) -> tuple[int, str, Decimal, tuple[str, ...]]:
+    """목공 방문 개수 · 그 설명 · 공간 몫 · 고른 공간 kind.
+    - 부분 목공(v3): 고른 방 수 · 고른 공간 몫
+    - 전체 목공(v3): 시장 단가 표준견적서와 같은 '방 + 욕실' 어림(평형 기준)
+    - v2 공사: 목공을 고른 공간 중 이름에 '방'이 든 곳(최소 1)"""
+    t = p.trades.mokgong
+    assert t is not None
+    kinds = tuple(p.home.mokgong_spaces) if p.home is not None else ()
+    if p.home is not None and t.scope == "partial":
+        n = rooms_in(kinds)
+        return (
+            n,
+            f"방문은 고른 방 수({n}개)로 잡았어요.",
+            share_of(kinds, SPACE_SHARE_2026_11),
+            kinds,
+        )
+    if p.home is not None:
+        py = house_pyeong(p.size.band, p.size.m2, p.size.basis, HOUSE_2026H2)
+        r, b = market_quote.default_rooms(py)
+        return (
+            r + b,
+            f"방문은 평형으로 어림한 방 {r} + 욕실 {b} = {r + b}개로 잡았어요.",
+            Decimal(1),
+            (),
+        )
+    names = {sp.id: sp.name for sp in p.spaces}
+    n = max(sum(1 for sid in t.spaces if ROOM in names.get(sid, "")), 1)
+    return n, f"방문은 목공을 고른 방 수({n}개)로 잡았어요.", Decimal(1), ()
+
+
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
     """이 집 정보로 고른 공정을 계산한다(목공 → 도배 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
@@ -118,18 +148,18 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
     area, basis = _area(p)
     out: list[TradeCalc] = []
     if p.trades.mokgong:
-        names = {sp.id: sp.name for sp in p.spaces}
-        rooms = sum(1 for sid in p.trades.mokgong.spaces if ROOM in names.get(sid, ""))
-        items = tuple(p.trades.mokgong.items)
+        t = p.trades.mokgong
+        items = tuple(t.items)
+        doors, door_note, share, kinds = mok_doors_share(p)
         m = mokgong.quote(
             mokgong.MokgongInput(
-                area, basis, items, p.occupied, doors=max(rooms, 1) if "door" in items else 0
+                area, basis, items, p.occupied, doors=doors if "door" in items else 0, share=share
             ),
             mp,
         )
         notes = list(m.assumptions)
         if "door" in items:
-            notes.append(f"방문은 목공을 고른 방 수({max(rooms, 1)}개)로 잡았어요.")
+            notes.append(door_note)
         out.append(
             TradeCalc(
                 "mokgong",
@@ -142,6 +172,9 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 mp.crew,
                 m.steps,
                 notes,
+                scope=t.scope,
+                spaces=kinds,
+                share_ver=SPACE_SHARE_2026_11.version if t.scope == "partial" else None,
                 days=m.days,
             )
         )
@@ -375,6 +408,8 @@ async def standard_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> St
         market_ver=main.market_ver,
         budget_fit=budget_fit(total, p.budget_won),
         days=days,
+        mokgong_scope=rows["mokgong"].scope if "mokgong" in rows else None,
+        mokgong_spaces=list(rows["mokgong"].space_keys) if "mokgong" in rows else [],
     )
 
 
@@ -436,8 +471,8 @@ def market_of(
 ) -> tuple[market_quote.Quote, str] | None:
     """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
-    부분 공사 · 도배 없는 공사는 None(기존 표준견적서)."""
-    if (st.scope or "full") != "full":
+    부분 공사(도배 · 목공 어느 쪽이든) · 도배 없는 공사는 None(기존 표준견적서)."""
+    if (st.scope or "full") != "full" or st.mokgong_scope == "partial":
         return None
     d = next((t for t in st.trades if t.trade == "dobae"), None)
     if d is None:
@@ -461,7 +496,7 @@ def market_parts_of(
 ) -> list[tuple[str, market_quote.Quote, str]]:
     """공정마다 따로 계산한 시장 단가 표준견적서(공정 탭, 2026-11-27): (공정, 견적, 면적 설명).
     그 공정만 하는 공사로 계산해서 경비 · 부가세까지 든 금액이에요. 전체 공사가 아니면 빈 목록."""
-    if (st.scope or "full") != "full":
+    if (st.scope or "full") != "full" or st.mokgong_scope == "partial":
         return []
     d = next((t for t in st.trades if t.trade == "dobae"), None)
     out = []

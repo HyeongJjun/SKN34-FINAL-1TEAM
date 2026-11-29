@@ -47,3 +47,12 @@ def share_of(kinds: Iterable[str], t: SpaceShares) -> Decimal:
     if not picked:
         raise ValueError("부분 공사할 공간을 골라야 해요")
     return min(sum((t.share[k] for k in picked), D(0)), D(1))
+
+
+# 방(안방 · 작은방 1 · 2). 화면의 '방 개수'는 이 순서로 앞에서부터 채우고, 목공 방문 개수도 이것만 센다
+ROOM_KINDS = ("master", "room1", "room2")
+
+
+def rooms_in(kinds: Iterable[str]) -> int:
+    """고른 공간 중 방 수 (부분 목공의 방문 개수)"""
+    return sum(1 for k in dict.fromkeys(kinds) if k in ROOM_KINDS)

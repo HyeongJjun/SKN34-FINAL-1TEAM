@@ -11,7 +11,6 @@
 // - 금액은 서버 계산 엔진이 세요. 여기서는 평 → ㎡ 넣기 도움만 해요.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Main, PageHead, type Crumb } from "@/components/site/Frame";
 import { Button } from "@/components/ui/Button";
 import { ChoiceChips } from "@/components/ui/ChoiceChip";
@@ -22,10 +21,13 @@ import { Segmented } from "@/components/ui/Segmented";
 import type { Region } from "@/lib/api/project";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { dateShort } from "@/lib/format";
-import { EMPTY_DRAFT, FACES, GRADE_WORD, PYEONG_M2, MOK_ITEMS, SPACES, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type InfoDraft, type InfoErrors, type MokItem, type SpaceKind } from "@/lib/guest/info";
+import { EMPTY_DRAFT, FACES, GRADE_WORD, PYEONG_M2, MOK_ITEMS, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type InfoDraft, type InfoErrors, type MokItem } from "@/lib/guest/info";
 import { clearGuest, draftOf, readGuest, writeGuest } from "@/lib/guest/store";
-import { termByName, termHref } from "@/lib/guide";
+import { termByName, type Term } from "@/lib/guide";
+import { TermDetail, TermHead } from "@/components/guide/TermDetail";
+import { TermPanel } from "@/components/guide/TermPanel";
 import { DateSheet } from "./DateSheet";
+import { RoomPick } from "./RoomPick";
 import { RegionSheet } from "./RegionSheet";
 import { moveTab } from "@/components/ui/tabKeys";
 import { badTabs, errorTab, WORK_TABS, type WorkTab } from "./workTab";
@@ -34,20 +36,28 @@ import s from "./StepForm.module.css";
 export type StepMode = "guest" | "member" | "edit";
 type Step = "home" | "work";
 const STEPS = ["우리 집", "원하는 공사", "표준견적서"] as const;
-const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong"] };
+const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces"] };
 const errorsIn = (e: InfoErrors, step: Step): InfoErrors => Object.fromEntries(KEYS[step].filter((k) => e[k]).map((k) => [k, e[k]]));
 
-/** 백과 용어 쉬운 말 '?'(용어가 사전에 없으면 note만) */
+/** 백과 용어 쉬운 말 '?'(용어가 사전에 없으면 note만). '자세히'는 페이지를 옮기지 않고 이 화면 위 용어 칸(웹 오른쪽 · 폰 아래)으로 열어요 */
 function Tip({ label, terms, note }: { label: string; terms: string[]; note?: string }) {
+  const [more, setMore] = useState<Term | null>(null);
   const list = terms.map((n) => termByName(n)).filter((t) => t !== undefined);
   if (!list.length && !note) return null;
   return (
-    <HelpTip label={`${label} 설명`}>
-      {list.map((t) => (
-        <span key={t.id} className={s.tip}><b>{t.term}</b> {t.easy} <Link href={termHref(t)} target="_blank">자세히</Link></span>
-      ))}
-      {note ? <span className={s.tip}>{note}</span> : null}
-    </HelpTip>
+    <>
+      <HelpTip label={`${label} 설명`}>
+        {list.map((t) => (
+          <span key={t.id} className={s.tip}><b>{t.term}</b> {t.easy} <button type="button" className={s.tipMore} onClick={() => setMore(t)}>자세히</button></span>
+        ))}
+        {note ? <span className={s.tip}>{note}</span> : null}
+      </HelpTip>
+      {more ? (
+        <TermPanel id={more.id} label={`${more.term} 자세히`} head={<TermHead term={more} />} onClose={() => setMore(null)}>
+          <TermDetail term={more} nameId={`tip-${more.id}`} />
+        </TermPanel>
+      ) : null}
+    </>
   );
 }
 
@@ -175,7 +185,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
 
   const body = (
     <>
-        <ol className={s.steps} aria-label="인테리어 받기 단계">
+        <ol className={s.steps} aria-label="표준견적서 받기 단계">
           {STEPS.map((label, i) => {
             const now = step === "home" ? 0 : 1;
             return <li key={label} className={i < now ? s.done : i === now ? s.now : s.later} aria-current={i === now ? "step" : undefined}>{label}</li>;
@@ -198,11 +208,11 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
               </button>
             </Row>
             <Row label="면적" help={<Tip label="면적" terms={["공급면적", "전용면적"]} />} error={areaErr}>
-              <Segmented legend="면적 기준" hideLegend value={d.basis} onChange={(v) => set({ basis: v === "exclusive" ? "exclusive" : "supply" })}
+              <Segmented legend="면적 기준" hideLegend full value={d.basis} onChange={(v) => set({ basis: v === "exclusive" ? "exclusive" : "supply" })}
                 options={[{ value: "supply", label: "공급면적" }, { value: "exclusive", label: "전용면적" }]} />
               <div className={s.area}>
                 <Field id="sf-area" label={`${d.basis === "exclusive" ? "전용" : "공급"}면적(${unit === "py" ? "평" : "㎡"})`} hideLabel num maxLength={8}
-                  unit={unit === "py" ? "평" : "㎡"} value={unit === "py" ? py : d.area} onChange={(e) => setArea(e.target.value)} />
+                  value={unit === "py" ? py : d.area} onChange={(e) => setArea(e.target.value)} />
                 <Segmented legend="면적 단위" hideLegend value={unit} onChange={switchUnit} options={[{ value: "m2", label: "㎡" }, { value: "py", label: "평" }]} />
               </div>
               {/* 보이는 ㎡는 실제로 보낼 값(d.area)이에요. ㎡로 넣고 평으로 바꾸면 평은 소수 한 자리로 어림해요 */}
@@ -210,7 +220,8 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
               {unit === "m2" && pyText ? <p className={s.mute}>약 <b className="mj-num">{pyText}평</b>이에요</p> : null}
             </Row>
             <Row label="공사할 때 집" help={<Tip label="공사할 때 집" terms={[]} note="빈 집: 짐이 없어 바로 시작해요. 기간이 짧고 짐 옮기는 일이 없어요. 살면서 공사: 짐을 방마다 옮기며 나눠 해요. 기간이 늘고 짐 덮기 · 옮기기 비용이 더 들 수 있어요." />} error={eHome.occupied}>
-              <ChoiceChips legend="공사할 때 집" hideLegend value={d.occupied === null ? null : d.occupied ? "yes" : "no"} onChange={(v) => set({ occupied: v === "yes" })}
+              {/* 11/29 점검: 둘 중 하나 고르기는 공급/전용과 같은 묶음 단추 한 모양 */}
+              <Segmented legend="공사할 때 집" hideLegend full value={d.occupied === null ? null : d.occupied ? "yes" : "no"} onChange={(v) => set({ occupied: v === "yes" })}
                 options={[{ value: "yes", label: "살면서 공사" }, { value: "no", label: "빈 집" }]} />
             </Row>
             {nHome ? <p className={s.err} role="alert">고를 칸이 {nHome}개 있어요</p> : null}
@@ -234,6 +245,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
             </Row>
             <div id="sf-tabpanel" role="tabpanel" aria-labelledby={`sf-tab-${wtab}`} className={s.wpanel}>
               {wtab === "mokgong" ? (
+                <>
                 <Row label="목공" error={eWork.mokgong}>
                   <div className={s.chips} role="group" aria-label="목공 하기">
                     <button type="button" className={s.chip} aria-pressed={d.mok} onClick={() => set({ mok: true })}>목공도 해요</button>
@@ -243,6 +255,15 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                     <ChoiceChips multiple legend="목공 할 곳" value={d.mokgong} onChange={(v) => set({ mokgong: v as MokItem[] })} options={MOK_ITEMS.map((x) => ({ value: x.key, label: x.label }))} />
                   ) : <p className={s.mute}>몰딩 · 걸레받이 · 문을 바꾸려면 &apos;목공도 해요&apos;를 골라요.</p>}
                 </Row>
+              {/* 11/29: 목공도 도배처럼 전체 · 부분(방 개수 + 그 밖의 곳). 부분이면 몰딩 · 걸레받이는 고른 곳만, 방문은 고른 방 수로 세요 */}
+              {d.mok ? (
+                <Row label="목공 범위" help={<Tip label="목공 범위" terms={[]} note="전체는 집 안 모든 방 · 거실이에요. 방 몇 개만 바꾸려면 부분을 골라요. 방문은 고른 방 수만큼 세요." />}>
+                  <Segmented legend="목공 범위" hideLegend full value={d.mokScope ?? "full"} onChange={(v) => set(v === "partial" ? { mokScope: "partial" } : { mokScope: "full", mokSpaces: [] })}
+                    options={[{ value: "full", label: "전체" }, { value: "partial", label: "부분" }]} />
+                  {d.mokScope === "partial" ? <RoomPick what="목공" value={d.mokSpaces ?? []} error={eWork.mokSpaces} onChange={(v) => set({ mokSpaces: v })} /> : null}
+                </Row>
+              ) : null}
+                </>
               ) : wtab === "dobae" ? (
                 <>
                   {!dobae ? (
@@ -259,11 +280,11 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                     </div>
                   </Row>
                   <Row label="도배 범위" help={<Tip label="도배 범위" terms={[]} note="전체는 집 안 벽 + 천장이에요. 방 몇 개나 벽만 하려면 부분을 골라요." />}>
-                    <Segmented legend="도배 범위" hideLegend value={d.scope} onChange={(v) => set(v === "partial" ? { scope: "partial" } : { scope: "full", spaces: [], faces: ["wall", "ceiling"] })}
+                    <Segmented legend="도배 범위" hideLegend full value={d.scope} onChange={(v) => set(v === "partial" ? { scope: "partial" } : { scope: "full", spaces: [], faces: ["wall", "ceiling"] })}
                       options={[{ value: "full", label: "전체" }, { value: "partial", label: "부분" }]} />
                     {d.scope === "partial" ? (
                       <div className={s.part}>
-                        <ChoiceChips multiple legend="공간" value={d.spaces} error={eWork.spaces} onChange={(v) => set({ spaces: v as SpaceKind[] })} options={SPACES.map((x) => ({ value: x.key, label: x.label }))} />
+                        <RoomPick what="도배" value={d.spaces} error={eWork.spaces} onChange={(v) => set({ spaces: v })} />
                         <ChoiceChips multiple legend="면" value={d.faces} error={eWork.faces} onChange={(v) => set({ faces: v as Face[] })} options={FACES.map((x) => ({ value: x.key, label: x.label }))} />
                       </div>
                     ) : null}
@@ -295,7 +316,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
     <>
       {bare ? <div className={s.bare}>{body}</div> : (
       <Main narrow>
-        <PageHead title={mode === "edit" ? "기본 정보 고치기" : "인테리어 받기"} crumbs={crumbs} />
+        <PageHead title={mode === "edit" ? "기본 정보 고치기" : "표준견적서 받기"} crumbs={crumbs} />
         {body}
       </Main>
       )}

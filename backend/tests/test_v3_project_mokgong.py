@@ -12,7 +12,7 @@ def test_home_with_mokgong_makes_two_trades(api):
     r = create(api, MOK)
     assert r.status_code == 201, r.text
     p = r.json()
-    assert p["trades"]["mokgong"] == {"spaces": [], "items": ["molding", "base"]}
+    assert p["trades"]["mokgong"] == {"spaces": [], "items": ["molding", "base"], "scope": "full"}
     assert p["trades"]["dobae"]["grade"] == "basic"
     assert p["home"]["mokgong"] == ["molding", "base"]
 
@@ -60,6 +60,38 @@ def test_guest_partial_with_mokgong_matches_member(api):
         assert g["days"] == st["days"], mok
         member_mok = next(t for t in st["trades"] if t["trade"] == "mokgong")
         assert g["parts"][0]["total"] == member_mok["total"], mok
+
+
+def test_partial_mokgong_saves_rooms_and_matches_guest(api):
+    """부분 목공: 고른 공간을 목공 공정에 따로 잇고(도배 공간과 섞지 않음), 문은 고른 방 수,
+    몰딩은 공간 몫만큼. 가입 전 계산과 같은 금액이고, 시장 단가 표준견적서 대신 공공 기준을 써요."""
+    signup(api)
+    home = {**HOME, "mokgong": ["door", "molding"], "mokgong_scope": "partial",
+            "mokgong_spaces": ["master", "room1", "living"]}  # fmt: skip
+    r = create(api, home)
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert p["trades"]["mokgong"]["scope"] == "partial"
+    assert len(p["trades"]["mokgong"]["spaces"]) == 3 and p["trades"]["dobae"]["spaces"] == []
+    assert (p["home"]["mokgong_scope"], p["home"]["mokgong_spaces"]) == (
+        "partial",
+        ["master", "room1", "living"],
+    )
+    st = api.get(f"/projects/{p['id']}/standard").json()
+    mok = next(t for t in st["trades"] if t["trade"] == "mokgong")
+    assert next(ln for ln in mok["lines"] if ln["key"] == "door")["qty"] == "2.0"
+    assert st["mokgong_scope"] == "partial"
+    assert api.get(f"/v2/projects/{p['id']}/market-quote").json() is None
+    g = api.post("/guest/standard", json={**home, "start_date": None}).json()
+    assert g["parts"][0]["total"] == mok["total"]
+    # 고치기에서 전체로 바꾸면 목공 공간 연결이 없어져요
+    full = {**HOME, "mokgong": ["door", "molding"]}
+    again = api.patch(f"/projects/{p['id']}", json=full).json()
+    assert again["trades"]["mokgong"] == {
+        "spaces": [],
+        "items": ["door", "molding"],
+        "scope": "full",
+    }
 
 
 def test_mokgong_errors(api):

@@ -19,7 +19,7 @@ PYEONG_M2 = Decimal("3.3058")
 BASIS_LABEL = {"supply": "공급면적", "exclusive": "전용면적"}
 # 계산 산식 버전. 공정 계산 · 공정표 잇기 · 평 계산이 바뀌면 올린다. 저장한 표준견적서 · 공정표에 같이 남긴다
 # 2026.11.2: v3 표준견적서(도배지 줄 벽지 평 × 시장 평균 · 부분 공사 공간 몫)
-FORMULA_VERSION = "2026.11.2"
+FORMULA_VERSION = "2026.11.3"
 
 
 @dataclass(frozen=True)

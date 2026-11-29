@@ -28,6 +28,9 @@ type StoredInfo = {
   start_date: string | null;
   /** 목공 할 곳(#193). 이 칸이 생기기 전에 둔 답에는 없어요 */
   mokgong?: string[];
+  /** 목공 범위 · 부분일 때 공간(11/29). 이 칸이 생기기 전에 둔 답에는 없어요(= 전체) */
+  mokgong_scope?: "full" | "partial";
+  mokgong_spaces?: string[];
 };
 export type GuestSaved = { v: 3; key: string; saved_at: string; info: StoredInfo };
 
@@ -52,7 +55,9 @@ function valid(x: unknown): x is GuestSaved {
     (i.grade === null || i.grade === "economy" || i.grade === "basic") &&
     (i.budget_won === null || (Number.isInteger(i.budget_won) && (i.budget_won as number) >= 0 && (i.budget_won as number) <= 10_000_000_000)) &&
     day(i.start_date) &&
-    (i.mokgong === undefined || (Array.isArray(i.mokgong) && i.mokgong.length <= 4 && i.mokgong.every((m) => MOK_KEYS.has(m as string))))
+    (i.mokgong === undefined || (Array.isArray(i.mokgong) && i.mokgong.length <= 4 && i.mokgong.every((m) => MOK_KEYS.has(m as string)))) &&
+    (i.mokgong_scope === undefined || i.mokgong_scope === "full" || i.mokgong_scope === "partial") &&
+    (i.mokgong_spaces === undefined || (Array.isArray(i.mokgong_spaces) && i.mokgong_spaces.length <= 8 && i.mokgong_spaces.every((s) => typeof s === "string" && SPACE_KEYS.has(s))))
   );
 }
 
@@ -76,6 +81,8 @@ function toStored(d: InfoDraft): StoredInfo {
     budget_won: /^\d{1,6}$/.test(b) ? Number(b) * 10000 : null,
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],
+    mokgong_scope: d.mokScope ?? "full",
+    mokgong_spaces: d.mokSpaces ?? [],
   };
 }
 
@@ -93,6 +100,8 @@ export function draftOf(s: GuestSaved): InfoDraft {
     start: i.start_date,
     mok: (i.mokgong ?? []).length > 0,
     mokgong: (i.mokgong ?? []) as InfoDraft["mokgong"],
+    mokScope: i.mokgong_scope ?? "full",
+    mokSpaces: (i.mokgong_spaces ?? []) as InfoDraft["spaces"],
   };
 }
 

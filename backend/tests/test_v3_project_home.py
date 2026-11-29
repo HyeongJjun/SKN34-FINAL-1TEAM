@@ -51,6 +51,8 @@ def test_v3_body_creates_a_member_project_with_home(api):
         "budget_won": 3_000_000,
         "start_date": START,
         "mokgong": [],
+        "mokgong_scope": "full",
+        "mokgong_spaces": [],
     }
     assert p["size"] == {"band": None, "basis": "supply", "m2": "69.4"}
     assert p["when"] == {"kind": "date", "start": START, "end": None}
@@ -70,7 +72,7 @@ def test_v3_body_creates_a_member_project_with_home(api):
     assert (st["market_ver"], st["budget_fit"], st["formula_ver"]) == (
         "paper-market-2026.11",
         "within",
-        "2026.11.2",
+        "2026.11.3",
     )
     paper = next(ln for ln in st["trades"][0]["lines"] if ln["key"] == "paper")
     assert (paper["unit"], paper["basis"], paper["qty"]) == ("벽지 평", "market", "63.0")
