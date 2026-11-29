@@ -171,6 +171,18 @@ export function cameFrom(q: Q): {
     focusVisit: visit && /^[0-9a-f-]{36}$/i.test(visit) ? visit : null,
   };
 }
+/** 이 공사에 있는 공정만 써요(#249 리뷰): 주소 · 이 기기 저장값의 공정이 이 공사에 없으면(목공만 하는 공사에 도배) 기본 공정으로 */
+export function fitTrade<T extends string>(t: string | null | undefined, keys: readonly T[], fallback: T): T {
+  return keys.includes(t as T) ? (t as T) : fallback;
+}
+/** 주소로 연 업체 창의 공정을 이 공사 공정으로 맞춰요. 벽지(grade)는 도배일 때만 남겨요 */
+export function fitVendorOpen<V extends { trade: "dobae" | "mokgong"; grade?: "basic" | "economy" | null }>(
+  o: V | null | undefined, keys: readonly ("dobae" | "mokgong")[], active: "dobae" | "mokgong",
+): V | null {
+  if (!o) return null;
+  const trade = fitTrade(o.trade, keys, active);
+  return { ...o, trade, grade: trade === "dobae" ? o.grade ?? null : null };
+}
 /** 리뷰 창: 쓸 수 있으면 "form", 이미 썼으면 "done", 아직이면 "wait"(옛 리뷰 화면과 같은 조건, #237 리뷰) */
 export function reviewState(deal: { review_open?: boolean | null; review_id?: string | null } | null): "form" | "done" | "wait" {
   if (deal?.review_open) return "form";

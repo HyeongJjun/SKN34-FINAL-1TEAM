@@ -37,7 +37,7 @@ import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
-import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
+import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
 import { Jaejae } from "./Jaejae";
 import { MOK_TODO, Plan, PLAN_STEPS } from "./Plan";
@@ -148,7 +148,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 보드 업체 · 실측 칸 공정: 공정 탭이 있으면 늘 고른 탭 공정(#234 리뷰: 탭과 보드가 어긋나지 않게), 하나면 보드 안 전환 단추로 골라요
   const [tradeSel, setTradeSel] = useState<Trade>(active); // 목공만 하는 공사는 목공부터
   const trade: Trade = multi ? active : tradeSel;
-  const setTrade = (t: Trade) => { if (!multi) setTradeSel(t); };
+  const setTrade = (t: Trade) => { if (!multi && tradeKeys.includes(t)) setTradeSel(t); }; // 이 공사에 없는 공정으로는 안 바꿔요(#249 리뷰)
   const [query, setQuery] = useState("");
   /** AI 답에 나온 업체(보드에서 강조) */
   const [hi, setHi] = useState<string[]>([]);
@@ -156,7 +156,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const activeRef = useRef(active);
   useEffect(() => { activeRef.current = active; setHi([]); }, [active]);
   /** 업체 자세히 창(보드에서 업체 이름을 누르면) */
-  const [vOpen, setVOpen] = useState<VendorOpen>(data.openVendor ?? null);
+  const [vOpen, setVOpen] = useState<VendorOpen>(fitVendorOpen(data.openVendor, tradeKeys, active));
   /** 비교 칸에서 확정을 묻고 있는 견적서(visit_id). 옛 업체 확정 화면처럼 한 번 더 보고 눌러요 */
   const [confirmAsk, setConfirmAsk] = useState<string | null>(null);
   /** 옛 업체 확정 주소에서 온 견적서(visit_id). 비교 칸에서 그 줄을 짚어요 */
@@ -219,8 +219,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       if (list == null) { setRestoreFail(true); return; }
       const latest: Partial<Record<Trade, string>> = {};
       for (const c of [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
-        let t: Trade = "dobae";
-        try { t = window.localStorage.getItem(CHAT_TRADE_KEY(c.chat_id)) === "mokgong" ? "mokgong" : "dobae"; } catch { /* 기본 도배 */ }
+        // 공정 표시가 없으면 이 공사 첫 공정(목공만 하는 공사의 대화가 없는 도배 탭으로 숨지 않게, #249 리뷰)
+        let t: Trade = tradeKeys[0] ?? "dobae";
+        try { t = fitTrade(window.localStorage.getItem(CHAT_TRADE_KEY(c.chat_id)), tradeKeys, t); } catch { /* 기본 첫 공정 */ }
         if (!latest[t]) latest[t] = c.chat_id;
       }
       // 공정마다 따로 읽어요(한 공정이 실패해도 다른 공정 대화는 살아요)
@@ -268,7 +269,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     // 다른 공정 주소로 오면 공정 탭이 바뀌어 now도 같이 바뀌어요. 바로 뒤 now effect가 주소 칸을 지금 단계로 덮지 않게 맞춰 둬요
     lastNow.current = now;
     if (data.step != null) setTab(data.step);
-    setVOpen(data.openVendor ?? null);
+    setVOpen(fitVendorOpen(data.openVendor, tradeKeys, active));
     setFocus(data.focusVisit ?? null);
     setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView, active) } : { kind: data.openWin }) : null);
     setStdOpen(data.openStd && !!std);
@@ -410,7 +411,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const extras = myDeal ? myDeal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
   // 표준견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207). 부분 공사처럼 없을 때만 기존 표준견적서
   // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
-  const stdTotal = stdSrc ? stdSrc.total : compare?.standard_total ?? null;
+  const stdTotal = stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
   // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
@@ -426,7 +427,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       {tradeStd != null
         ? <><p>집 정보와 표준견적서는 끝났어요. <b>{TRADE_WORD[active]}</b> 표준견적서 <b className="mj-num">{won(tradeStd)}</b>(업체 견적이 아니에요).</p><p className={s.why}>전체 표준견적서 <b className="mj-num">{stdTotal != null ? won(stdTotal) : "—"}</b>은 공종별 금액을 합친 금액이에요(부가세 포함).</p></>
         : <p>집 정보와 표준견적서는 끝났어요. 표준견적서 <b className="mj-num">{stdTotal != null ? won(stdTotal) : "—"}</b>(부가세 포함, 업체 견적이 아니에요).</p>}
-      {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>표준견적서 바로 보기</button> : <Link href={`/projects/${pid}/standard`}>표준견적서 보기</Link>}
+      {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>표준견적서 바로 보기</button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>표준견적서 보기</Link>}
     </>
   ) });
   // 지금 할 일은 그 공정 것만(다른 공정 할 일은 그 탭에서)
@@ -536,13 +537,13 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     );
     if (step === 1) return (
       <>
-        {std ? <Button size="sm" onClick={() => setStdOpen(true)}>{tradeStd != null ? `${TRADE_WORD[active]} 표준견적서 보기 · ${won(tradeStd)}` : `표준견적서 보기 · ${won(stdTotal ?? std.view.total)}`}</Button> : <Link href={`/projects/${pid}/standard`}>표준견적서 보기 · {stdTotal != null ? won(stdTotal) : "—"}</Link>}
+        {std ? <Button size="sm" onClick={() => setStdOpen(true)}>{tradeStd != null ? `${TRADE_WORD[active]} 표준견적서 보기 · ${won(tradeStd)}` : `표준견적서 보기 · ${won(stdTotal ?? std.view.total)}`}</Button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>표준견적서 보기 · {stdTotal != null ? won(stdTotal) : "—"}</Link>}
         <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "plan" })}>예상 공정표 보기</Button>
       </>
     );
     if (step === 2) return (
       <>
-        {mokVendors && !multi ? (
+        {mokVendors && vendors && !multi ? (
           <div className={s.trades} role="tablist" aria-label="공정별 업체">
             {(["dobae", "mokgong"] as Trade[]).map((t) => {
               const n = listOf(t).filter((v) => v.shortlisted).length;

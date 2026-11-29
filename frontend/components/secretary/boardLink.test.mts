@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -386,4 +386,28 @@ test("비교 칸: 유효기간이 지난 견적서는 확정 대신 다시 요�
   // 확정한 뒤에는 만료여도 확정 · 닫힘만
   assert.equal(quoteAction({ ...r, expired: true }, "v1"), "done");
   assert.equal(quoteAction({ ...r }, "v2"), "closed");
+});
+
+test("이 공사에 없는 공정은 쓰지 않아요: 목공만 하는 공사(#249 리뷰)", () => {
+  const mok = ["mokgong"] as const;
+  const both = ["dobae", "mokgong"] as const;
+  // 이 기기에 공정 표시가 없는 옛 대화 · 다른 기기: 목공만 하는 공사는 목공 탭으로(도배로 숨지 않게)
+  assert.equal(fitTrade(null, mok, mok[0]), "mokgong");
+  assert.equal(fitTrade("dobae", mok, "mokgong"), "mokgong");
+  assert.equal(fitTrade("mokgong", mok, "mokgong"), "mokgong");
+  // 둘 다 하는 공사는 그대로, 모르는 값은 첫 공정(도배)
+  assert.equal(fitTrade("mokgong", both, "dobae"), "mokgong");
+  assert.equal(fitTrade("xx", both, "dobae"), "dobae");
+  assert.equal(fitTrade(undefined, both, "dobae"), "dobae");
+});
+
+test("주소로 연 업체 창: 공정이 없으면 이 공사 공정으로, 벽지는 도배만(#249 리뷰)", () => {
+  const V = "0193b9a0-0000-7000-8000-000000000001";
+  // 목공만 하는 공사에 ?vendor=만 오면 cameFrom은 도배라서(→ 서버 422) 목공으로 맞춰요
+  const came = cameFrom({ vendor: V, grade: "economy" }).openVendor;
+  assert.equal(came?.trade, "dobae");
+  assert.deepEqual(fitVendorOpen(came, ["mokgong"], "mokgong"), { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null });
+  // 도배 공사는 그대로(벽지도 남아요)
+  assert.deepEqual(fitVendorOpen(came, ["dobae", "mokgong"], "dobae"), came);
+  assert.equal(fitVendorOpen(null, ["dobae"], "dobae"), null);
 });
