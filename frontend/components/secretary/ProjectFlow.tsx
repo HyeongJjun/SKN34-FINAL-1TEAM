@@ -19,6 +19,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AiAnswer } from "@/components/ai/AiAnswer";
 import { vsPct } from "@/components/compare/text";
+import { RequoteButton } from "@/components/compare/RequoteButton";
+import { incChips, quoteFileHref, termText, vatText } from "@/components/compare/v3";
+import { FileRow, InfoChips } from "@/components/project/Kit";
+import { Badge } from "@/components/ui/Badge";
 import { PreWorkCheck } from "@/components/project/PreWorkCheck";
 import { donePhotoHref } from "@/components/schedule/v3text";
 import { Button } from "@/components/ui/Button";
@@ -27,11 +31,11 @@ import { askAi, newClientKey, type AiButton, type AiTurnOut } from "@/lib/api/ch
 import type { ApiCompare, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
 import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/lib/api/visit";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
-import { dateShort, euro, won } from "@/lib/format";
+import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
-import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
+import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
 import { Jaejae } from "./Jaejae";
 import { MOK_TODO, Plan, PLAN_STEPS } from "./Plan";
@@ -143,6 +147,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   useEffect(() => { activeRef.current = active; setHi([]); }, [active]);
   /** 업체 자세히 창(보드에서 업체 이름을 누르면) */
   const [vOpen, setVOpen] = useState<VendorOpen>(data.openVendor ?? null);
+  /** 비교 칸에서 확정을 묻고 있는 견적서(visit_id). 옛 업체 확정 화면처럼 한 번 더 보고 눌러요 */
+  const [confirmAsk, setConfirmAsk] = useState<string | null>(null);
   /** 옛 업체 확정 주소에서 온 견적서(visit_id). 비교 칸에서 그 줄을 짚어요 */
   const [focus, setFocus] = useState<string | null>(data.focusVisit ?? null);
   /** 재재 화면 창(기본 정보 · 공정표 · 채팅 · 리뷰 · 공사 일정 · 용어). 다른 화면으로 옮기지 않아요 */
@@ -537,21 +543,55 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         })}
       </>
     );
-    if (step === 4) return (
+    if (step === 4) {
+      // 옛 실측 견적서 비교 · 업체 확정 화면과 같은 규칙(#237 리뷰): 유효기간이 지나면 확정 대신 다시 요청, 확정은 한 번 더 보고 눌러요
+      const soon = [...new Set(quoted.flatMap((r) => r.valid_soon_at ?? []).map((x) => dateSeoul(x)))].sort();
+      return (
       <>
+        {deal ? (
+          <div className={s.card}>
+            <h4>{euro(deal.deal.vendor_name)} 확정했어요</h4>
+            <p className={s.note}>확정한 견적서는 바뀌지 않아요. 공사 날짜는 {iga(deal.deal.vendor_name)} 올려요.</p>
+            <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "schedule", view: "dates" })}>공사 날짜 보기</Button>
+          </div>
+        ) : null}
         {quoted.length && !deal ? (
           <>
+            {soon.length ? <p className={s.why}>유효기간이 다가오면 {soon.map((x) => dateShort(x)).join(" · ")}에 알려 드려요. 지나면 확정할 수 없고 견적서를 다시 요청해요.</p> : null}
             {quoted.map((r) => {
+              const q = r.latest!;
               const said = !!r.vendor_id && hi.includes(r.vendor_id);
               const on = said || focus === r.visit_id;
+              const what = quoteAction(r, null);
+              const others = quoted.filter((x) => x.visit_id !== r.visit_id).map((x) => x.vendor_name);
               return (
               <div key={r.visit_id} data-hi={on ? "1" : undefined} className={on ? `${s.card} ${s.vrowHi}` : s.card}>
-                <h4>{r.vendor_name}{said ? <span className={s.hiTag}>재재가 말한 업체</span> : null}</h4>
-                <b className="mj-num">{r.latest!.total != null ? won(r.latest!.total) : "—"}</b>
+                <h4>{r.vendor_name}{said ? <span className={s.hiTag}>재재가 말한 업체</span> : null}{r.expired ? <> <Badge tone="bad">유효기간 지남</Badge></> : null}</h4>
+                <b className="mj-num">{q.total != null ? won(q.total) : "—"}</b>
                 <span className={s.note}>실측 견적서 · 확정 전 금액{r.vs_direction !== "same" && vsPct(r.vs_standard, r.vs_direction) ? ` · 표준견적서보다 ${vsPct(r.vs_standard, r.vs_direction)}` : ""}</span>
                 {r.estimate_total != null ? <span className={s.note}>가견적(실측 전) {won(r.estimate_total)}</span> : null}
-                <Button size="sm" busy={busy === `c${r.visit_id}`} disabled={r.seen_ver == null}
-                  onClick={() => act(`c${r.visit_id}`, () => call("POST", `/projects/${pid}/quotes/${enc(r.visit_id)}/confirm`, { seen_ver: r.seen_ver }), `${euro(r.vendor_name)} 확정했어요`)}>{euro(r.vendor_name)} 확정</Button>
+                {q.entered_amount != null && q.entered_amount !== q.total ? <span className={s.note}>업체가 적은 금액 {won(q.entered_amount)} · {vatText(q.vat_mode)}</span> : null}
+                <span className={s.note}>{r.expired ? `${q.valid_until ? `${dateShort(q.valid_until)}까지 유효 · ` : ""}지났어요 · 확정할 수 없어요` : termText(q)}</span>
+                <InfoChips items={incChips(q)} label={`${r.vendor_name} 포함됐나요`} />
+                {q.files.map((f) => <FileRow key={f.file_id} name={f.filename} type={f.content_type} size={f.size} href={quoteFileHref(p.id, q.id, f.file_id)} />)}
+                {what === "requote" ? <RequoteButton projectId={p.id} visitId={r.visit_id} vendorName={r.vendor_name} /> : null}
+                {what === "requoted" && r.requote_at ? <span className={s.note}>{dateShort(r.requote_at)}에 견적서를 다시 요청했어요. 새 견적서가 오면 확정해요.</span> : null}
+                {(what === "confirm" || what === "wait") && confirmAsk !== r.visit_id ? (
+                  <Button size="sm" disabled={what === "wait"} onClick={() => setConfirmAsk(r.visit_id)}>{euro(r.vendor_name)} 확정</Button>
+                ) : null}
+                {what === "confirm" && confirmAsk === r.visit_id ? (
+                  <div className={s.card} role="group" aria-label={`${euro(r.vendor_name)} 확정할까요?`}>
+                    <h4>{euro(r.vendor_name)} 확정할까요?</h4>
+                    <p className={s.note}>확정 금액 <b className="mj-num">{q.total != null ? won(q.total) : "—"}</b>(부가세 포함){q.sent_at ? ` · ${dateShort(q.sent_at)} 받은 견적서` : ""}{q.days != null ? ` · 공사 ${q.days}일` : ""}</p>
+                    <p className={s.note}>이 견적서로 고정돼요. {others.length ? `${others.join(" · ")} 실측 견적서는 닫히고, ` : ""}공사 날짜는 {iga(r.vendor_name)} 올려요.</p>
+                    <div className={s.row}>
+                      <Button size="sm" variant="secondary" disabled={busy === `c${r.visit_id}`} onClick={() => setConfirmAsk(null)}>닫기</Button>
+                      <Button size="sm" busy={busy === `c${r.visit_id}`}
+                        onClick={() => act(`c${r.visit_id}`, () => call("POST", `/projects/${pid}/quotes/${enc(r.visit_id)}/confirm`, { seen_ver: r.seen_ver }), `${euro(r.vendor_name)} 확정했어요`)}>{euro(r.vendor_name)} 확정</Button>
+                    </div>
+                  </div>
+                ) : null}
+                <button type="button" className={s.textBtn} onClick={() => setWin({ kind: "chat", vendorName: r.vendor_name, visitId: r.visit_id })}>{r.vendor_name}에 채팅으로 묻기</button>
               </div>
               );
             })}
@@ -562,7 +602,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         {/* 확정 전 다시 고르기(UC-QUO-03): 이 공정 실측 요청을 모두 닫고 업체 칸에서 다시 골라요 */}
         {vs.length && !deal ? <Reselect projectId={p.id} trade="dobae" title="업체를 다시 고를까요?" body="지금 요청한 실측과 받은 견적서가 모두 닫혀요. 업체 칸에서 다시 골라요." /> : null}
       </>
-    );
+      );
+    }
     if (step === 5) {
       const x = deal && (deal.dates_state === "proposed" || deal.dates_state === "change_proposed") ? deal.proposal : null;
       return (

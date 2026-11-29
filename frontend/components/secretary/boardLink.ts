@@ -273,3 +273,11 @@ export function followNow(last: number, now: number, pinned: number | null): num
   if (pinned != null || last === now) return null;
   return Math.min(now, 7);
 }
+/** 비교 칸 견적서 한 줄에서 할 수 있는 일(옛 실측 견적서 · 업체 확정 화면과 같아요, #237 리뷰).
+ *  확정이 있으면 확정 · 닫힘, 유효기간이 지났으면 다시 요청(이미 했으면 한 날), 아니면 확정(본 버전이 있을 때) */
+export function quoteAction(r: { visit_id: string; expired?: boolean | null; requote_at?: string | null; seen_ver?: number | null }, dealVisit: string | null):
+  "done" | "closed" | "requote" | "requoted" | "confirm" | "wait" {
+  if (dealVisit) return dealVisit === r.visit_id ? "done" : "closed";
+  if (r.expired) return r.requote_at ? "requoted" : "requote";
+  return r.seen_ver != null ? "confirm" : "wait";
+}

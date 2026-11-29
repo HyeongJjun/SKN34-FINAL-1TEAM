@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -347,4 +347,15 @@ test("공정을 바꾸며 고른 보드 칸은 지금 단계로 덮지 않아요
   // 고른 칸이 없으면 지금 단계로(8칸 보드는 7까지)
   assert.equal(followNow(2, 3, null), 3);
   assert.equal(followNow(5, 9, null), 7);
+});
+
+test("비교 칸: 유효기간이 지난 견적서는 확정 대신 다시 요청(#237 리뷰)", () => {
+  const r = { visit_id: "v1", seen_ver: 1 };
+  assert.equal(quoteAction({ ...r, expired: true }, null), "requote");
+  assert.equal(quoteAction({ ...r, expired: true, requote_at: "2026-11-28T10:00:00+09:00" }, null), "requoted");
+  assert.equal(quoteAction({ ...r, expired: false }, null), "confirm");
+  assert.equal(quoteAction({ ...r, seen_ver: null }, null), "wait");
+  // 확정한 뒤에는 만료여도 확정 · 닫힘만
+  assert.equal(quoteAction({ ...r, expired: true }, "v1"), "done");
+  assert.equal(quoteAction({ ...r }, "v2"), "closed");
 });
