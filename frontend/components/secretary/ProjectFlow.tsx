@@ -32,6 +32,7 @@ import type { ApiCompare, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
 import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/lib/api/visit";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { send } from "@/lib/mock/v3b/client";
+import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
@@ -193,18 +194,24 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     try { window.localStorage.setItem(CHAT_TRADE_KEY(id), active); } catch { /* 못 적으면 도배 탭으로 */ }
   };
   // 새로고침 · 다시 들어와도 재재와 나눈 대화가 남게, 이 공사의 저장된 대화를 읽어 공정 탭마다 가장 최근 것 하나를 이어요(#225).
-  // 못 읽으면 빈 대화로 시작해요. 남의 공사 대화는 서버가 404라 오지 않아요.
+  // 남의 공사 대화는 서버가 404라 오지 않아요.
   // 다 읽기 전에는 묻지 않아요(읽는 중에 물으면 chat_id 없이 새 대화가 생겨 이전 대화가 가려져요, #244 리뷰)
-  const [restored, setRestored] = useState(false);
+  // 목록을 못 읽으면 '저장된 대화 없음'과 다르게 다시 읽어요. 그동안 묻지 않아요(새 대화가 생기면 다음 새로고침에 이전 대화가 가려져요, #244 리뷰)
+  const noRestore = !!data.mock || MOCK_V3B; // 모의 시나리오(고정 예시 · 실제 공사 ID 둘 다)는 저장된 대화를 읽지 않아요
+  const [restored, setRestored] = useState(noRestore);
+  const [restoreFail, setRestoreFail] = useState(false);
+  const [restoreTry, setRestoreTry] = useState(0);
   useEffect(() => {
-    // 예시 데이터(모의 시나리오)는 저장된 대화가 없어요. 실제 API를 부르지 않아요
-    if (data.mock) { setRestored(true); return; }
+    if (noRestore) return;
     let off = false;
     (async () => {
-      let list: { chat_id: string; updated_at: string }[] = [];
-      try {
-        list = await call<{ chat_id: string; updated_at: string }[]>("GET", `/ai/threads?project_id=${pid}`);
-      } catch { /* 목록을 못 읽으면 빈 대화로 시작해요 */ }
+      let list: { chat_id: string; updated_at: string }[] | null = null;
+      for (let i = 0; i < 3 && list == null && !off; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 1000 * i));
+        try { list = await call<{ chat_id: string; updated_at: string }[]>("GET", `/ai/threads?project_id=${pid}`); } catch { /* 잠깐 뒤 다시 */ }
+      }
+      if (off) return;
+      if (list == null) { setRestoreFail(true); return; }
       const latest: Partial<Record<Trade, string>> = {};
       for (const c of [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
         let t: Trade = "dobae";
@@ -228,7 +235,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       if (!off) setRestored(true);
     })();
     return () => { off = true; };
-  }, [pid, data.mock]);
+  }, [pid, noRestore, restoreTry]);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   // 보드 칸(?step) · 업체 창(?vendor)으로 넘어온 첫 화면은 대화 끝으로 내리지 않아요(폰에서 위에 펼친 플랜이 가려져요, #237 리뷰)
@@ -761,11 +768,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
                 {quick.map((q) => <button key={q} type="button" className={s.chip} disabled={asking || !restored} onClick={() => void ask(q)}>{q}</button>)}
               </div>
             ) : null}
+            {restoreFail ? <p className="mj-error" role="alert">이전 대화를 불러오지 못했어요. <Button size="sm" variant="secondary" onClick={() => { setRestoreFail(false); setRestoreTry((n) => n + 1); }}>다시 불러오기</Button></p> : null}
             <form className={s.input} onSubmit={(e) => { e.preventDefault(); void ask(text, null, true); }}>
               <label className="mj-sr" htmlFor="pflow-in">재재에게 물을 말</label>
               <textarea id="pflow-in" rows={1} maxLength={1000} value={text} placeholder="궁금한 걸 물어보세요. 예: 가견적이 비싼데 줄일 방법 없을까요?" onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(text, null, true); } }} />
-              <Button type="submit" disabled={!text.trim() || asking || !restored}>{!restored ? "대화 불러오는 중" : asking ? "답 기다리는 중" : "보내기"}</Button>
+              <Button type="submit" disabled={!text.trim() || asking || !restored}>{restoreFail ? "대화를 못 불러왔어요" : !restored ? "대화 불러오는 중" : asking ? "답 기다리는 중" : "보내기"}</Button>
             </form>
           </div>
           {/* 새 말이 오면 여기까지 내려요. 입력칸(dock) 뒤에 두어 마지막 말풍선이 입력칸에 가려지지 않아요 */}
