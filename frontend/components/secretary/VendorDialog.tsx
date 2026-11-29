@@ -232,7 +232,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                   setV((x) => (x ? { ...x, shortlisted: !picked } : x));
                   setSaid(picked ? "뺐어요." : "담았어요. 창을 닫고 실측 칸에서 날짜를 골라요.");
                 }, `${TRADE_WORD[t]} ${name}${picked ? " 뺐어요" : " 담았어요"}`)}>
-                {shut ?? (picked ? "빼기" : vv.state === "paper_unsupported" ? "이 벽지는 안 해요" : "담기")}
+                {shut ?? (picked ? "빼기" : vv.state === "paper_unsupported" ? "이 벽지는 안 해요" : vv.state === "blocked_retry" ? "두 번 답이 없어 더 요청할 수 없어요" : "담기")}
               </Button>
             ) : null}
           </div>
