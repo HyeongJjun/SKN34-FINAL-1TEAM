@@ -23,7 +23,7 @@ import type { Message, Thread } from "@/lib/api/thread";
 import { call, errorText } from "@/lib/backend/client";
 import { placeText, type InfoDraft } from "@/lib/guest/info";
 import { termByName } from "@/lib/guide";
-import { reviewState, threadOf } from "./boardLink";
+import { reviewState, scheduleState, threadOf } from "./boardLink";
 import d from "./StandardDialog.module.css";
 import s from "./flow.module.css";
 
@@ -69,6 +69,9 @@ export type WinData = {
   plan: ApiPlan | null;
   checks: ApiCheck[];
   schedule: ApiSchedule | null;
+  /** 공사 일정 조회가 실패했나(업체 미확정과 나눠 보여요, #237 리뷰) */
+  scheduleFailed: boolean;
+  /** 고객이 넣은 공사 시작 희망일(업체가 정한 날짜가 아니에요, 옛 공사 일정 화면과 같아요) */
   startDate: string | null;
 };
 
@@ -79,7 +82,7 @@ export const scheduleViewOf = (sch: ApiSchedule | null, asked: ScheduleView | nu
 
 const TITLE: Record<NonNullable<Win>["kind"], string> = { edit: "기본 정보 고치기", plan: "공정표", chat: "업체 채팅", review: "리뷰 쓰기", schedule: "공사 일정", term: "믿집 백과", log: "결정 기록", docs: "서류" };
 
-export function Windows({ win, onClose, onDone, onOpen, data }: { win: Win; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; data: WinData }) {
+export function Windows({ win, onClose, onDone, onOpen, onQuotes, data }: { win: Win; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; /** 보드 실측 견적서 칸으로 */ onQuotes: () => void; data: WinData }) {
   // 공사 일정 창에서 공정표 · 리뷰 · 채팅 · 공사 날짜로 갈 때 재재 화면 밖으로 나가지 않고 창만 바꿔요(#222 리뷰)
   const go = (to: ScheduleGo) => {
     if (to.kind === "plan") onOpen({ kind: "plan" });
@@ -95,7 +98,7 @@ export function Windows({ win, onClose, onDone, onOpen, data }: { win: Win; onCl
       {win?.kind === "plan" ? <PlanBody data={data} /> : null}
       {win?.kind === "chat" ? <ChatBody key={`${win.visitId ?? ""}|${win.threadId ?? ""}`} data={data} vendorName={win.vendorName} visitId={win.visitId ?? null} threadId={win.threadId ?? null} /> : null}
       {win?.kind === "review" ? <ReviewBody data={data} onDone={() => onDone("리뷰를 올렸어요")} /> : null}
-      {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} onView={(view) => onOpen({ kind: "schedule", view })} /></ScheduleGoProvider> : null}
+      {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} onView={(view) => onOpen({ kind: "schedule", view })} onQuotes={onQuotes} /></ScheduleGoProvider> : null}
       {win?.kind === "term" ? <TermBody name={win.name} /> : null}
       {win?.kind === "log" ? <LogBody data={data} /> : null}
       {win?.kind === "docs" ? <DocsBody data={data} /> : null}
@@ -167,10 +170,20 @@ function ReviewBody({ data, onDone }: { data: WinData; onDone: () => void }) {
   return <p className={s.note}>공사 끝을 확인하면 리뷰를 쓸 수 있어요. 믿집에서 공사를 끝낸 고객만 써요.</p>;
 }
 
-function ScheduleBody({ data, view, onView }: { data: WinData; view: ScheduleView; onView: (v: ScheduleView) => void }) {
+function ScheduleBody({ data, view, onView, onQuotes }: { data: WinData; view: ScheduleView; onView: (v: ScheduleView) => void; onQuotes: () => void }) {
   const sch = data.schedule;
   const t = mainTrade(sch);
-  if (!sch || !t) return <p className={s.note}>업체를 확정하면 공사 날짜가 여기에 와요.</p>;
+  const st = scheduleState(sch, data.scheduleFailed);
+  if (st === "failed") return <p className={s.note} role="alert">공사 일정을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>;
+  // 옛 공사 일정 화면처럼 실측 견적서로 가는 단추를 같이 둬요(#237 리뷰)
+  if (st === "no_deal" || !sch || !t) {
+    return (
+      <>
+        <p className={s.note}>업체를 확정하면 공사 날짜가 여기에 와요. 확정한 업체가 공사할 날을 하나씩 골라 올려요.</p>
+        <Button variant="text" arrow onClick={onQuotes}>실측 견적서 보기</Button>
+      </>
+    );
+  }
   const ctx = { projectId: data.projectId, t, holidays: sch.holidays, finalVersion: sch.final_version, today: data.today, startDate: data.startDate, requestDue: sch.request_due_preview ?? null };
   const v = view === "extra" ? extraView(ctx) : view === "done" ? doneView(ctx) : datesView(ctx);
   // 다른 일로 가는 줄(공사 날짜 ↔ 추가 금액 ↔ 공사 끝). 옛 공사 일정 화면과 같은 조건이고 창 안에서 바꿔요(#237)

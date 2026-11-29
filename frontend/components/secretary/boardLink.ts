@@ -251,3 +251,15 @@ export function myVendorRows<V extends { visit_id: string; trade: string }, R ex
     return { vendor: v, row, href: withTrade(to, v.trade) };
   });
 }
+
+/** 공사 일정 창 상태(#237 리뷰): 조회가 실패하면 "failed", 확정한 업체가 없으면 "no_deal"(옛 화면처럼 실측 견적서로 가는 단추), 아니면 "ok".
+ *  실패를 미확정으로 보이지 않게 따로 받아요 */
+export function scheduleState(sch: { trades: unknown[] } | null, failed: boolean): "failed" | "no_deal" | "ok" {
+  if (failed) return "failed";
+  return sch?.trades.length ? "ok" : "no_deal";
+}
+/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 실측 칸(3, 목공 비교는 아직 없어요 #206) */
+export function quotesTarget(trades: ("dobae" | "mokgong")[], active: "dobae" | "mokgong"): { trade: "dobae" | "mokgong"; step: number } {
+  const trade = trades.includes("dobae") ? "dobae" : active;
+  return { trade, step: trade === "mokgong" ? 3 : 4 };
+}

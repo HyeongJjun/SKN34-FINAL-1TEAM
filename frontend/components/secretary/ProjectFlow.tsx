@@ -31,7 +31,7 @@ import { dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { TRADE_ORDER } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
-import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
+import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, tabVendors, withQuery, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
 import { Jaejae } from "./Jaejae";
 import { MOK_TODO, Plan, PLAN_STEPS } from "./Plan";
@@ -59,6 +59,8 @@ export type FlowData = {
   ov: ApiOverview;
   compare: ApiCompare | null;
   schedule: ApiSchedule | null;
+  /** 공사 일정 조회가 실패했나(null인 schedule과 나눠요, #237 리뷰) */
+  scheduleFailed?: boolean;
   visits: ProjectVisits | null;
   vendors: ProjectVendors | null;
   draft: VisitDraft | null;
@@ -676,7 +678,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         pick={pickOf(vOpen?.trade ?? "dobae")} />
       {std ? <StandardDialog open={stdOpen} onClose={() => setStdOpen(false)} onPick={() => { setStdOpen(false); toBoard(2); }} data={std} pid={pid} locked={p.locked} basis={vendors?.standard_total ?? null} trade={multi ? active : undefined}
         onEdit={() => { setStdOpen(false); setWin({ kind: "edit" }); }} onPlan={() => { setStdOpen(false); setWin({ kind: "plan" }); }} /> : null}
-      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, startDate: deal?.deal.start_date ?? null }}
+      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onQuotes={() => { const q = quotesTarget(tradeKeys, active); setWin(null); if (multi && q.trade !== active) pickTrade(q.trade); toBoard(q.step); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate }}
         onDone={(said) => { setWin(null); setDone((x) => [...x, said]); startRefresh(() => router.refresh()); }} />
     </div>
   );

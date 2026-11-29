@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -320,4 +320,18 @@ test("업체 창 비교 기준 금액은 비교율과 같은 벽지일 때만(#2
   // 공사 벽지를 모르면(옛 주소 ?grade=로 바로 열림) 숨겨요
   assert.equal(compareBasis("economy", null, 4_070_000), null);
   assert.equal(compareBasis(null, null, 4_070_000), null);
+});
+
+test("공사 일정 창 상태: 조회 실패와 업체 미확정을 나눠요(#237 리뷰)", () => {
+  assert.equal(scheduleState(null, true), "failed");
+  assert.equal(scheduleState({ trades: [{}] }, true), "failed");
+  assert.equal(scheduleState(null, false), "no_deal");
+  assert.equal(scheduleState({ trades: [] }, false), "no_deal");
+  assert.equal(scheduleState({ trades: [{}] }, false), "ok");
+});
+
+test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 없으면 목공 실측 칸(#237 리뷰)", () => {
+  assert.deepEqual(quotesTarget(["dobae"], "dobae"), { trade: "dobae", step: 4 });
+  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "dobae", step: 4 });
+  assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 3 });
 });
