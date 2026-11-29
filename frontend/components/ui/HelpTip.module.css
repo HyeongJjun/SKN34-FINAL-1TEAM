@@ -5,7 +5,8 @@
   width: var(--mj-hit-min); height: var(--mj-hit-min); margin: calc((18px - var(--mj-hit-min)) / 2);
   padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mj-text-mute); cursor: pointer;
 }
-.btn:hover { background: var(--mj-fill); color: var(--mj-text); }
+/* 누를 곳(40px)은 그대로, 회색 원은 아이콘 둘레(24px)만: 옆 칸 이름 글자를 덮지 않게 */
+.btn:hover { background: radial-gradient(circle, var(--mj-fill) 12px, transparent 12.5px); color: var(--mj-text); }
 .btn[aria-expanded="true"] { color: var(--mj-primary); }
 .btn:focus-visible { border-radius: 50%; }
 .pop {
