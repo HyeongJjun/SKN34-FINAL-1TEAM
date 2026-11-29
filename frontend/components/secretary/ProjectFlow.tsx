@@ -1,5 +1,5 @@
 "use client";
-// /projects/{id}/assistant(시연 영상 11~48장면): 서버 상태를 읽어 왼쪽 대화에 지금 단계를 알리고, 고르기 · 단추는 오른쪽 보드(내 도배 플랜)에 둬요.
+// /projects/{id}/assistant(시연 영상 11~48장면): 서버 상태를 읽어 왼쪽 대화에 지금 단계를 알리고, 고르기 · 단추는 오른쪽 보드(내 공정 플랜)에 둬요.
 // #196(멘토 피드백 · 2026-11-25 회의 '채팅에 폼 없음'): 대화에는 글과 '플랜에서 보기' 링크만(폰은 플랜이 대화 위에 열려서 '오른쪽'이라 하지 않아요), 입력은 글뿐이에요.
 //   보드에서 처리하면 대화에 결과 한 줄이 붙어요. 표준견적서는 페이지를 옮기지 않고 큰 창(StandardDialog)으로 바로 열려요.
 // 보드 단추가 부르는 API(그대로예요):
@@ -10,7 +10,7 @@
 //   업체 칸은 공정별 탭(도배 · 목공, 목공은 고른 공사만)과 찾기 칸이 있고, 공정마다 3곳까지 담아요(서버도 slots_full 409로 막아요).
 //   AI 카드 모양은 그대로예요. 강조는 답 글 · 표 · 초안에 나온 이름을 이 공사 업체 목록과 맞춰 봐요(화면에서만).
 // 2026-11-26 팀 피드백: 위 칩 줄을 빼고(결정 기록 · 서류는 플랜 머리로), 실측 반나절은 달력으로, 실측을 기다리는 동안 할 거리 카드,
-//   목공도 담은 업체에 실측을 요청해요(견적서 비교 · 확정 · 공사 일정은 아직 도배만).
+//   목공도 담은 업체에 실측을 요청해요. 견적서 비교 · 확정 · 공사 날짜도 공정 탭마다 같은 칸으로 해요(#206).
 // 2026-11-26 사용자: 업체 담기 · 실측 요청 · 표준견적서도 이 화면 안에서. 업체 보기 · 실측 요청 · 표준견적서 화면은 여기로 넘어와요
 //   (보드 업체 칸 · 실측 칸(BoardVisitRequest) · 표준견적서 창). 업체 이름을 누르면 업체 자세히(리뷰 · 사례) 화면이에요.
 // - 질문은 POST /ai/turns(로그인한 고객 AI). 금액 · 날짜는 API 값 그대로이고, 저장 · 확정 · 승인은 사람이 보드 단추를 눌러요.
@@ -47,7 +47,7 @@ import { VendorDialog, type VendorOpen } from "./VendorDialog";
 import { Reselect } from "@/components/confirm/Reselect";
 import { CancelSheet } from "@/components/visit/CancelSheet";
 import { HalfCalendar } from "@/components/visit/HalfCalendar";
-import { mainTrade, scheduleViewOf, Windows, type Win, type WinData } from "./Windows";
+import { scheduleViewOf, Windows, type Win, type WinData } from "./Windows";
 import { SiteInfoCard } from "@/components/project/SiteInfoCard";
 import { AiActionContext } from "@/components/ai/AiAnswer";
 import s from "./flow.module.css";
@@ -60,10 +60,15 @@ const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong";
 const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공" };
 const MAX_PICK = 3;
+/** 공사 끝 확인 목록(공정마다) */
+const DOBAE_CHECK = ["벽지가 들뜨거나 운 곳이 없는지", "이음매가 벌어지지 않았는지", "모서리 · 콘센트 둘레가 깔끔한지", "몰딩 · 걸레받이와 벽지 사이가 뜨지 않았는지"];
+const MOK_CHECK = ["몰딩 · 걸레받이 이음매가 벌어지지 않았는지", "문이 걸리지 않고 잘 닫히는지", "못 자국 · 실리콘 마감이 깔끔한지"];
 export type FlowData = {
   p: VisitProject;
   ov: ApiOverview;
   compare: ApiCompare | null;
+  /** 목공 실측 견적서 비교(목공을 고른 공사만, 아니면 null, #206) */
+  mokCompare: ApiCompare | null;
   schedule: ApiSchedule | null;
   /** 공사 일정 조회가 실패했나(null인 schedule과 나눠요, #237 리뷰) */
   scheduleFailed?: boolean;
@@ -141,7 +146,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [tab, setTab] = useState(data.step ?? Math.min(now, 7));
   const [stdOpen, setStdOpen] = useState(data.openStd && !!std);
   // 보드 업체 · 실측 칸 공정: 공정 탭이 있으면 늘 고른 탭 공정(#234 리뷰: 탭과 보드가 어긋나지 않게), 하나면 보드 안 전환 단추로 골라요
-  const [tradeSel, setTradeSel] = useState<Trade>("dobae");
+  const [tradeSel, setTradeSel] = useState<Trade>(active); // 목공만 하는 공사는 목공부터
   const trade: Trade = multi ? active : tradeSel;
   const setTrade = (t: Trade) => { if (!multi) setTradeSel(t); };
   const [query, setQuery] = useState("");
@@ -160,7 +165,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [win, setWin] = useState<Win>(() => {
     const w = data.openWin;
     if (!w) return null;
-    if (w === "schedule") return { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView) };
+    if (w === "schedule") return { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView, active) };
     return { kind: w };
   });
   /** 실측 요청 · 실측 취소 창(UC-VND-06) */
@@ -265,7 +270,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     if (data.step != null) setTab(data.step);
     setVOpen(data.openVendor ?? null);
     setFocus(data.focusVisit ?? null);
-    setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView) } : { kind: data.openWin }) : null);
+    setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView, active) } : { kind: data.openWin }) : null);
     setStdOpen(data.openStd && !!std);
     if (data.step != null || data.openVendor) {
       setOpen(true); // 폰은 대화 위에 플랜을 펼쳐요
@@ -313,8 +318,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     const names = [...(["dobae", "mokgong"] as Trade[]).flatMap((t) => listOf(t).map((v) => ({ vendor_id: v.vendor_id, name: v.name, trade: t, stage: t === "dobae" ? stage(v.vendor_id) : undefined }))), ...sent];
     // 공정 탭이면 그 탭 공정 업체만 맞춰 봐요(다른 공정 업체 이름으로 보드가 탭과 다른 공정이 되지 않게)
     // 칸 판단은 고른 공정 탭의 상태로(목공 탭이면 목공 확정 · 실측만, 보드는 실측 칸까지, #234 리뷰)
-    const st = boardStateFor(multi && isMok, { quoted: got.size > 0, deal: !!deal, chosen: vs.length > 0 },
-      { deal: !!schedule?.trades.some((d) => d.deal.trade === "mokgong"), chosen: mvs.length > 0 });
+    const st = boardStateFor(isMok, { quoted: got.size > 0, deal: !!deal, chosen: vs.length > 0 },
+      { quoted: (data.mokCompare?.vendors ?? []).some((r) => r.latest && r.status === "quoted"), deal: !!schedule?.trades.some((d) => d.deal.trade === "mokgong"), chosen: mvs.length > 0 });
     const to = clampTarget(boardTarget(q, out.answer, tabVendors(names, multi, active), st), st.maxTab);
     if (!to) return undefined;
     if (!apply) return to.tab;
@@ -376,12 +381,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const all = (visits?.visits ?? []).filter((v) => v.trade === "dobae");
   // 닫힌 요청(거절 · 기한 지남 · 취소 · 안 옴 · 다시 고름)은 진행 중이 아니에요
   const vs = all.filter((v) => !CLOSED.includes(v.status));
-  // 목공 실측(팀 피드백 5): 목공을 고른 공사만. 견적서 비교 · 확정은 아직 도배만이라 실측 칸까지만 보여요
+  // 목공 실측(팀 피드백 5): 목공을 고른 공사만
   const mvs = mokVendors ? (visits?.visits ?? []).filter((v) => v.trade === "mokgong" && !CLOSED.includes(v.status)) : [];
-  // 대화 카드는 고른 공정 탭 것만(공정이 하나면 그대로)
-  const both = multi ? (isMok ? mvs : isDobae ? vs : []) : [...vs, ...mvs];
-  const showDobae = !multi || isDobae;
-  const showMok = !multi || isMok;
+  // 대화 카드 · 보드는 고른 공정 탭 것만(목공만 하는 공사도 목공 탭이에요)
+  const both = isMok ? mvs : isDobae ? vs : [];
+  const showDobae = isDobae;
+  const showMok = isMok;
+  // 그 공정의 실측 견적서 비교 · 확정(#206: 목공도 도배와 같은 비교 · 확정 · 날짜 칸)
+  const cmp = isMok ? data.mokCompare : compare;
+  const myDeal = schedule?.trades.find((t) => t.deal.trade === active) ?? null;
+  const plan = `내 ${TRADE_WORD[active]} 플랜`;
   // 공정별 표준견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
   // 표준견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
   const stdSrc = std ? stdSource(std) : null;
@@ -391,18 +400,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const ready = [...(vendors?.local ?? []), ...(vendors?.nearby ?? [])].filter((v) => v.state === "ok");
   const picked = ready.filter((v) => v.shortlisted);
   // 재재가 말한 업체(hi)를 앞으로
-  const quoted = (compare?.vendors ?? []).filter((r) => r.latest && r.status === "quoted")
+  const quoted = (cmp?.vendors ?? []).filter((r) => r.latest && r.status === "quoted")
     .sort((a, b) => Number(!!b.vendor_id && hi.includes(b.vendor_id)) - Number(!!a.vendor_id && hi.includes(a.vendor_id)));
-  const extras = deal ? deal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
+  const extras = myDeal ? myDeal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
   // 표준견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207). 부분 공사처럼 없을 때만 기존 표준견적서
   // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
   const stdTotal = stdSrc ? stdSrc.total : compare?.standard_total ?? null;
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
-  // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게). 비교 칸(compare)은 도배만이라 목공은 실측 요청 상태로 봐요
-  const myDeal = multi ? (schedule?.trades.find((t) => t.deal.trade === active) ?? null) : deal;
-  const myQuoted = multi && isMok ? both.filter((v) => v.status === "quoted").length : quoted.length;
-  const waiting = isWaiting(both, { deal: !!myDeal, quoted: myQuoted, toPick: toPick.length });
+  // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
+  const waiting = isWaiting(both, { deal: !!myDeal, quoted: quoted.length, toPick: toPick.length });
   const go = (step: number, label = "플랜에서 보기") => (
     <button type="button" className={s.boardLink} onClick={() => toBoard(step)}>{label} · {PLAN_STEPS[step]} 칸</button>
   );
@@ -438,12 +445,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       <>
         <p>{ready.length ? <>이 조건으로 가견적을 낸 업체가 <b>{ready.length}곳</b> 있어요.</> : "이 지역에 가견적을 낸 업체가 아직 없어요."} <b>가견적</b>은 업체가 확인한 단가로 믿집이 계산한 <b>실측 전 금액</b>이에요.</p>
         {/* 다음에 누를 단추를 말해요(정석 피드백 9) */}
-        <p>{picked.length ? `${picked.length}곳을 담았어요. 내 도배 플랜 실측 칸에서 날짜를 골라 바로 요청해요.` : <>내 도배 플랜에서 마음에 드는 곳을 담아 주세요. 업체 줄의 <b>담기</b> 단추를 누르면 돼요.</>}</p>
+        <p>{picked.length ? `${picked.length}곳을 담았어요. ${plan} 실측 칸에서 날짜를 골라 바로 요청해요.` : <>{plan}에서 마음에 드는 곳을 담아 주세요. 업체 줄의 <b>담기</b> 단추를 누르면 돼요.</>}</p>
         {picked.length ? go(3, "실측 날짜 고르기") : go(2)}
       </>
     ) });
   }
-  if (multi && isMok && !mokPicked.length && !mvs.length) {
+  if (isMok && !mokPicked.length && !mvs.length) {
     cards.push({ key: "mok-pick", node: <><p>목공 업체를 담아 주세요. 업체 줄의 <b>담기</b> 단추를 누르면 실측 날짜를 고를 수 있어요.</p>{go(2)}</> });
   }
   if (showMok && mokPicked.length && !mvs.length) {
@@ -457,8 +464,6 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       ? <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 몰딩 · 걸레받이 · 문 치수와 상태를 재고 견적서를 보내요.</p><p className={s.why}>실측 전날: 문과 벽 아래가 보이게 짐을 떼어 두고, 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>
       : <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 벽 크기와 상태를 재고 견적서를 보내요.</p><p className={s.why}>실측 전날: 가구 앞 벽이 보이게 비워 두고, 벽지 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>}</> });
     else if (v.status === "visited") cards.push({ key: v.id, node: <p><b>{v.vendor_name}</b> 실측을 마쳤어요. 실측 견적서를 기다리고 있어요.</p> });
-    // 목공 견적서는 비교 칸이 아직 도배만이라 여기서 알려요(보드 목공 4칸부터는 준비 중 안내)
-    else if (v.status === "quoted" && v.trade === "mokgong") cards.push({ key: v.id, alert: true, node: <p><b>{iga(v.vendor_name)} 목공 실측 견적서를 보냈어요.</b> 목공 견적서 비교 · 확정은 아직 준비 중이에요. 견적서 내용은 <button type="button" className={s.inlineLink} onClick={() => setWin({ kind: "chat", vendorName: v.vendor_name, visitId: v.id })}>업체 채팅</button>으로 물어봐 주세요.</p> });
   }
   if (waiting) {
     cards.push({ key: "wait", node: (
@@ -474,21 +479,22 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       </>
     ) });
   }
-  if (showDobae && quoted.length && !deal) {
-    cards.push({ key: "compare", alert: true, node: <><p><b>실측 견적서가 {quoted.length}곳에서 도착했어요.</b> 표준견적서와 먼저 비교해 뒀어요. 내 도배 플랜에서 보고 확정해요.</p>{go(4)}</> });
+  if (quoted.length && !myDeal) {
+    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 실측 견적서가 {quoted.length}곳에서 도착했어요.</b> 표준견적서와 먼저 비교해 뒀어요. {plan}에서 보고 확정해요.</p>{go(4)}</> });
   }
-  if (showDobae && deal) {
+  if (myDeal) {
+    const deal = myDeal;
     const d = deal.deal;
     cards.push({ key: "deal", node: <p><b>{euro(d.vendor_name)}</b> 확정했어요. 확정 금액 <b className="mj-num">{won(d.quote.total)}</b>.</p> });
     if (deal.dates_state === "waiting") cards.push({ key: "dates-wait", node: <p>{iga(d.vendor_name)} 공사 날짜를 올리면 알려 드릴게요.</p> });
     if ((deal.dates_state === "proposed" || deal.dates_state === "change_proposed") && deal.proposal) {
       const x = deal.proposal;
-      cards.push({ key: "dates", alert: true, node: <><p><b>{iga(d.vendor_name)} 공사 날짜를 올렸어요.</b> {dateShort(x.start)} ~ {dateShort(x.end)} · {x.workdays}일 · {x.crew}명. 내 도배 플랜에서 수락하거나 다른 날짜를 요청해요.</p>{go(5)}</> });
+      cards.push({ key: "dates", alert: true, node: <><p><b>{iga(d.vendor_name)} 공사 날짜를 올렸어요.</b> {dateShort(x.start)} ~ {dateShort(x.end)} · {x.workdays}일 · {x.crew}명. {plan}에서 수락하거나 다른 날짜를 요청해요.</p>{go(5)}</> });
     }
     if (deal.dates_state === "scheduled" && d.status === "scheduled") {
       const before = d.start_date && d.start_date > today;
       cards.push({ key: "work", node: before
-        ? <><p>공사는 <b>{d.start_date ? dateShort(d.start_date) : ""}</b>에 시작해요. 공사 전에 할 일은 내 도배 플랜에서 체크해요. 체크한 건 업체도 봐요.</p>{go(5)}</>
+        ? <><p>공사는 <b>{d.start_date ? dateShort(d.start_date) : ""}</b>에 시작해요. 공사 전에 할 일은 {plan}에서 체크해요. 체크한 건 업체도 봐요.</p>{go(5)}</>
         : <p>공사 중이에요. 궁금한 건 아래에 물어보거나 업체 채팅으로 물어보세요.</p> });
     }
     const last = d.progress?.[0];
@@ -503,8 +509,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         </>
       ) });
     }
-    for (const x of extras) cards.push({ key: `x${x.id}`, alert: true, node: <><p><b>{iga(d.vendor_name)} 추가 금액을 요청했어요.</b> {x.title} · <b className="mj-num">{won(x.total)}</b>. 내 도배 플랜에서 승인하거나 거절해요.</p>{go(6)}</> });
-    if (d.status === "checking") cards.push({ key: "check", alert: true, node: <><p><b>{iga(d.vendor_name)} 공사를 마쳤다고 올렸어요.</b> 내 도배 플랜의 목록으로 같이 확인하고 완료를 눌러요.</p>{go(7)}</> });
+    for (const x of extras) cards.push({ key: `x${x.id}`, alert: true, node: <><p><b>{iga(d.vendor_name)} 추가 금액을 요청했어요.</b> {x.title} · <b className="mj-num">{won(x.total)}</b>. {plan}에서 승인하거나 거절해요.</p>{go(6)}</> });
+    if (d.status === "checking") cards.push({ key: "check", alert: true, node: <><p><b>{iga(d.vendor_name)} 공사를 마쳤다고 올렸어요.</b> {plan}의 목록으로 같이 확인하고 완료를 눌러요.</p>{go(7)}</> });
     if (d.status === "done") cards.push({ key: "review", node: d.review_open ? <><p><b>공사를 완료했어요.</b> 수고 많으셨어요. {d.vendor_name} 리뷰를 남기면 다음 고객이 업체를 고를 때 도움이 돼요.</p><button type="button" className={s.boardLink} onClick={() => setWin({ kind: "review" })}>리뷰 남기기</button></> : <p>리뷰까지 마쳤어요. 하자가 보이면 {d.vendor_name}에 채팅으로 알려 주세요. 수고 많으셨어요.</p> });
   }
 
@@ -515,8 +521,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 
   // ── 오른쪽 보드: 단계별 고르기 · 단추 ──
   function board(step: number): ReactNode {
-    // 목공 탭: 견적서 비교부터는 아직 도배만 이 화면에서 해요(#206)
-    if (multi && isMok && step >= 4) return <p className={s.note}>목공 견적서 비교 · 확정 · 공사 일정은 이 화면에서 아직 준비 중이에요. 실측 칸까지 여기서 하고, 그 뒤는 업체 채팅과 내 공사 화면에서 이어 가요.</p>;
+    // 비교 칸부터(4~7)는 고른 공정 탭의 견적서 · 확정(myDeal)이에요. 목공도 같은 칸(#206)
+    const deal = myDeal;
     if (step === 0) return (
       <>
         <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "edit" })}>{p.locked ? "기본 정보 보기(요청 뒤라 잠겼어요)" : "기본 정보 고치기"}</Button>
@@ -549,7 +555,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             {trade === "dobae" && mokVendors && vendors ? <p className={s.note}>가견적 %는 도배만 시장 단가 <b className="mj-num">{won(vendors.standard_total)}</b>와 견줘요. 표준견적서 합계에는 목공도 들어 있어요.</p> : null}
             <VendorRows list={listOf(trade).filter((v) => v.state === "ok")} query={query} hi={hi} trade={trade} pick={pickOf(trade)} pid={pid} busy={busy} act={act} onOpen={(vendorId) => setVOpen({ vendorId, trade })} />
           </>
-        ) : <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정했어요. {trade === "dobae" ? "일정 칸을 봐 주세요." : "업체 채팅과 내 공사 화면에서 이어 가요."}</p>}
+        ) : <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정했어요. 일정 칸을 봐 주세요.</p>}
         {trade === "dobae" && draft?.vendors.length && !deal ? (
           <Button size="lg" block onClick={() => setTab(3)}>{vs.length ? `도배 남은 ${draft.vendors.length}곳도 실측 날짜 고르기 →` : `도배 담은 ${draft.vendors.length}곳 실측 날짜 고르기 →`}</Button>
         ) : null}
@@ -656,7 +662,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         ) : null}
         {!quoted.length && !deal ? <p className={s.note}>실측 뒤 업체가 견적서를 보내면 여기서 표준견적서와 견줘 확정해요.</p> : null}
         {/* 확정 전 다시 고르기(UC-QUO-03): 이 공정 실측 요청을 모두 닫고 업체 칸에서 다시 골라요 */}
-        {vs.length && !deal ? <Reselect projectId={p.id} trade="dobae" title="업체를 다시 고를까요?" body="지금 요청한 실측과 받은 견적서가 모두 닫혀요. 업체 칸에서 다시 골라요." /> : null}
+        {both.length && !deal ? <Reselect projectId={p.id} trade={active} title="업체를 다시 고를까요?" body="지금 요청한 실측과 받은 견적서가 모두 닫혀요. 업체 칸에서 다시 골라요." /> : null}
       </>
       );
     }
@@ -679,7 +685,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "plan" })}>공정표 보기</Button>
           {/* 공사 날짜를 수락하기 전이면 확정을 풀고 다시 고를 수 있어요(UC-QUO-03) */}
           {deal && (deal.dates_state === "waiting" || deal.dates_state === "proposed") ? (
-            <Reselect projectId={p.id} trade="dobae" dealId={deal.deal.id} title={`${deal.deal.vendor_name} 대신 다른 업체를 고를까요?`} body="확정을 풀고 실측부터 다시 요청해요. 받은 공사 날짜는 닫혀요." />
+            <Reselect projectId={p.id} trade={active} dealId={deal.deal.id} title={`${deal.deal.vendor_name} 대신 다른 업체를 고를까요?`} body="확정을 풀고 실측부터 다시 요청해요. 받은 공사 날짜는 닫혀요." />
           ) : null}
         </>
       );
@@ -706,7 +712,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         {deal?.deal.status === "checking" ? (
           <div className={s.card}>
             <h4>완료 전에 같이 확인해요</h4>
-            <ul className={s.auto}><li>벽지가 들뜨거나 운 곳이 없는지</li><li>이음매가 벌어지지 않았는지</li><li>모서리 · 콘센트 둘레가 깔끔한지</li><li>몰딩 · 걸레받이와 벽지 사이가 뜨지 않았는지</li></ul>
+            <ul className={s.auto}>{(isMok ? MOK_CHECK : DOBAE_CHECK).map((x) => <li key={x}>{x}</li>)}</ul>
             <div className={s.row}>
               <Button size="sm" busy={busy === "done"} onClick={() => act("done", () => call("POST", `/projects/${pid}/deals/${enc(deal.deal.id)}/check`, { result: "done" }), "공사 완료를 확인했어요")}>확인했어요, 완료</Button>
               <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "schedule", view: "done" })}>고칠 곳이 있어요</Button>
@@ -720,9 +726,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
 
   // 재재가 챙긴 일은 고른 공정 탭 상태로(목공 탭은 목공 실측 · 확정, 보드는 실측 칸까지, #234 리뷰)
-  const auto = multi && isMok
-    ? autoDone({ asked: mvs.length > 0, quoted: false, deal: !!myDeal, maxTab: 3 })
-    : autoDone({ asked: vs.length > 0, quoted: quoted.length > 0, deal: !!deal, maxTab: 7 });
+  const auto = autoDone({ asked: both.length > 0, quoted: quoted.length > 0, deal: !!myDeal, maxTab: 7 });
   const terms = (multi && isMok ? ["천장 몰딩", "걸레받이", "가견적", "실측 견적서", "하자담보책임기간"] : ["실크 벽지", "가견적", "실측 견적서", "보양", "하자담보책임기간"]).map((n) => termByName(n)).filter((t) => t !== undefined);
   // 입력칸 위 질문 버튼(#180): 마지막 답의 추천 질문, 없으면 지금 칸의 시작 질문. 물은 건 빼요
   const lastOut = [...asks].reverse().find((a) => a.out)?.out ?? null;
@@ -793,10 +797,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         pick={pickOf(vOpen?.trade ?? "dobae")} />
       {std ? <StandardDialog open={stdOpen} onClose={() => setStdOpen(false)} onPick={() => { setStdOpen(false); toBoard(2); }} data={std} pid={pid} locked={p.locked} basis={vendors?.standard_total ?? null} trade={multi ? active : undefined}
         onEdit={() => { setStdOpen(false); setWin({ kind: "edit" }); }} onPlan={() => { setStdOpen(false); setWin({ kind: "plan" }); }} /> : null}
-      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onVendor={(vendorId) => { setWin(null); setVOpen({ vendorId, trade: mainTrade(schedule)?.deal.trade === "mokgong" ? "mokgong" : "dobae" }); }}
+      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onVendor={(vendorId) => { setWin(null); setVOpen({ vendorId, trade: active }); }}
         onBoard={(to) => { const q = to === "quotes" ? quotesTarget(tradeKeys, active) : { trade: active, step: 2 }; setWin(null); toBoard(q.step, q.trade); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate,
-        mock: !!data.mock, projectName: p.name, sizeText: sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), trades: tradeKeys,
-        warrantyMonths: compare?.vendors.find((r) => r.visit_id === mainTrade(schedule)?.deal.visit_id)?.latest?.warranty_months ?? null }}
+        mock: !!data.mock, projectName: p.name, sizeText: sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), trades: tradeKeys, trade: active,
+        warrantyMonths: cmp?.vendors.find((r) => r.visit_id === myDeal?.deal.visit_id)?.latest?.warranty_months ?? null }}
         onDone={(said) => { setWin(null); setDone((x) => [...x, said]); startRefresh(() => router.refresh()); }} />
     </div>
   );

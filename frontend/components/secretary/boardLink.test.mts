@@ -152,14 +152,16 @@ test("기다림 카드는 그 공정의 확정 · 견적서 · 고를 날만 봐
 
 test("보드 이동은 고른 공정 탭 상태로(#234 리뷰): 목공 탭은 도배 견적서 · 확정을 보지 않고 실측 칸까지만", () => {
   const dobae = { quoted: true, deal: true, chosen: true };
-  const mok = { deal: false, chosen: false };
+  const mok = { quoted: false, deal: false, chosen: false };
   const mokSt = boardStateFor(true, dobae, mok);
   // 도배가 견적서를 받고 확정했어도 목공 탭 질문은 목공 기준
   assert.equal(clampTarget(boardTarget("업체 추천해 줘", A(), [], mokSt), mokSt.maxTab)?.tab, 2);
   assert.equal(clampTarget(boardTarget("실측 날짜는 언제 잡아요?", A(), [], mokSt), mokSt.maxTab)?.tab, 3);
-  // 목공을 확정했어도 목공 보드는 실측 칸(3)까지
-  const mokDeal = boardStateFor(true, dobae, { deal: true, chosen: true });
-  assert.equal(clampTarget(boardTarget("공사 일정 알려 줘", A(), [], mokDeal), mokDeal.maxTab)?.tab, 3);
+  // 목공도 견적서를 받으면 비교 칸, 확정하면 일정 칸(#206)
+  const mokQuoted = boardStateFor(true, dobae, { quoted: true, deal: false, chosen: true });
+  assert.equal(clampTarget(boardTarget("업체 추천해 줘", A(), [], mokQuoted), mokQuoted.maxTab)?.tab, 4);
+  const mokDeal = boardStateFor(true, dobae, { quoted: true, deal: true, chosen: true });
+  assert.equal(clampTarget(boardTarget("공사 일정 알려 줘", A(), [], mokDeal), mokDeal.maxTab)?.tab, 5);
   // 도배 탭은 그대로 도배 기준(견적서 받으면 비교 칸, 확정이면 공정표)
   const dob = boardStateFor(false, { quoted: true, deal: false, chosen: true }, mok);
   assert.equal(clampTarget(boardTarget("업체 추천해 줘", A(), [], dob), dob.maxTab)?.tab, 4);
@@ -341,10 +343,10 @@ test("공사 일정 창 상태: 조회 실패와 업체 미확정을 나눠요(#
   assert.equal(scheduleState({ trades: [{}] }, false), "ok");
 });
 
-test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 없으면 목공 실측 칸(#237 리뷰)", () => {
+test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 없으면 목공 비교 칸(#237 리뷰 · #206)", () => {
   assert.deepEqual(quotesTarget(["dobae"], "dobae"), { trade: "dobae", step: 4 });
   assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "dobae", step: 4 });
-  assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 3 });
+  assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 4 });
 });
 
 test("공정을 바꾸며 고른 보드 칸은 지금 단계로 덮지 않아요(#237 리뷰)", () => {
