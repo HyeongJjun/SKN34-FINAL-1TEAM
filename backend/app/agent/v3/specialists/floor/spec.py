@@ -1,6 +1,6 @@
 """바닥 상담의 기본 설정.
 
-- 깊이는 'knowledge'예요. 계산 엔진에 바닥 항목이 생기면 'deep' · calc=True로 올려요.
+- 깊이는 'deep'이에요. 계산 엔진(calc.floor)이 장판 · 강마루 · 데코타일 금액 · 기간을 내요(calc=True).
 - 정해 둔 글(주의 · 실측 때 볼 것 · 준비할 것)에는 숫자를 쓰지 않아요.
 """
 
@@ -22,7 +22,7 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
     return spec_type(
         "floor",
         "바닥",
-        "knowledge",
+        "deep",
         WORDS,
         ("바닥재",),
         8,
@@ -35,4 +35,5 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
         ),
         prep=("바닥에 둔 짐 옮기기", "살면서 공사하면 방을 나눠 비우기"),
         check_where="실측 때 바닥 업체",
+        calc=True,
     )
