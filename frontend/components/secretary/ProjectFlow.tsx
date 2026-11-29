@@ -32,6 +32,7 @@ import type { ApiCompare, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
 import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/lib/api/visit";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { send } from "@/lib/mock/v3b/client";
+import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { termByName } from "@/lib/guide";
 import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
@@ -114,6 +115,9 @@ function stepOf(d: FlowData, trade = "dobae"): number {
   return 2;
 }
 
+/** 재재 대화 → 공정 탭(이 기기에만 적어 둬요) */
+const CHAT_TRADE_KEY = (chatId: string) => `mj_ai_chat_trade_${chatId}`;
+
 export function ProjectFlow({ data }: { data: FlowData }) {
   const router = useRouter();
   const { p, ov, compare, schedule, visits, vendors, mokVendors, draft, mokDraft, today, std } = data;
@@ -177,23 +181,73 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   });
   // 재재와 나눈 말은 공정 탭마다 따로(탭을 바꿔도 남아요)
   /** to: 이 답으로 고른 보드 칸(폰에서 '플랜에서 보기' 링크) */
-  type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number };
+  /** past: 새로고침 전에 나눈 답 글(서버에 저장된 대화를 다시 읽은 것, #225) */
+  type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number; past?: string };
   const [asksBy, setAsksBy] = useState<Partial<Record<Trade, Ask[]>>>({});
   const asks = asksBy[active] ?? [];
   const setAsks = (fn: (a: Ask[]) => Ask[]) => setAsksBy((m) => ({ ...m, [active]: fn(m[active] ?? []) }));
   const [chatIds, setChatIds] = useState<Partial<Record<Trade, string>>>({});
   const chatId = chatIds[active] ?? null;
-  const setChatId = (id: string) => setChatIds((m) => ({ ...m, [active]: id }));
+  const setChatId = (id: string) => {
+    setChatIds((m) => ({ ...m, [active]: id }));
+    // 이 대화가 어느 공정 탭 것인지 이 기기에 적어 둬요(새로고침 뒤 같은 탭에 다시 보여요)
+    try { window.localStorage.setItem(CHAT_TRADE_KEY(id), active); } catch { /* 못 적으면 도배 탭으로 */ }
+  };
+  // 새로고침 · 다시 들어와도 재재와 나눈 대화가 남게, 이 공사의 저장된 대화를 읽어 공정 탭마다 가장 최근 것 하나를 이어요(#225).
+  // 남의 공사 대화는 서버가 404라 오지 않아요.
+  // 다 읽기 전에는 묻지 않아요(읽는 중에 물으면 chat_id 없이 새 대화가 생겨 이전 대화가 가려져요, #244 리뷰)
+  // 목록을 못 읽으면 '저장된 대화 없음'과 다르게 다시 읽어요. 그동안 묻지 않아요(새 대화가 생기면 다음 새로고침에 이전 대화가 가려져요, #244 리뷰)
+  const noRestore = !!data.mock || MOCK_V3B; // 모의 시나리오(고정 예시 · 실제 공사 ID 둘 다)는 저장된 대화를 읽지 않아요
+  const [restored, setRestored] = useState(noRestore);
+  const [restoreFail, setRestoreFail] = useState(false);
+  const [restoreTry, setRestoreTry] = useState(0);
+  useEffect(() => {
+    if (noRestore) return;
+    let off = false;
+    (async () => {
+      let list: { chat_id: string; updated_at: string }[] | null = null;
+      for (let i = 0; i < 3 && list == null && !off; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 1000 * i));
+        try { list = await call<{ chat_id: string; updated_at: string }[]>("GET", `/ai/threads?project_id=${pid}`); } catch { /* 잠깐 뒤 다시 */ }
+      }
+      if (off) return;
+      if (list == null) { setRestoreFail(true); return; }
+      const latest: Partial<Record<Trade, string>> = {};
+      for (const c of [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
+        let t: Trade = "dobae";
+        try { t = window.localStorage.getItem(CHAT_TRADE_KEY(c.chat_id)) === "mokgong" ? "mokgong" : "dobae"; } catch { /* 기본 도배 */ }
+        if (!latest[t]) latest[t] = c.chat_id;
+      }
+      // 공정마다 따로 읽어요(한 공정이 실패해도 다른 공정 대화는 살아요)
+      await Promise.all((Object.entries(latest) as [Trade, string][]).map(async ([t, id]) => {
+        let past: Ask[] = [];
+        try {
+          const d = await call<{ chat_id: string; messages: { role: "user" | "assistant"; text: string; turn: number }[] }>("GET", `/ai/threads/${enc(id)}`);
+          for (const m of [...d.messages].sort((a, b) => a.turn - b.turn)) {
+            if (m.role === "user") past.push({ q: m.text });
+            else if (past.length && past[past.length - 1].past == null) past[past.length - 1].past = m.text;
+          }
+        } catch { past = []; /* 글은 못 읽어도 같은 대화에 이어 물어요 */ }
+        if (off) return;
+        setAsksBy((m) => (m[t]?.length ? m : { ...m, [t]: past.map((x) => ({ ...x, past: x.past ?? "" })) }));
+        setChatIds((m) => (m[t] ? m : { ...m, [t]: id }));
+      }));
+      if (!off) setRestored(true);
+    })();
+    return () => { off = true; };
+  }, [pid, noRestore, restoreTry]);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   // 보드 칸(?step) · 업체 창(?vendor)으로 넘어온 첫 화면은 대화 끝으로 내리지 않아요(폰에서 위에 펼친 플랜이 가려져요, #237 리뷰)
   const toPlanFirst = useRef(data.step != null || !!data.openVendor);
+  // 새로 물은 질문만 세요. 다시 불러온 예전 대화(past)는 넘어온 플랜을 가리지 않아요(#244 리뷰: 복원 뒤 폰에서 대화 끝으로 내려가던 것)
+  const fresh = asks.filter((a) => a.past == null).length;
   useEffect(() => {
     // 넘어온 뒤 묻거나 처리하기 전까지는 플랜이 보이게 두어요(개발 모드에서 두 번 돌아도 같아요)
-    if (toPlanFirst.current && !asks.length && !done.length) { window.scrollTo(0, 0); return; }
+    if (toPlanFirst.current && !fresh && !done.length) { window.scrollTo(0, 0); return; }
     toPlanFirst.current = false;
     end.current?.scrollIntoView({ block: "end" });
-  }, [asks.length, now, done.length]);
+  }, [asks.length, fresh, now, done.length]);
   // 비교 칸에서 재재가 말한 업체가 보이게 옮겨요(업체 칸은 VendorRows가 옮겨요)
   useEffect(() => {
     if ((tab === 3 || tab === 4) && (hi.length || focus)) requestAnimationFrame(() => document.querySelector("#jj-board [data-hi]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
@@ -301,10 +355,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     } catch (e) { setErr(errorText(e)); } finally { setBusy(null); }
   }
 
-  const asking = asks.length > 0 && !asks[asks.length - 1].out && !asks[asks.length - 1].err;
+  const asking = asks.length > 0 && !asks[asks.length - 1].out && !asks[asks.length - 1].err && asks[asks.length - 1].past == null;
   async function ask(q: string, button: AiButton | null = null, fromInput = false) {
     const t = q.trim().slice(0, 1000);
-    if (!t || asking) return; // 답을 기다리는 동안 새 질문을 막아요(답이 엇갈리지 않게 · 대화 하나로)
+    if (!t || asking || !restored) return; // 답을 기다리는 동안 · 이전 대화를 읽는 동안 새 질문을 막아요(답이 엇갈리지 않게 · 대화 하나로)
     if (fromInput) setText(""); // 입력칸에서 보낼 때만 비워요(질문 버튼은 글이 같아도 쓰던 글을 남겨요)
     setAsks((a) => [...a, { q: t }]);
     const from = active; // 물은 공정 탭(답이 올 때 지금 탭과 견줘요)
@@ -703,7 +757,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
               <div key={`a${i}`} className={s.msgs} style={{ padding: 0 }}>
                 <p className={s.me}>{a.q}</p>
                 <div className={s.bot}><div className={s.face}><Jaejae mouth={a.out ? "smile" : "flat"} /></div><div className={s.bubble}><span className={s.who}>재재</span>
-                  {a.out ? <><AiAnswer answer={a.out.answer} projectId={p.id} onPick={(q, b) => void ask(q, b ?? null)} />{a.to != null ? go(a.to) : null}</> : a.err ? <p className="mj-error">{a.err}</p> : <p className={s.typing}>줄자로 재는 중…</p>}</div></div>
+                  {a.past != null ? <p className={s.past}>{a.past || "답을 다시 불러오지 못했어요."}</p> : a.out ? <><AiAnswer answer={a.out.answer} projectId={p.id} onPick={(q, b) => void ask(q, b ?? null)} />{a.to != null ? go(a.to) : null}</> : a.err ? <p className="mj-error">{a.err}</p> : <p className={s.typing}>줄자로 재는 중…</p>}</div></div>
               </div>
             ))}
           </div>
@@ -711,14 +765,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           <div className={s.dock}>
             {quick.length ? (
               <div className={s.quick} role="group" aria-label="이런 걸 물어보세요">
-                {quick.map((q) => <button key={q} type="button" className={s.chip} disabled={asking} onClick={() => void ask(q)}>{q}</button>)}
+                {quick.map((q) => <button key={q} type="button" className={s.chip} disabled={asking || !restored} onClick={() => void ask(q)}>{q}</button>)}
               </div>
             ) : null}
+            {restoreFail ? <p className="mj-error" role="alert">이전 대화를 불러오지 못했어요. <Button size="sm" variant="secondary" onClick={() => { setRestoreFail(false); setRestoreTry((n) => n + 1); }}>다시 불러오기</Button></p> : null}
             <form className={s.input} onSubmit={(e) => { e.preventDefault(); void ask(text, null, true); }}>
               <label className="mj-sr" htmlFor="pflow-in">재재에게 물을 말</label>
               <textarea id="pflow-in" rows={1} maxLength={1000} value={text} placeholder="궁금한 걸 물어보세요. 예: 가견적이 비싼데 줄일 방법 없을까요?" onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(text, null, true); } }} />
-              <Button type="submit" disabled={!text.trim() || asking}>{asking ? "답 기다리는 중" : "보내기"}</Button>
+              <Button type="submit" disabled={!text.trim() || asking || !restored}>{restoreFail ? "대화를 못 불러왔어요" : !restored ? "대화 불러오는 중" : asking ? "답 기다리는 중" : "보내기"}</Button>
             </form>
           </div>
           {/* 새 말이 오면 여기까지 내려요. 입력칸(dock) 뒤에 두어 마지막 말풍선이 입력칸에 가려지지 않아요 */}
