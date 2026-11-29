@@ -894,7 +894,7 @@ async def decline(
         user_id=owner,
         kind="visit_declined",
         body=f"{i_ga(v.vendor_name)} 이번 요청을 받지 못해요 · 다른 업체를 담아 주세요",
-        link=f"/projects/{v.project_id}/visits",
+        link=link("visit_declined", pid=v.project_id, trade=v.trade),
         dedup_key=f"visit:{v.id}:declined",
         project_id=v.project_id,
     )
@@ -2233,7 +2233,7 @@ async def close_for_vendor(s: AsyncSession, vendor_id: uuid.UUID, now: datetime)
             user_id=owner,
             kind="visit_vendor_stopped",
             body=f"{i_ga(v.vendor_name)} {SUSPENDED}",
-            link=link("visit_vendor_stopped", pid=v.project_id),
+            link=link("visit_vendor_stopped", pid=v.project_id, trade=v.trade),
             dedup_key=f"visit_suspended:{v.id}",
             project_id=v.project_id,
         )

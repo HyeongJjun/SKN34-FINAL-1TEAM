@@ -821,7 +821,12 @@ async def standard_versions(s: AsyncSession, project_id: uuid.UUID) -> list[Stan
 
 # 요청 상태 · 업체 이름만 읽는다(읽기 조인). visit은 위층이라 모듈을 import하지 않는다
 _VISITS = table(
-    "visits", column("id"), column("status"), column("project_id"), column("vendor_name")
+    "visits",
+    column("id"),
+    column("status"),
+    column("project_id"),
+    column("vendor_name"),
+    column("trade"),  # 알림 링크 ?trade=(#249 리뷰)
 )
 
 
@@ -845,9 +850,9 @@ async def on_valid_soon(
     )
     v = (
         await s.execute(
-            select(_VISITS.c.status, _VISITS.c.project_id, _VISITS.c.vendor_name).where(
-                _VISITS.c.id == q.visit_id
-            )
+            select(
+                _VISITS.c.status, _VISITS.c.project_id, _VISITS.c.vendor_name, _VISITS.c.trade
+            ).where(_VISITS.c.id == q.visit_id)
         )
     ).first()
     if latest != q.id or v is None or v.status != "quoted":
@@ -865,7 +870,7 @@ async def on_valid_soon(
         user_id=owner,
         kind=VALID_SOON,
         body=f"{v.vendor_name} 견적서 유효기간이 {when}",
-        link=catalog.link(VALID_SOON, pid=v.project_id),
+        link=catalog.link(VALID_SOON, pid=v.project_id, trade=v.trade),
         dedup_key=key,
         project_id=v.project_id,
     )

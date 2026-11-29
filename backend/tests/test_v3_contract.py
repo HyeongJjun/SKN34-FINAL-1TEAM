@@ -166,10 +166,13 @@ def test_notification_catalog():
     }  # fmt: skip
     assert used_now <= set(catalog.KINDS)
     assert all(len(k) <= 30 for k in catalog.KINDS)  # notifications.kind 30자
-    assert catalog.link("visit_offered", pid="p1", vid="v1") == "/projects/p1/visits/v1"
+    assert (
+        catalog.link("visit_offered", pid="p1", vid="v1", trade="mokgong")
+        == "/projects/p1/visits/v1?trade=mokgong"
+    )
     assert catalog.link("visit_change_requested", tid="t1") == "/chat/t1"
     with pytest.raises(KeyError):
-        catalog.link("visit_offered", pid="p1")
+        catalog.link("visit_offered", pid="p1", vid="v1")  # 공정이 빠지면 KeyError(#249 리뷰)
 
 
 def test_thread_service_open_post_system_read_only(api):

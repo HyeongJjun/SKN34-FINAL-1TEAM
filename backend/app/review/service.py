@@ -263,6 +263,7 @@ async def reply(
         raise _not_found()
     # rollback은 세션의 모든 객체를 만료시켜서, 그 뒤에는 이 값만 쓴다
     author_id, project_id, me = r.author_id, r.project_id, vendor.id
+    trade = await repo.deal_trade(s, r.deal_id)  # 알림이 그 공정 리뷰 창으로 가게(#249 리뷰)
     now = now_utc()
     found = await repo.reply_of(s, review_id)
     created = found is None
@@ -277,7 +278,11 @@ async def reply(
                     user_id=author_id,
                     kind="review_replied",
                     body=catalog.KINDS["review_replied"].example,
-                    link=catalog.link("review_replied", pid=project_id),
+                    link=(
+                        catalog.link("review_replied", pid=project_id, trade=trade)
+                        if trade
+                        else f"/projects/{project_id}/review"
+                    ),
                     dedup_key=f"review_replied:{review_id}",
                     project_id=project_id,
                 )

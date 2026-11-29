@@ -71,11 +71,14 @@ async def read_seq(s: AsyncSession, thread_id: uuid.UUID, user_id: uuid.UUID) ->
     return int((await s.execute(q)).scalar_one_or_none() or 0)
 
 
-async def visit_state(s: AsyncSession, visit_id: uuid.UUID | None) -> tuple[str | None, bool]:
-    """(실측 상태, 열린 일정 바꾸기가 있는지). 실측이 없으면 (None, False)"""
+async def visit_state(
+    s: AsyncSession, visit_id: uuid.UUID | None
+) -> tuple[str | None, str | None, bool]:
+    """(실측 상태, 공정, 열린 일정 바꾸기가 있는지). 실측이 없으면 (None, None, False)"""
     if visit_id is None:
-        return None, False
-    status = (await s.execute(select(Visit.status).where(Visit.id == visit_id))).scalar()
+        return None, None, False
+    row = (await s.execute(select(Visit.status, Visit.trade).where(Visit.id == visit_id))).first()
+    status, trade = (row[0], row[1]) if row else (None, None)
     open_change = (
         await s.execute(
             select(func.count())
@@ -83,7 +86,7 @@ async def visit_state(s: AsyncSession, visit_id: uuid.UUID | None) -> tuple[str 
             .where(VisitChange.visit_id == visit_id, VisitChange.status.in_(("open", "countered")))
         )
     ).scalar_one()
-    return status, bool(open_change)
+    return status, trade, bool(open_change)
 
 
 async def deal_of(s: AsyncSession, visit_id: uuid.UUID | None) -> uuid.UUID | None:

@@ -29,7 +29,7 @@ def test_suspend_all_closes_live_visits_as_vendor_stopped(api):
         row = query("select status, close_reason from visits where id = $1", uuid.UUID(v))[0]
         assert (row["status"], row["close_reason"]) == ("closed", "vendor_stopped")
     told = notes("home@mitjip.test", "visit_vendor_stopped")
-    assert len(told) == 1 and told[0]["link"] == f"/projects/{f['pid']}/visits"
+    assert len(told) == 1 and told[0]["link"] == f"/projects/{f['pid']}/visits?trade=dobae"
     assert "마루와벽" in told[0]["body"] and "다른 업체" in told[0]["body"]
     assert notes("home2@mitjip.test", "visit_vendor_stopped")
     ro = query("select status, ro_reason from threads where vendor_id = $1", uuid.UUID(f["vendor"]))

@@ -401,14 +401,16 @@ async def _mine(s: AsyncSession, user: User, thread_id: uuid.UUID) -> tuple[Side
 
 
 async def _head(s: AsyncSession, user: User, side: Side, t: Thread) -> ThreadOut:
-    v_status, open_change = await repo.visit_state(s, t.visit_id)
+    v_status, trade, open_change = await repo.visit_state(s, t.visit_id)
     deal_id = await repo.deal_of(s, t.visit_id)
     is_open = t.status == "open"
     customer = side == "customer"
     write = is_open and not (side == "vendor" and t.vendor_muted_at is not None)
     if customer:
-        quote = f"/projects/{t.project_id}/quotes" if v_status in ("quoted", "chosen") else None
-        project = f"/projects/{t.project_id}" if t.project_id else None
+        # 그 실측 공정 탭으로 가요(도배 · 목공 공사에서 목공 대화가 도배 칸을 열지 않게, #249 리뷰)
+        tq = f"?trade={trade}" if trade else ""
+        quote = f"/projects/{t.project_id}/quotes{tq}" if v_status in ("quoted", "chosen") else None
+        project = f"/projects/{t.project_id}{tq}" if t.project_id else None
     else:
         quote = (
             f"/vendor/requests/{t.visit_id}/quote"

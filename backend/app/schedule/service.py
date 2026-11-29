@@ -1871,9 +1871,9 @@ async def propose_dates(
             again = "다시 " if x is not None else ""
             body, link = f"{who} 공사 날짜를 {again}냈어요 · {label}", "schedule?trade=" + d.trade
         elif r is not None:
-            body, link = f"{who} 새 {label} 날짜를 올렸어요", "plan"
+            body, link = f"{who} 새 {label} 날짜를 올렸어요", "plan?trade=" + d.trade
         else:
-            body, link = f"{who} {label} 날짜를 바꾸자고 했어요", "plan"
+            body, link = f"{who} {label} 날짜를 바꾸자고 했어요", "plan?trade=" + d.trade
         await notify_service.add(
             s,
             user_id=owner,
@@ -2140,7 +2140,7 @@ async def add_extra(
             user_id=owner,
             kind="extra_added",
             body=f"{i_ga(d.vendor_name)} 추가 금액을 {verb} · {LABEL[d.trade]}",
-            link=f"/projects/{d.project_id}/plan",
+            link=f"/projects/{d.project_id}/plan?trade={d.trade}",
             dedup_key=f"extra:{x.id}",
             project_id=d.project_id,
         )
@@ -2418,7 +2418,7 @@ async def add_progress(
         user_id=owner,
         kind="work_progress",
         body=f"{i_ga(d.vendor_name)} 공사 진행 사진을 올렸어요{note}",
-        link=f"/projects/{d.project_id}/assistant",
+        link=f"/projects/{d.project_id}/assistant?trade={d.trade}",
         dedup_key=f"progress:{rec.id}",
         project_id=d.project_id,
     )
@@ -2542,7 +2542,7 @@ async def finish(
         user_id=owner,
         kind="work_done",
         body=body,
-        link=f"/projects/{d.project_id}/plan",
+        link=f"/projects/{d.project_id}/plan?trade={d.trade}",
         dedup_key=f"deal_event:{ev.id}",  # 끝냄 · 확인은 여러 번 오갈 수 있어 이력마다
         project_id=d.project_id,
     )
@@ -2778,6 +2778,8 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         ),
     }
     text, action, link = texts[code]
+    if "trade=" not in link:  # 공정 탭 공사에서 그 공정 탭 · 창으로 가게(#249 리뷰)
+        link += f"{'&' if '?' in link else '?'}trade={trade}"
     days = _todo_days(code, d, x, r)
     return TodoOut(code=code, trade=trade, text=text, action=action, link=link, days=days)
 

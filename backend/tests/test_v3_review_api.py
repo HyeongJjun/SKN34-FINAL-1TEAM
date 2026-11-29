@@ -199,7 +199,7 @@ def test_vendor_list_reply_once_and_customer_is_told(api):
     r = api.put(f"/vendor/reviews/{rid}/reply", json={"body": "감사합니다. 다음에도 잘 할게요."})
     assert r.status_code == 201 and r.json()["edited_at"] is None
     (note,) = query("select user_id, link from notifications where kind = 'review_replied'")
-    assert note["user_id"] == p.cid and note["link"] == f"/projects/{p.pid}/review"
+    assert note["user_id"] == p.cid and note["link"] == f"/projects/{p.pid}/review?trade=dobae"
     r = api.put(f"/vendor/reviews/{rid}/reply", json={"body": "고친 답글이에요."})
     assert r.status_code == 200 and r.json()["edited_at"] is not None
     assert query("select count(*) n from notifications where kind = 'review_replied'")[0]["n"] == 1

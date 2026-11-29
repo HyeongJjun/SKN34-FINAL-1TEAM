@@ -74,7 +74,7 @@ async def on_reply_due(s: AsyncSession, job: Job, now: datetime) -> bool | Outco
         user_id=owner,
         kind="visit_reply_expired",
         body=f"{i_ga(v.vendor_name)} 48시간 안에 답하지 않았어요. 한 번 더 요청할 수 있어요",
-        link=link("visit_reply_expired", pid=v.project_id),
+        link=link("visit_reply_expired", pid=v.project_id, trade=v.trade),
         dedup_key=f"visit_reply_expired:{v.id}",
         project_id=v.project_id,
     )
@@ -125,7 +125,7 @@ async def on_accept_due(s: AsyncSession, job: Job, now: datetime) -> bool | Outc
         user_id=owner,
         kind="visit_hold_released",
         body=f"{i_ga(v.vendor_name)} 수락하지 않아 날짜를 다시 골라 주세요",
-        link=link("visit_hold_released", pid=v.project_id, vid=v.id),
+        link=link("visit_hold_released", pid=v.project_id, vid=v.id, trade=v.trade),
         dedup_key=f"visit_hold_released:{hold.id}",
         project_id=v.project_id,
     )
@@ -229,7 +229,7 @@ async def on_reminder(s: AsyncSession, job: Job, now: datetime) -> bool | Outcom
         user_id=owner,
         kind="visit_reminder",
         body=f"내일 {half} 실측이에요 · {v.vendor_name}{tail}",
-        link=link("visit_reminder", pid=v.project_id, vid=v.id),
+        link=link("visit_reminder", pid=v.project_id, vid=v.id, trade=v.trade),
         dedup_key=key,
         project_id=v.project_id,
     )
@@ -264,7 +264,7 @@ async def on_quote_due(s: AsyncSession, job: Job, now: datetime) -> bool | Outco
         user_id=owner,
         kind="quote_late",
         body=f"{v.vendor_name} 실측 견적서가 늦어요. 더 기다리거나 닫을 수 있어요",
-        link=link("quote_late", pid=v.project_id),
+        link=link("quote_late", pid=v.project_id, trade=v.trade),
         dedup_key=key,
         project_id=v.project_id,
     )

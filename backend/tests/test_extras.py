@@ -64,7 +64,7 @@ def test_add_then_ok_and_talk(api):
     assert notes("extra_added") == [
         {
             "body": "마루와벽이 추가 금액을 알렸어요 · 도배",
-            "link": f"/projects/{pid}/plan",
+            "link": f"/projects/{pid}/plan?trade=dobae",
             "dedup_key": f"extra:{x['id']}",
         }
         for x in (a, b)
