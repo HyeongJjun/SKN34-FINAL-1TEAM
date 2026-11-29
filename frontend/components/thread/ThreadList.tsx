@@ -22,9 +22,10 @@ export function ThreadList({ threads, today, label = "대화 목록" }: { thread
             <Link href={href} className={[s.item, t.status === "read_only" ? s.itemRo : null].filter(Boolean).join(" ")} aria-current={on ? "page" : undefined}>
               <Avatar name={t.title} />
               <span className={s.itemText}>
-                <span className={s.itemTitle}>{t.title}</span>
+                <span className={s.itemTitle}>{t.title}{t.project_label ? <span className={s.itemProj}> · {t.project_label}</span> : null}</span>
                 {t.visit_label ? <span className={s.itemVisit}>{t.visit_label}</span> : null}
-                {preview ? <span className={s.itemPrev}>{preview}</span> : null}
+                {/* 11/29 점검: 글이 없는 대화도 같은 높이로 '아직 대화 없음' */}
+                <span className={s.itemPrev}>{preview || "아직 대화 없음"}</span>
               </span>
               <span className={s.itemSide}>
                 {t.last ? <time dateTime={t.last.at} className="mj-num">{listTime(t.last.at, today)}</time> : null}

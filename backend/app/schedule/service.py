@@ -2742,8 +2742,8 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
             f"{base}/vendors?trade={trade}",
         ),
         "visit_requested": (
-            f"업체에 연락할 차례예요 · {label}",
-            "연락처 보기",
+            f"실측 날짜를 정하는 중이에요 · {label}",
+            "실측 칸 보기",
             f"{base}/visits?trade={trade}",
         ),
         "before_work": (

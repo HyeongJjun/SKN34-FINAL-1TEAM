@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.files.models import File
+from app.project.models import Project
 from app.schedule.models import Deal
 from app.thread.models import Thread, ThreadMessage, ThreadRead
 from app.visit.models import Visit, VisitChange
@@ -35,7 +36,7 @@ async def thread_of(
 
 
 async def rows(s: AsyncSession, side: str, user_id: uuid.UUID) -> list[tuple]:
-    """(대화, 내가 읽은 seq, 실측 상태, 확정 날, 반나절) 최근 순"""
+    """(대화, 내가 읽은 seq, 실측 상태, 확정 날, 반나절, 공정, 시군구) 최근 순"""
     q = (
         select(
             Thread,
@@ -43,11 +44,14 @@ async def rows(s: AsyncSession, side: str, user_id: uuid.UUID) -> list[tuple]:
             Visit.status,
             Visit.booked_day,
             Visit.booked_half,
+            Visit.trade,
+            Project.sgg,
         )
         .outerjoin(
             ThreadRead, and_(ThreadRead.thread_id == Thread.id, ThreadRead.user_id == user_id)
         )
         .outerjoin(Visit, Visit.id == Thread.visit_id)
+        .outerjoin(Project, Project.id == Thread.project_id)
         .where(side_col(side) == user_id)
         .order_by(func.coalesce(Thread.last_message_at, Thread.created_at).desc(), Thread.id.desc())
         .limit(LIST_MAX)

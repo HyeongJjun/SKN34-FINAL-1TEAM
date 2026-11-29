@@ -76,7 +76,7 @@ const safeHref = (v: string | null | undefined) => {
 };
 
 /** 업체마다 다음 할 일(고객 차례면 할 일, 업체 차례면 기다림) */
-const CUSTOMER_NEXT: Record<string, string> = { pick: "날짜 고르기", proposal: "제안한 날 고르기", change: "일정 바꾸기 답하기", visit: "실측 받았는지 알려 주기", confirm: "견적서 보고 확정" };
+const CUSTOMER_NEXT: Record<string, string> = { pick: "실측 날짜 고르기", proposal: "제안한 날 고르기", change: "일정 바꾸기 답하기", visit: "실측 받았는지 알려 주기", confirm: "견적서 보고 확정" };
 const VENDOR_NEXT: Record<string, string> = { reply: "답 기다림", accept: "수락 기다림", change: "일정 바꾸기 답 기다림", quote: "견적서 기다림", visit: "실측 기다림" };
 
 /** 고객이 누를 일이 아닌 할 일 코드(기다림 · 진행 중 · 끝남). 공정 탭에 '할 일 있음' 점을 찍지 않아요 */
