@@ -121,16 +121,19 @@ export function AiAnswer({ answer, projectId, onPick }: { answer: Answer; projec
   const many = answer.sections.length > 1;
   const lines = answer.calc.map(calcLine).filter((x): x is CalcLine => x !== null);
   const notes = answer.calc.filter((c) => calcLine(c) === null && (c.note || c.qty != null));
+  // 답마다 모양을 맞추려고, 결론 문장(lead)이 없으면 첫 칸 첫 문장을 결론 자리에 보여요(두 칸 답도 같아요, 글은 그대로)
+  const lifted = !answer.lead && (answer.sections[0]?.sentences.length ?? 0) > 1;
+  const lead = answer.lead || (lifted ? answer.sections[0].sentences[0] : "");
   return (
     <div className={s.answer}>
       <p className={s.notice}>{answer.notice}</p>
-      {answer.lead ? <p className={s.lead}>{answer.lead}</p> : null}
+      {lead ? <p className={s.lead}>{lead}</p> : null}
       {answer.sections.map((sec, i) => (
         <div key={i} className={s.section}>
-          {many && sec.title ? <p className={s.secTitle}>{sec.title}</p> : null}
-          {sec.sentences.map((t, j) => <p key={j}>{t}</p>)}
-          {sec.caution ? <p className={s.caution}>주의: {sec.caution}</p> : null}
-          {sec.tip ? <p className={s.tip}>팁: {sec.tip}</p> : null}
+          {many && sec.title ? <p className={s.secTitle}><span>{sec.title.replace(/^\[(.+)\]$/, "$1")}</span></p> : null}
+          {(lifted && i === 0 ? sec.sentences.slice(1) : sec.sentences).map((t, j) => <p key={j}>{t}</p>)}
+          {sec.caution ? <p className={s.caution}><b>주의</b>{sec.caution}</p> : null}
+          {sec.tip ? <p className={s.tip}><b>팁</b>{sec.tip}</p> : null}
           {sec.sources.length ? (
             <p className={s.sources}>출처 · {Array.from(new Set(sec.sources.map((x) => x.title))).slice(0, 3).join(" · ")}</p>
           ) : null}
