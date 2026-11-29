@@ -129,3 +129,10 @@
 .flowTab { flex: 1; min-height: var(--mj-hit-min); border: 1px solid var(--mj-line); border-radius: var(--mj-radius-pill); background: var(--mj-surface); color: var(--mj-text-sub); font: inherit; font-size: var(--mj-type-label); font-weight: var(--mj-weight-semibold); cursor: pointer; }
 .flowTabOn { border-color: var(--mj-primary); background: var(--mj-primary); color: var(--mj-on-primary); }
 @media (min-width: 768px) { .flowTabs { display: none; } }
+/* #237 리뷰: 업체 창 시공 사례를 눌러 크게 보기 */
+.pic { display: block; width: 100%; min-height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
+/* #237 리뷰: 업체 창 리뷰 머리(제목 · 순서) · 자주 나온 말 */
+.vdHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.vdHead h4 { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+.vdTags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.vdTags span { padding: 4px 10px; border-radius: var(--mj-radius-chip); background: var(--mj-surface-sub); color: var(--mj-text-sub); font-size: var(--mj-type-caption); }

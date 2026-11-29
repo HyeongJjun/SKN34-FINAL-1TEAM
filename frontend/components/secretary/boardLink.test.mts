@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -257,4 +257,105 @@ test("공정 탭을 바꿔도 화면의 다른 주소 값은 그대로(#234 리�
   // 재재 화면 주소 정리: 넘어온 칸 · 창 값만 지우고 공정은 남겨요
   assert.equal(withQuery("/projects/p1/assistant", "?step=3&open=standard&trade=mokgong", { step: null, open: null }), "/projects/p1/assistant?trade=mokgong");
   assert.equal(withQuery("/projects/p1/assistant", "?step=3", { step: null, open: null, trade: null }), "/projects/p1/assistant");
+});
+
+test("옛 화면에서 넘어온 재재 화면 주소: 읽는 값과 정리할 값이 같아요(#237)", () => {
+  const V = "01a2155a-0987-7356-9f26-e16437c75c8c";
+  // 옛 화면 넘기기가 만드는 주소 → 열 창 · 칸
+  const cases: [string, ReturnType<typeof cameFrom>][] = [
+    ["?open=log&trade=mokgong", { step: null, openWin: "log", scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    ["?open=schedule&view=done&trade=mokgong", { step: null, openWin: "schedule", scheduleView: "done", openVendor: null, openStd: false, focusVisit: null }],
+    ["?open=plan", { step: null, openWin: "plan", scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    [`?step=2&vendor=${V}&trade=mokgong`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false, focusVisit: null }],
+    [`?step=2&vendor=${V}`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: null }, openStd: false, focusVisit: null }],
+    ["?step=4", { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    ["?open=standard", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: true, focusVisit: null }],
+    // 옛 업체 화면의 벽지 · 사진(#237 리뷰). 벽지는 도배만
+    [`?step=2&vendor=${V}&grade=economy&photo=3`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: "economy", photo: 3, sort: null }, openStd: false, focusVisit: null }],
+    [`?step=2&vendor=${V}&trade=mokgong&grade=economy&photo=0`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null }, openStd: false, focusVisit: null }],
+    // 옛 업체 리뷰 화면의 정렬(?sort=low)
+    [`?step=2&vendor=${V}&sort=low`, { step: 2, openWin: null, scheduleView: null, openVendor: { vendorId: V, trade: "dobae", grade: null, photo: null, sort: "low" }, openStd: false, focusVisit: null }],
+    // 옛 업체 확정 주소의 견적서(#237)
+    [`?step=4&visit=${V}`, { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: V }],
+    [`?step=4&visit=x`, { step: 4, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+    // 모르는 값은 무시
+    ["?open=admin&step=9&view=x&vendor=../x", { step: null, openWin: null, scheduleView: null, openVendor: null, openStd: false, focusVisit: null }],
+  ];
+  for (const [q, want] of cases) {
+    assert.deepEqual(cameFrom(Object.fromEntries(new URLSearchParams(q))), want, q);
+    // 정리하면 넘어온 값은 모두 지워지고 공정만 남아요(새로고침 · 뒤로 가기에 창이 다시 열리지 않게)
+    const left = new URLSearchParams(withQuery("/a", q, Object.fromEntries(CAME_KEYS.map((k) => [k, null]))).split("?")[1] ?? "");
+    assert.deepEqual([...left.keys()].filter((k) => k !== "trade"), [], q);
+  }
+});
+
+test("리뷰 창은 공사 끝 확인 뒤에만 쓰고, 썼으면 쓴 안내(#237 리뷰)", () => {
+  assert.equal(reviewState(null), "wait"); // 확정 업체 없음
+  assert.equal(reviewState({ review_open: false, review_id: null }), "wait"); // 공사 끝 확인 전
+  assert.equal(reviewState({ review_open: true, review_id: null }), "form");
+  assert.equal(reviewState({ review_open: false, review_id: "r1" }), "done"); // 이미 씀
+});
+
+test("업체 창 가견적 상태는 옛 업체 화면과 같은 규칙(#237 리뷰)", () => {
+  const v3 = (paper_ok: boolean) => ({ paper_ok });
+  // 공사 벽지(실크)는 하지만 미리 본 합지를 안 하는 업체: 서버 state는 ok여도 '이 벽지는 안 해요', 담기 막음
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: v3(false) }, "dobae"), { state: "paper_unsupported", canAdd: false, showGrade: true });
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: v3(true) }, "dobae"), { state: "ok", canAdd: true, showGrade: true });
+  // 가견적이 없으면 벽지 칸도 숨겨요
+  assert.deepEqual(vendorView({ state: "no_estimate", estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
+  assert.deepEqual(vendorView({ state: null, estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
+  // 목공은 기존 가견적(estimate)만 보고 벽지 칸이 없어요
+  assert.deepEqual(vendorView({ state: "paper_unsupported", estimate_v3: v3(false), estimate: {} }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
+  assert.deepEqual(vendorView({ state: "ok", estimate: null }, "mokgong"), { state: "no_estimate", canAdd: false, showGrade: false });
+});
+
+test("업체 창에서 담을 때 고른 벽지로 담아요(도배만, #237 리뷰)", () => {
+  assert.deepEqual(shortlistBody("dobae", "v1", "economy"), { trade: "dobae", vendor_id: "v1", grade: "economy" });
+  assert.deepEqual(shortlistBody("dobae", "v1", null), { trade: "dobae", vendor_id: "v1" });
+  assert.deepEqual(shortlistBody("mokgong", "v1", "economy"), { trade: "mokgong", vendor_id: "v1" });
+});
+
+test("업체 창 비교 기준 금액은 비교율과 같은 벽지일 때만(#237 리뷰)", () => {
+  // 공사 벽지(실크) 기준 시장 단가 407만 원
+  assert.equal(compareBasis("basic", "basic", 4_070_000), 4_070_000);
+  // 합지로 미리 보면 %는 합지 기준인데 서버 standard_total은 실크 기준이라 금액을 숨겨요
+  assert.equal(compareBasis("economy", "basic", 4_070_000), null);
+  // 공사 벽지를 모르면(옛 주소 ?grade=로 바로 열림) 숨겨요
+  assert.equal(compareBasis("economy", null, 4_070_000), null);
+  assert.equal(compareBasis(null, null, 4_070_000), null);
+});
+
+test("공사 일정 창 상태: 조회 실패와 업체 미확정을 나눠요(#237 리뷰)", () => {
+  assert.equal(scheduleState(null, true), "failed");
+  assert.equal(scheduleState({ trades: [{}] }, true), "failed");
+  assert.equal(scheduleState(null, false), "no_deal");
+  assert.equal(scheduleState({ trades: [] }, false), "no_deal");
+  assert.equal(scheduleState({ trades: [{}] }, false), "ok");
+});
+
+test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 없으면 목공 실측 칸(#237 리뷰)", () => {
+  assert.deepEqual(quotesTarget(["dobae"], "dobae"), { trade: "dobae", step: 4 });
+  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "dobae", step: 4 });
+  assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 3 });
+});
+
+test("공정을 바꾸며 고른 보드 칸은 지금 단계로 덮지 않아요(#237 리뷰)", () => {
+  // 목공 탭(업체 2) → 실측 견적서 보기: 도배 탭으로 바뀌어 now가 3이 돼도 고른 4칸을 지켜요
+  assert.equal(followNow(2, 3, 4), null);
+  // 공정이 그대로(now 같음)면 그대로
+  assert.equal(followNow(3, 3, null), null);
+  // 고른 칸이 없으면 지금 단계로(8칸 보드는 7까지)
+  assert.equal(followNow(2, 3, null), 3);
+  assert.equal(followNow(5, 9, null), 7);
+});
+
+test("비교 칸: 유효기간이 지난 견적서는 확정 대신 다시 요청(#237 리뷰)", () => {
+  const r = { visit_id: "v1", seen_ver: 1 };
+  assert.equal(quoteAction({ ...r, expired: true }, null), "requote");
+  assert.equal(quoteAction({ ...r, expired: true, requote_at: "2026-11-28T10:00:00+09:00" }, null), "requoted");
+  assert.equal(quoteAction({ ...r, expired: false }, null), "confirm");
+  assert.equal(quoteAction({ ...r, seen_ver: null }, null), "wait");
+  // 확정한 뒤에는 만료여도 확정 · 닫힘만
+  assert.equal(quoteAction({ ...r, expired: true }, "v1"), "done");
+  assert.equal(quoteAction({ ...r }, "v2"), "closed");
 });

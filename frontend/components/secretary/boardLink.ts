@@ -136,6 +136,69 @@ export function withTrade(href: string, trade: string | null | undefined): strin
   if (!trade || /[?&]trade=/.test(href)) return href;
   return `${href}${tradeQuery(trade, href.includes("?") ? "&" : "?")}`;
 }
+/** 재재 화면이 한 번만 쓰고 지우는 주소 값(옛 화면 · 다른 화면에서 넘어옴). 읽기(cameFrom)와 지우기(ProjectFlow)가 이 목록 하나를 같이 써요(#237) */
+export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo", "sort", "visit"] as const;
+const WINS = ["plan", "schedule", "docs", "review", "log"] as const;
+const VIEWS = ["dates", "extra", "done"] as const;
+type Q = Record<string, string | string[] | undefined>;
+/** 넘어온 주소 값 → 처음에 열 보드 칸 · 창 · 업체 창. 모르는 값은 무시해요 */
+export function cameFrom(q: Q): {
+  step: number | null;
+  openWin: (typeof WINS)[number] | null;
+  scheduleView: (typeof VIEWS)[number] | null;
+  openVendor: { vendorId: string; trade: "dobae" | "mokgong"; grade: "basic" | "economy" | null; photo: number | null; sort: "low" | null } | null;
+  openStd: boolean;
+  /** 옛 업체 확정 주소(/quotes/{visitId}/confirm)의 견적서: 비교 칸에서 이 견적서를 짚어요 */
+  focusVisit: string | null;
+} {
+  const one = (k: string) => { const v = q[k]; return Array.isArray(v) ? v[0] : v; };
+  const step = one("step"), open = one("open"), view = one("view"), vendor = one("vendor"), grade = one("grade"), photo = one("photo"), sort = one("sort"), visit = one("visit");
+  const trade = one("trade") === "mokgong" ? "mokgong" : "dobae";
+  return {
+    step: step && /^[0-7]$/.test(step) ? Number(step) : null,
+    openWin: (WINS as readonly string[]).includes(open ?? "") ? (open as (typeof WINS)[number]) : null,
+    scheduleView: (VIEWS as readonly string[]).includes(view ?? "") ? (view as (typeof VIEWS)[number]) : null,
+    openVendor: vendor && /^[0-9a-f-]{36}$/i.test(vendor) ? {
+      vendorId: vendor,
+      trade,
+      // 벽지 고르기는 도배만이에요(옛 업체 화면과 같아요)
+      grade: trade === "dobae" && (grade === "basic" || grade === "economy") ? grade : null,
+      photo: photo && /^[1-9][0-9]?$/.test(photo) ? Number(photo) : null,
+      // 옛 리뷰 화면의 낮은 별점부터(최신순이 기본)
+      sort: sort === "low" ? "low" : null,
+    } : null,
+    openStd: open === "standard",
+    focusVisit: visit && /^[0-9a-f-]{36}$/i.test(visit) ? visit : null,
+  };
+}
+/** 리뷰 창: 쓸 수 있으면 "form", 이미 썼으면 "done", 아직이면 "wait"(옛 리뷰 화면과 같은 조건, #237 리뷰) */
+export function reviewState(deal: { review_open?: boolean | null; review_id?: string | null } | null): "form" | "done" | "wait" {
+  if (deal?.review_open) return "form";
+  return deal?.review_id ? "done" : "wait";
+}
+/** 업체 창 가견적 상태(옛 업체 화면과 같은 규칙, #237 리뷰).
+ *  도배: 고른 벽지를 업체가 안 하면(estimate_v3.paper_ok false) 서버 state가 ok여도 paper_unsupported예요(서버 state는 공사 벽지 기준).
+ *  목공: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만 */
+export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?: boolean | null } | null; estimate?: unknown }, trade: "dobae" | "mokgong"): {
+  state: "ok" | "no_estimate" | "paper_unsupported" | "blocked_retry";
+  canAdd: boolean;
+  showGrade: boolean;
+} {
+  if (trade === "mokgong") { const ok = d.estimate != null; return { state: ok ? "ok" : "no_estimate", canAdd: ok, showGrade: false }; }
+  const v3 = d.estimate_v3 ?? null;
+  const known = ["ok", "no_estimate", "paper_unsupported", "blocked_retry"] as const;
+  const state = v3 && v3.paper_ok === false ? "paper_unsupported" : known.find((k) => k === d.state) ?? (v3 ? "ok" : "no_estimate");
+  return { state, canAdd: state === "ok", showGrade: state !== "no_estimate" };
+}
+/** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.
+ *  다른 벽지를 미리 보면 %는 그 벽지 기준이라 금액을 숨겨요(#237 리뷰). 공사 벽지를 모르면 숨겨요 */
+export function compareBasis(shown: "basic" | "economy" | null, base: "basic" | "economy" | null, standardTotal: number | null): number | null {
+  return shown && base && shown === base ? standardTotal : null;
+}
+/** 업체 담기 요청 몸통: 도배는 고른 벽지로 가견적이 고정돼요(옛 업체 화면 DetailActions와 같아요) */
+export function shortlistBody(trade: "dobae" | "mokgong", vendorId: string, grade: "basic" | "economy" | null) {
+  return trade === "dobae" && grade ? { trade, vendor_id: vendorId, grade } : { trade, vendor_id: vendorId };
+}
 /** 주소의 다른 값은 그대로 두고 준 값만 바꿔요(null이면 지워요). 공정 탭을 바꿔도 화면 상태(?tab · ?view · ?sort)가 남게(#234 리뷰) */
 export function withQuery(path: string, search: string, set: Record<string, string | null>): string {
   const q = new URLSearchParams(search);
@@ -190,4 +253,31 @@ export function myVendorRows<V extends { visit_id: string; trade: string }, R ex
     const to = row && (row.status === "offered" || row.status === "proposed") ? `${base}/visits/${encodeURIComponent(v.visit_id)}` : `${base}/visits`;
     return { vendor: v, row, href: withTrade(to, v.trade) };
   });
+}
+
+/** 공사 일정 창 상태(#237 리뷰): 조회가 실패하면 "failed", 확정한 업체가 없으면 "no_deal"(옛 화면처럼 실측 견적서로 가는 단추), 아니면 "ok".
+ *  실패를 미확정으로 보이지 않게 따로 받아요 */
+export function scheduleState(sch: { trades: unknown[] } | null, failed: boolean): "failed" | "no_deal" | "ok" {
+  if (failed) return "failed";
+  return sch?.trades.length ? "ok" : "no_deal";
+}
+/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 실측 칸(3, 목공 비교는 아직 없어요 #206) */
+export function quotesTarget(trades: ("dobae" | "mokgong")[], active: "dobae" | "mokgong"): { trade: "dobae" | "mokgong"; step: number } {
+  const trade = trades.includes("dobae") ? "dobae" : active;
+  return { trade, step: trade === "mokgong" ? 3 : 4 };
+}
+
+/** 지금 단계(now)가 바뀌면 보드가 따라갈 칸(#237 리뷰). 단추가 공정을 바꾸며 칸을 정했으면(pinned) 그 칸을 지켜요.
+ *  null이면 칸을 그대로 둬요 */
+export function followNow(last: number, now: number, pinned: number | null): number | null {
+  if (pinned != null || last === now) return null;
+  return Math.min(now, 7);
+}
+/** 비교 칸 견적서 한 줄에서 할 수 있는 일(옛 실측 견적서 · 업체 확정 화면과 같아요, #237 리뷰).
+ *  확정이 있으면 확정 · 닫힘, 유효기간이 지났으면 다시 요청(이미 했으면 한 날), 아니면 확정(본 버전이 있을 때) */
+export function quoteAction(r: { visit_id: string; expired?: boolean | null; requote_at?: string | null; seen_ver?: number | null }, dealVisit: string | null):
+  "done" | "closed" | "requote" | "requoted" | "confirm" | "wait" {
+  if (dealVisit) return dealVisit === r.visit_id ? "done" : "closed";
+  if (r.expired) return r.requote_at ? "requoted" : "requote";
+  return r.seen_ver != null ? "confirm" : "wait";
 }
