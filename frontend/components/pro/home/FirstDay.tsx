@@ -7,11 +7,12 @@ import { Icon } from "@/components/ui/Icon";
 import { Group, Hero } from "../ui/parts";
 import s from "./home.module.css";
 
-export type FirstDone = { prices: boolean; profile: boolean; links: boolean };
+export type FirstDone = { prices: boolean; profile: boolean; links: boolean; /** 목공 업체만: 목공 단가 확인 여부 */ mok?: boolean | null };
 
 export function FirstDay({ done, waiting }: { done: FirstDone; /** 답글 기다리는 리뷰 수 */ waiting?: number }) {
   const items = [
     { k: "prices", on: done.prices, t: "도배 단가 넣기", d: "견적서 줄마다 단가 · 다른 줄에 포함 · 빼기", href: "/vendor/prices/dobae" },
+    ...(done.mok != null ? [{ k: "mok", on: done.mok, t: "목공 단가 넣기", d: "몰딩 · 걸레받이 · 방문 · 천장 평탄화 줄마다 단가", href: "/vendor/prices/mokgong" }] : []),
     { k: "profile", on: done.profile, t: "업체 정보 · 시공 사례", d: "출장비 · 연락 방법 · 사진", href: "/vendor/profile?tab=basic" },
     { k: "links", on: done.links, t: "외부 리뷰 · 시공 사례 링크", d: "외부 리뷰 링크는 3개까지 · 관리자가 확인해요", href: "/vendor/profile?tab=links" },
   ];

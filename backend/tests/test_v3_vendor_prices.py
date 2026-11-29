@@ -86,7 +86,7 @@ def test_v3_table_starts_empty_with_example_quantities(api):
         ("1208", "대", None, "1", 0),
     ]
     mok = api.get(PRICES, params={"trade": "mokgong"})
-    assert mok.status_code == 200 and mok.json()["v3"] is None  # v3 단가표는 도배만
+    assert mok.status_code == 200 and mok.json()["v3"] is None  # 1201~1208 표는 도배만(목공은 rows)
 
 
 def test_confirm_v3_saves_every_line_and_warns(api):
@@ -188,7 +188,7 @@ def test_confirm_v3_input_is_checked(api):
     minus = [{**D02[0], "unit_price": -1}, *D02[1:]]
     assert confirm(api, minus).status_code == 422
     mok = api.post("/vendor/prices/mokgong/confirm", json={"base_version": 0, "lines": MARU})
-    assert locs(mok) == [["trade"]]
+    assert {loc[0] for loc in locs(mok)} == {"lines"}  # 목공은 목공 표준 행만
     assert query("select count(*) n from vendor_price_sets")[0]["n"] == 0
 
 
@@ -280,3 +280,55 @@ def test_partial_project_estimate_uses_shared_quantities(api):
         Decimal("15.1"),
         Decimal("1.0"),
     )
+
+
+MOK_URL = "/vendor/prices/mokgong/confirm"
+MOK = [  # 목공 표준 행(calc.estimate.PRICE_ROWS['mokgong']) 전부
+    {"key": "frame", "mode": "excluded"},
+    {"key": "board", "mode": "excluded"},
+    {"key": "ceiling_mat", "mode": "excluded"},
+    {"key": "door", "mode": "price", "unit_price": 150_000},
+    {"key": "casing", "mode": "included", "included_in": "door"},
+    {"key": "door_mat", "mode": "price", "unit_price": 120_000},
+    {"key": "molding", "mode": "price", "unit_price": 3_000},
+    {"key": "molding_mat", "mode": "included", "included_in": "molding"},
+    {"key": "base", "mode": "price", "unit_price": 2_500},
+    {"key": "base_mat", "mode": "price", "unit_price": 1_500},
+]
+
+
+def test_mokgong_confirm_saves_rows_without_files(api):
+    """목공 단가 '확인하고 저장'(이슈 4): 근거 파일 없이 줄 전부, 본 판이 아니면 409, 다시 저장하면 앞 묶음은 retired"""
+    vendor(api, "mok@mitjip.test", trades=["mokgong"])
+    r = api.post(MOK_URL, json={"base_version": 0, "lines": MOK})
+    assert r.status_code == 200, r.text
+    c = r.json()["confirmed"]
+    assert c["version"] == 1
+    assert {x["key"]: x["mode"] for x in c["lines"]} == {x["key"]: x["mode"] for x in MOK}
+    assert c["example"]["total"] > 0 and not c["example"]["missing"]  # 32평 예: 몰딩 · 걸레받이
+    again = api.post(MOK_URL, json={"base_version": 0, "lines": MOK})
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "stale")
+    assert api.post(MOK_URL, json={"base_version": 1, "lines": MOK}).status_code == 200
+    rows = query("select status, rows_ver from vendor_price_sets order by version")
+    assert [(x["status"], x["rows_ver"]) for x in rows] == [
+        ("retired", "mokgong_v1"),
+        ("confirmed", "mokgong_v1"),
+    ]
+    assert api.post(MOK_URL, json={"base_version": 2, "lines": MOK[:-1]}).status_code == 422
+    vendor(api, "dobae-only@mitjip.test")  # 목공을 맡지 않는 업체는 409
+    r = api.post(MOK_URL, json={"base_version": 0, "lines": MOK})
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "trade_not_mine")
+
+
+def test_mokgong_card_uses_confirmed_rows_and_excluded_hides_it(api):
+    """고객 목공 업체 칸: 확인한 목공 단가로 가견적. 고른 일이 '빼기'면 가견적 준비 중(no_estimate)"""
+    vendor(api, "mok@mitjip.test", trades=["mokgong"])
+    assert api.post(MOK_URL, json={"base_version": 0, "lines": MOK}).status_code == 200
+    pid = _project(api, mokgong=["molding", "base"])
+    card = api.get(f"/projects/{pid}/vendors", params={"trade": "mokgong"}).json()["local"][0]
+    assert card["state"] == "ok" and card["estimate_total"] > 0
+    r = api.post("/projects", json={**HOME, "mokgong": ["flatten"]})  # 천장 평탄화를 '빼기'로 둔 업체
+    assert r.status_code == 201, r.text
+    flat = r.json()["id"]
+    card = api.get(f"/projects/{flat}/vendors", params={"trade": "mokgong"}).json()["local"][0]
+    assert card["state"] == "no_estimate" and card["estimate_total"] is None

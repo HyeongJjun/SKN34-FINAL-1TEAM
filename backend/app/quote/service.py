@@ -8,7 +8,7 @@ v3(C07 · C60 · D01): 도배는 calc.dobae.standard_v3 — 도배지 줄만 벽
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -39,6 +39,10 @@ from app.quote.models import (
 )
 from app.quote.schemas import (
     BudgetOut,
+    MarketIn,
+    MarketOut,
+    MarketPartOut,
+    MarketPartsOut,
     QuoteBriefOut,
     QuoteDraftIn,
     QuoteFileOut,
@@ -516,7 +520,7 @@ def market_parts_of(
 async def market_parts_for(
     s: AsyncSession, user: User, project_id: uuid.UUID
 ) -> list[tuple[str, market_quote.Quote, str]]:
-    """GET /v2/projects/{id}/market-quotes: 남의 것은 404."""
+    """공정별 시장 단가 표준견적서: 남의 것은 404."""
     st = await standard_for(s, user, project_id)
     p = await project_service.get_for(s, user, project_id)
     return market_parts_of(st, list(p.trades.mokgong.items) if p.trades.mokgong else None)
@@ -525,10 +529,49 @@ async def market_parts_for(
 async def market_for(
     s: AsyncSession, user: User, project_id: uuid.UUID
 ) -> tuple[market_quote.Quote, str] | None:
-    """GET /v2/projects/{id}/market-quote · AI 칸: 남의 것은 404. 고른 목공 할 곳을 맞춰 넣어요."""
+    """내 공사 시장 단가 표준견적서 · AI 칸: 남의 것은 404. 고른 목공 할 곳을 맞춰 넣어요."""
     st = await standard_for(s, user, project_id)
     p = await project_service.get_for(s, user, project_id)
     return market_of(st, list(p.trades.mokgong.items) if p.trades.mokgong else None)
+
+
+def _market_out(q: market_quote.Quote, note: str, rooms_auto: bool) -> MarketOut:
+    return MarketOut.model_validate(asdict(q) | {"area_note": note, "rooms_auto": rooms_auto})
+
+
+def market_guest(b: MarketIn) -> MarketOut:
+    """POST /standard/market: 평형(또는 면적)만 있어도 계산한다. DB를 쓰지 않는다."""
+    q, note = market_calc(
+        pyeong=b.pyeong,
+        area_m2=b.area_m2,
+        area_basis=b.area_basis,
+        rooms=b.rooms,
+        baths=b.baths,
+        dobae=b.dobae,
+        mokgong=b.mokgong,
+        wallpaper=b.wallpaper,
+        door=b.door,
+        jungmun=b.jungmun,
+        options=None if b.options is None else frozenset(b.options),
+        molding=b.molding,
+        skirting=b.skirting,
+    )
+    return _market_out(q, note, b.rooms is None or b.baths is None)
+
+
+async def market_out_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> MarketOut | None:
+    """GET /projects/{id}/standard/market: 전체 공사만, 아니면 None"""
+    r = await market_for(s, user, project_id)
+    return None if r is None else _market_out(*r, rooms_auto=True)
+
+
+async def market_parts_out_for(
+    s: AsyncSession, user: User, project_id: uuid.UUID
+) -> MarketPartsOut:
+    """GET /projects/{id}/standard/market/parts: 공정마다 따로 계산한 표준견적서와 합계(공정 탭)"""
+    rows = await market_parts_for(s, user, project_id)
+    parts = [MarketPartOut(trade=t, quote=_market_out(q, n, True)) for t, q, n in rows]
+    return MarketPartsOut(parts=parts, total=sum_won(x.quote.total for x in parts))
 
 
 # ---- 업체 실측 견적서: 업체 양식 파일 + 요약 칸. 실측 요청(visit) 확인 · 상태 바꾸기는 visit.service가 한다 ----

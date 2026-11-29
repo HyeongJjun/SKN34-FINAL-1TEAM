@@ -26,10 +26,10 @@ export async function getSampleStandard(): Promise<GuestStandard | null> {
   }
 }
 
-/** 시장 단가 표준견적서(업체 견적서 235건 중앙값, POST /v2/market-quote). 쿠키 없이 묻고, 못 받으면 null */
+/** 시장 단가 표준견적서(업체 견적서 235건 중앙값, POST /standard/market). 쿠키 없이 묻고, 못 받으면 null */
 export async function getMarketQuote(body: MqIn): Promise<MqOut | null> {
   try {
-    const res = await fetch(`${BASE}/v2/market-quote`, {
+    const res = await fetch(`${BASE}/standard/market`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify(body),

@@ -81,7 +81,7 @@ def test_partial_mokgong_saves_rooms_and_matches_guest(api):
     mok = next(t for t in st["trades"] if t["trade"] == "mokgong")
     assert next(ln for ln in mok["lines"] if ln["key"] == "door")["qty"] == "2.0"
     assert st["mokgong_scope"] == "partial"
-    assert api.get(f"/v2/projects/{p['id']}/market-quote").json() is None
+    assert api.get(f"/projects/{p['id']}/standard/market").json() is None
     g = api.post("/guest/standard", json={**home, "start_date": None}).json()
     assert g["parts"][0]["total"] == mok["total"]
     # 고치기에서 전체로 바꾸면 목공 공간 연결이 없어져요
@@ -102,15 +102,15 @@ def test_mokgong_errors(api):
 
 
 def test_guest_market_quote_matches_member_for_chosen_items(api):
-    """손님 시장 단가(/v2/market-quote)도 고른 목공 할 곳만 세요: 문만 고르면 몰딩 · 걸레받이를 빼서 가입 뒤 금액과 같아요"""
+    """손님 시장 단가(/standard/market)도 고른 목공 할 곳만 세요: 문만 고르면 몰딩 · 걸레받이를 빼서 가입 뒤 금액과 같아요"""
     signup(api)
     p = create(api, {**HOME, "mokgong": ["door"]}).json()
-    member = api.get(f"/v2/projects/{p['id']}/market-quote").json()
+    member = api.get(f"/projects/{p['id']}/standard/market").json()
     body = {"area_m2": "69.4", "area_basis": "supply", "mokgong": True, "wallpaper": "silk"}
     guest = api.post(
-        "/v2/market-quote", json={**body, "options": ["doors"], "molding": False, "skirting": False}
+        "/standard/market", json={**body, "options": ["doors"], "molding": False, "skirting": False}
     )
     assert guest.status_code == 200, guest.text
     assert guest.json()["total"] == member["total"]
-    full = api.post("/v2/market-quote", json={**body, "options": ["doors"]}).json()
+    full = api.post("/standard/market", json={**body, "options": ["doors"]}).json()
     assert full["total"] > member["total"]  # 몰딩 · 걸레받이를 넣으면 더 커요

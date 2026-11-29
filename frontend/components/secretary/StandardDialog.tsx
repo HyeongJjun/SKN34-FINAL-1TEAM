@@ -8,7 +8,7 @@ import { TradeOrder, TradePartSheets } from "@/components/start/TradeParts";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { useModal } from "@/components/ui/useModal";
-import { MarketSheet, MarketTotal } from "@/components/v2/market/MarketQuote";
+import { MarketSheet, MarketTotal } from "@/components/start/MarketQuote";
 import type { Schemas } from "@/lib/backend/client";
 import { won } from "@/lib/format";
 import { daysCaption, type StdView } from "@/lib/guest/standard";
@@ -16,7 +16,7 @@ import { BigFigure } from "@/components/ui/Money";
 import { stdSource } from "./boardLink";
 import s from "./StandardDialog.module.css";
 
-export type StdData = { view: StdView; market: Schemas["V2MqOut"] | null; /** 공정마다 따로 계산한 표준견적서(공정 탭) */ parts?: Schemas["V2MqPartsOut"] | null };
+export type StdData = { view: StdView; market: Schemas["MarketOut"] | null; /** 공정마다 따로 계산한 표준견적서(공정 탭) */ parts?: Schemas["MarketPartsOut"] | null };
 
 /** onPick: '업체 고르기' — 창을 닫고 플랜의 업체 칸으로 옮겨요(폰은 플랜을 펼쳐요) */
 export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdit, onPlan, trade, basis }: { open: boolean; onClose: () => void; onPick: () => void; data: StdData; pid: string; locked: boolean; /** 업체 도배 가견적 %의 기준(도배만 시장 단가, 서버 standard_total) */ basis?: number | null; /** 공정 탭에서 열면 그 공정 표준견적서만 */ trade?: "dobae" | "mokgong"; /** 조건 바꾸기 · 예상 공정표를 재재 화면 창으로(옮기지 않아요) */ onEdit: () => void; onPlan: () => void }) {

@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from app.calc.common import PYEONG_M2, Money, with_vat, won
+from app.calc.common import PYEONG_M2, Money, half_up, with_vat, won
 
 Wallpaper = Literal["hapji", "silk"]
 DoorKind = Literal["abs", "emboss"]
@@ -252,7 +252,7 @@ def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], int]:
     dobae: list[QLine] = []
     if inp.dobae:
         area, area_why = per_py("도배면적", _r, "반올림", "평")
-        crew, crew_why = per_py("품_도배", _up, "올림", "품")
+        crew, crew_why = per_py("품_도배", half_up, "0.5 올림", "품")
         dobae = [
             line("1201", "base", py, f"공급 {pyn}평 전체"),
             line(WALLPAPER_ITEM[inp.wallpaper], "base", area, f"벽 + 천장 {area_why}"),
@@ -263,7 +263,7 @@ def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], int]:
         ]
     mok: list[QLine] = []
     if inp.mokgong:
-        crew, crew_why = per_py("품_목공", _up, "올림", "품")
+        crew, crew_why = per_py("품_목공", half_up, "0.5 올림", "품")
         mok = [
             *([line("1302", "base", *per_py("몰딩", _up, "올림", "개"))] if inp.molding else []),
             *(
@@ -278,7 +278,7 @@ def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], int]:
         ]
         if "doors" in on:
             d, dwhy = Decimal(doors), f"방 {inp.rooms} + 욕실 {inp.baths} = {doors}개"
-            dc = _up(c["품_실내문"] * d)
+            dc = half_up(c["품_실내문"] * d)
             mok += [
                 line(DOOR_ITEM[inp.door], "doors", d, dwhy),
                 line("313", "doors", d, dwhy),
@@ -289,7 +289,7 @@ def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], int]:
                     "319",
                     "doors",
                     dc,
-                    f"문 {doors}개 × {_num(c['품_실내문'])} = {_num(dc)}품 (올림)",
+                    f"문 {doors}개 × {_num(c['품_실내문'])} = {_num(dc)}품 (0.5 올림)",
                 ),
                 line("317", "doors", *one),
                 line("320", "doors", *one),

@@ -45,6 +45,17 @@ export const PRICE_UNIT: Record<string, string> = {
   labor: "1품(1명 하루)당",
   meal: "1품당",
   truck: "1대당",
+  // 목공(목공 표준 행)
+  frame: "천장 1㎡당",
+  board: "천장 1㎡당",
+  ceiling_mat: "천장 1㎡당",
+  door: "방문 1개당",
+  casing: "문선 1m당",
+  door_mat: "방문 1개당",
+  molding: "몰딩 1m당",
+  molding_mat: "몰딩 1m당",
+  base: "걸레받이 1m당",
+  base_mat: "걸레받이 1m당",
 };
 
 /** 공사 한 건 기록 줄(V23, LogItemOut.code). 모르는 코드는 영어를 보이지 않고 '기록이 남았어요' */

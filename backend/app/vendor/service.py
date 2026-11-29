@@ -973,6 +973,7 @@ async def prices_for(s: AsyncSession, vendor: User, trade: str) -> PricesOut:
                     unit_price=ln.unit_price,
                     included_in=ln.included_in,
                     source_file_id=ln.source_file_id,
+                    mode=ln.mode,
                 )
                 for ln in rows
             ],
@@ -1088,17 +1089,16 @@ async def confirm_prices(s: AsyncSession, vendor: User, trade: str) -> PricesOut
     return await prices_for(s, vendor, trade)
 
 
-def _v3_line_errors(data: ConfirmPricesIn) -> list[dict]:
+def _v3_line_errors(
+    data: ConfirmPricesIn, rows: Sequence[estimate.PriceRow] = estimate.V3_ROWS
+) -> list[dict]:
     """빈 칸(줄 빠짐) · 모르는 줄 · 포함 대상이 단가 줄이 아님. 칸 이름은 ["lines", 줄 키]."""
     given = {ln.key: ln for ln in data.lines}
-    fields = [
-        {"loc": ["lines", k], "msg": "모르는 줄이에요."}
-        for k in given
-        if k not in estimate.V3_BY_KEY
-    ]
+    keys = {r.key for r in rows}
+    fields = [{"loc": ["lines", k], "msg": "모르는 줄이에요."} for k in given if k not in keys]
     fields += [
         {"loc": ["lines", r.key], "msg": "받는 법과 단가를 넣어 주세요."}
-        for r in estimate.V3_ROWS
+        for r in rows
         if r.key not in given
     ]
     fields += [
@@ -1115,18 +1115,18 @@ def _v3_line_errors(data: ConfirmPricesIn) -> list[dict]:
 async def confirm_prices_v3(
     s: AsyncSession, vendor: User, trade: str, data: ConfirmPricesIn
 ) -> PricesOut:
-    """v3 '확인하고 저장' 한 번(D02): 줄 1201~1208을 모두 받아 새 확인 묶음(dobae_v3)을 만들고, 지금 확인 묶음
-    (옛 v2 포함)은 retired로 둔다. 본 판(base_version)이 지금 v3 확인 묶음 판(없으면 0)이 아니면 409 stale
-    (동시 두 번이면 늦은 쪽). 빈 칸 · 모르는 줄 422(fields). 10배 경고는 저장되고 응답 warn에 보인다."""
-    if trade != "dobae":
-        msg = "1201~1208 단가표는 도배만 있어요."
-        raise app_error("invalid", msg, fields=[{"loc": ["trade"], "msg": msg}])
-    fields = _v3_line_errors(data)
+    """'확인하고 저장' 한 번(D02): 줄을 모두 받아 새 확인 묶음을 만들고, 지금 확인 묶음(옛 v2 포함)은 retired로
+    둔다. 도배는 줄 1201~1208(dobae_v3), 목공은 목공 표준 행(calc.estimate.PRICE_ROWS['mokgong'], 근거 파일 없이).
+    본 판(base_version)이 지금 확인 묶음 판(없으면 0)이 아니면 409 stale(동시 두 번이면 늦은 쪽).
+    빈 칸 · 모르는 줄 422(fields). 10배 경고(도배)는 저장되고 응답 warn에 보인다."""
+    rows = estimate.V3_ROWS if trade == "dobae" else estimate.PRICE_ROWS["mokgong"]
+    rows_ver = V3 if trade == "dobae" else ROWS_VER_OF["mokgong"]
+    fields = _v3_line_errors(data, rows)
     if fields:
         raise app_error("invalid", fields[0]["msg"], fields=fields)
     await _lock_and_check_trade(s, vendor, trade)  # 같은 업체의 확인이 여기서 줄 선다
     confirmed = await repo.price_sets(s, [vendor.id], trade, ("confirmed",))
-    now = next((x.version for x in confirmed if x.rows_ver == V3), 0)
+    now = next((x.version for x in confirmed if x.rows_ver == rows_ver), 0)
     if data.base_version != now:
         raise app_error("stale", STALE)
     try:
@@ -1139,7 +1139,7 @@ async def confirm_prices_v3(
             version=version,
             status="confirmed",
             confirmed_at=now_utc(),
-            rows_ver=V3,
+            rows_ver=rows_ver,
         )
         s.add(ps)
         await s.flush()

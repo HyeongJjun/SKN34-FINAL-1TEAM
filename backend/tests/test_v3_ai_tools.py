@@ -70,14 +70,13 @@ def test_ai_standard_equals_screen_market_quote():
     from decimal import Decimal
 
     from app.chat.tools import market_facts
-    from app.quote.service import market_of
-    from app.v2 import schemas as v2
-    from app.v2.service import market
+    from app.quote.schemas import MarketIn
+    from app.quote.service import market_guest, market_of
 
     q, _ = market_of(_st())
     # 화면이 예전에 보내던 손님 계산 입력(toMarketIn)과 같은 값
-    screen = market(
-        v2.V2MqIn(area_m2=Decimal("69.4"), area_basis="supply", dobae=True, mokgong=False)
+    screen = market_guest(
+        MarketIn(area_m2=Decimal("69.4"), area_basis="supply", dobae=True, mokgong=False)
     )
     facts = market_facts(q)
     assert facts.total == q.total == screen.total == 4_070_000

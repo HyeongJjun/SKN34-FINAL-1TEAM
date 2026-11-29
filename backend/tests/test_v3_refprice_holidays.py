@@ -7,7 +7,6 @@
 from datetime import date, timedelta
 
 from app.calc.schedule import WEEKEND, is_off, workdays
-from app.refprice import v2_ref
 from app.refprice.holidays import HOLIDAYS, LAST_YEAR, days_off
 
 # 공식 평일 공휴일(월~금). 2026-09-26(토, 추석 연휴)은 저장소가 이미 적어 둔 주말 날이라 따로 봐요
@@ -57,10 +56,7 @@ def test_days_off_and_workdays_skip_the_new_days():
     assert workdays(date(2026, 4, 30), 2, may) == [date(2026, 4, 30), date(2026, 5, 4)]
 
 
-def test_v2_screen_list_and_schedule_list_are_the_same():
-    assert v2_ref.HOLIDAYS_EXTRA == {}
-    merged = {**HOLIDAYS, **v2_ref.HOLIDAYS_EXTRA}
-    assert merged == HOLIDAYS
+def test_schedule_list_covers_holidays():
     span = days_off(date(2026, 1, 1), date(2027, 12, 31))
     assert span == frozenset(HOLIDAYS)
     # 공정표가 400일 앞까지 쉬는 날을 보는 방식(schedule.service)으로도 새 날이 들어가요

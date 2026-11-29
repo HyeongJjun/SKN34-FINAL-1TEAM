@@ -155,9 +155,9 @@ VISIT_JOBS = (
     "visit_quote_due",
 )
 NOT_FOUND = "실측 요청을 찾을 수 없어요."
-# v3 단가(dobae_v3)를 아직 확인하지 않은 업체도 지금 가견적(v2)이 있으면 담을 수 있게 둔다.
-# D06 A를 엄격히('v3 묶음이 없으면 가견적 준비 중') 하려면 False로 바꾼다 (보고서 '확인 필요').
-V2_FALLBACK = True
+# 도배: v3 단가(dobae_v3)를 확인하지 않은 업체는 옛 v2 단가가 있어도 '가견적 준비 중'(D06 A, 11/29 끔).
+# 목공: 목공 표준 행 단가(mokgong_v1, 업체 단가 화면 '확인하고 저장')로 센다. 이건 지금 목공 가견적 길이다.
+V2_FALLBACK = False
 
 
 def contact_visible(status: str, contact_until: date | None, today: date) -> bool:
@@ -226,9 +226,9 @@ def _basis(std: StandardQuote, p: ProjectOut) -> int:
     """비교 기준 표준견적서 금액: 시장 단가 견적(2026-11-26 팀 결정). 부분 공사처럼 셀 수 없으면 기존 표준견적서.
     목공은 고객이 고른 목공 할 곳만 넣어요(화면 표준견적서와 같은 값)"""
     mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
-    got = market_basis.basis_total(
-        std.trade, std.area_m2, std.area_basis, std.grade, std.scope, mok
-    )
+    # 목공은 목공 범위로 본다: 부분 목공(고른 방 수만큼 문)은 시장 단가(방 + 욕실 어림)로 셀 수 없어 기존 표준견적서
+    scope = p.trades.mokgong.scope if std.trade == "mokgong" and p.trades.mokgong else std.scope
+    got = market_basis.basis_total(std.trade, std.area_m2, std.area_basis, std.grade, scope, mok)
     return got if got is not None else std.total
 
 
@@ -288,7 +288,8 @@ async def _cards(
         if v3 is not None:
             total, set_id, pct = v3.total, v3.set_id, v3.vs_standard_pct
         else:
-            e = _estimate(trade, std, lines, prices.get(vid), grade) if V2_FALLBACK else None
+            use = V2_FALLBACK or trade == "mokgong"
+            e = _estimate(trade, std, lines, prices.get(vid), grade) if use else None
             total = e.total if e else None
             set_id = prices[vid].set_id if e else None
             pct = _vs(e.total, _basis(std, p))[0] if e else None

@@ -501,6 +501,10 @@ class PriceLineOut(BaseModel):
     unit_price: int | None
     included_in: str | None
     source_file_id: uuid.UUID | None
+    mode: PriceMode | None = Field(
+        default=None,
+        description="받는 법 (단가 · 다른 줄에 포함 · 빼기). 옛 묶음은 비어 있을 수 있어요",
+    )
 
 
 class EstimateLineOut(BaseModel):
@@ -593,7 +597,7 @@ class PriceLineV3In(BaseModel):
 
     key: str = Field(
         max_length=20,
-        description="putty · paper_hapji · paper_silk · material · labor · meal · truck",
+        description="도배: putty · paper_hapji · … · truck, 목공: frame · board · … · base_mat",
     )
     mode: PriceMode
     unit_price: int | None = Field(

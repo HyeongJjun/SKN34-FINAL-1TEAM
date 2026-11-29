@@ -15,6 +15,7 @@ export type VendorApplicationMine = S["ApplicationOut"];
 export type ProfileV3 = S["ProfileOut"];
 export type PriceRowV3 = S["PriceRowV3Out"];
 export type PricesV3 = S["PricesV3Out"];
+export type PricesMok = S["PricesOut"];
 export type VendorReviewLinks = S["ReviewLinkOut"][];
 export type InboxRowV3 = S["InboxRowOut"];
 export type VendorInboxPage = S["InboxPageOut"];
@@ -78,6 +79,11 @@ export async function getMyPricesV3(trade: "dobae"): Promise<PricesV3 | null> {
   const p = await serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
   return (p?.v3 as PricesV3 | null | undefined) ?? null;
 }
+/** 목공 단가(목공 표준 행 · 확인한 묶음 · 32평 예시 가견적). 예시 모드는 아직 없어 null */
+export async function getMyMokPrices(): Promise<S["PricesOut"] | null> {
+  if (MOCK) return null;
+  return serverGet<S["PricesOut"]>("/vendor/prices?trade=mokgong");
+}
 /** 외부 리뷰 링크(3개까지 · 관리자 확인) */
 export async function getReviewLinks(): Promise<VendorReviewLinks> {
   if (MOCK) return M.MOCK_REVIEW_LINKS;
@@ -121,11 +127,14 @@ export async function getVisitSummary(mockVariant?: string | null) {
   if (MOCK) return mockVariant === "first" ? { ...M.MOCK_SUMMARY, todo: 0, waiting: 0, sched: 0, jobs: 0, done: 0 } : M.MOCK_SUMMARY;
   return serverGet<VendorInboxSummary>("/vendor/visits/summary");
 }
-/** 처음 할 일(V02)을 마쳤는지: 단가 = v3 확인 묶음 있음 · 업체 정보 = 한 번이라도 저장 · 링크 = 1개 이상 */
-export async function getSetupDone(mockVariant?: string | null): Promise<{ prices: boolean; profile: boolean; links: boolean }> {
-  if (MOCK && mockVariant === "first") return { prices: false, profile: false, links: false };
+/** 처음 할 일(V02)을 마쳤는지: 단가 = v3 확인 묶음 있음 · 업체 정보 = 한 번이라도 저장 · 링크 = 1개 이상.
+ *  mok: 목공을 맡는 업체만 목공 단가 확인 여부(아니면 null → 줄을 그리지 않아요) */
+export async function getSetupDone(mockVariant?: string | null): Promise<{ prices: boolean; profile: boolean; links: boolean; mok: boolean | null }> {
+  if (MOCK && mockVariant === "first") return { prices: false, profile: false, links: false, mok: null };
   const [p, prof, links] = await Promise.all([getMyPricesV3("dobae").catch(() => null), getMyProfile().catch(() => null), getReviewLinks().catch(() => [])]);
-  return { prices: !!p && !p.needs_setup && !!p.confirmed_at, profile: !!prof?.updated_at, links: links.length > 0 };
+  const mokVendor = !!prof?.trades.includes("mokgong");
+  const mp = mokVendor ? await getMyMokPrices().catch(() => null) : null;
+  return { prices: !!p && !p.needs_setup && !!p.confirmed_at, profile: !!prof?.updated_at, links: links.length > 0, mok: mokVendor ? !!mp?.confirmed : null };
 }
 /** 실측 요청 하나(내 요청이 아니면 null → 404) */
 export async function getVendorVisit(vid: string) {

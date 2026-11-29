@@ -28,6 +28,14 @@ def test_dobae_lines_follow_market_coefficients():
     assert hapji.total < d.total
 
 
+def test_man_days_round_up_to_half():
+    """품은 0.5 단위로 올려요(AGENTS 3장): 30평 × 0.208 = 6.24 → 6.5품(전에는 7품)"""
+    d = {ln.item: ln for ln in _q(py=30, mokgong=False).trades[0].lines}
+    assert d["1206"].qty == Decimal("6.5") and "0.5 올림" in d["1206"].qty_why
+    m = {ln.item: ln for ln in _q(py=30, dobae=False).trades[0].lines}
+    assert all(m[k].qty * 2 == int(m[k].qty * 2) for k in ("1306", "319"))
+
+
 def test_totals_follow_template_rates():
     q = _q()
     assert q.net == sum(t.total for t in q.trades) == q.material + q.labor + q.expense

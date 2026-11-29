@@ -29,7 +29,6 @@ from app.shared.errors import (
 )
 from app.shared.request_guards import BodyLimit, CatchAll, OriginGuard, SecurityHeaders
 from app.thread.router import router as thread_router
-from app.v2.router import router as v2_router
 from app.vendor.router import router as vendor_router
 from app.visit.router import router as visit_router
 
@@ -73,7 +72,6 @@ ROUTERS = [
     review_router,
     schedule_router,
     thread_router,
-    v2_router,
     vendor_router,
     visit_router,
 ]

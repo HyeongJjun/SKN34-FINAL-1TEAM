@@ -9,7 +9,7 @@ import { Main, PageHead } from "@/components/site/Frame";
 import { BottomBar } from "@/components/ui/BottomBar";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { MarketSheet, MarketTotal, MarketTrust } from "@/components/v2/market/MarketQuote";
+import { MarketSheet, MarketTotal, MarketTrust } from "@/components/start/MarketQuote";
 import { call, errorText } from "@/lib/backend/client";
 import { calcGuest } from "@/lib/guest/api";
 import { checkDraft, conditionText, toHomeInfo } from "@/lib/guest/info";
@@ -43,7 +43,7 @@ export function GuestStandard({ mock }: { mock: boolean }) {
     try {
       // 시장 단가 표준견적서는 집 전체 기준이라 도배 · 목공 둘 다 전체일 때만(부분이면 공공 기준, 가입 뒤 quote.service.market_of와 같음)
       if (info.scope === "full" && info.mokgong_scope !== "partial" && !mock) {
-        setSt({ kind: "market", q: await call<MqOut>("POST", "/v2/market-quote", toMarketIn(info)) });
+        setSt({ kind: "market", q: await call<MqOut>("POST", "/standard/market", toMarketIn(info)) });
         return;
       }
       const r = await calcGuest(info, mock);

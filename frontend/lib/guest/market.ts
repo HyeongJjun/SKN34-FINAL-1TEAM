@@ -1,12 +1,12 @@
-// 시장 단가 표준견적서(업체 견적서 235건 중앙값, POST /v2/market-quote)를 기본 정보 흐름에 붙이는 변환.
+// 시장 단가 표준견적서(업체 견적서 235건 중앙값, POST /standard/market)를 기본 정보 흐름에 붙이는 변환.
 // 기본 정보(면적 · 면적 기준 · 벽지)를 계산 엔진 입력으로 바꾸고, 응답을 견적서 줄 표(QuoteLines) 줄로 바꾼다.
 // 금액은 모두 계산 엔진 값이고 여기서 더하거나 반올림하지 않는다.
 import type { QuoteLine } from "@/components/ui/QuoteLines";
 import type { components } from "@/lib/backend/schema";
 import { wonFull } from "@/lib/format";
 
-export type MqIn = components["schemas"]["V2MqIn"];
-export type MqOut = components["schemas"]["V2MqOut"];
+export type MqIn = components["schemas"]["MarketIn"];
+export type MqOut = components["schemas"]["MarketOut"];
 export type MqTrade = MqOut["trades"][number];
 
 const KIND_KO = { material: "자재", labor: "인건비", expense: "경비" } as const;

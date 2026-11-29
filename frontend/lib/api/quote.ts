@@ -17,12 +17,12 @@ export async function getStandard(projectId: string) {
 
 /** 내 공사 시장 단가 표준견적서(전체 도배). 부분 공사 · 도배 없는 공사는 null. AI 칸도 같은 계산을 읽어요 */
 export async function getMyMarketQuote(projectId: string) {
-  return isUuid(projectId) ? serverGet<Schemas["V2MqOut"]>(`/v2/projects/${seg(projectId)}/market-quote`) : null;
+  return isUuid(projectId) ? serverGet<Schemas["MarketOut"]>(`/projects/${seg(projectId)}/standard/market`) : null;
 }
 
 /** 공정마다 따로 계산한 표준견적서와 합계(공정 탭). 전체 공사가 아니면 parts가 비어요 */
 export async function getMyMarketQuotes(projectId: string) {
-  return isUuid(projectId) ? serverGet<Schemas["V2MqPartsOut"]>(`/v2/projects/${seg(projectId)}/market-quotes`) : null;
+  return isUuid(projectId) ? serverGet<Schemas["MarketPartsOut"]>(`/projects/${seg(projectId)}/standard/market/parts`) : null;
 }
 
 export type VendorQuoteBoard = Schemas["QuoteBoardOut"];

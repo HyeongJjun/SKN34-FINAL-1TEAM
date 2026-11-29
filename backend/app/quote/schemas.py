@@ -3,7 +3,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StrictBool,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.calc.schedule import JOB_MAX_DAYS
 from app.quote.models import QUOTE_FILES_MAX
@@ -156,3 +163,114 @@ class QuoteBriefOut(BaseModel):
     days: int | None
     valid_until: date | None
     sent_at: datetime
+
+
+# ---- 도배 · 목공 표준견적서 (calc.market_quote, 업체 견적 235건 시장 단가. 옛 /v2/market-quote) ----
+MarketOption = Literal["doors", "jungmun", "entry_hw", "board", "insulation", "bath_board"]
+
+
+class MarketIn(BaseModel):
+    """평형이나 면적 중 하나만 넣어도 된다. 방 · 욕실은 비우면 평형으로 어림한다."""
+
+    pyeong: Decimal | None = Field(default=None, gt=0, le=150)
+    area_m2: Decimal | None = Field(default=None, gt=0, le=500)
+    area_basis: Literal["supply", "exclusive"] = "exclusive"
+    rooms: int | None = Field(default=None, ge=1, le=8)
+    baths: int | None = Field(default=None, ge=1, le=5)
+    dobae: StrictBool = True
+    mokgong: StrictBool = True
+    wallpaper: Literal["hapji", "silk"] = "silk"
+    door: Literal["abs", "emboss"] = "abs"
+    jungmun: Literal["slim3", "slide", "swing"] = "slim3"
+    options: list[MarketOption] | None = Field(
+        default=None, max_length=6
+    )  # 비우면 235건에서 흔한 것
+    molding: StrictBool = True  # 목공 몰딩 줄. 고른 목공 할 곳에 몰딩이 없으면 끈다(#193)
+    skirting: StrictBool = True  # 목공 걸레받이 줄. 고른 목공 할 곳에 걸레받이가 없으면 끈다
+
+    @model_validator(mode="after")
+    def _size(self):
+        if self.pyeong is None and self.area_m2 is None:
+            raise ValueError("평형이나 면적을 넣어 주세요")
+        if not (self.dobae or self.mokgong):
+            raise ValueError("도배나 목공 중 하나는 골라 주세요")
+        return self
+
+
+class MarketLineOut(BaseModel):
+    item: str
+    group: str  # base 또는 선택 항목 키
+    name: str
+    spec: str
+    kind: Literal["material", "labor", "expense"]
+    qty: float
+    unit: str
+    unit_price: int
+    amount: int
+    qty_why: str
+    price_why: str
+    note: str
+
+
+class MarketTradeOut(BaseModel):
+    key: Literal["dobae", "mokgong"]
+    name: str
+    material: int
+    labor: int
+    expense: int
+    total: int
+    share: float
+    lines: list[MarketLineOut]
+
+
+class MarketOptionOut(BaseModel):
+    key: MarketOption
+    name: str
+    desc: str
+    on: bool
+    common: bool  # 235건 중 80% 이상 (처음에 켠다)
+    seen: int  # 235건 중 들어간 건수
+    amount: int  # 이 항목 줄 합
+    delta: int  # 켜고 끌 때 총액(부가세 포함) 변화
+
+
+class MarketOverheadOut(BaseModel):
+    key: str
+    name: str
+    rate: float
+    amount: int
+
+
+class MarketOut(BaseModel):
+    pyeong: float
+    area_note: str
+    rooms: int
+    baths: int
+    rooms_auto: bool
+    doors: int
+    trades: list[MarketTradeOut]
+    options: list[MarketOptionOut]
+    material: int
+    labor: int
+    expense: int
+    net: int  # 순공사비
+    overheads: list[MarketOverheadOut]
+    cut: int
+    supply: int
+    vat: int
+    total: int  # 부가세 포함
+    per_pyeong: int  # 평당 (부가세 포함)
+    quotes: int
+    version: str
+
+
+class MarketPartOut(BaseModel):
+    """공정 하나만 따로 계산한 시장 단가 표준견적서 (공정 탭)"""
+
+    trade: Literal["dobae", "mokgong"]
+    quote: MarketOut
+
+
+class MarketPartsOut(BaseModel):
+    parts: list[MarketPartOut]
+    total: int = Field(description="공종별 표준견적서 금액을 합친 값 (부가세 포함)")

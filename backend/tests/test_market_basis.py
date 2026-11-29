@@ -24,8 +24,8 @@ def test_mokgong_project_market_quote_has_both_trades(api):
     dobae = create(api, HOME).json()["id"]
     both = create(api, v2_body())  # 옛 몸통: 도배 + 목공
     assert both.status_code == 201, both.text
-    a = api.get(f"/v2/projects/{dobae}/market-quote").json()
-    b = api.get(f"/v2/projects/{both.json()['id']}/market-quote").json()
+    a = api.get(f"/projects/{dobae}/standard/market").json()
+    b = api.get(f"/projects/{both.json()['id']}/standard/market").json()
     assert [t["name"] for t in a["trades"]] == ["도배"]
     assert {t["name"] for t in b["trades"]} == {"도배", "목공 (문 포함)"} and b["total"] > a[
         "total"
@@ -36,7 +36,7 @@ def test_mokgong_options_follow_chosen_items(api):
     """고른 목공 할 곳만 시장 단가 선택 항목으로: 몰딩 · 걸레받이만이면 방문 교체 · 보드 보수는 꺼요"""
     signup(api)
     p = create(api, v2_body()).json()  # 목공 할 곳: 몰딩 · 걸레받이
-    q = api.get(f"/v2/projects/{p['id']}/market-quote").json()
+    q = api.get(f"/projects/{p['id']}/standard/market").json()
     on = {o["key"] for o in q["options"] if o["on"]}
     assert "doors" not in on and "board" not in on
 
@@ -64,7 +64,7 @@ def test_market_parts_are_per_trade_and_sum_up(api):
     both = create(api, v2_body())  # 도배 + 목공
     assert both.status_code == 201, both.text
     pid = both.json()["id"]
-    r = api.get(f"/v2/projects/{pid}/market-quotes")
+    r = api.get(f"/projects/{pid}/standard/market/parts")
     assert r.status_code == 200, r.text
     got = r.json()
     assert {x["trade"] for x in got["parts"]} == {"dobae", "mokgong"}
@@ -78,7 +78,7 @@ def test_market_parts_are_per_trade_and_sum_up(api):
         assert r.status_code == 200, r.text
         assert r.json()["standard_total"] == x["quote"]["total"]
     signup(api, "other-parts@mitjip.test")
-    assert api.get(f"/v2/projects/{pid}/market-quotes").status_code == 404
+    assert api.get(f"/projects/{pid}/standard/market/parts").status_code == 404
 
 
 def test_mokgong_basis_follows_molding_and_skirting_choice():
