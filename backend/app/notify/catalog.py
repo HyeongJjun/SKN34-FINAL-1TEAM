@@ -2,7 +2,9 @@
 
 - kind는 notifications.kind(30자)에 그대로 들어가고, 화면이 아이콘 · 묶음을 고르는 데 쓴다.
 - link는 v3 화면 경로 꼴이다. `{pid}` 공사 · `{vid}` 실측 요청 · `{did}` 업체 확정 · `{tid}` 대화 · `{trade}` 공종.
-- 고객 공사 화면 링크는 `?trade={trade}`를 꼭 붙인다(도배 · 목공 공사에서 그 공정 탭 · 창으로 가게, #249 리뷰).
+- 고객 공사 화면 링크는 `trade={trade}`를 꼭 붙인다(도배 · 목공 공사에서 그 공정 탭 · 창으로 가게, #249 리뷰).
+- 처리할 일이 있는 알림은 그 일을 하는 창으로 보낸다: 공사 날짜 · 바꾸기 `schedule?view=dates`, 추가 금액 `view=extra`,
+  공사 끝 확인 `view=done`(`/plan` 공정표 창에는 처리 단추가 없다, #249 리뷰).
 - dedup_key는 `kind:대상 id[:기한]` 꼴로 같은 일은 한 번만 간다(notify.service.add가 막는다).
 - 본문(body)에는 고객 이름 · 연락처 · 동 · 호수를 넣지 않는다(행정동 '동'과 헷갈리지 않게 '동 · 호수', CF-02).
 """
@@ -98,28 +100,36 @@ KINDS: dict[str, Kind] = {
         "vendor", "/vendor/requests/{vid}", "고객이 업체를 다시 고르기로 했어요"
     ),
     "dates_proposed": Kind(
-        "customer", "/projects/{pid}/schedule?trade={trade}", "공사 날짜가 왔어요"
+        "customer", "/projects/{pid}/schedule?view=dates&trade={trade}", "공사 날짜가 왔어요"
     ),
     "dates_requested": Kind("vendor", "/vendor/jobs/{did}", "고객이 다른 날짜를 요청했어요"),
     "dates_accepted": Kind("vendor", "/vendor/jobs/{did}", "고객이 공사 날짜를 수락했어요"),
     "dates_due": Kind(
-        "any", "/projects/{pid}/schedule?trade={trade}", "공사 날짜가 아직 오지 않았어요"
+        "any", "/projects/{pid}/schedule?view=dates&trade={trade}", "공사 날짜가 아직 오지 않았어요"
     ),
     "request_due": Kind(
-        "any", "/projects/{pid}/schedule?trade={trade}", "다른 날짜 요청에 아직 답이 없어요"
+        "any",
+        "/projects/{pid}/schedule?view=dates&trade={trade}",
+        "다른 날짜 요청에 아직 답이 없어요",
     ),
     "extra_added": Kind(
-        "customer", "/projects/{pid}/schedule?trade={trade}", "마루와벽이 추가 금액을 알렸어요"
+        "customer",
+        "/projects/{pid}/schedule?view=extra&trade={trade}",
+        "마루와벽이 추가 금액을 알렸어요",
     ),
     "extra_acked": Kind("vendor", "/vendor/jobs/{did}", "고객이 추가 금액에 답했어요"),
     "work_progress": Kind(
         "customer", "/projects/{pid}/assistant?trade={trade}", "업체가 공사 진행 사진을 올렸어요"
     ),
     "work_done": Kind(
-        "customer", "/projects/{pid}/schedule?trade={trade}", "업체가 공사를 끝냈다고 알렸어요"
+        "customer",
+        "/projects/{pid}/schedule?view=done&trade={trade}",
+        "업체가 공사를 끝냈다고 알렸어요",
     ),
     "done_remind": Kind(
-        "customer", "/projects/{pid}/schedule?trade={trade}", "3일 뒤 자동으로 공사가 끝나요"
+        "customer",
+        "/projects/{pid}/schedule?view=done&trade={trade}",
+        "3일 뒤 자동으로 공사가 끝나요",
     ),
     "work_checked": Kind("vendor", "/vendor/jobs/{did}", "고객이 공사 끝을 확인했어요"),
     "auto_done": Kind(

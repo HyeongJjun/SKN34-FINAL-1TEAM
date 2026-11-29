@@ -241,7 +241,7 @@ def test_change_request_new_dates_then_accept(api):
     )
     assert (n["body"], n["link"]) == (
         "마루와벽이 새 도배 날짜를 올렸어요",
-        f"/projects/{pid}/plan?trade=dobae",
+        f"/projects/{pid}/schedule?view=dates&trade=dobae",  # 수락하는 일정 창 날짜 화면(#249 리뷰)
     )
 
     use(api, customer)
@@ -295,9 +295,13 @@ def test_vendor_change_needs_reason_and_overlap_blocks_accept(api):
     r = propose(api, "maru@mitjip.test", dd, bad, kind="change", reason="자재가 일찍 와요.")
     assert r.status_code == 200, r.text
     (n,) = query(
-        "select body from notifications where kind = 'dates_proposed' order by created_at desc limit 1"
+        "select body, link from notifications where kind = 'dates_proposed'"
+        " order by created_at desc limit 1"
     )
-    assert n["body"] == "마루와벽이 도배 날짜를 바꾸자고 했어요"
+    assert (n["body"], n["link"]) == (
+        "마루와벽이 도배 날짜를 바꾸자고 했어요",
+        f"/projects/{pid}/schedule?view=dates&trade=dobae",  # 업체가 바꾸자고 한 날도 같은 화면
+    )
     use(api, customer)
     (ch,) = api.get(f"/projects/{pid}/plan").json()["changes"]
     assert [c["trade"] for c in ch["fit"]["conflicts"]] == ["mokgong"]

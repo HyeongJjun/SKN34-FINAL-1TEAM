@@ -136,6 +136,11 @@ export function withTrade(href: string, trade: string | null | undefined): strin
   if (!trade || /[?&]trade=/.test(href)) return href;
   return `${href}${tradeQuery(trade, href.includes("?") ? "&" : "?")}`;
 }
+/** 옛 공사 일정 주소(/projects/{id}/schedule?view=&trade=, 알림 · 할 일 링크) → 재재 화면 일정 창의 그 보기 · 그 공정 */
+export function scheduleRedirect(id: string, view: string | string[] | undefined | null, trade: string | string[] | undefined | null): string {
+  const v = Array.isArray(view) ? view[0] : view;
+  return `/projects/${encodeURIComponent(id)}/assistant?open=schedule${v && (VIEWS as readonly string[]).includes(v) ? `&view=${v}` : ""}${tradeQuery(trade)}`;
+}
 /** 재재 화면이 한 번만 쓰고 지우는 주소 값(옛 화면 · 다른 화면에서 넘어옴). 읽기(cameFrom)와 지우기(ProjectFlow)가 이 목록 하나를 같이 써요(#237) */
 export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo", "sort", "visit"] as const;
 const WINS = ["plan", "schedule", "docs", "review", "log"] as const;

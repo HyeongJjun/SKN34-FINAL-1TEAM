@@ -23,11 +23,28 @@ from tests.test_visit_vendors import NOWON_32
 
 
 def test_customer_links_always_carry_trade():
-    """고객이 받는 공사 화면 링크는 모두 ?trade={trade}가 있어요(새 kind도 빠뜨리지 않게)"""
+    """고객이 받는 공사 화면 링크는 모두 trade={trade}가 있어요(새 kind도 빠뜨리지 않게)"""
     for kind, k in catalog.KINDS.items():
         if k.who in ("customer", "any") and k.link.startswith("/projects/{pid}"):
-            assert k.link.endswith("?trade={trade}"), kind
-            assert "?trade=mokgong" in catalog.link(kind, pid="p", vid="v", trade="mokgong")
+            assert re.search(r"[?&]trade=\{trade\}$", k.link), kind
+            assert catalog.link(kind, pid="p", vid="v", trade="mokgong").endswith("trade=mokgong")
+
+
+# 처리할 일이 있는 알림 → 그 일을 하는 일정 창 화면(공정표 창 /plan에는 처리 단추가 없어요, #249 리뷰)
+ACTION_VIEW = {
+    "dates_proposed": "dates",
+    "dates_due": "dates",
+    "request_due": "dates",
+    "extra_added": "extra",
+    "work_done": "done",
+    "done_remind": "done",
+}
+
+
+def test_action_notices_open_the_window_that_handles_them():
+    for kind, view in ACTION_VIEW.items():
+        got = catalog.link(kind, pid="p", trade="mokgong")
+        assert got == f"/projects/p/schedule?view={view}&trade=mokgong", kind
 
 
 def links(owner: uuid.UUID, kind: str) -> list[str]:
@@ -48,13 +65,20 @@ def test_mokgong_notices_and_thread_open_mokgong_in_two_trade_home(api):
     assert changed(handle("deal_dates_due", m["id"], m["dates_due_at"]))
     assert changed(handle("deal_dates_due", d["id"], d["dates_due_at"]))
     assert sorted(links(owner, "dates_due")) == sorted(
-        [f"/projects/{pid}/schedule?trade=mokgong", f"/projects/{pid}/schedule?trade=dobae"]
+        [
+            f"/projects/{pid}/schedule?view=dates&trade=mokgong",
+            f"/projects/{pid}/schedule?view=dates&trade=dobae",
+        ]
     )
 
     # 목공 날짜 → 수락 → 공사 끝 알림 · 자동 완료 · 리뷰 답글
     xid = proposal_of(api, "barum@mitjip.test", dm, MOK)
-    assert links(owner, "dates_proposed") == [f"/projects/{pid}/schedule?trade=mokgong"]
+    assert links(owner, "dates_proposed") == [f"/projects/{pid}/schedule?view=dates&trade=mokgong"]
     use(api, customer)
+    (mt,) = [
+        t for t in api.get(f"/projects/{pid}/overview").json()["trades"] if t["trade"] == "mokgong"
+    ]
+    assert mt["todo"]["link"] == f"/projects/{pid}/schedule?view=dates&trade=mokgong"  # 할 일도
     assert accept(api, pid, dm, xid, 0).status_code == 200
     today = today_seoul()
     query(
@@ -64,12 +88,28 @@ def test_mokgong_notices_and_thread_open_mokgong_in_two_trade_home(api):
         m["id"],
     )
     login(api, "barum@mitjip.test")
+    r = api.post(
+        f"/vendor/jobs/{dm}/extras",
+        json={
+            "title": "문틀 보강",
+            "reason": "문틀이 벌어져 보강했어요.",
+            "entered_amount": 50_000,
+            "vat_mode": "excluded",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert links(owner, "extra_added") == [f"/projects/{pid}/schedule?view=extra&trade=mokgong"]
     r = api.post(f"/vendor/jobs/{dm}/done", json={"note": "몰딩 끝"})
     assert r.status_code == 200, r.text
-    assert links(owner, "work_done") == [f"/projects/{pid}/plan?trade=mokgong"]
+    assert links(owner, "work_done") == [f"/projects/{pid}/schedule?view=done&trade=mokgong"]
+    use(api, customer)
+    (mt,) = [
+        t for t in api.get(f"/projects/{pid}/overview").json()["trades"] if t["trade"] == "mokgong"
+    ]
+    assert mt["todo"]["link"] == f"/projects/{pid}/schedule?view=done&trade=mokgong"
     posted = deal_of(dm)["done_posted_at"]
     assert changed(handle("deal_done_remind", m["id"], deadline.done_remind_at(posted)))
-    assert links(owner, "done_remind") == [f"/projects/{pid}/schedule?trade=mokgong"]
+    assert links(owner, "done_remind") == [f"/projects/{pid}/schedule?view=done&trade=mokgong"]
     assert changed(handle("deal_auto_done", m["id"], deadline.auto_done_at(posted)))
     assert links(owner, "auto_done") == [f"/projects/{pid}/review?trade=mokgong"]
 

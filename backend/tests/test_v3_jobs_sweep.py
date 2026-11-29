@@ -86,7 +86,7 @@ def test_dates_due_waits_then_notifies_both_once(api):
     ]
     got = {r["user_id"]: r for r in kinds("dates_due")}
     assert set(got) == {owner, d["vendor_id"]}
-    assert got[owner]["link"] == f"/projects/{pid}/schedule?trade=dobae"
+    assert got[owner]["link"] == f"/projects/{pid}/schedule?view=dates&trade=dobae"
     assert got[d["vendor_id"]]["link"] == f"/vendor/jobs/{did}"
     assert "마루와벽이 아직 공사 날짜를 내지 않았어요" in got[owner]["body"]
     assert handle("deal_dates_due", d["id"], due + timedelta(hours=1)) is False  # 두 번째

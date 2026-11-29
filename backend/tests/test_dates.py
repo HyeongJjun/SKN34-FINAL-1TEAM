@@ -122,7 +122,7 @@ def test_propose_again_then_accept(api):
         (second["id"], "pending"),
     ]
     assert rows[0]["decided_at"] is not None and rows[1]["decided_at"] is None
-    link = f"/projects/{pid}/schedule?trade=dobae"
+    link = f"/projects/{pid}/schedule?view=dates&trade=dobae"
     assert notes("home@mitjip.test", "dates_proposed") == [
         {
             "body": "마루와벽이 공사 날짜를 냈어요 · 도배",

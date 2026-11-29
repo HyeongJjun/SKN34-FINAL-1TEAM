@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -410,4 +410,28 @@ test("주소로 연 업체 창: 공정이 없으면 이 공사 공정으로, 벽
   // 도배 공사는 그대로(벽지도 남아요)
   assert.deepEqual(fitVendorOpen(came, ["dobae", "mokgong"], "dobae"), came);
   assert.equal(fitVendorOpen(null, ["dobae"], "dobae"), null);
+});
+
+test("일정 알림 · 할 일 링크는 그 일을 처리하는 일정 창 화면 · 그 공정으로 열려요(#249 리뷰)", () => {
+  // 서버 알림 링크(notify/catalog.py) → /schedule 페이지 넘김 → 재재 화면이 읽는 값
+  const land = (link: string) => {
+    const u = new URL(link, "https://x");
+    const [, , id] = u.pathname.split("/");
+    const to = new URL(scheduleRedirect(id, u.searchParams.get("view"), u.searchParams.get("trade")), "https://x");
+    const q = Object.fromEntries(to.searchParams);
+    const c = cameFrom(q);
+    return { path: to.pathname, win: c.openWin, view: c.scheduleView, trade: q.trade ?? null };
+  };
+  const cases: [string, "dates" | "extra" | "done"][] = [
+    ["/projects/p1/schedule?view=dates&trade=mokgong", "dates"], // 공사 날짜 · 새 날짜 · 바꾸자고 함 · 날짜 기한
+    ["/projects/p1/schedule?view=extra&trade=mokgong", "extra"], // 추가 금액
+    ["/projects/p1/schedule?view=done&trade=mokgong", "done"], // 공사 끝 · 끝 안내 · 할 일 '확인하기'
+  ];
+  for (const [link, view] of cases) {
+    assert.deepEqual(land(link), { path: "/projects/p1/assistant", win: "schedule", view, trade: "mokgong" }, link);
+  }
+  // 보기가 없거나 모르는 값이면 보기 없이(창이 가장 급한 것을 골라요), 공정은 그대로
+  assert.deepEqual(land("/projects/p1/schedule?trade=dobae"), { path: "/projects/p1/assistant", win: "schedule", view: null, trade: "dobae" });
+  assert.deepEqual(land("/projects/p1/schedule?view=plan&trade=dobae"), { path: "/projects/p1/assistant", win: "schedule", view: null, trade: "dobae" });
+  assert.equal(scheduleRedirect("p 1", ["extra", "done"], undefined), "/projects/p%201/assistant?open=schedule&view=extra");
 });

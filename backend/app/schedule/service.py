@@ -1869,17 +1869,18 @@ async def propose_dates(
         who, label = i_ga(d.vendor_name), LABEL[d.trade]
         if not change:
             again = "다시 " if x is not None else ""
-            body, link = f"{who} 공사 날짜를 {again}냈어요 · {label}", "schedule?trade=" + d.trade
+            body = f"{who} 공사 날짜를 {again}냈어요 · {label}"
         elif r is not None:
-            body, link = f"{who} 새 {label} 날짜를 올렸어요", "plan?trade=" + d.trade
+            body = f"{who} 새 {label} 날짜를 올렸어요"
         else:
-            body, link = f"{who} {label} 날짜를 바꾸자고 했어요", "plan?trade=" + d.trade
+            body = f"{who} {label} 날짜를 바꾸자고 했어요"
         await notify_service.add(
             s,
             user_id=owner,
             kind="dates_proposed",
             body=body,
-            link=f"/projects/{d.project_id}/{link}",
+            # 세 경우 모두 수락 · 다른 날짜 요청을 하는 일정 창 날짜 화면으로(공정표 창에는 단추가 없다, #249 리뷰)
+            link=catalog.link("dates_proposed", pid=d.project_id, trade=d.trade),
             dedup_key=f"date_proposal:{new.id}",
             project_id=d.project_id,
         )
@@ -2140,7 +2141,7 @@ async def add_extra(
             user_id=owner,
             kind="extra_added",
             body=f"{i_ga(d.vendor_name)} 추가 금액을 {verb} · {LABEL[d.trade]}",
-            link=f"/projects/{d.project_id}/plan?trade={d.trade}",
+            link=catalog.link("extra_added", pid=d.project_id, trade=d.trade),
             dedup_key=f"extra:{x.id}",
             project_id=d.project_id,
         )
@@ -2542,7 +2543,7 @@ async def finish(
         user_id=owner,
         kind="work_done",
         body=body,
-        link=f"/projects/{d.project_id}/plan?trade={d.trade}",
+        link=catalog.link("work_done", pid=d.project_id, trade=d.trade),
         dedup_key=f"deal_event:{ev.id}",  # 끝냄 · 확인은 여러 번 오갈 수 있어 이력마다
         project_id=d.project_id,
     )
@@ -2701,23 +2702,27 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         "check": (
             f"{who} {label} 공사를 끝냈다고 알렸어요 · 확인해 주세요",
             "확인하기",
-            f"{base}/plan",
+            f"{base}/schedule?view=done",
         ),
         "dates_received": (
             f"{who} {label} 공사 날짜를 냈어요 — {_md(x.start_date)} ~ {_md(x.end_date)}"
             if x
             else "",
             "날짜 확인하기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "dates_change": (
             f"{who} {label} 날짜를 {_md(x.start_date)} ~ {_md(x.end_date)}으로 바꾸자고 했어요"
             if x
             else "",
             "확인하기",
-            f"{base}/plan",
+            f"{base}/schedule?view=dates",
         ),
-        "extra": (f"{who} 추가 금액을 알렸어요 · 확인해 주세요", "확인하기", f"{base}/plan"),
+        "extra": (
+            f"{who} 추가 금액을 알렸어요 · 확인해 주세요",
+            "확인하기",
+            f"{base}/schedule?view=extra",
+        ),
         "quotes_arrived": (
             f"실측 견적서 {f.quotes if f else 0}개가 왔어요 · {label}",
             "비교하기",
@@ -2734,7 +2739,7 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         "dates_overdue": (
             f"{who} {_mdt(d.dates_due_at)}까지 공사 날짜를 내지 않았어요" if d else "",
             "확인하기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "pick": (
             f"업체를 골라 실측을 요청하세요 · {label}",
@@ -2756,14 +2761,14 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         "dates_waiting": (
             f"{who} 공사 날짜를 정하고 있어요 · {_mdt(d.dates_due_at)}까지" if d else "",
             "공사 날짜 보기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "dates_requested": (
             f"다른 날짜를 요청했어요 · {d.vendor_name} 답을 기다려요 · {_mdt(r.due_at)}까지"
             if d and r
             else "",
             "공사 날짜 보기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "working": (
             f"{label} 공사 중이에요 · {_md(d.end_date)}까지" if d and d.end_date else "",
