@@ -15,7 +15,7 @@ export function quoteSub(trade: string, closed: boolean, confirmed: boolean) {
   return [tradeLabel(trade), tail].filter(Boolean).join(" · ");
 }
 
-/** 확정 공정표 줄 아래 말: "목공 확정 · 도배 날짜 수락 전" (공사 순서 목공 → 도배 → 바닥, 수락한 날짜가 있으면 확정) */
+/** 확정 공정표 줄 아래 말: "목공 확정 · 도배 날짜 수락 전" (공사 순서 목공 → 도배 → 마루, 수락한 날짜가 있으면 확정) */
 export function finalPlanSub(trades: string[], deals: ApiDeal[]) {
   return ["mokgong", "dobae", "floor"]
     .filter((t) => trades.includes(t))

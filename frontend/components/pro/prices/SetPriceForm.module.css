@@ -1,4 +1,4 @@
-/* 바닥 단가(기존 단가 묶음 길). 줄 하나에 칸 하나 */
+/* 마루 단가(기존 단가 묶음 길). 줄 하나에 칸 하나 */
 .box { margin-top: 16px; border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); padding: 4px var(--mj-pad-group); min-width: 0; }
 .rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .row { padding: 14px 0; min-width: 0; }

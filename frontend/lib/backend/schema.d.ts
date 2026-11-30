@@ -4110,7 +4110,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "jangpan" | "maru" | "deco";
+            kind: "maru" | "deco";
         };
         /** FloorOut */
         FloorOut: {
@@ -4118,7 +4118,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "jangpan" | "maru" | "deco";
+            kind: "maru" | "deco";
         };
         /**
          * GuestLineOut
@@ -4370,9 +4370,9 @@ export interface components {
             mokgong: ("molding" | "base" | "door" | "flatten")[];
             /**
              * Floor
-             * @description 바닥재(장판 · 강마루 · 데코타일). 비우면 바닥 공사 안 함
+             * @description 마루 자재(강마루 · 데코타일). 비우면 마루 공사 안 함
              */
-            floor?: ("jangpan" | "maru" | "deco") | null;
+            floor?: ("maru" | "deco") | null;
         };
         /**
          * HomeInfoOut
@@ -4416,7 +4416,7 @@ export interface components {
              */
             mokgong: ("molding" | "base" | "door" | "flatten")[];
             /** Floor */
-            floor?: ("jangpan" | "maru" | "deco") | null;
+            floor?: ("maru" | "deco") | null;
         };
         /** InboxPageOut */
         InboxPageOut: {

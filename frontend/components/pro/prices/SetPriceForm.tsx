@@ -1,5 +1,5 @@
 "use client";
-// 바닥 단가(목공처럼 기존 단가 묶음 길). 서버가 준 표준 행(PRICE_ROWS)마다 ㎡당 단가를 넣어요(부가세 빼고).
+// 마루 단가(목공처럼 기존 단가 묶음 길). 서버가 준 표준 행(PRICE_ROWS)마다 ㎡당 단가를 넣어요(부가세 빼고).
 // '저장하기' → PUT /vendor/prices/{trade}(고치는 중 묶음, 고객에게 안 써요) · '확인하고 쓰기' → POST …/confirm(몸통 없음, 고객 가견적에 써요).
 // 아래 예시 금액은 서버 계산 엔진 값(example)만 보여요. 화면에서 곱하거나 부가세를 붙이지 않아요.
 import { useState } from "react";
@@ -63,7 +63,7 @@ export function SetPriceForm({ trade, initial }: { trade: "floor"; initial: Pric
   return (
     <Main narrow>
       <PageHead title={`${word} 단가`} crumbs={[{ label: "업체 정보", href: "/vendor/profile" }, { label: `${word} 단가` }]} />
-      <Notice tone="gray" title="㎡당 단가를 넣어요(부가세 빼고)">하지 않는 바닥재는 비워 두세요. 확인한 단가만 고객 가견적에 써요.</Notice>
+      <Notice tone="gray" title="㎡당 단가를 넣어요(부가세 빼고)">하지 않는 자재는 비워 두세요. 확인한 단가만 고객 가견적에 써요.</Notice>
       <section className={s.box} aria-label={`${word} 단가 줄`}>
         <ul className={s.rows}>
           {p.rows.map((r) => (
