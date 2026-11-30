@@ -5,7 +5,7 @@ from tests.helpers import signup
 from tests.test_v3_project_home import HOME, create
 
 FLOOR = {**HOME, "floor": "maru"}
-ALL = {**HOME, "mokgong": ["molding"], "floor": "deco"}
+ALL = {**HOME, "mokgong": ["molding"], "floor": "deco", "tile": ["entry", "balcony"]}
 
 
 def test_home_with_floor_makes_floor_trade(api):
@@ -27,7 +27,7 @@ def test_three_trades_in_order(api):
     signup(api)
     p = create(api, ALL).json()
     st = api.get(f"/projects/{p['id']}/standard").json()
-    assert [t["trade"] for t in st["trades"]] == ["mokgong", "dobae", "floor"]
+    assert [t["trade"] for t in st["trades"]] == ["mokgong", "tile", "dobae", "floor"]
 
 
 def test_patch_can_drop_floor(api):

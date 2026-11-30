@@ -21,6 +21,7 @@ SizeBand = Literal["10", "20", "30", "40", "50"]
 Budget = Literal["u300", "300-500", "500-700", "700-1000", "o1000", "undecided"]
 MokItem = Literal["molding", "base", "door", "flatten"]
 FloorKind = Literal["maru", "deco"]  # 강마루 · 데코타일 (장판은 준비 중)
+TileItem = Literal["entry", "kitchen_wall", "balcony"]  # 현관 바닥 · 주방 벽 · 베란다 바닥
 DobaeGrade = Literal["economy", "basic"]  # 저가형 · 기본형 (v3 화면 말: 합지 · 실크)
 # v3 기본 정보
 Scope = Literal["full", "partial"]  # 전체 · 부분 공사
@@ -94,6 +95,12 @@ class MokgongIn(TradeIn):
     items: list[MokItem] = Field(min_length=1)
 
 
+class TileIn(BaseModel):
+    """타일: 공간 없이 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥)만"""
+
+    items: list[TileItem] = Field(min_length=1, max_length=3)
+
+
 class FloorIn(BaseModel):
     """바닥: 공간 없이 바닥재 하나 (v3에서 만든 공사를 이 몸통으로 고쳐도 바닥이 남게)"""
 
@@ -104,6 +111,7 @@ class TradesIn(BaseModel):
     dobae: DobaeIn | None = None
     mokgong: MokgongIn | None = None
     floor: FloorIn | None = None
+    tile: TileIn | None = None
 
     @model_validator(mode="after")
     def _any(self) -> "TradesIn":
@@ -183,10 +191,15 @@ class FloorOut(BaseModel):
     kind: FloorKind
 
 
+class TileOut(BaseModel):
+    items: list[TileItem]
+
+
 class TradesOut(BaseModel):
     dobae: DobaeOut | None = None
     mokgong: MokgongOut | None = None
     floor: FloorOut | None = None
+    tile: TileOut | None = None
 
 
 class PhotoOut(BaseModel):
@@ -242,6 +255,11 @@ class HomeInfoIn(BaseModel):
     floor: FloorKind | None = Field(
         default=None, description="마루 자재(강마루 · 데코타일). 비우면 마루 공사 안 함"
     )
+    tile: list[TileItem] = Field(
+        default=[],
+        max_length=3,
+        description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 비우면 타일 공사 안 함",
+    )
 
     @field_validator("emd")
     @classmethod
@@ -255,6 +273,7 @@ class HomeInfoIn(BaseModel):
             or len(set(self.faces)) != len(self.faces)
             or len(set(self.mokgong)) != len(self.mokgong)
             or len(set(self.mokgong_spaces)) != len(self.mokgong_spaces)
+            or len(set(self.tile)) != len(self.tile)
         ):
             raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):
@@ -330,6 +349,7 @@ class HomeInfoOut(BaseModel):
     mokgong_scope: Scope = "full"
     mokgong_spaces: list[SpaceKind] = []
     floor: FloorKind | None = None
+    tile: list[TileItem] = []
 
 
 class EmdOut(BaseModel):
