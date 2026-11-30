@@ -239,54 +239,58 @@ async def ensure_standard(s: AsyncSession, p: ProjectOut) -> dict[str, StandardQ
     area, basis = _area(p)
     pyeong = house_pyeong(p.size.band, p.size.m2, p.size.basis, HOUSE_2026H2)
     try:
-        for trade in stale:
-            c = wanted[trade]
-            row = StandardQuote(
-                project_id=p.id,
-                trade=trade,
-                version=(latest[trade].version + 1) if trade in latest else 1,
-                project_rev=p.rev,
-                formula_ver=FORMULA_VERSION,
-                price_ver=PRICE_VER,
-                grade=c.grade,
-                area_m2=area,
-                area_basis=basis,
-                pyeong=pyeong,
-                supply=c.supply,
-                vat=c.vat,
-                total=c.total,
-                man_day=c.man_day,
-                crew=c.crew,
-                notes=c.notes,
-                scope=c.scope,
-                faces=list(c.faces),
-                space_keys=list(c.spaces),
-                share_ver=c.share_ver,
-                market_ver=c.market_ver,
-            )
-            s.add(row)
-            await s.flush()
-            s.add_all(
-                [
-                    StandardQuoteLine(
-                        quote_id=row.id,
-                        key=ln.key,
-                        name=ln.name,
-                        qty=ln.qty,
-                        unit=ln.unit,
-                        unit_price=ln.unit_price,
-                        amount=ln.amount,
-                        state=ln.state,
-                        basis=ln.basis,
-                        source=ln.source[:120],
-                        sort=i,
-                    )
-                    for i, ln in enumerate(c.lines)
-                ]
-            )
-        await s.commit()
+        # 충돌하면 이 저장(savepoint)만 되돌린다. 세션 전체를 되돌리면 읽어 둔 사용자까지 만료돼
+        # 다음 읽기가 MissingGreenlet으로 깨진다(내 공사 목록 500)
+        async with s.begin_nested():
+            for trade in stale:
+                c = wanted[trade]
+                row = StandardQuote(
+                    project_id=p.id,
+                    trade=trade,
+                    version=(latest[trade].version + 1) if trade in latest else 1,
+                    project_rev=p.rev,
+                    formula_ver=FORMULA_VERSION,
+                    price_ver=PRICE_VER,
+                    grade=c.grade,
+                    area_m2=area,
+                    area_basis=basis,
+                    pyeong=pyeong,
+                    supply=c.supply,
+                    vat=c.vat,
+                    total=c.total,
+                    man_day=c.man_day,
+                    crew=c.crew,
+                    notes=c.notes,
+                    scope=c.scope,
+                    faces=list(c.faces),
+                    space_keys=list(c.spaces),
+                    share_ver=c.share_ver,
+                    market_ver=c.market_ver,
+                )
+                s.add(row)
+                await s.flush()
+                s.add_all(
+                    [
+                        StandardQuoteLine(
+                            quote_id=row.id,
+                            key=ln.key,
+                            name=ln.name,
+                            qty=ln.qty,
+                            unit=ln.unit,
+                            unit_price=ln.unit_price,
+                            amount=ln.amount,
+                            state=ln.state,
+                            basis=ln.basis,
+                            source=ln.source[:120],
+                            sort=i,
+                        )
+                        for i, ln in enumerate(c.lines)
+                    ]
+                )
     except IntegrityError:  # 같은 집을 동시에 두 번 열면 먼저 저장한 버전을 쓴다
-        await s.rollback()
+        pass
+    else:
+        await s.commit()
     latest = await _latest(s, p.id)
     return {t: latest[t] for t in wanted if t in latest}
 
