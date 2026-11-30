@@ -22,6 +22,12 @@ test("답 글 · 표에 나온 업체를 강조하고 업체 칸으로", () => {
   assert.deepEqual(boardTarget("어디가 나아요?", a, V, st), { tab: 2, hi: ["d1", "d2"], trade: "dobae" }); // 띄어쓰기는 달라도 같은 이름
 });
 
+test("바닥 업체만 나오면 바닥 업체 칸", () => {
+  const F = [{ vendor_id: "f1", name: "바닥나라", trade: "floor" as const }];
+  const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["바닥나라"] } }] });
+  assert.deepEqual(boardTarget("초안", a, F, st), { tab: 2, hi: ["f1"], trade: "floor" });
+});
+
 test("목공 업체만 나오면 목공 탭", () => {
   const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["나무손"] } }] });
   assert.deepEqual(boardTarget("초안", a, V, st)?.trade, "mokgong");
