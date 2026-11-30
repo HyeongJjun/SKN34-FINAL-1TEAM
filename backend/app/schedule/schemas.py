@@ -716,6 +716,20 @@ class OverviewOut(BaseModel):
     # ---- v3 요약 탭 (C43, 1단계에서 채움) ----
     after_steps: list["AfterStepOut"] = Field(default=[], description="실측 뒤 작은 단계 5칸")
     vendors: list["VendorStepOut"] = Field(default=[], description="업체별 요약 + 기한")
+    flow: list["FlowLineOut"] = Field(
+        default=[],
+        description="재재 '전체' 탭: 지난 일(날짜순) + 공정끼리 넘겨주는 말 + 지금 말(맨 뒤)",
+    )
+
+
+class FlowLineOut(BaseModel):
+    """전체 흐름 한 줄 (판 문구). 날짜가 없으면 '지금' 말이다"""
+
+    kind: str
+    trade: str | None = Field(description="이 말이 가리키는 공정 (넘겨주는 말은 뒤 공정)")
+    prev: str | None = Field(default=None, description="넘겨주는 말 · 순서 말의 앞 공정")
+    on: date | None
+    text: str
 
 
 class VendorStepOut(BaseModel):
