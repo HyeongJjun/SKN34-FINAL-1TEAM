@@ -55,6 +55,16 @@ def test_every_kind_keeps_quote_rules(kind):
         assert later == {"remove_floor", "level", "waste"} | ({"moving"} if occupied else set())
 
 
+def test_jangpan_is_seoul12_market_median():
+    r = q(kind="jangpan")
+    # 25.7평 × 0.875 = 22.5평 × 95,000 · 품 25.7 × 0.043 = 1.1 → 1.5품, 보양 줄 없음 · 굳히기 없음
+    a = {ln.key: ln.amount for ln in r.lines}
+    assert a["jangpan"] == 2_137_500 and a["labor"] == 450_000 and "protect" not in a
+    assert r.subtotal == 2_640_000 and r.total == 2_904_000
+    assert "cure" not in {s.key for s in r.steps}
+    check_quote(r)
+
+
 def test_exclusive_area_is_converted_for_market_and_not_for_deco():
     assert q(kind="deco", area_m2=Decimal("70.8"), area_basis="exclusive").floor_m2 == Decimal(
         "60.2"
@@ -73,7 +83,7 @@ def test_maru_waits_a_day_for_glue():
 def test_bad_input():
     with pytest.raises(ValueError):
         q(area_m2=Decimal(0))
-    for bad in ("tile", "jangpan"):  # 장판은 준비 중
+    for bad in ("tile", "laminate"):
         with pytest.raises(ValueError):
             q(kind=bad)
 
