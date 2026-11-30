@@ -54,6 +54,7 @@ def test_v3_body_creates_a_member_project_with_home(api):
         "mokgong_scope": "full",
         "mokgong_spaces": [],
         "floor": None,
+        "tile": [],
     }
     assert p["size"] == {"band": None, "basis": "supply", "m2": "69.4"}
     assert p["when"] == {"kind": "date", "start": START, "end": None}
