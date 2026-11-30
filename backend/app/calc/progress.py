@@ -5,10 +5,11 @@
 지금 할 일은 고객이 누를 일이 있는 것부터(TODO_RANK 순) 한 줄을 고른다.
 """
 
+import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Literal
+from typing import Literal, get_args
 
 StepState = Literal["done", "now", "todo"]
 STEPS = ("house", "standard", "pick", "visit", "compare", "dates", "work", "done")
@@ -179,3 +180,96 @@ def first_todo(items: Sequence[Progress]) -> Progress | None:
     if not items:
         return None
     return min(items, key=lambda p: TODO_RANK.index(p.todo))
+
+
+# ---- 전체 흐름(재재 '전체' 탭): 공정마다 지난 일 + 공정끼리 넘겨주는 말 ----
+FlowKind = Literal[
+    "standard",  # 표준견적서를 받음 (공사 하나에 한 번)
+    "asked",  # 그 공정 업체에 실측 요청
+    "quoted",  # 실측 견적서를 받음
+    "deal",  # 업체 확정
+    "dates",  # 공사 날짜 수락
+    "started",  # 공사 시작
+    "work_done",  # 업체가 공사를 끝냈다고 알림 (끝 확인 전)
+    "done",  # 그 공정 공사 끝
+    "handoff_dates",  # 앞 공정 끝나는 날이 정해짐 → 뒤 공정은 그 뒤로
+    "handoff_done",  # 앞 공정이 끝남 → 이제 뒤 공정 차례
+    "all_done",  # 모든 공정 끝
+    "order",  # 지금: 뒤 공정이 앞 공정보다 앞서 감
+    "together",  # 지금: 앞 공정 실측을 기다리는 동안 뒤 공정 업체도 담기
+]
+
+
+@dataclass(frozen=True)
+class FlowEvent:
+    kind: FlowKind
+    trade: str | None  # 이 말이 가리키는 공정 (넘겨주는 말은 뒤 공정)
+    on: date | None  # 지난 일은 그날, '지금' 말은 None
+    prev: str | None = None  # 넘겨주는 말 · 순서 말의 앞 공정
+    count: int | None = None  # 요청한 곳 · 받은 견적서 수
+    day: date | None = None  # 앞 공정이 끝나는 날 (handoff_dates)
+
+
+DONE_LIKE = ("checking", "fixing", "done")
+
+
+def flow(items: Sequence[tuple[TradeFacts, Progress]], today: date) -> tuple[FlowEvent, ...]:
+    """공정 순서(앞 → 뒤)로 받은 (사실, 판정)으로 전체 흐름을 만든다.
+
+    지난 일은 날짜순(같은 날이면 일 순서 · 공정 순서), '지금' 말(순서 · 같이 담기)은 맨 뒤.
+    한 공정 안에서는 앞 일보다 먼저 서지 않는다(날짜가 거꾸로 적혀도 요청 → 견적서 → 확정 → 날짜 → 시작 → 끝).
+    공정끼리 견주는 말은 붙어 있는 두 공정(앞 → 뒤)만 본다.
+    """
+    rank = {k: i for i, k in enumerate(get_args(FlowKind))}
+    pos = {f.trade: i for i, (f, _) in enumerate(items)}
+    past: list[tuple[date, FlowEvent]] = []  # (줄 세울 날, 일)
+    std = [f.standard_on for f, _ in items if f.standard_on]
+    first = min(std) if std else date.min
+    if std:
+        past.append((first, FlowEvent("standard", None, first)))
+    last: dict[str, date] = {}  # 공정마다 지금까지 줄 세운 날
+    for f, _ in items:
+        st = f.deal_status
+        mine = [
+            FlowEvent("asked", f.trade, f.asked_on, count=f.asked)
+            if f.asked and f.asked_on
+            else None,
+            FlowEvent("quoted", f.trade, f.quoted_on, count=f.quotes)
+            if f.quotes and f.quoted_on
+            else None,
+            FlowEvent("deal", f.trade, f.deal_on) if st and f.deal_on else None,
+            FlowEvent("dates", f.trade, f.accepted_on, day=f.end)
+            if st in AFTER_DATES and f.accepted_on
+            else None,
+            FlowEvent("started", f.trade, f.start)
+            if st in AFTER_DATES and f.start and today >= f.start
+            else None,
+            FlowEvent("done" if st == "done" else "work_done", f.trade, f.work_done_on)
+            if st in DONE_LIKE and f.work_done_on
+            else None,
+        ]
+        floor = first
+        for e in mine:
+            if e is not None and e.on is not None:
+                floor = max(floor, e.on)
+                past.append((floor, e))
+        last[f.trade] = floor
+    now: list[FlowEvent] = []
+    for (a, pa), (b, pb) in itertools.pairwise(items):
+        a_dates = a.deal_status in AFTER_DATES
+        if a.deal_status == "done" and a.work_done_on:
+            if b.deal_status != "done":
+                e = FlowEvent("handoff_done", b.trade, a.work_done_on, prev=a.trade)
+                past.append((max(a.work_done_on, last[a.trade]), e))
+        elif a_dates and a.accepted_on and a.end:
+            e = FlowEvent("handoff_dates", b.trade, a.accepted_on, prev=a.trade, day=a.end)
+            past.append((max(a.accepted_on, last[a.trade]), e))
+        if not a_dates and pb.current > pa.current:
+            now.append(FlowEvent("order", b.trade, None, prev=a.trade))
+        elif a.asked and a.deal_status is None and not b.asked and b.deal_status is None:
+            now.append(FlowEvent("together", b.trade, None, prev=a.trade))
+    if len(items) > 1 and all(f.deal_status == "done" for f, _ in items):
+        ends = [f.work_done_on for f, _ in items if f.work_done_on]
+        past.append((max(last.values()), FlowEvent("all_done", None, max(ends) if ends else None)))
+    past.sort(key=lambda x: (x[0], rank[x[1].kind], pos.get(x[1].trade or "", -1)))
+    return (*(e for _, e in past), *now)

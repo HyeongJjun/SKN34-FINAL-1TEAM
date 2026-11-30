@@ -18,7 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.models import User
 from app.calc import deadline, work_view
 from app.calc.common import FORMULA_VERSION, VAT_RATE, Money, add_money, from_entered, sum_won
-from app.calc.progress import STEPS, TradeFacts, first_todo, progress, project_phase
+from app.calc.progress import (
+    STEPS,
+    FlowEvent,
+    TradeFacts,
+    first_todo,
+    flow,
+    progress,
+    project_phase,
+)
 from app.calc.quote_diff import budget_gap
 from app.calc.schedule import (
     JOB_MAX_DAYS,
@@ -90,6 +98,7 @@ from app.schedule.schemas import (
     ExtraPhotoOut,
     ExtraPreviewOut,
     FitOut,
+    FlowLineOut,
     HolidayOut,
     InboxPageOut,
     InboxRowOut,
@@ -2820,6 +2829,48 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
     return TodoOut(code=code, trade=trade, text=text, action=action, link=link, days=days)
 
 
+def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
+    """calc 전체 흐름 → 판 문구. 공정 이름 · 업체 이름 · 날짜만 넣는다"""
+    label = LABEL.get(e.trade or "", "")
+    prev = LABEL.get(e.prev or "", "")
+    d = deals.get(e.trade or "")
+    if e.kind == "standard":
+        return "표준견적서를 받았어요"
+    if e.kind == "asked":
+        return f"{label} 업체 {e.count}곳에 실측을 요청했어요"
+    if e.kind == "quoted":
+        return f"{label} 실측 견적서를 {e.count}곳에서 받았어요"
+    if e.kind == "deal":
+        return f"{label} 업체를 확정했어요" + (f" · {d.vendor_name}" if d else "")
+    if e.kind == "dates":
+        when = (
+            f" · {_md(d.start_date)} ~ {_md(d.end_date)}"
+            if d and d.start_date and d.end_date
+            else ""
+        )
+        return f"{label} 공사 날짜를 정했어요{when}"
+    if e.kind == "started":
+        return f"{label} 공사를 시작했어요"
+    if e.kind == "work_done":
+        who = i_ga(d.vendor_name) if d else "업체가"
+        return f"{who} {label} 공사를 끝냈다고 알렸어요 · 같이 확인하고 완료를 눌러 주세요"
+    if e.kind == "done":
+        return f"{label} 공사가 끝났어요"
+    if e.kind == "handoff_dates" and e.day:
+        return f"{i_ga(prev)} {_md(e.day)}에 끝나요. {label} 공사 날짜는 그 뒤로 잡아요"
+    if e.kind == "handoff_done":
+        return f"{prev} 공사가 끝났어요. 이제 {label} 차례예요"
+    if e.kind == "all_done":
+        return "전체 공사가 끝났어요. 수고 많으셨어요"
+    if e.kind == "order":
+        return f"공사 순서는 {prev} → {label} 순이에요. {prev} 먼저 진행해 주세요"
+    if e.kind == "together":
+        return (
+            f"{prev} 견적서를 기다리는 동안 {label} 업체도 담아 두면 공사 날짜를 이어서 잡기 좋아요"
+        )
+    return ""
+
+
 def _todo_days(code: str, d: Deal | None, x, r) -> list[date]:
     """할 일 아래에 보일 날 (C43 '1월 4일(월) · 5일(화)'): 업체가 낸 날 · 수락한 공사 날 · 고른 날"""
     if code in ("dates_received", "dates_change"):
@@ -2896,7 +2947,7 @@ async def _progress_of(s: AsyncSession, p: ProjectOut, today: date, now: datetim
             work_done_on=d.work_done_on if d else None,
             extras_pending=waiting.get(d.id, 0) if d else 0,
         )
-        ctx = {"proposal": x, "request": r, "facts": f}
+        ctx = {"proposal": x, "request": r, "facts": f, "trade_facts": tf}
         out.append((progress(tf, today, now), d, ctx, f))
     return out, std, deals
 
@@ -2999,6 +3050,10 @@ async def overview_for(
         checks=await project_service.checks(s, p.id),
         after_steps=_after_steps(rows, top),
         vendors=await _vendor_steps(s, p.id, now, live_only=False),
+        flow=[
+            FlowLineOut(kind=e.kind, trade=e.trade, prev=e.prev, on=e.on, text=_flow_text(e, deals))
+            for e in flow([(ctx["trade_facts"], pr) for pr, _, ctx, _ in rows], today)
+        ],
     )
 
 

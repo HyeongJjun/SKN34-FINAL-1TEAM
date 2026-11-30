@@ -535,6 +535,7 @@ export function mockOverview(step: StepKey, projectId: string): S["OverviewOut"]
     contacts: [], checks: [{ key: "office", label: "관리사무소에 공사 신고하기", done: false, done_at: null }],
     after_steps: afterSteps(c),
     vendors: vendorSteps(c),
+    flow: [],
   };
 }
 
