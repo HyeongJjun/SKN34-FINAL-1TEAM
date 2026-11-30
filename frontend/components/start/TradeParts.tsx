@@ -12,7 +12,7 @@ export function TradeOrder({ has }: { has: string[] }) {
     <ol className={s.order} aria-label="공사 순서">
       {ORDER.filter((t) => t.key !== "tile" || has.includes("tile")).map((t, i) => (
         <li key={t.key} className={has.includes(t.key) ? s.orderOn : undefined}>
-          <span className="mj-num">{i + 1}</span> {t.label}{has.includes(t.key) ? "" : " · 안 해요"}
+          <span className="mj-num">{i + 1}</span> {t.label}
         </li>
       ))}
     </ol>
