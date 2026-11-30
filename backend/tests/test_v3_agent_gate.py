@@ -30,10 +30,10 @@ def test_trade_words_pick_first_trade(text, trade):
     assert trades_in(text)[0] == trade
 
 
-def test_specs_are_12_trades_plus_common_with_four_deep():
+def test_specs_are_12_trades_plus_common_with_two_deep():
     assert len(SPECS) == 13
-    assert {s.code for s in SPECS if s.depth == "deep"} == {"dobae", "mokgong", "floor", "tile"}
-    assert all(s.calc == (s.code in ("dobae", "mokgong", "floor", "tile")) for s in SPECS)
+    assert {s.code for s in SPECS if s.depth == "deep"} == {"dobae", "mokgong"}
+    assert all(s.calc == (s.code in ("dobae", "mokgong")) for s in SPECS)
     for s in SPECS:
         for c in (*s.cautions, *s.survey, *s.prep):
             assert not any(ch.isdigit() for ch in c), c  # 정해 둔 글에 숫자 없음
