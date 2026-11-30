@@ -448,7 +448,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 공정별 표준견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
   // 표준견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
   const stdSrc = std ? stdSource(std) : null;
-  const tradeStd = multi ? stdSrc?.per?.[active] ?? null : null;
+  // 공정이 둘 이상이면 서버 개요 금액의 공정별 표준견적서(standard_basis 한 출처). 마루 · 장판처럼 시장 단가 줄이 없는 공정이 섞여도 비교 · 서류와 같은 값
+  const ovStd = ov.money.by_trade.find((m) => m.trade === active)?.standard ?? null;
+  const tradeStd = multi ? ovStd ?? stdSrc?.per?.[active] ?? null : null;
   const mokPicked = listOf(oTrade).filter((v) => v.state === "ok" && v.shortlisted);
   const closed = all.filter((v) => CLOSED.includes(v.status));
   const ready = [...(vendors?.local ?? []), ...(vendors?.nearby ?? [])].filter((v) => v.state === "ok");
@@ -459,7 +461,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const extras = myDeal ? myDeal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
   // 표준견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207 · 부분 공사는 고른 공간 몫). 시장 단가가 오지 않을 때만 기존 표준견적서
   // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
-  const stdTotal = stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
+  const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
   // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
@@ -867,7 +869,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             </form>
           </div>
         </section>
-        {allOn ? <FlowSide ov={ov} trades={tradeKeys} open={open} stepOf={(t) => stepOf(data, t)} onTab={pickTrade} std={stdSrc ? { per: stdSrc.per, total: stdSrc.total } : null} /> : <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : isFloor ? FLOOR_TODO : isJang ? JANGPAN_TODO : isTile ? TILE_TODO : undefined} now={now} scope={isOther ? `${p.id}_${active}` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
+        {allOn ? <FlowSide ov={ov} trades={tradeKeys} open={open} stepOf={(t) => stepOf(data, t)} onTab={pickTrade} /> : <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : isFloor ? FLOOR_TODO : isJang ? JANGPAN_TODO : isTile ? TILE_TODO : undefined} now={now} scope={isOther ? `${p.id}_${active}` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
           extra={<div className={s.row}><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />}
       </div>
       {cancel ? (
@@ -888,9 +890,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 }
 
 /** 전체 탭 오른쪽: 공정마다 지금 단계 · 할 일 · 공사 날짜와 그 탭으로 가는 단추. 금액 · 날짜는 서버 값 그대로 */
-function FlowSide({ ov, trades, open, stepOf, onTab, std }: { ov: ApiOverview; trades: Trade[]; open: boolean; stepOf: (t: Trade) => number; onTab: (t: Trade) => void;
-  /** 표준견적서: 공종별 금액과 합계(공정 탭 · 표준견적서 창과 같은 한 출처, stdSource) */
-  std: { per: Record<string, number> | null; total: number } | null }) {
+function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades: Trade[]; open: boolean; stepOf: (t: Trade) => number; onTab: (t: Trade) => void }) {
+  // 표준견적서는 서버 개요 금액의 공정별 값 · 합계 그대로(공정 탭 · 비교 · 서류와 같은 한 출처)
+  const std = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null;
   // 최종견적서는 확정한 공정만(서버 overview.money의 확정 금액). 합계는 모든 공정을 확정했을 때 서버 합계 그대로
   const final = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t && m.source === "deal")?.total ?? null;
   return (
@@ -917,7 +919,7 @@ function FlowSide({ ov, trades, open, stepOf, onTab, std }: { ov: ApiOverview; t
             <tbody>
               {trades.map((t) => {
                 const f = final(t);
-                const sv = std?.per?.[t];
+                const sv = std(t);
                 return (
                   <tr key={t}>
                     <th scope="row">{TRADE_WORD[t]}</th>
@@ -930,7 +932,7 @@ function FlowSide({ ov, trades, open, stepOf, onTab, std }: { ov: ApiOverview; t
             <tfoot>
               <tr>
                 <th scope="row">합계</th>
-                <td className="mj-num">{std ? won(std.total) : "—"}</td>
+                <td className="mj-num">{ov.money.standard_total != null ? won(ov.money.standard_total) : "—"}</td>
                 <td className={ov.money.all_confirmed ? "mj-num" : s.moneyWait}>{ov.money.all_confirmed ? won(ov.money.total) : "—"}</td>
               </tr>
             </tfoot>

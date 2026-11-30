@@ -672,6 +672,10 @@ class TradeMoneyOut(BaseModel):
     trade: str
     total: int = Field(description="부가세 포함")
     source: Literal["deal", "standard"] = Field(description="확정 견적서 · 표준견적서")
+    standard: int | None = Field(
+        default=None,
+        description="그 공정 표준견적서(부가세 포함, 화면 표준견적서와 같은 값). 확정해도 그대로 둔다",
+    )
 
 
 class MoneySumOut(BaseModel):
@@ -680,6 +684,10 @@ class MoneySumOut(BaseModel):
     total: int
     by_trade: list[TradeMoneyOut]
     all_confirmed: bool
+    standard_total: int | None = Field(
+        default=None,
+        description="공정별 표준견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 표준견적서 금액",
+    )
     budget: BudgetOut | None = Field(description="넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다)")
 
 
