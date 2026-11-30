@@ -19,7 +19,7 @@ import s from "./StandardDialog.module.css";
 export type StdData = { view: StdView; market: Schemas["V2MqOut"] | null; /** 공정마다 따로 계산한 표준견적서(공정 탭) */ parts?: Schemas["V2MqPartsOut"] | null };
 
 /** onPick: '업체 고르기' — 창을 닫고 플랜의 업체 칸으로 옮겨요(폰은 플랜을 펼쳐요) */
-export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdit, onPlan, trade, basis }: { open: boolean; onClose: () => void; onPick: () => void; data: StdData; pid: string; locked: boolean; /** 업체 도배 가견적 %의 기준(도배만 시장 단가, 서버 standard_total) */ basis?: number | null; /** 공정 탭에서 열면 그 공정 표준견적서만 */ trade?: "dobae" | "mokgong"; /** 조건 바꾸기 · 예상 공정표를 재재 화면 창으로(옮기지 않아요) */ onEdit: () => void; onPlan: () => void }) {
+export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdit, onPlan, trade, basis }: { open: boolean; onClose: () => void; onPick: () => void; data: StdData; pid: string; locked: boolean; /** 업체 도배 가견적 %의 기준(도배만 시장 단가, 서버 standard_total) */ basis?: number | null; /** 공정 탭에서 열면 그 공정 표준견적서만 */ trade?: "dobae" | "mokgong" | "floor"; /** 조건 바꾸기 · 예상 공정표를 재재 화면 창으로(옮기지 않아요) */ onEdit: () => void; onPlan: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const h = useModal(ref, open, onClose);
@@ -30,11 +30,11 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
   // 공정 탭: 모든 공정의 시장 단가가 왔으면 그 공정 시장 단가, 아니면 기존 표준견적서의 그 공정 줄
   const src = stdSource(data).src;
   const all = src === "parts" ? data.parts ?? null : null;
-  const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t);
+  const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t === "floor" ? "바닥" : t);
   const one = trade && all ? all.parts.find((x) => x.trade === trade) ?? null : null;
-  // 시장 단가 공정별 견적이 없는 공사(부분 도배 + 목공): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
+  // 시장 단가 공정별 견적이 없는 공사(부분 도배 + 목공, 바닥을 고른 공사): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
   const sepTrade = trade && src === "public" && parts.length && view.sum ? trade : null;
-  const sepPart = sepTrade === "mokgong" ? parts.find((x) => x.trade === "mokgong") ?? null : null;
+  const sepPart = sepTrade && sepTrade !== "dobae" ? parts.find((x) => x.trade === sepTrade) ?? null : null;
   const sepWords = view.sum ? `도배 ${won(view.total)} + ${parts.map((x) => `${word(x.trade)} ${won(x.total)}`).join(" + ")}` : "";
   return (
     <dialog ref={ref} className={s.dlg} aria-labelledby={`${id}-t`} onCancel={h.onCancel} onClick={h.onClick}>
@@ -56,7 +56,7 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
               <>
                 {sepPart ? (
                   <>
-                    <BigFigure value={sepPart.total} caption="목공만 · 부가세 포함" />
+                    <BigFigure value={sepPart.total} caption={`${word(sepPart.trade)}만 · 부가세 포함`} />
                     <TradePartSheets parts={[sepPart]} />
                   </>
                 ) : <StandardSheet view={{ ...view, parts: undefined, sum: undefined }} changeHref={change} onChange={onEdit} locked={locked} />}
