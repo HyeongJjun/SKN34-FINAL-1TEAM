@@ -1,39 +1,14 @@
-// /projects/{id}/standard — 내 공사 표준견적서(C07 · C60 부분 공사 · D01 + 옆 AI 칸).
-// 폰은 머리 'AI 채팅'으로 전체 화면 AI를 열어요(C09). 공급가 · 부가세를 나눠 보이는 곳은 이 합계 칸 하나예요.
-// '조건 바꾸기'는 기본 정보 고치기(첫 요청 뒤에는 잠긴 화면 C50)로 가요. 숫자는 모두 계산 엔진 값이에요.
-import { notFound } from "next/navigation";
-import { AiPanel } from "@/components/ai/AiPanel";
-import { AppHeader } from "@/components/site/AppHeader";
-import { AsideOpenButton } from "@/components/site/AsideSlot";
-import { Main, PageHead, WithAside } from "@/components/site/Frame";
-import { StandardSheet } from "@/components/start/StandardSheet";
-import { BottomBar } from "@/components/ui/BottomBar";
-import { Button } from "@/components/ui/Button";
-import { getProjectShell } from "@/lib/api/project";
-import { getStandardView } from "@/lib/api/quote";
+// /projects/{id}/standard — 표준견적서
+// 2026-11-26 사용자: 이 화면은 할 게 많고 재재 화면과 모양이 달라서, 재재 화면(/projects/{id}/assistant)의 표준견적서 창(뒤는 재재 대화)으로 보내요.
+// 링크 · 알림 · 공유 주소는 그대로 두고 여기서 넘겨요.
+import { redirect } from "next/navigation";
+import { tradeQuery } from "@/components/secretary/boardLink";
 
 export const metadata = { title: "표준견적서" };
 
-export default async function StandardPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ trade?: string | string[] }> }) {
   const { id } = await params;
-  const shell = await getProjectShell(id);
-  if (!shell) notFound();
-  const view = await getStandardView(shell);
-  if (!view) notFound();
-  const base = `/projects/${shell.id}`;
-  return (
-    <>
-      <AppHeader only="phone" phone={{ title: "표준견적서", back: base, action: <AsideOpenButton /> }} />
-      <Main>
-        <PageHead title="표준견적서" crumbs={[{ label: "내 공사", href: "/my" }, { label: shell.name, href: base }, { label: "표준견적서" }]} />
-        <WithAside aside={<AiPanel screen="standard" projectId={shell.id} />}>
-          <StandardSheet view={view} changeHref={`/start?edit=${shell.id}`} />
-        </WithAside>
-      </Main>
-      <BottomBar>
-        {view.scope === "partial" ? null : <Button variant="secondary" size="lg" href={`${base}/plan`}>예상 공정표</Button>}
-        <Button size="lg" href={`${base}/vendors`}>업체 보기</Button>
-      </BottomBar>
-    </>
-  );
+  // 공정(?trade=)을 그대로 넘겨 그 공정 탭 표준견적서 창을 열어요(#234 리뷰)
+  const t = tradeQuery((await searchParams).trade);
+  redirect(`/projects/${encodeURIComponent(id)}/assistant?open=standard${t}`);
 }

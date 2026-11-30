@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.models import User
 from app.calc import deadline, work_view
 from app.calc.common import FORMULA_VERSION, VAT_RATE, Money, add_money, from_entered, sum_won
-from app.calc.progress import TradeFacts, first_todo, progress, project_phase
+from app.calc.progress import STEPS, TradeFacts, first_todo, progress, project_phase
 from app.calc.quote_diff import budget_gap
 from app.calc.schedule import (
     JOB_MAX_DAYS,
@@ -56,11 +56,14 @@ from app.schedule import history, inbox
 from app.schedule.models import (
     DEAL_FILES_MAX,
     OPEN_DEALS,
+    PROGRESS_MAX,
     DateProposal,
     DateRequest,
     Deal,
     DealEvent,
     DealFile,
+    DealProgress,
+    DealProgressFile,
     ExtraCharge,
     ExtraChargeFile,
     Plan,
@@ -107,6 +110,8 @@ from app.schedule.schemas import (
     PlanOut,
     PlanRedo,
     PreviewOut,
+    ProgressIn,
+    ProgressOut,
     ProposalOut,
     QuoteDocOut,
     QuoteVersionDocOut,
@@ -120,6 +125,7 @@ from app.schedule.schemas import (
     TradeExtrasOut,
     TradeMoneyOut,
     TradeProgressOut,
+    TradeStepOut,
     VendorContactOut,
     VendorStepOut,
 )
@@ -234,7 +240,7 @@ async def _end_threads(
         if v.vendor_id is None:
             continue
         await thread_service.set_read_only(
-            s, reason=reason, project_id=project_id, vendor_id=v.vendor_id
+            s, reason=reason, project_id=project_id, vendor_id=v.vendor_id, trade=v.trade
         )
         if reason == "other_chosen":
             cards += await _card(s, project_id, v.vendor_id, "other_chosen", v.id)
@@ -462,6 +468,7 @@ async def _deal_out(
     pend, reqs = await _pending(s, ids), await _open_requests(s, ids)
     notes = await _fixing_notes(s, [d.id for d in deals if d.status == "fixing"])
     photos = await _done_photos(s, ids)
+    prog = await _progress(s, ids)
     reviews = await _review_ids(s, [d.id for d in deals if d.status == "done"])
     threads = await _threads(s, deals)
     approved = await _approved_extras(s, ids)
@@ -492,6 +499,7 @@ async def _deal_out(
             review_id=reviews.get(d.id),
             thread_id=threads.get(d.id),
             done_photos=photos.get(d.id, []),
+            progress=prog.get(d.id, []),
             grand_total=work_view.grand_total(quotes[d.quote_id].total, approved.get(d.id, [])),
         )
         for d in deals
@@ -519,6 +527,36 @@ async def _done_photos(s: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.
     out: dict[uuid.UUID, list] = {}
     for f in (await s.execute(q)).scalars():
         out.setdefault(f.deal_id, []).append(f.file_id)
+    return out
+
+
+async def _progress(s: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UUID, list]:
+    """공사마다 진행 기록 (새것부터) · 기록마다 사진"""
+    if not deal_ids:
+        return {}
+    q = (
+        select(DealProgress)
+        .where(DealProgress.deal_id.in_(deal_ids))
+        .order_by(DealProgress.created_at.desc())
+    )
+    rows = (await s.execute(q)).scalars().all()
+    if not rows:
+        return {}
+    fq = (
+        select(DealProgressFile)
+        .where(DealProgressFile.progress_id.in_([r.id for r in rows]))
+        .order_by(DealProgressFile.sort)
+    )
+    photos: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for f in (await s.execute(fq)).scalars():
+        photos.setdefault(f.progress_id, []).append(f.file_id)
+    out: dict[uuid.UUID, list] = {}
+    for r in rows:
+        out.setdefault(r.deal_id, []).append(
+            ProgressOut(
+                id=r.id, day=r.day, note=r.note, photos=photos.get(r.id, []), at=r.created_at
+            )
+        )
     return out
 
 
@@ -1700,11 +1738,13 @@ async def job_for(s: AsyncSession, vendor: User, deal_id: uuid.UUID, today: date
         contact_until=out.contact_until,
         fixing_note=out.fixing_note,
         can_finish=d.status in FINISHABLE and d.end_date is not None and today >= d.end_date,
+        checks=await project_service.checks(s, d.project_id),
         work_days=out.work_days,
         done_note=out.done_note,
         done_posted_at=out.done_posted_at,
         auto_done_at=out.auto_done_at,
         done_photos=out.done_photos,
+        progress=out.progress,
         thread_id=out.thread_id,
         grand_total=extras.grand_total,
         day_no=work_view.day_no(d.work_days or [], today),
@@ -1829,17 +1869,18 @@ async def propose_dates(
         who, label = i_ga(d.vendor_name), LABEL[d.trade]
         if not change:
             again = "다시 " if x is not None else ""
-            body, link = f"{who} 공사 날짜를 {again}냈어요 · {label}", "schedule?trade=" + d.trade
+            body = f"{who} 공사 날짜를 {again}냈어요 · {label}"
         elif r is not None:
-            body, link = f"{who} 새 {label} 날짜를 올렸어요", "plan"
+            body = f"{who} 새 {label} 날짜를 올렸어요"
         else:
-            body, link = f"{who} {label} 날짜를 바꾸자고 했어요", "plan"
+            body = f"{who} {label} 날짜를 바꾸자고 했어요"
         await notify_service.add(
             s,
             user_id=owner,
             kind="dates_proposed",
             body=body,
-            link=f"/projects/{d.project_id}/{link}",
+            # 세 경우 모두 수락 · 다른 날짜 요청을 하는 일정 창 날짜 화면으로(공정표 창에는 단추가 없다, #249 리뷰)
+            link=catalog.link("dates_proposed", pid=d.project_id, trade=d.trade),
             dedup_key=f"date_proposal:{new.id}",
             project_id=d.project_id,
         )
@@ -2055,7 +2096,9 @@ async def add_extra(
     used = "다른 추가 금액에 붙인 사진이에요."
     if data.file_ids:
         q = select(ExtraChargeFile.file_id).where(ExtraChargeFile.file_id.in_(data.file_ids))
-        if (await s.execute(q)).first():
+        # 진행 기록에 붙인 사진도 다시 쓰지 않는다
+        p = select(DealProgressFile.file_id).where(DealProgressFile.file_id.in_(data.file_ids))
+        if (await s.execute(q)).first() or (await s.execute(p)).first():
             raise AppError(409, "file_used", used)
     owner = (await project_service.briefs(s, [d.project_id]))[d.project_id].owner_id
     now = now_utc()
@@ -2098,7 +2141,7 @@ async def add_extra(
             user_id=owner,
             kind="extra_added",
             body=f"{i_ga(d.vendor_name)} 추가 금액을 {verb} · {LABEL[d.trade]}",
-            link=f"/projects/{d.project_id}/plan",
+            link=catalog.link("extra_added", pid=d.project_id, trade=d.trade),
             dedup_key=f"extra:{x.id}",
             project_id=d.project_id,
         )
@@ -2276,13 +2319,21 @@ async def vendor_extra_photo(
 
 
 async def _done_photo(s: AsyncSession, deal: Deal, file_id: uuid.UUID) -> Response:
-    """'공사 끝냈어요' 사진은 그 공사의 고객 · 업체만 (architecture 7장). 다른 공사 사진은 404."""
+    """'공사 끝냈어요' · 진행 사진은 그 공사의 고객 · 업체만 (architecture 7장). 다른 공사 사진은 404."""
     q = (
         select(File)
         .join(DealFile, DealFile.file_id == File.id)
         .where(DealFile.deal_id == deal.id, DealFile.file_id == file_id)
     )
     f = (await s.execute(q)).scalar_one_or_none()
+    if f is None:  # 공사 진행 사진도 같은 주소로 본다
+        q = (
+            select(File)
+            .join(DealProgressFile, DealProgressFile.file_id == File.id)
+            .join(DealProgress, DealProgress.id == DealProgressFile.progress_id)
+            .where(DealProgress.deal_id == deal.id, DealProgressFile.file_id == file_id)
+        )
+        f = (await s.execute(q)).scalar_one_or_none()
     if f is None:
         raise AppError(404, "not_found", "사진을 찾을 수 없어요.")
     return await files_service.respond(f)
@@ -2302,6 +2353,85 @@ async def vendor_done_photo(
     s: AsyncSession, vendor: User, deal_id: uuid.UUID, file_id: uuid.UUID
 ) -> Response:
     return await _done_photo(s, await _vendor_deal(s, vendor, deal_id), file_id)
+
+
+# ---- 공사 진행 사진 (시연 피드백 2026-11-23) ----
+
+
+async def _progress_by_key(s: AsyncSession, deal_id: uuid.UUID, key: uuid.UUID) -> bool:
+    q = select(DealProgress.id).where(
+        DealProgress.deal_id == deal_id, DealProgress.client_key == key
+    )
+    return (await s.execute(q)).first() is not None
+
+
+async def add_progress(
+    s: AsyncSession, vendor: User, deal_id: uuid.UUID, data: ProgressIn, today: date
+) -> tuple[JobOut, bool]:
+    """업체가 공사하는 동안 진행 사진 · 한 줄 올리기 (한 트랜잭션). 잠금 순서: 프로젝트 → 확정 → 사진.
+    공사 첫날부터 · 공사 중 · 남은 일일 때만. 금액 · 날짜 · 상태는 바꾸지 않는다. 고객 알림(기록마다 한 번).
+    돌려주는 값: (공사 한 건 화면, 새로 만들었는지)."""
+    d = await _vendor_deal(s, vendor, deal_id)
+    if data.client_key is not None and await _progress_by_key(s, d.id, data.client_key):
+        return await job_for(s, vendor, deal_id, today), False
+    await project_service.lock(s, d.project_id)
+    d = await _lock_deal(s, d.id)
+    if d is None or d.vendor_id != vendor.id:
+        raise AppError(404, "not_found", NO_DEAL)
+    if data.client_key is not None and await _progress_by_key(s, d.id, data.client_key):
+        return await job_for(s, vendor, deal_id, today), False  # 잠금을 기다리는 동안 먼저 저장됨
+    if d.status not in FINISHABLE:
+        raise AppError(
+            409, "invalid_state", "공사 날짜를 수락한 뒤 공사하는 동안에만 올릴 수 있어요."
+        )
+    if d.start_date is None or today < d.start_date:
+        raise AppError(409, "too_early", "공사 첫날부터 올릴 수 있어요.")
+    count = select(func.count()).select_from(DealProgress).where(DealProgress.deal_id == d.id)
+    if (await s.execute(count)).scalar_one() >= PROGRESS_MAX:
+        raise _field("file_ids", f"진행 기록은 한 공사에 {PROGRESS_MAX}번까지 올릴 수 있어요.")
+    files = await files_service.owned(s, vendor.id, data.file_ids, lock=True)
+    if any(i not in files or files[i].kind != "work_photo" for i in data.file_ids):
+        raise _field("file_ids", "올린 공사 사진을 다시 확인해 주세요.")
+    used = select(DealProgressFile.file_id).where(DealProgressFile.file_id.in_(data.file_ids))
+    extra = select(ExtraChargeFile.file_id).where(ExtraChargeFile.file_id.in_(data.file_ids))
+    if (await s.execute(used)).first() or (await s.execute(extra)).first():
+        raise app_error("already", "이미 다른 곳에 붙인 사진이에요.")
+    rec = DealProgress(
+        id=uuid7(),
+        deal_id=d.id,
+        day=today,
+        note=data.note,
+        by_id=vendor.id,
+        client_key=data.client_key,
+    )
+    s.add(rec)
+    await s.flush()
+    s.add_all(
+        [
+            DealProgressFile(progress_id=rec.id, file_id=f, sort=n)
+            for n, f in enumerate(data.file_ids)
+        ]
+    )
+    owner = (await project_service.briefs(s, [d.project_id]))[d.project_id].owner_id
+    note = f" · {data.note}" if data.note else ""
+    await notify_service.add(
+        s,
+        user_id=owner,
+        kind="work_progress",
+        body=f"{i_ga(d.vendor_name)} 공사 진행 사진을 올렸어요{note}",
+        link=f"/projects/{d.project_id}/assistant?trade={d.trade}",
+        dedup_key=f"progress:{rec.id}",
+        project_id=d.project_id,
+    )
+    try:
+        await s.commit()
+    except IntegrityError as exc:  # 같은 사진 · 같은 키를 동시에 (file UQ · client_key UQ)
+        await s.rollback()  # d는 만료됐으니 deal_id 인자를 쓴다
+        if data.client_key is not None and await _progress_by_key(s, deal_id, data.client_key):
+            return await job_for(s, vendor, deal_id, today), False
+        raise app_error("already", "이미 다른 곳에 붙인 사진이에요.") from exc
+    _push(s, [StatePush((owner, vendor.id), "deal", d.id, d.project_id)], [owner])
+    return await job_for(s, vendor, deal_id, today), True
 
 
 # ---- 공사 끝냈어요 · 고객 확인 · 남은 일: 연락처는 업체가 마지막으로 끝냈다고 올린 날부터 1년 ----
@@ -2413,7 +2543,7 @@ async def finish(
         user_id=owner,
         kind="work_done",
         body=body,
-        link=f"/projects/{d.project_id}/plan",
+        link=catalog.link("work_done", pid=d.project_id, trade=d.trade),
         dedup_key=f"deal_event:{ev.id}",  # 끝냄 · 확인은 여러 번 오갈 수 있어 이력마다
         project_id=d.project_id,
     )
@@ -2536,13 +2666,15 @@ async def _done_tab(
 
 # ---- 내 공사 한눈에 · 목록 · 서류: visit · quote · project 공개 함수로 모은다. 단계 판정은 calc ----
 
-STEP_LABEL = {
-    "house": "집 정보 · 공정",
-    "standard": "기준 금액",
-    "pick": "업체 고르기",
+STEP_LABEL = {  # 재재 보드 8칸과 같은 이름(#203)
+    "house": "집",
+    "standard": "견적",
+    "pick": "업체",
     "visit": "실측",
-    "deal": "업체 확정",
-    "dates": "공사 날짜",
+    "compare": "비교",
+    "dates": "일정",
+    "work": "공사",
+    "done": "완료",
 }
 WEEKDAY = "월화수목금토일"
 
@@ -2570,23 +2702,27 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         "check": (
             f"{who} {label} 공사를 끝냈다고 알렸어요 · 확인해 주세요",
             "확인하기",
-            f"{base}/plan",
+            f"{base}/schedule?view=done",
         ),
         "dates_received": (
             f"{who} {label} 공사 날짜를 냈어요 — {_md(x.start_date)} ~ {_md(x.end_date)}"
             if x
             else "",
             "날짜 확인하기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "dates_change": (
             f"{who} {label} 날짜를 {_md(x.start_date)} ~ {_md(x.end_date)}으로 바꾸자고 했어요"
             if x
             else "",
             "확인하기",
-            f"{base}/plan",
+            f"{base}/schedule?view=dates",
         ),
-        "extra": (f"{who} 추가 금액을 알렸어요 · 확인해 주세요", "확인하기", f"{base}/plan"),
+        "extra": (
+            f"{who} 추가 금액을 알렸어요 · 확인해 주세요",
+            "확인하기",
+            f"{base}/schedule?view=extra",
+        ),
         "quotes_arrived": (
             f"실측 견적서 {f.quotes if f else 0}개가 왔어요 · {label}",
             "비교하기",
@@ -2603,7 +2739,7 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         "dates_overdue": (
             f"{who} {_mdt(d.dates_due_at)}까지 공사 날짜를 내지 않았어요" if d else "",
             "확인하기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "pick": (
             f"업체를 골라 실측을 요청하세요 · {label}",
@@ -2611,8 +2747,8 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
             f"{base}/vendors?trade={trade}",
         ),
         "visit_requested": (
-            f"업체에 연락할 차례예요 · {label}",
-            "연락처 보기",
+            f"실측 날짜를 정하는 중이에요 · {label}",
+            "실측 칸 보기",
             f"{base}/visits?trade={trade}",
         ),
         "before_work": (
@@ -2625,14 +2761,14 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         "dates_waiting": (
             f"{who} 공사 날짜를 정하고 있어요 · {_mdt(d.dates_due_at)}까지" if d else "",
             "공사 날짜 보기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "dates_requested": (
             f"다른 날짜를 요청했어요 · {d.vendor_name} 답을 기다려요 · {_mdt(r.due_at)}까지"
             if d and r
             else "",
             "공사 날짜 보기",
-            f"{base}/schedule?trade={trade}",
+            f"{base}/schedule?view=dates",
         ),
         "working": (
             f"{label} 공사 중이에요 · {_md(d.end_date)}까지" if d and d.end_date else "",
@@ -2647,6 +2783,8 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
         ),
     }
     text, action, link = texts[code]
+    if "trade=" not in link:  # 공정 탭 공사에서 그 공정 탭 · 창으로 가게(#249 리뷰)
+        link += f"{'&' if '?' in link else '?'}trade={trade}"
     days = _todo_days(code, d, x, r)
     return TodoOut(code=code, trade=trade, text=text, action=action, link=link, days=days)
 
@@ -2927,6 +3065,7 @@ async def my_projects(s: AsyncSession, user: User, today: date) -> list[MyProjec
         p = await project_service.get_for(s, user, item.id)
         rows, _, deals = await _progress_of(s, p, today, now)
         prs = [pr for pr, *_ in rows]
+        todos = {pr.trade: _todo_out(p.id, pr.todo, pr.trade, d, ctx) for pr, d, ctx, _ in rows}
         top = first_todo(prs)
         todo = None
         if top is not None:
@@ -2939,7 +3078,19 @@ async def my_projects(s: AsyncSession, user: User, today: date) -> list[MyProjec
             MyProjectOut(
                 **item.model_dump(),
                 phase=project_phase(prs),
-                current=min((pr.current for pr in prs), default=1),
+                # 지금 할 일이 있는 공정의 단계(#203: 느린 공정에 묶여 멈추지 않게). 공정별은 trade_steps
+                current=top.current
+                if top is not None
+                else min((pr.current for pr in prs), default=1),
+                trade_steps=[
+                    TradeStepOut(
+                        trade=pr.trade,
+                        current=pr.current,
+                        label=STEP_LABEL[STEPS[pr.current - 1]],
+                        todo=todos.get(pr.trade),
+                    )
+                    for pr in prs
+                ],
                 todo=todo,
                 next=_soonest(nexts),
                 updated_at=await _updated_at(s, p, deals, [f for *_, f in rows]),

@@ -60,7 +60,7 @@ def test_reply_due_expires_once_and_frees_the_slot(api):
     assert (vr["status"], vr["expired_reason"]) == ("expired", "reply")
     assert one("select removed_code from shortlists")["removed_code"] == "expired"
     (n,) = notes("home@mitjip.test", "visit_reply_expired")
-    assert n["link"] == f"/projects/{f['pid']}/visits"
+    assert n["link"] == f"/projects/{f['pid']}/visits?trade=dobae"
     assert not changed(handle("visit_reply_due", f["visit"], due + 2 * MIN))  # 두 번째
     assert len(notes("home@mitjip.test", "visit_reply_expired")) == 1
     login(api, f["email"])
@@ -176,7 +176,7 @@ def test_reminder_and_quote_due(api):
     assert not changed(handle("visit_quote_due", f["visit"], due - MIN))
     assert changed(handle("visit_quote_due", f["visit"], due + MIN))
     (q,) = notes("home@mitjip.test", "quote_late")
-    assert q["link"] == f"/projects/{f['pid']}/visits"
+    assert q["link"] == f"/projects/{f['pid']}/visits?trade=dobae"
     assert not changed(handle("visit_quote_due", f["visit"], due + 2 * MIN))
 
 

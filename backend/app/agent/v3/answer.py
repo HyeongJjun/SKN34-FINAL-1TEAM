@@ -6,6 +6,7 @@
 - 카드 · 조각 · 계산 결과 밖의 말은 하지 않는다. 못 찾으면 '확인하지 못했어요' + 확인할 곳 + 다음 할 일.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -13,15 +14,18 @@ from app.agent.v3 import check, templates
 from app.agent.v3.schemas import (
     AskSlot,
     CalcBox,
+    CompareTable,
     PolicyFlag,
     ProjectFacts,
     Route,
     Section,
     Sentence,
+    TableRow,
     TradeCode,
     TurnContext,
     UiCard,
 )
+from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, TAG_TO_CODE
 from app.knowledge import bm25, cards, extract, search3
 
@@ -40,6 +44,8 @@ class KB:
     ix: bm25.Index
     cards: cards.CardSet
     tags: Mapping[str, str] = field(default_factory=lambda: TAG_TO_CODE)
+    vector_rids: Mapping[tuple[str, str], tuple[str, ...]] = field(default_factory=dict)
+    interpretations: Mapping[tuple[str, str], object | None] = field(default_factory=dict)
 
 
 @dataclass
@@ -55,6 +61,12 @@ class Task:
     slot: str | None = None
     value: str | None = None
     asked: str = ""  # 되물은 담당이 남긴 원래 질문(칸 답일 때)
+
+    @property
+    def search_text(self) -> str:
+        if self.slot and self.value:
+            return f"{self.asked} {self.value}".strip()
+        return self.text
 
 
 @dataclass
@@ -134,9 +146,20 @@ def card_allowed(kb: KB, card: cards.AnswerCard) -> str:
     return "\n".join(texts)
 
 
+def _lookup_text(kb: KB, q: str, trade: TradeCode | None) -> str:
+    interpreted = kb.interpretations.get((trade, q)) if trade else None
+    return getattr(interpreted, "lookup_text", None) or q
+
+
 def search(kb: KB, q: str, trade: TradeCode | None) -> bm25.Result:
+    specialist = registered().get(trade or "")
+    if specialist is not None and specialist.retrieve is not None:
+        return specialist.retrieve(kb, q)
     want = [trade] if trade and trade != "common" else []
-    return search3.search(kb.ix, q, trades=want, tags=kb.tags, k=8)
+    query = _lookup_text(kb, q, trade)
+    return search3.search(
+        kb.ix, query, trades=want, tags=kb.tags, k=8, policy_text=q if query != q else None
+    )
 
 
 def knowledge(
@@ -156,6 +179,20 @@ def knowledge(
     top = [h.ref for h in hits.hits[:8]]
     want = [trade] if trade and trade != "common" else None
     matches = cards.find(kb.cards, q, trades=want, intents=intents, k=4)
+    restricted = NO_EXTRACT & set(policy)
+    lookup_text = q if restricted else _lookup_text(kb, q, trade)
+    # 담당이 원문과 정확히 연결한 카드가 있으면 그 결정을 유지한다.
+    if any(match.score == 1 for match in matches):
+        lookup_text = q
+    elif not restricted:
+        interpreted = kb.interpretations.get((trade, q)) if trade else None
+        for card_id in getattr(interpreted, "preferred_cards", ()):
+            preferred = kb.cards.by_id.get(card_id)
+            if preferred and _supported_card(kb, preferred, q, trade, intents):
+                use_card(part, kb, preferred, route=route, trade=trade, facts=facts)
+                return "card"
+    if lookup_text != q:
+        matches = cards.find(kb.cards, lookup_text, trades=want, intents=intents, k=4)
     # 검색 맞물림 후보: 위 조각을 인용한 카드(열쇠 말이 달라도 근거가 같은 카드)
     seen = {m.card.id for m in matches}
     allow = set(want or ()) | {"common"} if want else None
@@ -164,21 +201,19 @@ def knowledge(
         if kb.cards.cards[i].id not in seen and (allow is None or kb.cards.cards[i].trade in allow)
         and (intents is None or kb.cards.cards[i].intent in intents)
     ]  # fmt: skip
-    matches += cards.score(kb.cards, q, list(dict.fromkeys(extra)))
+    matches += cards.score(kb.cards, lookup_text, list(dict.fromkeys(extra)))
+    if lookup_text != q:
+        matches = [m for m in matches if _supported_card(kb, m.card, q, trade, intents)]
     best, matches = accept(matches, top)
     if best is not None:
         c = best.card
-        part.used_cards.append(c.tag)
-        part.used_chunks.extend(c.cites())
-        part.scores[c.tag] = best.score
-        part.add(card_section(c, route=route, trade=trade), card_allowed(kb, c))
-        _card_extras(part, c, facts)
+        use_card(part, kb, c, route=route, trade=trade, facts=facts, score=best.score)
         part.suggest.extend(
             m.card.keys[0] for m in matches[1:] if best.score - m.score < NEAR and m.score >= T_CARD
         )
         return "card"
     if allow_extract and hits.enough and not (NO_EXTRACT & set(policy)):
-        quotes = extract.pick(kb.ix, q, hits.hits)
+        quotes = extract.pick(kb.ix, lookup_text, hits.hits)
         if quotes:
             part.used_chunks.extend(x.ref for x in quotes)
             lead = (
@@ -211,6 +246,80 @@ def knowledge(
     return "unknown"
 
 
+def _supported_card(
+    kb: KB, card: cards.AnswerCard, q: str, trade: TradeCode | None, intents: tuple[str, ...] | None
+) -> bool:
+    if card.trade not in (trade, "common") or (intents is not None and card.intent not in intents):
+        return False
+    _, excluded = bm25.policy_of(q)
+    cites = card.cites()
+    return bool(cites) and all(
+        ref in kb.ix.by_ref and kb.ix.by_ref[ref].doc.kind not in excluded for ref in cites
+    )
+
+
+def use_card(
+    part: Part,
+    kb: KB,
+    c: cards.AnswerCard,
+    *,
+    route: Route,
+    trade: TradeCode | None,
+    facts: ProjectFacts | None,
+    score: float = 1.0,
+) -> None:
+    """카드 하나를 몫에 담는다: 묶음 문장 + 비교표 · 계산 상자 · 되묻기."""
+    part.used_cards.append(c.tag)
+    part.used_chunks.extend(c.cites())
+    part.scores[c.tag] = score
+    part.add(card_section(c, route=route, trade=trade), card_allowed(kb, c))
+    _card_extras(part, c, facts)
+
+
+@dataclass
+class NextPick:
+    """되물은 칸 답 고르기 결과: 다음 카드 하나, 또는 다시 물을 선택지(card는 None)."""
+
+    card: cards.AnswerCard | None = None
+    again: list[str] = field(default_factory=list)
+
+
+# 버튼 글 바로 뒤에 붙으면 '그건 아니에요'라는 뜻("벽 · 천장까지 새로 말고 도배만 새로")
+DENY_AFTER = re.compile(r"^(?:은|는|이|가|을|를)?(?:말고|아니고|아니라|빼고|대신|안해|안하|싫)")
+
+
+def _flat(s: str) -> str:
+    return re.sub(r"[\s·,]", "", s)
+
+
+def next_card(kb: KB, slot: str, value: str) -> NextPick | None:
+    """되물은 칸의 답에 이어 줄 카드(카드 ask.next). 버튼 글과 같거나 버튼 글이 답 안에 있으면 그 카드.
+
+    글로 답할 때 버튼 글 바로 뒤에 '말고 · 아니고 · 빼고 · 안 해요'가 오면 그 선택지는 뺀 것으로 봐요.
+    남은 선택지가 하나면 그 카드, 둘 이상이거나 부정만 했으면 남은 선택지로 다시 물어요(일반 검색으로 넘기지 않음).
+    버튼 글이 하나도 없으면 None(원래 질문 + 답으로 다시 찾기).
+    """
+    v = _flat(value)
+    for c in kb.cards.cards:
+        if not (c.ask and c.ask.slot == slot and c.ask.next):
+            continue
+        keep: list[str] = []
+        denied: list[str] = []
+        for opt in c.ask.next:
+            o = _flat(opt)
+            i = v.find(o) if o else -1
+            if i < 0:
+                continue
+            (denied if DENY_AFTER.match(v[i + len(o) :]) else keep).append(opt)
+        if len(keep) == 1:
+            return NextPick(card=kb.cards.by_id.get(c.ask.next[keep[0]]))
+        if keep:
+            return NextPick(again=keep)
+        if denied:
+            return NextPick(again=[o for o in c.ask.options if o not in denied])
+    return None
+
+
 def drop_promise(part: Part) -> None:
     """추천 거절 글의 '…알려 드릴게요'는 기준 카드가 붙을 때만 둔다. 답이 모름이면 거절 한 문장만 남겨요."""
     for sec in part.sections:
@@ -220,7 +329,23 @@ def drop_promise(part: Part) -> None:
 
 
 def _card_extras(part: Part, c: cards.AnswerCard, facts: ProjectFacts | None) -> None:
-    """카드의 계산 상자 · 되묻기. 숫자는 facts(계산 엔진)에 있을 때만 상자로."""
+    """카드의 비교표 · 계산 상자 · 되묻기. 숫자는 facts(계산 엔진)에 있을 때만 상자로."""
+    if c.compare:
+        t = c.compare
+        refs = {r for row in t.rows for r in row.cites}
+        part.used_chunks.extend(sorted(refs))
+        titles = [s.title for s in c.sources if s.ref in refs]
+        part.cards.append(
+            UiCard(
+                kind="compare",
+                title=t.title,
+                table=CompareTable(
+                    cols=list(t.cols),
+                    rows=[TableRow(cells=list(r.cells), cites=list(r.cites)) for r in t.rows],
+                    sources=list(dict.fromkeys(titles)),
+                ),
+            )
+        )
     for cc in c.calc:
         box = calc_box(cc.ref, facts, label=cc.label)
         if box is not None:
@@ -253,7 +378,10 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
     if ref == "standard.total" and facts.standard:
         st = facts.standard
         return CalcBox(
-            label=label or "표준견적서 합계", ref=ref, amount=st.total, note="부가세 포함"
+            label=label or "표준견적서 합계",
+            ref=ref,
+            amount=st.total,
+            note="부가세 포함 · 시장 단가 기준" if st.basis == "market" else "부가세 포함",
         )
     if ref.startswith("standard.lines.") and facts.standard:
         key = ref.rsplit(".", 1)[1]

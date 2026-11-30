@@ -112,13 +112,13 @@ def test_vendor_declines_and_customer_sees_why(api):
     assert notes(me) == [
         {
             "body": "마루와벽이 이번 요청을 받지 못해요 · 다른 업체를 담아 주세요",
-            "link": f"/projects/{pid}/visits",
+            "link": f"/projects/{pid}/visits?trade=dobae",
             "project_id": uuid.UUID(pid),
             "dedup_key": f"visit:{va}:declined",
         },
         {
             "body": "결도배가 이번 요청을 받지 못해요 · 다른 업체를 담아 주세요",
-            "link": f"/projects/{pid}/visits",
+            "link": f"/projects/{pid}/visits?trade=dobae",
             "project_id": uuid.UUID(pid),
             "dedup_key": f"visit:{vb}:declined",
         },

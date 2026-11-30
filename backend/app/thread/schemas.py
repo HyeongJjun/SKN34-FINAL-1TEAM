@@ -9,7 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.thread.models import BODY_MAX
 
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=BODY_MAX)]
-RoReason = Literal["other_chosen", "cancelled", "declined", "withdrawn", "blocked", "admin"]
+RoReason = Literal[
+    "other_chosen", "cancelled", "declined", "withdrawn", "blocked", "admin", "expired"
+]
 
 
 class ThreadLastOut(BaseModel):
@@ -23,6 +25,9 @@ class ThreadRowOut(BaseModel):
 
     thread_id: uuid.UUID
     title: str = Field(description="고객 화면: 업체 상호 · 업체 화면: '상계동 고객'")
+    project_label: str | None = Field(
+        default=None, description="고객 화면만: 어느 공사 대화인지 '노원구 · 도배'"
+    )
     visit_label: str | None = Field(description="실측 12.15(화) 오전 (화면 말)")
     last: ThreadLastOut | None
     unread: int

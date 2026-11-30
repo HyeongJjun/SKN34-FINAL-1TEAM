@@ -134,7 +134,7 @@ def test_list_head_and_messages_for_both_sides(api):
     assert head["title"] == "마루와벽" and head["project_id"] == str(p.pid)
     assert head["area_label"] == "노원구 상계동 69.4㎡" and head["visit_id"] == str(p.visit)
     assert head["can"] == {"write": True, "change_request": True, "cancel": True, "report": True}
-    assert head["links"] == {"quote": None, "project": f"/projects/{p.pid}"}
+    assert head["links"] == {"quote": None, "project": f"/projects/{p.pid}?trade=dobae"}
     assert (head["last_seq"], head["read_seq"], head["blocked"]) == (1, 0, False)
     (card,) = api.get(f"/threads/{p.tid}/messages").json()
     assert card["from"] == "system" and card["system_code"] == "visit_booked"
@@ -393,7 +393,7 @@ def test_visit_state_drives_label_buttons_and_links(api):
     assert api.get("/threads").json()[0]["visit_label"] is None
     query("update visits set status = 'quoted', booked_day = $1, booked_half = 'pm'", DAY)
     head = api.get(f"/threads/{p.tid}").json()
-    assert head["links"]["quote"] == f"/projects/{p.pid}/quotes"
+    assert head["links"]["quote"] == f"/projects/{p.pid}/quotes?trade=dobae"
     assert api.get("/threads").json()[0]["visit_label"] == "실측 12.15(화) 오후"
     use(api, p.vendor)
     assert (

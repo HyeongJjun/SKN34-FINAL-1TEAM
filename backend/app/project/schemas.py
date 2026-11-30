@@ -13,6 +13,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.calc.space_share import rooms_in
 from app.shared.errors import app_error
 from app.shared.regions import is_region
 
@@ -167,6 +168,7 @@ class DobaeOut(BaseModel):
 class MokgongOut(BaseModel):
     spaces: list[uuid.UUID]
     items: list[MokItem]
+    scope: Scope = "full"  # v3: 부분이면 spaces만 센다(몰딩 · 걸레받이 몫 · 방문 수)
 
 
 class TradesOut(BaseModel):
@@ -215,6 +217,15 @@ class HomeInfoIn(BaseModel):
         description="예산(원, 만 원 단위). 비우면 '아직 몰라요'",
     )
     start_date: date | None = Field(default=None, description="공사 시작 희망일 (모르면 비움)")
+    mokgong: list[MokItem] = Field(
+        default=[],
+        max_length=4,
+        description="목공 할 곳(몰딩 · 걸레받이 · 문 · 벽 평탄화). 비우면 도배만",
+    )
+    mokgong_scope: Scope = Field(default="full", description="목공 전체 · 부분(고른 공간만)")
+    mokgong_spaces: list[SpaceKind] = Field(
+        default=[], max_length=8, description="부분 목공일 때 고른 공간 (전체면 비움)"
+    )
 
     @field_validator("emd")
     @classmethod
@@ -223,12 +234,27 @@ class HomeInfoIn(BaseModel):
 
     @model_validator(mode="after")
     def _scope(self) -> "HomeInfoIn":
-        if len(set(self.spaces)) != len(self.spaces) or len(set(self.faces)) != len(self.faces):
-            raise ValueError("같은 공간 · 면을 두 번 골랐어요.")
+        if (
+            len(set(self.spaces)) != len(self.spaces)
+            or len(set(self.faces)) != len(self.faces)
+            or len(set(self.mokgong)) != len(self.mokgong)
+            or len(set(self.mokgong_spaces)) != len(self.mokgong_spaces)
+        ):
+            raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):
             raise ValueError("전체 공사는 공간을 고르지 않고 벽 · 천장을 모두 해요.")
         if self.scope == "partial" and not self.spaces:
             raise ValueError("부분 공사할 공간을 골라 주세요.")
+        # 목공: 할 곳이 없으면 범위 · 공간도 없음. 부분이면 공간을, 방문을 바꾸면 방을 하나 이상
+        if self.mokgong_scope == "full" and self.mokgong_spaces:
+            raise ValueError("목공 전체 공사는 공간을 고르지 않아요.")
+        if self.mokgong_scope == "partial":
+            if not self.mokgong:
+                raise ValueError("목공 할 곳을 먼저 골라 주세요.")
+            if not self.mokgong_spaces:
+                raise ValueError("목공할 공간을 골라 주세요.")
+            if "door" in self.mokgong and not rooms_in(self.mokgong_spaces):
+                raise ValueError("방문을 바꿀 방을 하나 이상 골라 주세요.")
         return self
 
 
@@ -284,6 +310,9 @@ class HomeInfoOut(BaseModel):
     grade: DobaeGrade | None
     budget_won: int | None
     start_date: date | None
+    mokgong: list[MokItem] = []
+    mokgong_scope: Scope = "full"
+    mokgong_spaces: list[SpaceKind] = []
 
 
 class EmdOut(BaseModel):
@@ -361,3 +390,19 @@ class ProjectCheckOut(BaseModel):
 
 class ProjectCheckIn(BaseModel):
     done: bool
+
+
+class SiteIn(BaseModel):
+    """현장 정보: 업체가 방문을 준비할 때 보는 것. 주소 · 연락처 · 비밀번호는 적지 않는다."""
+
+    parking: Literal["yes", "no"] | None = Field(default=None, description="주차할 수 있는지")
+    elevator: Literal["yes", "no"] | None = Field(default=None, description="엘리베이터가 있는지")
+    entry_note: str | None = Field(
+        default=None,
+        max_length=100,
+        description="출입 방법 한 줄 (실측이 확정된 뒤에만 업체에 보인다)",
+    )
+
+
+class SiteOut(SiteIn):
+    pass

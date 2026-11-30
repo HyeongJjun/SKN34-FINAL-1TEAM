@@ -74,6 +74,10 @@ class StandardOut(BaseModel):
         description="예상 공사 일수 (C07 '예상 2일', 반나절 단위 · 계산 엔진, 손님 계산 days와 같은 값."
         " 여러 공정이면 공정별 일수의 합)",
     )
+    mokgong_scope: Literal["full", "partial"] | None = Field(
+        default=None, description="목공 전체 · 부분 (목공이 없으면 비움)"
+    )
+    mokgong_spaces: list[str] = Field(default=[], description="부분 목공 공간 kind 사본")
 
 
 class QuoteDraftIn(BaseModel):

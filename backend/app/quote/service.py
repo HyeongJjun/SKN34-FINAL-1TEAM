@@ -18,10 +18,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
-from app.calc import deadline, dobae, mokgong
+from app.calc import deadline, dobae, market_quote, mokgong
 from app.calc.common import FORMULA_VERSION, Money, Step, from_entered, sum_days, sum_won
 from app.calc.quote_diff import budget_fit, budget_gap
-from app.calc.space_share import SPACE_SHARE_2026_11
+from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
 from app.calc.standard_quote import house_area, house_pyeong
 from app.files import service as files_service
 from app.files.models import File
@@ -47,6 +47,7 @@ from app.quote.schemas import (
     StandardTradeOut,
     VendorQuoteOut,
 )
+from app.refprice import market_basis
 from app.refprice.book import DOBAE_2026H2, MOKGONG_2026H2
 from app.refprice.house import HOUSE_2026H2
 from app.refprice.wallpaper_market import paper_market
@@ -108,6 +109,36 @@ def standard_v3(h: dobae.HomeV3, crew: int | None = None) -> dobae.StandardV3:
     return dobae.standard_v3(h, dp, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2)
 
 
+def mok_doors_share(p: ProjectOut) -> tuple[int, str, Decimal, tuple[str, ...]]:
+    """목공 방문 개수 · 그 설명 · 공간 몫 · 고른 공간 kind.
+    - 부분 목공(v3): 고른 방 수 · 고른 공간 몫
+    - 전체 목공(v3): 시장 단가 표준견적서와 같은 '방 + 욕실' 어림(평형 기준)
+    - v2 공사: 목공을 고른 공간 중 이름에 '방'이 든 곳(최소 1)"""
+    t = p.trades.mokgong
+    assert t is not None
+    kinds = tuple(p.home.mokgong_spaces) if p.home is not None else ()
+    if p.home is not None and t.scope == "partial":
+        n = rooms_in(kinds)
+        return (
+            n,
+            f"방문은 고른 방 수({n}개)로 잡았어요.",
+            share_of(kinds, SPACE_SHARE_2026_11),
+            kinds,
+        )
+    if p.home is not None:
+        py = house_pyeong(p.size.band, p.size.m2, p.size.basis, HOUSE_2026H2)
+        r, b = market_quote.default_rooms(py)
+        return (
+            r + b,
+            f"방문은 평형으로 어림한 방 {r} + 욕실 {b} = {r + b}개로 잡았어요.",
+            Decimal(1),
+            (),
+        )
+    names = {sp.id: sp.name for sp in p.spaces}
+    n = max(sum(1 for sid in t.spaces if ROOM in names.get(sid, "")), 1)
+    return n, f"방문은 목공을 고른 방 수({n}개)로 잡았어요.", Decimal(1), ()
+
+
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
     """이 집 정보로 고른 공정을 계산한다(목공 → 도배 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
@@ -117,18 +148,18 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
     area, basis = _area(p)
     out: list[TradeCalc] = []
     if p.trades.mokgong:
-        names = {sp.id: sp.name for sp in p.spaces}
-        rooms = sum(1 for sid in p.trades.mokgong.spaces if ROOM in names.get(sid, ""))
-        items = tuple(p.trades.mokgong.items)
+        t = p.trades.mokgong
+        items = tuple(t.items)
+        doors, door_note, share, kinds = mok_doors_share(p)
         m = mokgong.quote(
             mokgong.MokgongInput(
-                area, basis, items, p.occupied, doors=max(rooms, 1) if "door" in items else 0
+                area, basis, items, p.occupied, doors=doors if "door" in items else 0, share=share
             ),
             mp,
         )
         notes = list(m.assumptions)
         if "door" in items:
-            notes.append(f"방문은 목공을 고른 방 수({max(rooms, 1)}개)로 잡았어요.")
+            notes.append(door_note)
         out.append(
             TradeCalc(
                 "mokgong",
@@ -141,6 +172,9 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 mp.crew,
                 m.steps,
                 notes,
+                scope=t.scope,
+                spaces=kinds,
+                share_ver=SPACE_SHARE_2026_11.version if t.scope == "partial" else None,
                 days=m.days,
             )
         )
@@ -205,54 +239,58 @@ async def ensure_standard(s: AsyncSession, p: ProjectOut) -> dict[str, StandardQ
     area, basis = _area(p)
     pyeong = house_pyeong(p.size.band, p.size.m2, p.size.basis, HOUSE_2026H2)
     try:
-        for trade in stale:
-            c = wanted[trade]
-            row = StandardQuote(
-                project_id=p.id,
-                trade=trade,
-                version=(latest[trade].version + 1) if trade in latest else 1,
-                project_rev=p.rev,
-                formula_ver=FORMULA_VERSION,
-                price_ver=PRICE_VER,
-                grade=c.grade,
-                area_m2=area,
-                area_basis=basis,
-                pyeong=pyeong,
-                supply=c.supply,
-                vat=c.vat,
-                total=c.total,
-                man_day=c.man_day,
-                crew=c.crew,
-                notes=c.notes,
-                scope=c.scope,
-                faces=list(c.faces),
-                space_keys=list(c.spaces),
-                share_ver=c.share_ver,
-                market_ver=c.market_ver,
-            )
-            s.add(row)
-            await s.flush()
-            s.add_all(
-                [
-                    StandardQuoteLine(
-                        quote_id=row.id,
-                        key=ln.key,
-                        name=ln.name,
-                        qty=ln.qty,
-                        unit=ln.unit,
-                        unit_price=ln.unit_price,
-                        amount=ln.amount,
-                        state=ln.state,
-                        basis=ln.basis,
-                        source=ln.source[:120],
-                        sort=i,
-                    )
-                    for i, ln in enumerate(c.lines)
-                ]
-            )
-        await s.commit()
+        # 충돌하면 이 저장(savepoint)만 되돌린다. 세션 전체를 되돌리면 읽어 둔 사용자까지 만료돼
+        # 다음 읽기가 MissingGreenlet으로 깨진다(내 공사 목록 500)
+        async with s.begin_nested():
+            for trade in stale:
+                c = wanted[trade]
+                row = StandardQuote(
+                    project_id=p.id,
+                    trade=trade,
+                    version=(latest[trade].version + 1) if trade in latest else 1,
+                    project_rev=p.rev,
+                    formula_ver=FORMULA_VERSION,
+                    price_ver=PRICE_VER,
+                    grade=c.grade,
+                    area_m2=area,
+                    area_basis=basis,
+                    pyeong=pyeong,
+                    supply=c.supply,
+                    vat=c.vat,
+                    total=c.total,
+                    man_day=c.man_day,
+                    crew=c.crew,
+                    notes=c.notes,
+                    scope=c.scope,
+                    faces=list(c.faces),
+                    space_keys=list(c.spaces),
+                    share_ver=c.share_ver,
+                    market_ver=c.market_ver,
+                )
+                s.add(row)
+                await s.flush()
+                s.add_all(
+                    [
+                        StandardQuoteLine(
+                            quote_id=row.id,
+                            key=ln.key,
+                            name=ln.name,
+                            qty=ln.qty,
+                            unit=ln.unit,
+                            unit_price=ln.unit_price,
+                            amount=ln.amount,
+                            state=ln.state,
+                            basis=ln.basis,
+                            source=ln.source[:120],
+                            sort=i,
+                        )
+                        for i, ln in enumerate(c.lines)
+                    ]
+                )
     except IntegrityError:  # 같은 집을 동시에 두 번 열면 먼저 저장한 버전을 쓴다
-        await s.rollback()
+        pass
+    else:
+        await s.commit()
     latest = await _latest(s, p.id)
     return {t: latest[t] for t in wanted if t in latest}
 
@@ -374,7 +412,131 @@ async def standard_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> St
         market_ver=main.market_ver,
         budget_fit=budget_fit(total, p.budget_won),
         days=days,
+        mokgong_scope=rows["mokgong"].scope if "mokgong" in rows else None,
+        mokgong_spaces=list(rows["mokgong"].space_keys) if "mokgong" in rows else [],
     )
+
+
+# ---- 시장 단가 견적(업체 견적서 235건 중앙값). 손님 계산 · 내 공사 화면 · AI 칸이 같은 함수를 쓴다 ----
+
+MARKET_BOOK = market_basis.BOOK
+
+
+def market_calc(
+    *,
+    pyeong: Decimal | None,
+    area_m2: Decimal | None,
+    area_basis: str,
+    rooms: int | None = None,
+    baths: int | None = None,
+    dobae: bool = True,
+    mokgong: bool = False,
+    wallpaper: str = "silk",
+    door: str = "abs",
+    jungmun: str = "slim3",
+    options: frozenset[str] | None = None,
+    molding: bool = True,
+    skirting: bool = True,
+) -> tuple[market_quote.Quote, str]:
+    """시장 단가 견적과 면적 → 평형 설명. 평형이 없으면 면적(전용이면 공급으로 바꿈)으로 센다."""
+    note = ""
+    if pyeong is not None:
+        py = pyeong
+    else:
+        assert area_m2 is not None
+        k = MOKGONG_2026H2.supply_per_exclusive if area_basis == "exclusive" else None
+        py = market_quote.pyeong_from_m2(area_m2, k)
+        if k is not None:
+            note = f"전용 {area_m2}㎡를 공급면적으로 바꿔(× {k}) {py}평형으로 봤어요"
+        else:
+            note = f"공급 {area_m2}㎡를 {py}평형으로 봤어요"
+    r, ba = market_quote.default_rooms(py)
+    inp = market_quote.Input(
+        py,
+        rooms or r,
+        baths or ba,
+        dobae,
+        mokgong,
+        wallpaper,
+        door,
+        jungmun,
+        options,
+        molding,
+        skirting,
+    )
+    try:
+        return market_quote.build(inp, MARKET_BOOK), note
+    except ValueError as e:
+        raise AppError(422, "invalid", str(e)) from e
+
+
+def _trades_of(st: StandardOut) -> set[str]:
+    return {t.trade for t in st.trades}
+
+
+def market_of(
+    st: StandardOut, mok_items: list[str] | None = None
+) -> tuple[market_quote.Quote, str] | None:
+    """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
+    고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
+    부분 공사(도배 · 목공 어느 쪽이든) · 도배 없는 공사는 None(기존 표준견적서)."""
+    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
+        return None
+    d = next((t for t in st.trades if t.trade == "dobae"), None)
+    if d is None:
+        return None
+    mok = any(t.trade == "mokgong" for t in st.trades)
+    options = market_basis.mok_options(mok_items) if mok else None
+    base = market_basis.mok_base(mok_items) if mok else {}
+    return market_calc(
+        pyeong=None,
+        area_m2=st.area_m2,
+        area_basis="exclusive" if st.area_basis == "exclusive" else "supply",
+        mokgong=mok,
+        wallpaper="hapji" if d.grade == "economy" else "silk",
+        options=options,
+        **base,
+    )
+
+
+def market_parts_of(
+    st: StandardOut, mok_items: list[str] | None = None
+) -> list[tuple[str, market_quote.Quote, str]]:
+    """공정마다 따로 계산한 시장 단가 표준견적서(공정 탭, 2026-11-27): (공정, 견적, 면적 설명).
+    그 공정만 하는 공사로 계산해서 경비 · 부가세까지 든 금액이에요. 전체 공사가 아니면 빈 목록."""
+    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
+        return []
+    d = next((t for t in st.trades if t.trade == "dobae"), None)
+    out = []
+    for t in st.trades:
+        if t.trade not in market_basis.MARKET_TRADES:
+            continue
+        q, note = market_calc(
+            pyeong=None,
+            area_m2=st.area_m2,
+            area_basis="exclusive" if st.area_basis == "exclusive" else "supply",
+            **market_basis.trade_input(t.trade, d.grade if d else None, mok_items),
+        )
+        out.append((t.trade, q, note))
+    return out
+
+
+async def market_parts_for(
+    s: AsyncSession, user: User, project_id: uuid.UUID
+) -> list[tuple[str, market_quote.Quote, str]]:
+    """GET /v2/projects/{id}/market-quotes: 남의 것은 404."""
+    st = await standard_for(s, user, project_id)
+    p = await project_service.get_for(s, user, project_id)
+    return market_parts_of(st, list(p.trades.mokgong.items) if p.trades.mokgong else None)
+
+
+async def market_for(
+    s: AsyncSession, user: User, project_id: uuid.UUID
+) -> tuple[market_quote.Quote, str] | None:
+    """GET /v2/projects/{id}/market-quote · AI 칸: 남의 것은 404. 고른 목공 할 곳을 맞춰 넣어요."""
+    st = await standard_for(s, user, project_id)
+    p = await project_service.get_for(s, user, project_id)
+    return market_of(st, list(p.trades.mokgong.items) if p.trades.mokgong else None)
 
 
 # ---- 업체 실측 견적서: 업체 양식 파일 + 요약 칸. 실측 요청(visit) 확인 · 상태 바꾸기는 visit.service가 한다 ----
@@ -702,7 +864,12 @@ async def standard_versions(s: AsyncSession, project_id: uuid.UUID) -> list[Stan
 
 # 요청 상태 · 업체 이름만 읽는다(읽기 조인). visit은 위층이라 모듈을 import하지 않는다
 _VISITS = table(
-    "visits", column("id"), column("status"), column("project_id"), column("vendor_name")
+    "visits",
+    column("id"),
+    column("status"),
+    column("project_id"),
+    column("vendor_name"),
+    column("trade"),  # 알림 링크 ?trade=(#249 리뷰)
 )
 
 
@@ -726,9 +893,9 @@ async def on_valid_soon(
     )
     v = (
         await s.execute(
-            select(_VISITS.c.status, _VISITS.c.project_id, _VISITS.c.vendor_name).where(
-                _VISITS.c.id == q.visit_id
-            )
+            select(
+                _VISITS.c.status, _VISITS.c.project_id, _VISITS.c.vendor_name, _VISITS.c.trade
+            ).where(_VISITS.c.id == q.visit_id)
         )
     ).first()
     if latest != q.id or v is None or v.status != "quoted":
@@ -746,7 +913,7 @@ async def on_valid_soon(
         user_id=owner,
         kind=VALID_SOON,
         body=f"{v.vendor_name} 견적서 유효기간이 {when}",
-        link=catalog.link(VALID_SOON, pid=v.project_id),
+        link=catalog.link(VALID_SOON, pid=v.project_id, trade=v.trade),
         dedup_key=key,
         project_id=v.project_id,
     )

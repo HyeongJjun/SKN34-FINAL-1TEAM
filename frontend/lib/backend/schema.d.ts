@@ -373,6 +373,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 현장 정보 보기: 주차 · 엘리베이터 · 출입 방법 (만든 고객만) */
+        get: operations["get_site_projects__project_id__site_get"];
+        /** 현장 정보 적기 (만든 고객만). 주차 · 엘리베이터는 업체 요청 화면에, 출입 방법은 실측 확정 뒤에 보인다 */
+        put: operations["set_site_projects__project_id__site_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/standard": {
         parameters: {
             query?: never;
@@ -953,6 +971,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vendor/jobs/{deal_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 공사 진행 사진 · 한 줄 올리기 (공사 첫날부터 공사하는 동안, 고객 알림) */
+        post: operations["add_progress_vendor_jobs__deal_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vendor/jobs/{deal_id}/extras/preview": {
         parameters: {
             query?: never;
@@ -1380,6 +1415,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/quote-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** v2 표준견적서 총괄표 */
+        post: operations["v2_quote_sheet_v2_quote_sheet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/market-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 도배 · 목공 표준견적서
+         * @description 로그인 없이 쓴다: 평형(또는 면적)만 넣으면 계산한다. 저장하지 않는다.
+         */
+        post: operations["v2_market_quote_v2_market_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/projects/{project_id}/market-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 공사 시장 단가 표준견적서 (전체 도배, 아니면 null)
+         * @description 화면(/projects/{id}/standard)과 AI 칸이 같은 계산(quote.service.market_for)을 읽는다.
+         */
+        get: operations["v2_project_market_quote_v2_projects__project_id__market_quote_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/projects/{project_id}/market-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 공사 공정별 표준견적서와 합계 (전체 공사가 아니면 빈 목록)
+         * @description 공정 탭: 공정마다 그 공정만 계산한 표준견적서. 남의 공사는 404.
+         */
+        get: operations["v2_project_market_quotes_v2_projects__project_id__market_quotes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/market-extras": {
         parameters: {
             query?: never;
@@ -1741,6 +1853,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vendor/open-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 실측 영업일 (영업 요일 · 쉬는 날) */
+        get: operations["open_days_vendor_open_days_get"];
+        /** 실측 영업일 저장 (고객은 이 안의 빈 반나절만 골라요) */
+        put: operations["save_open_days_vendor_open_days_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vendor/profile": {
         parameters: {
             query?: never;
@@ -1926,6 +2056,23 @@ export interface paths {
         };
         /** 이 집 기준 업체 자세히 · 가견적 계산 (목록 밖 업체는 404) */
         get: operations["vendor_detail_projects__project_id__vendors__vendor_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/vendors/{vendor_id}/open-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 업체가 등록한 영업일 중 실측을 받을 수 있는 반나절 (내 프로젝트만, 고객 정보 없음) */
+        get: operations["vendor_open_days_projects__project_id__vendors__vendor_id__open_days_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2902,7 +3049,7 @@ export interface components {
              */
             route: "guide" | "trade" | "quote_explanation" | "schedule" | "multi" | "out_of_scope" | "ask_back";
             /** Trade */
-            trade?: ("dobae" | "mokgong" | "floor" | "tile" | "bath" | "kitchen" | "paint" | "film" | "electric" | "window" | "demolition" | "plumbing" | "common") | null;
+            trade?: string | null;
             /** Slot */
             slot?: string | null;
             /** Value */
@@ -3404,6 +3551,12 @@ export interface components {
              * @default []
              */
             done_photos: string[];
+            /**
+             * Progress
+             * @description 공사 진행 기록 (새것부터)
+             * @default []
+             */
+            progress: components["schemas"]["ProgressOut"][];
             /**
              * Grand Total
              * @description 공사 금액: 확정 금액 + 승인한 추가 금액 (부가세 포함, 계산 엔진, C37 · C38)
@@ -3986,6 +4139,28 @@ export interface components {
             source: string;
         };
         /**
+         * GuestPartOut
+         * @description 도배 밖 공정 한 장(목공). 가입 뒤 표준견적서 StandardTradeOut과 같은 계산 엔진 값.
+         */
+        GuestPartOut: {
+            /**
+             * Trade
+             * @constant
+             */
+            trade: "mokgong";
+            /** Lines */
+            lines: components["schemas"]["GuestLineOut"][];
+            /** Supply */
+            supply: number;
+            /** Vat */
+            vat: number;
+            /**
+             * Total
+             * @description 부가세 포함
+             */
+            total: number;
+        };
+        /**
          * GuestStandardOut
          * @description 저장하지 않는 계산 결과. DB · 로그에 입력을 남기지 않는다.
          */
@@ -4049,6 +4224,29 @@ export interface components {
              * @description 계산에 쓴 가정 (화면 '이렇게 셌어요')
              */
             assumptions: string[];
+            /**
+             * Parts
+             * @description 목공 할 곳을 골랐으면 목공 공정 (lines · supply · total은 도배만)
+             * @default []
+             */
+            parts: components["schemas"]["GuestPartOut"][];
+            /** @description 공정이 둘 이상이면 모든 공정 합계. 예산 안/밖 · days도 이 합계 기준 */
+            sum?: components["schemas"]["GuestSumOut"] | null;
+        };
+        /**
+         * GuestSumOut
+         * @description 공정이 둘 이상일 때 모든 공정 합계 (가입 뒤 StandardOut.supply · vat · total과 같음).
+         */
+        GuestSumOut: {
+            /** Supply */
+            supply: number;
+            /** Vat */
+            vat: number;
+            /**
+             * Total
+             * @description 부가세 포함
+             */
+            total: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4145,6 +4343,25 @@ export interface components {
              * @description 공사 시작 희망일 (모르면 비움)
              */
             start_date?: string | null;
+            /**
+             * Mokgong
+             * @description 목공 할 곳(몰딩 · 걸레받이 · 문 · 벽 평탄화). 비우면 도배만
+             * @default []
+             */
+            mokgong: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Mokgong Scope
+             * @description 목공 전체 · 부분(고른 공간만)
+             * @default full
+             * @enum {string}
+             */
+            mokgong_scope: "full" | "partial";
+            /**
+             * Mokgong Spaces
+             * @description 부분 목공일 때 고른 공간 (전체면 비움)
+             * @default []
+             */
+            mokgong_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "entry" | "dress")[];
         };
         /**
          * HomeInfoOut
@@ -4182,6 +4399,22 @@ export interface components {
             budget_won: number | null;
             /** Start Date */
             start_date: string | null;
+            /**
+             * Mokgong
+             * @default []
+             */
+            mokgong: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Mokgong Scope
+             * @default full
+             * @enum {string}
+             */
+            mokgong_scope: "full" | "partial";
+            /**
+             * Mokgong Spaces
+             * @default []
+             */
+            mokgong_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "entry" | "dress")[];
         };
         /** InboxPageOut */
         InboxPageOut: {
@@ -4465,6 +4698,12 @@ export interface components {
              */
             can_finish: boolean;
             /**
+             * Checks
+             * @description 고객이 켠 공사 전 준비 체크 (업체는 보기만)
+             * @default []
+             */
+            checks: components["schemas"]["ProjectCheckOut"][];
+            /**
              * Work Days
              * @description 수락한 공사 날 (하나씩)
              * @default []
@@ -4485,6 +4724,12 @@ export interface components {
              * @default []
              */
             done_photos: string[];
+            /**
+             * Progress
+             * @description 공사 진행 기록 (새것부터)
+             * @default []
+             */
+            progress: components["schemas"]["ProgressOut"][];
             /**
              * Thread Id
              * @description 이 고객과의 채팅
@@ -4772,6 +5017,12 @@ export interface components {
             spaces: string[];
             /** Items */
             items: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Scope
+             * @default full
+             * @enum {string}
+             */
+            scope: "full" | "partial";
         };
         /** MoneyOut */
         MoneyOut: {
@@ -4828,9 +5079,15 @@ export interface components {
             phase: "estimate" | "progress" | "work" | "done";
             /**
              * Current
-             * @description 가장 늦은 공정의 지금 단계 번호, 1부터 (1~6, 다 마치면 6, C40)
+             * @description 지금 할 일이 있는 공정의 단계 번호, 1부터 (1~8, 다 마치면 8). 없으면 가장 늦은 공정
              */
             current: number;
+            /**
+             * Trade Steps
+             * @description 공정마다 지금 단계 (#203)
+             * @default []
+             */
+            trade_steps: components["schemas"]["TradeStepOut"][];
             todo: components["schemas"]["TodoOut"] | null;
             next: components["schemas"]["NextOut"] | null;
             /**
@@ -4946,6 +5203,29 @@ export interface components {
             /** Unread */
             unread: number;
         };
+        /**
+         * OpenDaysIn
+         * @description 실측 영업일 등록: 영업 요일(월 0 ~ 일 6) · 쉬는 날(120개까지)
+         */
+        OpenDaysIn: {
+            /** Open Weekdays */
+            open_weekdays: number[];
+            /** Off Days */
+            off_days?: string[];
+        };
+        /** OpenDaysOut */
+        OpenDaysOut: {
+            /** Open Weekdays */
+            open_weekdays: number[];
+            /** Off Days */
+            off_days: string[];
+            /**
+             * Holidays
+             * @description 영업일 달력에 보여 줄 공휴일(이번 달 1일부터 1년, refprice.holidays)
+             * @default []
+             */
+            holidays: components["schemas"]["OpenHolidayOut"][];
+        };
         /** OpenFieldOut */
         OpenFieldOut: {
             /**
@@ -4955,6 +5235,16 @@ export interface components {
             field: "biz_name" | "owner_name" | "license_file_id";
             /** Required */
             required: boolean;
+        };
+        /** OpenHolidayOut */
+        OpenHolidayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Name */
+            name: string;
         };
         /**
          * OtherTradeOut
@@ -5825,6 +6115,49 @@ export interface components {
              * @description 한 줄 소개 (V15, 비었으면 비어 있다)
              */
             intro?: string | null;
+        };
+        /**
+         * ProgressIn
+         * @description 업체가 공사하는 동안 진행 사진 올리기 (POST /files kind=work_photo). 금액 · 날짜는 바꾸지 않는다.
+         */
+        ProgressIn: {
+            /**
+             * Note
+             * @description 한 줄 (예: 거실 초배 끝, 내일 정배)
+             */
+            note?: string | null;
+            /** File Ids */
+            file_ids: string[];
+            /**
+             * Client Key
+             * @description 같은 기록 두 번 막는 키 (같은 키면 200 그대로)
+             */
+            client_key?: string | null;
+        };
+        /**
+         * ProgressOut
+         * @description 공사 진행 기록 한 번 (사진: GET /projects/{id}/deals/{did}/photos/{file_id})
+         */
+        ProgressOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Note */
+            note: string | null;
+            /** Photos */
+            photos: string[];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** ProjectCheckIn */
         ProjectCheckIn: {
@@ -7056,6 +7389,45 @@ export interface components {
             password: string;
         };
         /**
+         * SiteIn
+         * @description 현장 정보: 업체가 방문을 준비할 때 보는 것. 주소 · 연락처 · 비밀번호는 적지 않는다.
+         */
+        SiteIn: {
+            /**
+             * Parking
+             * @description 주차할 수 있는지
+             */
+            parking?: ("yes" | "no") | null;
+            /**
+             * Elevator
+             * @description 엘리베이터가 있는지
+             */
+            elevator?: ("yes" | "no") | null;
+            /**
+             * Entry Note
+             * @description 출입 방법 한 줄 (실측이 확정된 뒤에만 업체에 보인다)
+             */
+            entry_note?: string | null;
+        };
+        /** SiteOut */
+        SiteOut: {
+            /**
+             * Parking
+             * @description 주차할 수 있는지
+             */
+            parking?: ("yes" | "no") | null;
+            /**
+             * Elevator
+             * @description 엘리베이터가 있는지
+             */
+            elevator?: ("yes" | "no") | null;
+            /**
+             * Entry Note
+             * @description 출입 방법 한 줄 (실측이 확정된 뒤에만 업체에 보인다)
+             */
+            entry_note?: string | null;
+        };
+        /**
          * SizeIn
          * @description 평수: 10평대 · 20평대 … 중 하나(band), 또는 정확한 면적(basis + m2)
          */
@@ -7250,6 +7622,17 @@ export interface components {
              * @description 예상 공사 일수 (C07 '예상 2일', 반나절 단위 · 계산 엔진, 손님 계산 days와 같은 값. 여러 공정이면 공정별 일수의 합)
              */
             days?: string | null;
+            /**
+             * Mokgong Scope
+             * @description 목공 전체 · 부분 (목공이 없으면 비움)
+             */
+            mokgong_scope?: ("full" | "partial") | null;
+            /**
+             * Mokgong Spaces
+             * @description 부분 목공 공간 kind 사본
+             * @default []
+             */
+            mokgong_spaces: string[];
         };
         /** StandardTradeOut */
         StandardTradeOut: {
@@ -7317,7 +7700,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "house" | "standard" | "pick" | "visit" | "deal" | "dates";
+            key: "house" | "standard" | "pick" | "visit" | "compare" | "dates" | "work" | "done";
             /** Label */
             label: string;
             /**
@@ -7332,7 +7715,7 @@ export interface components {
             on: string | null;
             /**
              * Count
-             * @description 업체 고르기: 요청한 곳 · 실측: 받은 견적서 수
+             * @description 업체: 요청한 곳 · 실측: 받은 견적서 수
              */
             count: number | null;
         };
@@ -7503,7 +7886,7 @@ export interface components {
              */
             status: "open" | "read_only";
             /** Ro Reason */
-            ro_reason: ("other_chosen" | "cancelled" | "declined" | "withdrawn" | "blocked" | "admin") | null;
+            ro_reason: ("other_chosen" | "cancelled" | "declined" | "withdrawn" | "blocked" | "admin" | "expired") | null;
             /**
              * Blocked
              * @description 고객이 차단함
@@ -7535,6 +7918,11 @@ export interface components {
              */
             title: string;
             /**
+             * Project Label
+             * @description 고객 화면만: 어느 공사 대화인지 '노원구 · 도배'
+             */
+            project_label?: string | null;
+            /**
              * Visit Label
              * @description 실측 12.15(화) 오전 (화면 말)
              */
@@ -7548,7 +7936,7 @@ export interface components {
              */
             status: "open" | "read_only";
             /** Ro Reason */
-            ro_reason: ("other_chosen" | "cancelled" | "declined" | "withdrawn" | "blocked" | "admin") | null;
+            ro_reason: ("other_chosen" | "cancelled" | "declined" | "withdrawn" | "blocked" | "admin" | "expired") | null;
         };
         /**
          * TodoOut
@@ -7679,7 +8067,7 @@ export interface components {
             phase: "estimate" | "progress" | "work" | "done";
             /**
              * Current
-             * @description 지금 단계 번호, 1부터 (1~6, 다 마치면 6)
+             * @description 지금 단계 번호, 1부터 (1~8, 다 마치면 8)
              */
             current: number;
             /** Steps */
@@ -7702,6 +8090,26 @@ export interface components {
             /** Proposed End */
             proposed_end: string | null;
             next: components["schemas"]["NextOut"] | null;
+        };
+        /**
+         * TradeStepOut
+         * @description 공정 하나의 지금 단계 (재재 보드 8칸: 집 · 견적 · 업체 · 실측 · 비교 · 일정 · 공사 · 완료)
+         */
+        TradeStepOut: {
+            /** Trade */
+            trade: string;
+            /**
+             * Current
+             * @description 1~8 (다 마치면 8)
+             */
+            current: number;
+            /**
+             * Label
+             * @description 지금 칸 이름
+             */
+            label: string;
+            /** @description 그 공정의 지금 할 일 (공정 탭) */
+            todo?: components["schemas"]["TodoOut"] | null;
         };
         /** TradesIn */
         TradesIn: {
@@ -8811,6 +9219,227 @@ export interface components {
             /** Start */
             start: string;
         };
+        /**
+         * V2MqIn
+         * @description 평형이나 면적 중 하나만 넣어도 된다. 방 · 욕실은 비우면 평형으로 어림한다.
+         */
+        V2MqIn: {
+            /** Pyeong */
+            pyeong?: number | string | null;
+            /** Area M2 */
+            area_m2?: number | string | null;
+            /**
+             * Area Basis
+             * @default exclusive
+             * @enum {string}
+             */
+            area_basis: "supply" | "exclusive";
+            /** Rooms */
+            rooms?: number | null;
+            /** Baths */
+            baths?: number | null;
+            /**
+             * Dobae
+             * @default true
+             */
+            dobae: boolean;
+            /**
+             * Mokgong
+             * @default true
+             */
+            mokgong: boolean;
+            /**
+             * Wallpaper
+             * @default silk
+             * @enum {string}
+             */
+            wallpaper: "hapji" | "silk";
+            /**
+             * Door
+             * @default abs
+             * @enum {string}
+             */
+            door: "abs" | "emboss";
+            /**
+             * Jungmun
+             * @default slim3
+             * @enum {string}
+             */
+            jungmun: "slim3" | "slide" | "swing";
+            /** Options */
+            options?: ("doors" | "jungmun" | "entry_hw" | "board" | "insulation" | "bath_board")[] | null;
+            /**
+             * Molding
+             * @default true
+             */
+            molding: boolean;
+            /**
+             * Skirting
+             * @default true
+             */
+            skirting: boolean;
+        };
+        /** V2MqLineOut */
+        V2MqLineOut: {
+            /** Item */
+            item: string;
+            /** Group */
+            group: string;
+            /** Name */
+            name: string;
+            /** Spec */
+            spec: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "material" | "labor" | "expense";
+            /** Qty */
+            qty: number;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: number;
+            /** Amount */
+            amount: number;
+            /** Qty Why */
+            qty_why: string;
+            /** Price Why */
+            price_why: string;
+            /** Note */
+            note: string;
+        };
+        /** V2MqOptionOut */
+        V2MqOptionOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "doors" | "jungmun" | "entry_hw" | "board" | "insulation" | "bath_board";
+            /** Name */
+            name: string;
+            /** Desc */
+            desc: string;
+            /** On */
+            on: boolean;
+            /** Common */
+            common: boolean;
+            /** Seen */
+            seen: number;
+            /** Amount */
+            amount: number;
+            /** Delta */
+            delta: number;
+        };
+        /** V2MqOut */
+        V2MqOut: {
+            /** Pyeong */
+            pyeong: number;
+            /** Area Note */
+            area_note: string;
+            /** Rooms */
+            rooms: number;
+            /** Baths */
+            baths: number;
+            /** Rooms Auto */
+            rooms_auto: boolean;
+            /** Doors */
+            doors: number;
+            /** Trades */
+            trades: components["schemas"]["V2MqTradeOut"][];
+            /** Options */
+            options: components["schemas"]["V2MqOptionOut"][];
+            /** Material */
+            material: number;
+            /** Labor */
+            labor: number;
+            /** Expense */
+            expense: number;
+            /** Net */
+            net: number;
+            /** Overheads */
+            overheads: components["schemas"]["V2MqOverheadOut"][];
+            /** Cut */
+            cut: number;
+            /** Supply */
+            supply: number;
+            /** Vat */
+            vat: number;
+            /** Total */
+            total: number;
+            /** Per Pyeong */
+            per_pyeong: number;
+            /** Quotes */
+            quotes: number;
+            /** Version */
+            version: string;
+        };
+        /** V2MqOverheadOut */
+        V2MqOverheadOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Rate */
+            rate: number;
+            /** Amount */
+            amount: number;
+        };
+        /**
+         * V2MqPartOut
+         * @description 공정 하나만 따로 계산한 시장 단가 표준견적서 (공정 탭)
+         */
+        V2MqPartOut: {
+            /**
+             * Trade
+             * @enum {string}
+             */
+            trade: "dobae" | "mokgong";
+            quote: components["schemas"]["V2MqOut"];
+        };
+        /** V2MqPartsOut */
+        V2MqPartsOut: {
+            /** Parts */
+            parts: components["schemas"]["V2MqPartOut"][];
+            /**
+             * Total
+             * @description 공종별 표준견적서 금액을 합친 값 (부가세 포함)
+             */
+            total: number;
+        };
+        /** V2MqTradeOut */
+        V2MqTradeOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "dobae" | "mokgong";
+            /** Name */
+            name: string;
+            /** Material */
+            material: number;
+            /** Labor */
+            labor: number;
+            /** Expense */
+            expense: number;
+            /** Total */
+            total: number;
+            /** Share */
+            share: number;
+            /** Lines */
+            lines: components["schemas"]["V2MqLineOut"][];
+        };
+        /** V2OverheadOut */
+        V2OverheadOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Rate */
+            rate: number;
+            /** Amount */
+            amount: number;
+        };
         /** V2PaintOut */
         V2PaintOut: {
             /** Area M2 */
@@ -9509,6 +10138,99 @@ export interface components {
             per_roll: number;
             /** Rolls */
             rolls: number;
+        };
+        /** V2SheetLineOut */
+        V2SheetLineOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Qty */
+            qty: number | null;
+            /** Unit */
+            unit: string;
+            /** Amount */
+            amount: number | null;
+            /** State */
+            state: string;
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "material" | "labor" | "expense";
+            /** Counted */
+            counted: boolean;
+        };
+        /** V2SheetMixOut */
+        V2SheetMixOut: {
+            /** Material */
+            material: number;
+            /** Labor */
+            labor: number;
+            /** Expense */
+            expense: number;
+        };
+        /** V2SheetOut */
+        V2SheetOut: {
+            /** Trades */
+            trades: components["schemas"]["V2SheetTradeOut"][];
+            /** Material */
+            material: number;
+            /** Labor */
+            labor: number;
+            /** Expense */
+            expense: number;
+            /** Net */
+            net: number;
+            mix: components["schemas"]["V2SheetMixOut"];
+            /** Overheads */
+            overheads: components["schemas"]["V2OverheadOut"][];
+            /** Cut */
+            cut: number;
+            /** Supply */
+            supply: number;
+            /** Vat */
+            vat: number;
+            /** Total */
+            total: number;
+            /** Per Pyeong */
+            per_pyeong: number;
+            /** Pyeong */
+            pyeong: number;
+            /** Rates Version */
+            rates_version: string;
+            /** Code */
+            code: string;
+            /** At */
+            at: string;
+            /** Missing */
+            missing: string[];
+        };
+        /** V2SheetTradeOut */
+        V2SheetTradeOut: {
+            /**
+             * Trade
+             * @enum {string}
+             */
+            trade: "dobae" | "mokgong";
+            /** Ko */
+            ko: string;
+            /** Material */
+            material: number;
+            /** Labor */
+            labor: number;
+            /** Expense */
+            expense: number;
+            /** Total */
+            total: number;
+            /** Share */
+            share: number;
+            /** Bar */
+            bar: number;
+            /** Days */
+            days: number;
+            /** Lines */
+            lines: components["schemas"]["V2SheetLineOut"][];
         };
         /** V2StepOut */
         V2StepOut: {
@@ -10248,6 +10970,27 @@ export interface components {
             items: components["schemas"]["VendorSlotOut"][];
         };
         /**
+         * VendorSlotIn
+         * @description 업체 하나에 고른 반나절 (요청 때, 업체 영업일 안)
+         */
+        VendorSlotIn: {
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Half
+             * @enum {string}
+             */
+            half: "am" | "pm";
+        };
+        /**
          * VendorSlotOut
          * @description 업체 일정 반나절 한 칸 (V08 · D14 달력)
          */
@@ -10483,6 +11226,8 @@ export interface components {
             reply_due_at?: string | null;
             /** Thread Id */
             thread_id?: string | null;
+            /** @description 고객이 적은 현장 정보(주차 · 엘리베이터). 출입 방법은 실측이 확정된 뒤에만 든다 */
+            site?: components["schemas"]["SiteOut"] | null;
         };
         /** VendorVisitStateOut */
         VendorVisitStateOut: {
@@ -10608,6 +11353,11 @@ export interface components {
              * @description v3 고른 벽지 (C11, 도배만). 비면 담을 때 고른 벽지, 그것도 없으면 공사 벽지
              */
             grade?: ("economy" | "basic") | null;
+            /**
+             * Picks
+             * @description 업체마다 고른 실측 반나절(업체 영업일 안). 있으면 그 업체는 바로 '업체 수락 기다림'
+             */
+            picks?: components["schemas"]["VendorSlotIn"][];
         };
         /** VisitCreateOut */
         VisitCreateOut: {
@@ -10730,6 +11480,24 @@ export interface components {
              * @description 12시간 안으로 남음
              */
             soon: boolean;
+        };
+        /** VisitOpenDayOut */
+        VisitOpenDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Halves */
+            halves: ("am" | "pm")[];
+        };
+        /**
+         * VisitOpenDaysOut
+         * @description 업체 영업일의 빈 반나절(날 순)
+         */
+        VisitOpenDaysOut: {
+            /** Days */
+            days: components["schemas"]["VisitOpenDayOut"][];
         };
         /**
          * VisitOut
@@ -11710,7 +12478,7 @@ export interface operations {
             header?: never;
             path: {
                 project_id: string;
-                key: "office_report";
+                key: "office_report" | "furniture_moved" | "fragile_away" | "neighbors_told";
             };
             cookie?: never;
         };
@@ -11727,6 +12495,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectCheckOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_site_projects__project_id__site_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_site_projects__project_id__site_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
                 };
             };
             /** @description Validation Error */
@@ -12957,6 +13791,50 @@ export interface operations {
             };
         };
     };
+    add_progress_vendor_jobs__deal_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressIn"];
+            };
+        };
+        responses: {
+            /** @description 같은 client_key로 이미 올린 기록 (그대로) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_extra_vendor_jobs__deal_id__extras_preview_get: {
         parameters: {
             query: {
@@ -13824,6 +14702,134 @@ export interface operations {
             };
         };
     };
+    v2_quote_sheet_v2_quote_sheet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V2QuoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V2SheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v2_market_quote_v2_market_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V2MqIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V2MqOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v2_project_market_quote_v2_projects__project_id__market_quote_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V2MqOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v2_project_market_quotes_v2_projects__project_id__market_quotes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V2MqPartsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     v2_market_extras_v2_market_extras_get: {
         parameters: {
             query?: never;
@@ -14583,6 +15589,59 @@ export interface operations {
             };
         };
     };
+    open_days_vendor_open_days_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenDaysOut"];
+                };
+            };
+        };
+    };
+    save_open_days_vendor_open_days_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenDaysIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenDaysOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     profile_vendor_profile_get: {
         parameters: {
             query?: never;
@@ -14971,6 +16030,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vendor_open_days_projects__project_id__vendors__vendor_id__open_days_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOpenDaysOut"];
                 };
             };
             /** @description Validation Error */

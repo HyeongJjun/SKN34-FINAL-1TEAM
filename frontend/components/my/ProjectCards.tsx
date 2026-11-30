@@ -4,19 +4,24 @@ import Link from "next/link";
 import type { ApiMyProject } from "@/lib/api/schedule";
 import type { BoardRow } from "@/lib/api/visit";
 import { dateSeoul, dateShort, dueText, won } from "@/lib/format";
-import { gradeLabel, sizeLabel, visitState } from "@/lib/labels";
+import { gradeLabel, sizeLabel, tradeLabel, visitState } from "@/lib/labels";
+import { stepIndex } from "@/lib/guest/info";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { StateTag } from "@/components/ui/StateTag";
-import { PROJECT_STEPS, Steps } from "@/components/ui/Steps";
+import { Steps } from "@/components/ui/Steps";
 import { Group, Row, Rows, Small } from "@/components/project/Kit";
 import { boardState, slotText, windowText } from "@/components/visit/text";
+import { myVendorRows, withTrade } from "@/components/secretary/boardLink";
 import s from "./cards.module.css";
 
 export type MyCard = { p: ApiMyProject; name: string; rows: BoardRow[] | null };
 
 /** 이 사이트 안 경로만 단추로 이어요(할 일 link는 API 값) */
 const inSite = (v: string) => v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\");
+
+/** 고객 차례 업체 줄의 큰 단추 말(상태 → 할 일) */
+const TURN_WORD: Record<string, string> = { offered: "실측 날짜 고르기", proposed: "제안한 날 고르기", booked: "실측 받았는지 알려 주기", quoted: "견적서 보고 확정하기" };
 
 /** 업체 줄 아래 작은 글: 기간 · 고른 날 · 제안한 날 · 실측 날 · 견적서 금액 + 기한 */
 function rowSub(r: BoardRow): string | undefined {
@@ -35,24 +40,13 @@ function rowSub(r: BoardRow): string | undefined {
 }
 
 function VendorRows({ c, base }: { c: MyCard; base: string }) {
-  const ids = new Set(c.p.vendors.map((v) => v.visit_id));
-  const rows = (c.rows ?? []).filter((r) => ids.has(r.visit_id));
-  if (rows.length) {
-    return (
-      <Rows label="담은 업체">
-        {rows.map((r) => {
-          const st = boardState(r);
-          const href = r.status === "offered" || r.status === "proposed" ? `${base}/visits/${encodeURIComponent(r.visit_id)}` : `${base}/visits`;
-          return <Row key={r.visit_id} list label={r.vendor_name} sub={rowSub(r)} value={<StateTag tone={st.tone}>{st.label}</StateTag>} href={href} />;
-        })}
-      </Rows>
-    );
-  }
+  // 담은 업체마다 한 줄: 상태판 줄이 있으면 그 상태, 없으면 업체 상태. 링크는 그 업체 공정 탭으로(#234 리뷰)
   return (
     <Rows label="담은 업체">
-      {c.p.vendors.map((v) => {
-        const st = visitState(v.status, "customer");
-        return <Row key={v.visit_id} list label={v.vendor_name} sub={v.next.due_at ? dueText(v.next.due_at) : undefined} value={<StateTag tone={st.tone}>{st.label}</StateTag>} href={`${base}/visits`} />;
+      {myVendorRows(base, c.p.vendors, c.rows).map(({ vendor: v, row: r, href }) => {
+        const st = r ? boardState(r) : visitState(v.status, "customer");
+        const sub = r ? rowSub(r) : v.next.due_at ? dueText(v.next.due_at) : undefined;
+        return <Row key={v.visit_id} list label={r?.vendor_name ?? v.vendor_name} sub={sub} value={<StateTag tone={st.tone}>{st.label}</StateTag>} href={href} />;
       })}
     </Rows>
   );
@@ -61,25 +55,37 @@ function VendorRows({ c, base }: { c: MyCard; base: string }) {
 function Card({ c }: { c: MyCard }) {
   const { p } = c;
   const base = `/projects/${encodeURIComponent(p.id)}`;
-  const current = Math.max(0, Math.min(PROJECT_STEPS.length - 1, p.current));
+  // 서버 단계 번호는 1부터, 칸은 0부터(#203). 공정이 둘이면 공정마다 한 줄(목공 → 도배 순)
+  const tracks = [...p.trade_steps].sort((a, b) => (a.trade === "mokgong" ? -1 : b.trade === "mokgong" ? 1 : 0));
   const small = [sizeLabel(p.size), p.trades.includes("dobae") ? gradeLabel(p.grades.dobae) : null, `마지막 소식 ${dateShort(dateSeoul(p.updated_at))}`].filter(Boolean).join(" · ");
   const todo = p.todo && p.todo.text ? p.todo : null;
-  const todoHref = todo && inSite(todo.link) ? todo.link : null;
+  const todoHref = todo && inSite(todo.link) ? withTrade(todo.link, todo.trade) : null;
   const picked = p.vendors.length > 0;
+  // 11/29 점검: 고객 차례인 업체 줄이 있으면 큰 단추는 그 일 하나(할 일 줄 단추와 둘이 겹치지 않게)
+  const turn = picked ? myVendorRows(base, p.vendors, c.rows).find(({ vendor: v }) => v.next.who === "customer") : undefined;
+  const turnLabel = turn ? `${turn.row?.vendor_name ?? turn.vendor.vendor_name} ${TURN_WORD[turn.row?.status ?? turn.vendor.status] ?? "확인하기"}` : null;
   return (
     <li>
       <Group as="article" className={s.card}>
         <div className={s.head}>
-          <h2 className={s.title}><Link className={s.name} href={base}>{c.name}<Icon name="chevron-right" size={18} /></Link></h2>
+          <h2 className={s.title}><Link className={s.name} href={`${base}/assistant`}>{c.name}<Icon name="chevron-right" size={18} /></Link></h2>
           <Small>{small}</Small>
         </div>
-        <Steps current={current} />
+        {tracks.length > 1
+          ? tracks.map((t) => (
+              <div key={t.trade} className={s.track}>
+                <span className={s.trackName}>{tradeLabel(t.trade)}</span>
+                <Steps current={stepIndex(t.current)} label={`${tradeLabel(t.trade)} 단계`} />
+              </div>
+            ))
+          : <Steps current={stepIndex(p.current)} />}
         {picked ? (
           <>
             {todo ? (
               <div className={s.todo}>
                 <p className={s.todoText}>{todo.text}</p>
-                {todo.action && todoHref ? <div className={s.todoBtn}><Button size="sm" href={todoHref}>{todo.action}</Button></div> : null}
+                {turn && turnLabel ? <div className={s.todoBtn}><Button size="sm" href={turn.href}>{turnLabel}</Button></div>
+                  : todo.action && todoHref ? <div className={s.todoBtn}><Button size="sm" href={todoHref}>{todo.action}</Button></div> : null}
               </div>
             ) : null}
             <VendorRows c={c} base={base} />
@@ -87,7 +93,7 @@ function Card({ c }: { c: MyCard }) {
         ) : (
           <div className={s.todo}>
             <p className={s.todoText}>{todo?.text || "업체를 담을 차례예요"}</p>
-            <div className={s.todoBtn}><Button variant="text" arrow href={todoHref ?? `${base}/vendors`}>{todo?.action || "업체 보기"}</Button></div>
+            <div className={s.todoBtn}><Button variant="text" arrow href={todoHref ?? withTrade(`${base}/vendors`, todo?.trade)}>{todo?.action || "업체 보기"}</Button></div>
           </div>
         )}
       </Group>

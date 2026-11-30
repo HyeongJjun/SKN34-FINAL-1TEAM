@@ -7,7 +7,13 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.project.schemas import ProjectCheckOut, ProjectListItem
 from app.quote.schemas import BudgetOut, QuoteBriefOut, QuoteFileOut
-from app.schedule.models import CREW_MAX, EXTRA_AMOUNT_MAX, EXTRA_PHOTOS_MAX, WISH_MAX
+from app.schedule.models import (
+    CREW_MAX,
+    EXTRA_AMOUNT_MAX,
+    EXTRA_PHOTOS_MAX,
+    PROGRESS_PHOTOS_MAX,
+    WISH_MAX,
+)
 from app.vendor.schemas import ContactOut
 from app.visit.schemas import (
     CompareOut,
@@ -85,6 +91,34 @@ class ConfirmIn(BaseModel):
     seen_ver: int = Field(ge=1, description="비교 화면을 연 때의 본 버전 (seen_ver 그대로)")
 
 
+class ProgressOut(BaseModel):
+    """공사 진행 기록 한 번 (사진: GET /projects/{id}/deals/{did}/photos/{file_id})"""
+
+    id: uuid.UUID
+    day: date
+    note: str | None
+    photos: list[uuid.UUID]
+    at: datetime
+
+
+class ProgressIn(BaseModel):
+    """업체가 공사하는 동안 진행 사진 올리기 (POST /files kind=work_photo). 금액 · 날짜는 바꾸지 않는다."""
+
+    note: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ] = Field(default=None, description="한 줄 (예: 거실 초배 끝, 내일 정배)")
+    file_ids: list[uuid.UUID] = Field(min_length=1, max_length=PROGRESS_PHOTOS_MAX)
+    client_key: uuid.UUID | None = Field(
+        default=None, description="같은 기록 두 번 막는 키 (같은 키면 200 그대로)"
+    )
+
+    @model_validator(mode="after")
+    def _distinct(self):
+        if len(set(self.file_ids)) != len(self.file_ids):
+            raise ValueError("같은 사진을 두 번 붙였어요.")
+        return self
+
+
 class DealOut(BaseModel):
     """업체 확정 한 건 (고객 쪽)"""
 
@@ -125,6 +159,7 @@ class DealOut(BaseModel):
         default=[],
         description="'공사 끝냈어요' 사진 (GET /projects/{id}/deals/{did}/photos/{file_id}, C38)",
     )
+    progress: list[ProgressOut] = Field(default=[], description="공사 진행 기록 (새것부터)")
     grand_total: int | None = Field(
         default=None,
         description="공사 금액: 확정 금액 + 승인한 추가 금액 (부가세 포함, 계산 엔진, C37 · C38)",
@@ -343,12 +378,16 @@ class JobOut(BaseModel):
     can_finish: bool = Field(
         description="'공사 끝냈어요'를 누를 수 있는지 (마지막 공사일부터, 공사 중 · 남은 일일 때)"
     )
+    checks: list[ProjectCheckOut] = Field(
+        default=[], description="고객이 켠 공사 전 준비 체크 (업체는 보기만)"
+    )
     # ---- v3 (V11 · V13 · V23, 1단계에서 채움) ----
     work_days: list[date] = Field(default=[], description="수락한 공사 날 (하나씩)")
     done_note: str | None = None
     done_posted_at: datetime | None = None
     auto_done_at: datetime | None = Field(default=None, description="자동으로 끝나는 때 (D24)")
     done_photos: list[uuid.UUID] = Field(default=[], description="공사 끝 사진")
+    progress: list[ProgressOut] = Field(default=[], description="공사 진행 기록 (새것부터)")
     thread_id: uuid.UUID | None = Field(default=None, description="이 고객과의 채팅")
     # ---- v3 공사 화면 (B3) ----
     grand_total: int | None = Field(
@@ -581,11 +620,11 @@ class CheckIn(BaseModel):
 
 
 class StepOut(BaseModel):
-    key: Literal["house", "standard", "pick", "visit", "deal", "dates"]
+    key: Literal["house", "standard", "pick", "visit", "compare", "dates", "work", "done"]
     label: str
     state: Literal["done", "now", "todo"]
     on: date | None = Field(description="끝난 날 · 지금 단계가 시작된 날 (서울)")
-    count: int | None = Field(description="업체 고르기: 요청한 곳 · 실측: 받은 견적서 수")
+    count: int | None = Field(description="업체: 요청한 곳 · 실측: 받은 견적서 수")
 
 
 class TodoOut(BaseModel):
@@ -618,7 +657,7 @@ class TradeProgressOut(BaseModel):
     deal_id: uuid.UUID | None
     deal_status: str | None
     phase: Literal["estimate", "progress", "work", "done"]
-    current: int = Field(description="지금 단계 번호, 1부터 (1~6, 다 마치면 6)")
+    current: int = Field(description="지금 단계 번호, 1부터 (1~8, 다 마치면 8)")
     steps: list[StepOut]
     todo: TodoOut
     overdue: bool
@@ -721,13 +760,23 @@ class LogItemOut(BaseModel):
     )
 
 
+class TradeStepOut(BaseModel):
+    """공정 하나의 지금 단계 (재재 보드 8칸: 집 · 견적 · 업체 · 실측 · 비교 · 일정 · 공사 · 완료)"""
+
+    trade: str
+    current: int = Field(description="1~8 (다 마치면 8)")
+    label: str = Field(description="지금 칸 이름")
+    todo: "TodoOut | None" = Field(default=None, description="그 공정의 지금 할 일 (공정 탭)")
+
+
 class MyProjectOut(ProjectListItem):
     """내 공사 목록 한 줄 (WMy)"""
 
     phase: Literal["estimate", "progress", "work", "done"]
     current: int = Field(
-        description="가장 늦은 공정의 지금 단계 번호, 1부터 (1~6, 다 마치면 6, C40)"
+        description="지금 할 일이 있는 공정의 단계 번호, 1부터 (1~8, 다 마치면 8). 없으면 가장 늦은 공정"
     )
+    trade_steps: list["TradeStepOut"] = Field(default=[], description="공정마다 지금 단계 (#203)")
     todo: TodoOut | None
     next: NextOut | None
     updated_at: datetime = Field(description="바뀐 날 (목록은 최근 순)")

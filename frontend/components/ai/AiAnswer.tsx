@@ -2,11 +2,15 @@
 // 숫자는 계산 엔진 값(calc)만 상자로 보이고, 이 조각은 계산하지 않아요. 링크는 믿집 화면 주소만 만들어요.
 "use client";
 
+import { createContext, useContext, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CalcBox, type CalcLine } from "@/components/ui/CalcBox";
 import { md } from "@/lib/format";
-import type { AiAnswer as Answer, AiButton, AiCalc, AiCard, AiChoice } from "@/lib/api/chat";
+import type { AiAnswer as Answer, AiButton, AiCalc, AiCard, AiChoice, AiTable } from "@/lib/api/chat";
 import s from "./ai.module.css";
+
+/** 재재 화면처럼 그 자리에서 여는 화면이 있으면 버튼 동작을 넘겨받아요(true면 옮기지 않아요, 2026-11-26) */
+export const AiActionContext = createContext<((action: string) => boolean) | null>(null);
 
 const ACTION_PATH: Record<string, (id?: string) => string> = {
   start: () => "/start",
@@ -33,9 +37,15 @@ function calcLine(c: AiCalc): CalcLine | null {
 }
 
 function Choices({ choices, projectId, onPick }: { choices: AiChoice[]; projectId?: string; onPick?: (text: string, b?: AiButton) => void }) {
+  const handle = useContext(AiActionContext);
+  // dry=true면 다룰 수 있는지만 봐요
+  const onAction = handle ? (a: string, dry: boolean) => (dry ? handle(`?${a}`) : handle(a)) : null;
   return (
     <div className={s.choices}>
       {choices.map((c, i) => {
+        if (c.action && onAction?.(c.action, true)) {
+          return <Button key={i} variant="secondary" size="sm" onClick={() => onAction(c.action!, false)}>{c.text}</Button>;
+        }
         if (c.action && ACTION_PATH[c.action]) {
           return <Button key={i} variant="secondary" size="sm" href={ACTION_PATH[c.action](projectId)}>{c.text}</Button>;
         }
@@ -49,7 +59,47 @@ function Choices({ choices, projectId, onPick }: { choices: AiChoice[]; projectI
   );
 }
 
+// 비교표: 폰 너비에서 가로로 넘치지 않게 줄마다 '칸 이름 · 값'으로 쌓아요. 글은 검증된 카드 그대로예요.
+function Compare({ title, table }: { title: string; table: AiTable }) {
+  const [head, ...rest] = table.cols;
+  return (
+    <section className={s.compare} aria-label={title || head}>
+      {title ? <p className={s.draftTitle}>{title}</p> : null}
+      {table.rows.map((r, i) => (
+        <div key={i} className={s.compareRow}>
+          <p className={s.compareName}>{r.cells[0]}</p>
+          <dl>
+            {rest.map((c, j) => (
+              <div key={c} className={s.compareItem}>
+                <dt>{c}</dt>
+                <dd>{r.cells[j + 1]}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+      {table.sources.length ? <p className={s.sources}>출처 · {table.sources.slice(0, 3).join(" · ")}</p> : null}
+    </section>
+  );
+}
+
+// 업체에 이렇게 요청해 보세요: 고객이 업체 채팅에 그대로 붙여 넣는 부탁 문장(정해 둔 글, 숫자는 계산 값만)
+function VendorAsk({ lines }: { lines: string[] }) {
+  const [done, setDone] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(lines.join("\n")); setDone(true); } catch { setDone(false); }
+  }
+  return (
+    <section className={s.vendor} aria-label="업체에 이렇게 요청해 보세요">
+      <p className={s.draftTitle}>업체에 이렇게 요청해 보세요</p>
+      {lines.map((t) => <p key={t}>&ldquo;{t}&rdquo;</p>)}
+      <div className={s.choices}><Button variant="weak" size="sm" onClick={() => void copy()}>{done ? "복사했어요" : "문장 복사"}</Button></div>
+    </section>
+  );
+}
+
 function UiCard({ card, projectId, onPick }: { card: AiCard; projectId?: string; onPick?: (text: string, b?: AiButton) => void }) {
+  if ((card.kind === "compare" || card.kind === "house") && card.table) return <Compare title={card.title} table={card.table} />;
   if (card.kind === "visit_draft" && card.draft) {
     const d = card.draft;
     return (
@@ -71,21 +121,26 @@ export function AiAnswer({ answer, projectId, onPick }: { answer: Answer; projec
   const many = answer.sections.length > 1;
   const lines = answer.calc.map(calcLine).filter((x): x is CalcLine => x !== null);
   const notes = answer.calc.filter((c) => calcLine(c) === null && (c.note || c.qty != null));
+  // 답마다 모양을 맞추려고, 결론 문장(lead)이 없으면 첫 칸 첫 문장을 결론 자리에 보여요(두 칸 답도 같아요, 글은 그대로)
+  const lifted = !answer.lead && (answer.sections[0]?.sentences.length ?? 0) > 1;
+  const lead = answer.lead || (lifted ? answer.sections[0].sentences[0] : "");
   return (
     <div className={s.answer}>
       <p className={s.notice}>{answer.notice}</p>
+      {lead ? <p className={s.lead}>{lead}</p> : null}
       {answer.sections.map((sec, i) => (
         <div key={i} className={s.section}>
-          {many && sec.title ? <p className={s.secTitle}>{sec.title}</p> : null}
-          {sec.sentences.map((t, j) => <p key={j}>{t}</p>)}
-          {sec.caution ? <p className={s.caution}>주의: {sec.caution}</p> : null}
-          {sec.tip ? <p className={s.tip}>팁: {sec.tip}</p> : null}
+          {many && sec.title ? <p className={s.secTitle}><span>{sec.title.replace(/^\[(.+)\]$/, "$1")}</span></p> : null}
+          {(lifted && i === 0 ? sec.sentences.slice(1) : sec.sentences).map((t, j) => <p key={j}>{t}</p>)}
+          {sec.caution ? <p className={s.caution}><b>주의</b>{sec.caution}</p> : null}
+          {sec.tip ? <p className={s.tip}><b>팁</b>{sec.tip}</p> : null}
           {sec.sources.length ? (
             <p className={s.sources}>출처 · {Array.from(new Set(sec.sources.map((x) => x.title))).slice(0, 3).join(" · ")}</p>
           ) : null}
         </div>
       ))}
       {answer.unknown.map((t, i) => <p key={`u${i}`} className={s.unknown}>{t}</p>)}
+      {answer.cards.filter((c) => c.kind === "house").map((c, i) => <UiCard key={`h${i}`} card={c} projectId={projectId} onPick={onPick} />)}
       {lines.length ? <CalcBox lines={lines} /> : null}
       {notes.map((c, i) => (
         <p key={`n${i}`} className={`${s.calcNote} mj-num`}>믿집 계산 · {c.label} {c.qty != null ? `${c.qty}${c.unit} · ` : ""}{c.note}</p>
@@ -100,7 +155,8 @@ export function AiAnswer({ answer, projectId, onPick }: { answer: Answer; projec
           </div>
         </div>
       ) : null}
-      {answer.cards.map((c, i) => <UiCard key={`c${i}`} card={c} projectId={projectId} onPick={onPick} />)}
+      {answer.vendor?.length ? <VendorAsk lines={answer.vendor} /> : null}
+      {answer.cards.filter((c) => c.kind !== "house").map((c, i) => <UiCard key={`c${i}`} card={c} projectId={projectId} onPick={onPick} />)}
       {answer.suggest.length ? (
         <div className={s.choices} aria-label="이어 물을 질문">
           {answer.suggest.map((q) => <Button key={q} variant="text" size="sm" onClick={() => onPick?.(q)}>{q}</Button>)}

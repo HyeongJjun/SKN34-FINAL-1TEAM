@@ -41,7 +41,9 @@ from app.thread.schemas import (
     ThreadRowOut,
 )
 
-RoReason = Literal["other_chosen", "cancelled", "declined", "withdrawn", "blocked", "admin"]
+RoReason = Literal[
+    "other_chosen", "cancelled", "declined", "withdrawn", "blocked", "admin", "expired"
+]
 Side = Literal["customer", "vendor"]
 # 고객 차단 · 관리자 쓰기 막기로 닫힌 대화는 실측이 다시 확정돼도 자동으로 열지 않는다
 STICKY = ("blocked", "admin")
@@ -209,8 +211,11 @@ async def set_read_only(
     thread_id: uuid.UUID | None = None,
     project_id: uuid.UUID | None = None,
     vendor_id: uuid.UUID | None = None,
+    trade: str | None = None,
 ) -> uuid.UUID | None:
     """대화를 읽기만(read_only)으로 바꾼다. thread_id 또는 (project_id, vendor_id)로 찾는다.
+    trade(끝난 요청의 공정)를 주면, 그 업체가 이 공사 다른 공정에서 아직 일하는 중일 때는 닫지 않는다(#249 리뷰:
+    도배 요청이 끝났다고 같은 업체의 목공 공사 대화가 막히지 않게).
     이미 읽기만이면 사유를 바꾸지 않는다(처음 사유가 남음). 돌려주는 값: 바뀐 대화 id (없거나 이미면 None).
     부르는 곳: 다른 업체 확정(other_chosen) · 실측 취소(cancelled) · 못 받아요(declined) · 탈퇴(withdrawn) ·
     고객 차단(blocked) · 관리자(admin)."""
@@ -218,6 +223,13 @@ async def set_read_only(
         raise ValueError(f"알 수 없는 사유: {reason}")
     if thread_id is None and (project_id is None or vendor_id is None):
         raise ValueError("thread_id 또는 (project_id, vendor_id)가 있어야 해요")
+    if (
+        trade is not None
+        and project_id is not None
+        and vendor_id is not None
+        and await repo.other_trade_live(s, project_id, vendor_id, trade)
+    ):
+        return None
     where = (
         [Thread.id == thread_id]
         if thread_id is not None
@@ -367,17 +379,27 @@ async def block_for_report(s: AsyncSession, user: User, thread_id: uuid.UUID) ->
 # ---- 화면 API ----
 
 
+_TRADE_WORD = {"dobae": "도배", "mokgong": "목공"}
+
+
+def _project_label(sgg: str | None, trade: str | None) -> str | None:
+    """고객 채팅 목록 둘째 줄: '노원구 · 도배'. 업체에는 주지 않는다."""
+    parts = [x for x in (sgg, _TRADE_WORD.get(trade or "")) if x]
+    return " · ".join(parts) or None
+
+
 async def rows(s: AsyncSession, user: User) -> list[ThreadRowOut]:
     side = side_of(user)
     found = await repo.rows(s, side, user.id)
     last = await repo.last_messages(s, [(t.id, t.last_seq) for t, *_ in found if t.last_seq > 0])
     out = []
-    for t, read_seq, v_status, day, half in found:
+    for t, read_seq, v_status, day, half, trade, sgg in found:
         m = last.get(t.id)
         out.append(
             ThreadRowOut(
                 thread_id=t.id,
                 title=t.vendor_label if side == "customer" else t.customer_label,
+                project_label=_project_label(sgg, trade) if side == "customer" else None,
                 visit_label=visit_label(v_status, day, half),
                 last=ThreadLastOut(kind=m.kind, preview=_preview(m), at=m.created_at)
                 if m is not None
@@ -399,14 +421,16 @@ async def _mine(s: AsyncSession, user: User, thread_id: uuid.UUID) -> tuple[Side
 
 
 async def _head(s: AsyncSession, user: User, side: Side, t: Thread) -> ThreadOut:
-    v_status, open_change = await repo.visit_state(s, t.visit_id)
+    v_status, trade, open_change = await repo.visit_state(s, t.visit_id)
     deal_id = await repo.deal_of(s, t.visit_id)
     is_open = t.status == "open"
     customer = side == "customer"
     write = is_open and not (side == "vendor" and t.vendor_muted_at is not None)
     if customer:
-        quote = f"/projects/{t.project_id}/quotes" if v_status in ("quoted", "chosen") else None
-        project = f"/projects/{t.project_id}" if t.project_id else None
+        # 그 실측 공정 탭으로 가요(도배 · 목공 공사에서 목공 대화가 도배 칸을 열지 않게, #249 리뷰)
+        tq = f"?trade={trade}" if trade else ""
+        quote = f"/projects/{t.project_id}/quotes{tq}" if v_status in ("quoted", "chosen") else None
+        project = f"/projects/{t.project_id}{tq}" if t.project_id else None
     else:
         quote = (
             f"/vendor/requests/{t.visit_id}/quote"

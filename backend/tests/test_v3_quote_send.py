@@ -111,7 +111,7 @@ def test_valid_soon_jobs_and_handler_notifies_once(api):
     (n,) = query("select kind, body, link from notifications where user_id = $1"
                  " and kind = 'quote_valid_soon'", me)  # fmt: skip
     assert n["body"] == "마루와벽 견적서 유효기간이 3일 남았어요"
-    assert n["link"] == f"/projects/{p['id']}/quotes"
+    assert n["link"] == f"/projects/{p['id']}/quotes?trade=dobae"
 
     draft(api, v, valid_until=(valid + timedelta(days=7)).isoformat())  # 다시 올리기
     assert api.post(f"{url(v)}/send").status_code == 200

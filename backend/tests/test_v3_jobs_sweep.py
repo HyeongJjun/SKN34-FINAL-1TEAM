@@ -86,7 +86,7 @@ def test_dates_due_waits_then_notifies_both_once(api):
     ]
     got = {r["user_id"]: r for r in kinds("dates_due")}
     assert set(got) == {owner, d["vendor_id"]}
-    assert got[owner]["link"] == f"/projects/{pid}/schedule"
+    assert got[owner]["link"] == f"/projects/{pid}/schedule?view=dates&trade=dobae"
     assert got[d["vendor_id"]]["link"] == f"/vendor/jobs/{did}"
     assert "마루와벽이 아직 공사 날짜를 내지 않았어요" in got[owner]["body"]
     assert handle("deal_dates_due", d["id"], due + timedelta(hours=1)) is False  # 두 번째
@@ -157,7 +157,7 @@ def test_done_remind_then_auto_done_once(api):
     )
     assert (ev["from_status"], ev["to_status"], ev["by_id"]) == ("checking", "done", None)
     assert {r["link"] for r in kinds("auto_done")} == {
-        f"/projects/{pid}/review",
+        f"/projects/{pid}/review?trade=dobae",
         f"/vendor/jobs/{did}",
     }
     assert handle("deal_auto_done", d["id"], auto + timedelta(days=1)) is False  # 두 번째

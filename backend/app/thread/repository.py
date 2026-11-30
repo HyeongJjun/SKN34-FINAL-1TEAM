@@ -11,9 +11,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.files.models import File
+from app.project.models import Project
 from app.schedule.models import Deal
 from app.thread.models import Thread, ThreadMessage, ThreadRead
-from app.visit.models import Visit, VisitChange
+from app.visit.models import LIVE, Visit, VisitChange
 
 LIST_MAX = 200  # 채팅 목록 한 번에 (사람마다 대화는 공사 · 업체 수만큼이라 적다)
 
@@ -35,7 +36,7 @@ async def thread_of(
 
 
 async def rows(s: AsyncSession, side: str, user_id: uuid.UUID) -> list[tuple]:
-    """(대화, 내가 읽은 seq, 실측 상태, 확정 날, 반나절) 최근 순"""
+    """(대화, 내가 읽은 seq, 실측 상태, 확정 날, 반나절, 공정, 시군구) 최근 순"""
     q = (
         select(
             Thread,
@@ -43,11 +44,14 @@ async def rows(s: AsyncSession, side: str, user_id: uuid.UUID) -> list[tuple]:
             Visit.status,
             Visit.booked_day,
             Visit.booked_half,
+            Visit.trade,
+            Project.sgg,
         )
         .outerjoin(
             ThreadRead, and_(ThreadRead.thread_id == Thread.id, ThreadRead.user_id == user_id)
         )
         .outerjoin(Visit, Visit.id == Thread.visit_id)
+        .outerjoin(Project, Project.id == Thread.project_id)
         .where(side_col(side) == user_id)
         .order_by(func.coalesce(Thread.last_message_at, Thread.created_at).desc(), Thread.id.desc())
         .limit(LIST_MAX)
@@ -71,11 +75,36 @@ async def read_seq(s: AsyncSession, thread_id: uuid.UUID, user_id: uuid.UUID) ->
     return int((await s.execute(q)).scalar_one_or_none() or 0)
 
 
-async def visit_state(s: AsyncSession, visit_id: uuid.UUID | None) -> tuple[str | None, bool]:
-    """(실측 상태, 열린 일정 바꾸기가 있는지). 실측이 없으면 (None, False)"""
+async def other_trade_live(
+    s: AsyncSession, project_id: uuid.UUID, vendor_id: uuid.UUID, trade: str
+) -> bool:
+    """그 업체가 이 공사의 다른 공정에서 아직 일하는지(살아 있는 요청 · 다시 고르지 않은 확정).
+    대화는 (공사, 업체)마다 하나라 도배 · 목공을 다 하는 업체는 같은 대화를 같이 써요"""
+    v = select(Visit.id).where(
+        Visit.project_id == project_id,
+        Visit.vendor_id == vendor_id,
+        Visit.trade != trade,
+        Visit.status.in_(LIVE),
+    )
+    if (await s.execute(v.limit(1))).first() is not None:
+        return True
+    d = select(Deal.id).where(
+        Deal.project_id == project_id,
+        Deal.vendor_id == vendor_id,
+        Deal.trade != trade,
+        Deal.status != "reselected",
+    )
+    return (await s.execute(d.limit(1))).first() is not None
+
+
+async def visit_state(
+    s: AsyncSession, visit_id: uuid.UUID | None
+) -> tuple[str | None, str | None, bool]:
+    """(실측 상태, 공정, 열린 일정 바꾸기가 있는지). 실측이 없으면 (None, None, False)"""
     if visit_id is None:
-        return None, False
-    status = (await s.execute(select(Visit.status).where(Visit.id == visit_id))).scalar()
+        return None, None, False
+    row = (await s.execute(select(Visit.status, Visit.trade).where(Visit.id == visit_id))).first()
+    status, trade = (row[0], row[1]) if row else (None, None)
     open_change = (
         await s.execute(
             select(func.count())
@@ -83,7 +112,7 @@ async def visit_state(s: AsyncSession, visit_id: uuid.UUID | None) -> tuple[str 
             .where(VisitChange.visit_id == visit_id, VisitChange.status.in_(("open", "countered")))
         )
     ).scalar_one()
-    return status, bool(open_change)
+    return status, trade, bool(open_change)
 
 
 async def deal_of(s: AsyncSession, visit_id: uuid.UUID | None) -> uuid.UUID | None:

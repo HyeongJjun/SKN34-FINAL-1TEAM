@@ -50,3 +50,27 @@ def test_only_owner_sees_the_standard(api):
     assert api.get(f"/projects/{p['id']}/standard").status_code == 404
     assert vendor_signup(api).status_code == 201
     assert api.get(f"/projects/{p['id']}/standard").status_code == 404
+
+
+def test_lost_save_race_keeps_my_projects_working(api, monkeypatch):
+    """같은 집을 동시에 열어 표준견적서 저장이 겹쳐도(버전 충돌) 내 공사 목록은 500이 아니다."""
+    from app.quote import service as quote_service
+
+    signup(api)
+    # 공사가 둘이면 첫 공사 충돌 뒤 다음 공사를 읽을 때 로그인 사용자를 다시 본다
+    ps = [api.post("/projects", json=body()).json() for _ in range(2)]
+    for p in ps:
+        assert api.get(f"/projects/{p['id']}/standard").status_code == 200
+    saved = len(query("select 1 from standard_quotes"))
+    real, calls = quote_service._latest, []
+
+    async def seen_before_other_saved(s, project_id):
+        # 첫 번째 읽기는 다른 요청이 저장하기 전 모습(빈 값)이라 같은 버전을 또 저장하려 한다
+        calls.append(project_id)
+        return {} if len(calls) == 1 else await real(s, project_id)
+
+    monkeypatch.setattr(quote_service, "_latest", seen_before_other_saved)
+    r = api.get("/projects")
+    assert r.status_code == 200, r.text
+    assert sorted(x["id"] for x in r.json()) == sorted(p["id"] for p in ps)
+    assert len(query("select 1 from standard_quotes")) == saved

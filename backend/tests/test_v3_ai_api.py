@@ -4,6 +4,7 @@
 
 import json
 import uuid
+from dataclasses import replace
 
 import asyncpg
 import pytest
@@ -68,9 +69,28 @@ def test_turn_streams_sentences_then_done_and_saves_masked_question(api):
     assert sec and sec[0]["source"] == "card"
     assert all("url" not in s for x in sec for s in x["sources"])  # 출처는 이름 · 종류만
     assert "trace" not in out["answer"]
+    # 문장 순서: 결론 한 줄 → 묶음 문장 → 모르는 것 → 업체에 요청할 말
+    a = out["answer"]
+    said = [d["text"] for e, d in ev if e == "token"]
+    assert said == [
+        *([a["lead"]] if a["lead"] else []),
+        *(t for x in sec for t in x["sentences"]),
+        *a["unknown"],
+        *a["vendor"],
+    ]
     rows = query("select role, text from chat_messages order by role desc")
     assert [r["role"] for r in rows] == ["user", "assistant"]
     assert "010-1234-5678" not in rows[0]["text"]
+
+
+def test_turn_streams_lead_first_and_vendor_lines_last(api):
+    use(api, signup(api))
+    ev = events(ask(api, text="퍼티 작업이 뭐야?").text)
+    a = ev[-1][1]["answer"]
+    assert a["lead"] and len(a["vendor"]) == 2
+    said = [d for e, d in ev if e == "token"]
+    assert said[0] == {"section": None, "text": a["lead"]}
+    assert said[-2:] == [{"section": None, "text": t} for t in a["vendor"]]
 
 
 def test_account_with_four_spaces_is_masked_in_saved_ai_thread(api):
@@ -207,3 +227,48 @@ def test_someone_elses_project_is_404_and_writes_no_chat(api):
     assert ask(api, context={"screen": "standard", "project_id": pid}).status_code == 404
     assert query("select count(*) as n from chats")[0]["n"] == before
     assert api.get(f"/ai/threads?project_id={pid}").status_code == 404
+
+
+def test_opted_in_trade_reads_only_active_vectors(api, monkeypatch):
+    from helpers import knowledge_chunk, knowledge_version
+
+    from app.agent import llm
+    from app.agent.v3.specialists import registered
+    from app.chat import service
+
+    active = knowledge_version("dobae-vector-active")
+    inactive = knowledge_version("dobae-vector-inactive", False)
+    knowledge_chunk(
+        active, "K9000", "도배 전에 벽의 곰팡이와 습기를 확인합니다.", embedding=[1, 0, 0]
+    )
+    knowledge_chunk(inactive, "K9001", "도배 전에 다른 기준을 확인합니다.", embedding=[1, 0, 0])
+    seen = []
+    calls = []
+    specialist = registered()["dobae"]
+    assert specialist.retrieve is not None
+
+    async def embed(question):
+        calls.append(question)
+        return "test-model", [1.0, 0.0, 0.0]
+
+    async def no_rewrite(*args, **kwargs):
+        raise llm.LLMError("test")
+
+    def retrieve(kb, question):
+        seen.extend(kb.vector_rids.get(("dobae", question), ()))
+        return specialist.retrieve(kb, question)
+
+    monkeypatch.setitem(
+        registered(),
+        "dobae",
+        replace(specialist, retrieve=retrieve, vector_query=lambda question: question),
+    )
+    monkeypatch.setattr(service, "mode", lambda: "llm")
+    monkeypatch.setattr(llm, "embed_query", embed)
+    monkeypatch.setattr(llm, "structured", no_rewrite)
+    use(api, signup(api))
+
+    out = done(ask(api, text="곰팡이가 있는 벽지는 어떻게 도배해요?"))
+    assert out["route"] == "trade"
+    assert len(calls) == 1
+    assert seen == ["dobae-vector-active/K9000"]

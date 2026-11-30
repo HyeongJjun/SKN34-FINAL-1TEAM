@@ -1,20 +1,9 @@
-import { notFound } from "next/navigation";
-import { QuoteForm } from "@/components/pro/quote/QuoteForm";
-import { ProHeader } from "@/components/pro/Shell";
-import { approvedVendorGate, getQuoteBoard, getVendorVisit, vendorNow } from "@/lib/api/vendor";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "실측 견적서 올리기" };
+export const metadata = { title: "실측 견적서 보내기" };
 
-// 실측 견적서 올리기(V10 v_quote): 실측 확정 · 실측 받음 뒤에 보내요(그 밖이면 서버가 409). 남의 요청이면 404.
+// 실측 견적서는 요청 한 건 페이지의 '견적서' 단계에서 보내요(예전 주소 · 알림 링크는 그 페이지로 넘겨요)
 export default async function VendorQuotePage({ params }: { params: Promise<{ visitId: string }> }) {
   const { visitId } = await params;
-  const me = await approvedVendorGate(`/vendor/requests/${encodeURIComponent(visitId)}/quote`);
-  const [v, board] = await Promise.all([getVendorVisit(visitId), getQuoteBoard(visitId)]);
-  if (!v || !board) notFound();
-  return (
-    <>
-      <ProHeader me={me} phone={{ title: "실측 견적서 올리기", back: `/vendor/requests/${encodeURIComponent(v.id)}` }} />
-      <QuoteForm v={v} board={board} now={vendorNow("quote")} />
-    </>
-  );
+  redirect(`/vendor/requests/${encodeURIComponent(visitId)}`);
 }

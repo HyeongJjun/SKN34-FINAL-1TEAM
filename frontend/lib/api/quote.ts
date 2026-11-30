@@ -15,6 +15,16 @@ export async function getStandard(projectId: string) {
   return isUuid(projectId) ? serverGet<ApiStandard>(`/projects/${seg(projectId)}/standard`) : null;
 }
 
+/** 내 공사 시장 단가 표준견적서(전체 도배). 부분 공사 · 도배 없는 공사는 null. AI 칸도 같은 계산을 읽어요 */
+export async function getMyMarketQuote(projectId: string) {
+  return isUuid(projectId) ? serverGet<Schemas["V2MqOut"]>(`/v2/projects/${seg(projectId)}/market-quote`) : null;
+}
+
+/** 공정마다 따로 계산한 표준견적서와 합계(공정 탭). 전체 공사가 아니면 parts가 비어요 */
+export async function getMyMarketQuotes(projectId: string) {
+  return isUuid(projectId) ? serverGet<Schemas["V2MqPartsOut"]>(`/v2/projects/${seg(projectId)}/market-quotes`) : null;
+}
+
 export type VendorQuoteBoard = Schemas["QuoteBoardOut"];
 /** 업체: 이 요청의 실측 견적서(임시 저장본 · 보낸 버전 · 칸 한도). 내 요청이 아니면 null */
 export async function getMyQuoteBoard(visitId: string) {
@@ -46,5 +56,8 @@ export async function getStandardView(shell: ProjectShell): Promise<StdView | nu
   // 예상 일수는 계산 엔진 값(StandardOut.days). v2로 만든 옛 공사처럼 비어 있으면 예상 공정표의 일하는 날 수를 써요
   const days = q.days ?? (await getPlanView(shell.id).then((p) => (p ? String(p.work_days) : null)).catch(() => null));
   const fit = q.budget_fit ?? (q.budget && q.budget.status !== "open" ? q.budget.status : null);
-  return { scope, lines: toQuoteLines(t.lines, scope), supply: t.supply, vat: t.vat, total: t.total, days, budget: budgetText(fit, shell.budgetWon), condition: cond };
+  // 목공만 하는 공사는 본표(t)가 목공이라 다시 넣지 않아요(두 번 보이고 "도배 + 목공 합계"로 나오던 것, #249 리뷰)
+  const parts = q.trades.filter((x) => x !== t && x.trade === "mokgong").map((x) => ({ trade: "mokgong" as const, lines: toQuoteLines(x.lines, "full"), supply: x.supply, vat: x.vat, total: x.total }));
+  return { scope, lines: toQuoteLines(t.lines, scope), supply: t.supply, vat: t.vat, total: t.total, days, budget: budgetText(fit, shell.budgetWon), condition: cond, parts,
+    sum: parts.length ? { supply: q.supply, vat: q.vat, total: q.total } : undefined };
 }
