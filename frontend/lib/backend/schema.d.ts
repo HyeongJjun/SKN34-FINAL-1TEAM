@@ -2980,7 +2980,7 @@ export interface components {
             phone: string;
             /**
              * Trades
-             * @description 하는 공정 (dobae · mokgong, 여러 번)
+             * @description 하는 공정 (dobae · mokgong · floor, 여러 번)
              */
             trades: string[];
             /**
@@ -4102,6 +4102,25 @@ export interface components {
             end_by: string | null;
         };
         /**
+         * FloorIn
+         * @description 바닥: 공간 없이 바닥재 하나 (v3에서 만든 공사를 이 몸통으로 고쳐도 바닥이 남게)
+         */
+        FloorIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "jangpan" | "maru" | "deco";
+        };
+        /** FloorOut */
+        FloorOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "jangpan" | "maru" | "deco";
+        };
+        /**
          * GuestLineOut
          * @description 표준견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다.
          */
@@ -4140,14 +4159,14 @@ export interface components {
         };
         /**
          * GuestPartOut
-         * @description 도배 밖 공정 한 장(목공). 가입 뒤 표준견적서 StandardTradeOut과 같은 계산 엔진 값.
+         * @description 도배 밖 공정 한 장(목공 · 바닥). 가입 뒤 표준견적서 StandardTradeOut과 같은 계산 엔진 값.
          */
         GuestPartOut: {
             /**
              * Trade
-             * @constant
+             * @enum {string}
              */
-            trade: "mokgong";
+            trade: "mokgong" | "floor";
             /** Lines */
             lines: components["schemas"]["GuestLineOut"][];
             /** Supply */
@@ -4349,6 +4368,11 @@ export interface components {
              * @default []
              */
             mokgong: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Floor
+             * @description 바닥재(장판 · 강마루 · 데코타일). 비우면 바닥 공사 안 함
+             */
+            floor?: ("jangpan" | "maru" | "deco") | null;
         };
         /**
          * HomeInfoOut
@@ -4391,6 +4415,8 @@ export interface components {
              * @default []
              */
             mokgong: ("molding" | "base" | "door" | "flatten")[];
+            /** Floor */
+            floor?: ("jangpan" | "maru" | "deco") | null;
         };
         /** InboxPageOut */
         InboxPageOut: {
@@ -5695,7 +5721,7 @@ export interface components {
              * Trade
              * @enum {string}
              */
-            trade: "dobae" | "mokgong";
+            trade: "dobae" | "mokgong" | "floor";
         };
         /** PriceFileOut */
         PriceFileOut: {
@@ -5922,7 +5948,7 @@ export interface components {
             /** Site Url */
             site_url?: string | null;
             /** Trades */
-            trades: ("dobae" | "mokgong")[];
+            trades: ("dobae" | "mokgong" | "floor")[];
             /** Areas */
             areas: components["schemas"]["AreaIn"][];
             /**
@@ -6632,7 +6658,7 @@ export interface components {
              */
             phone: string;
             /** Trades */
-            trades: ("dobae" | "mokgong")[];
+            trades: ("dobae" | "mokgong" | "floor")[];
             /** Areas */
             areas: components["schemas"]["AreaIn"][];
             /**
@@ -6904,7 +6930,7 @@ export interface components {
              * Trade
              * @enum {string}
              */
-            trade: "dobae" | "mokgong";
+            trade: "dobae" | "mokgong" | "floor";
         };
         /**
          * ReselectOut
@@ -7252,7 +7278,7 @@ export interface components {
              * Trade
              * @enum {string}
              */
-            trade: "dobae" | "mokgong";
+            trade: "dobae" | "mokgong" | "floor";
             /**
              * Vendor Id
              * Format: uuid
@@ -8053,11 +8079,13 @@ export interface components {
         TradesIn: {
             dobae?: components["schemas"]["DobaeIn"] | null;
             mokgong?: components["schemas"]["MokgongIn"] | null;
+            floor?: components["schemas"]["FloorIn"] | null;
         };
         /** TradesOut */
         TradesOut: {
             dobae?: components["schemas"]["DobaeOut"] | null;
             mokgong?: components["schemas"]["MokgongOut"] | null;
+            floor?: components["schemas"]["FloorOut"] | null;
         };
         /** UnsuspendIn */
         UnsuspendIn: {
@@ -11239,7 +11267,7 @@ export interface components {
              * Trade
              * @enum {string}
              */
-            trade: "dobae" | "mokgong";
+            trade: "dobae" | "mokgong" | "floor";
             /** Vendor Ids */
             vendor_ids: string[];
             /**
@@ -13362,7 +13390,7 @@ export interface operations {
     deals_projects__project_id__deals_get: {
         parameters: {
             query?: {
-                trade?: ("dobae" | "mokgong") | null;
+                trade?: ("dobae" | "mokgong" | "floor") | null;
             };
             header?: never;
             path: {
@@ -13395,7 +13423,7 @@ export interface operations {
     compare_quotes_projects__project_id__quotes_get: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             header?: never;
             path: {
@@ -15698,7 +15726,7 @@ export interface operations {
     prices_vendor_prices_get: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             header?: never;
             path?: never;
@@ -15731,7 +15759,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             cookie?: never;
         };
@@ -15766,7 +15794,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             cookie?: never;
         };
@@ -15914,7 +15942,7 @@ export interface operations {
     vendors_projects__project_id__vendors_get: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
                 sort?: "estimate";
             };
             header?: never;
@@ -15948,7 +15976,7 @@ export interface operations {
     vendor_detail_projects__project_id__vendors__vendor_id__get: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
                 /** @description v3: 그 벽지로 미리 보기 (C11) */
                 grade?: ("economy" | "basic") | null;
             };
@@ -16052,7 +16080,7 @@ export interface operations {
     visits_projects__project_id__visits_get: {
         parameters: {
             query?: {
-                trade?: ("dobae" | "mokgong") | null;
+                trade?: ("dobae" | "mokgong" | "floor") | null;
             };
             header?: never;
             path: {
@@ -16487,7 +16515,7 @@ export interface operations {
     shortlist_projects__project_id__shortlist_get: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             header?: never;
             path: {
@@ -16555,7 +16583,7 @@ export interface operations {
     remove_shortlist_projects__project_id__shortlist__vendor_id__delete: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             header?: never;
             path: {
@@ -16587,7 +16615,7 @@ export interface operations {
     visit_draft_projects__project_id__visits_draft_get: {
         parameters: {
             query: {
-                trade: "dobae" | "mokgong";
+                trade: "dobae" | "mokgong" | "floor";
             };
             header?: never;
             path: {
