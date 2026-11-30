@@ -72,9 +72,7 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
         )
         others.append(("floor", f))
     parts: list[GuestPartOut] = [
-        GuestPartOut(
-            trade=t, lines=_lines(x.lines), supply=x.subtotal, vat=x.vat, total=x.total
-        )
+        GuestPartOut(trade=t, lines=_lines(x.lines), supply=x.subtotal, vat=x.vat, total=x.total)
         for t, x in others
     ]
     days = q.days

@@ -93,9 +93,16 @@ class MokgongIn(TradeIn):
     items: list[MokItem] = Field(min_length=1)
 
 
+class FloorIn(BaseModel):
+    """바닥: 공간 없이 바닥재 하나 (v3에서 만든 공사를 이 몸통으로 고쳐도 바닥이 남게)"""
+
+    kind: FloorKind
+
+
 class TradesIn(BaseModel):
     dobae: DobaeIn | None = None
     mokgong: MokgongIn | None = None
+    floor: FloorIn | None = None
 
     @model_validator(mode="after")
     def _any(self) -> "TradesIn":
