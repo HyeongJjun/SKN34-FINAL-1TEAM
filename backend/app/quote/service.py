@@ -229,6 +229,24 @@ def _fresh(row: StandardQuote, p: ProjectOut, c: TradeCalc) -> bool:
     )
 
 
+def standard_basis(std: StandardQuote, p: ProjectOut) -> int:
+    """고객에게 보이는 그 공정 표준견적서 금액(부가세 포함) = 화면이 보여 주는 그 공정 표준견적서 금액.
+    화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정 #207), 아니면 공공 기준 표준견적서(#252 리뷰:
+    도배 · 목공 한쪽이라도 부분 공사이거나 목공만 하는 공사). 목공은 고른 목공 할 곳만 넣는다.
+    개요 금액 · 서류 · 업체 비교가 모두 이 값 하나를 쓴다."""
+    trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
+    h = p.home
+    dobae_scope = h.scope if h else (std.scope if std.trade == "dobae" else None)
+    mok_scope = h.mokgong_scope if h else (p.trades.mokgong.scope if p.trades.mokgong else None)
+    if not market_basis.screen_market(trades, dobae_scope, mok_scope):
+        return std.total
+    mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
+    got = market_basis.basis_total(
+        std.trade, std.area_m2, std.area_basis, std.grade, std.scope, mok
+    )
+    return got if got is not None else std.total
+
+
 async def ensure_standard(s: AsyncSession, p: ProjectOut) -> dict[str, StandardQuote]:
     """이 집의 최신 표준견적서(공정별). 없거나 바뀌었으면 새 버전을 저장하고 commit한다."""
     latest = await _latest(s, p.id)
