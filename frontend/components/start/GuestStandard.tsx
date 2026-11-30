@@ -24,24 +24,25 @@ import s from "./standard.module.css";
 
 // 전체 도배는 시장 단가 표준견적서(업체 견적서 235건 중앙값, /estimate와 같은 계산)로 보여요.
 // 부분 공사는 고른 공간만 어림하는 계산이라 기존 표준견적서 계산 그대로예요. 목공도 골랐으면 목공 줄 · 합계(parts · sum)도 같이 받아요.
+// 바닥은 시장 단가가 없어서, 바닥을 고르면 전체 도배도 공공 기준 표준견적서(공정별 줄 + 서버 합계)로 보여요.
 type State = { kind: "loading" } | { kind: "none" } | { kind: "error"; msg: string } | { kind: "ok"; view: StdView } | { kind: "market"; q: MqOut };
 
 export function GuestStandard({ mock }: { mock: boolean }) {
   const [st, setSt] = useState<State>({ kind: "loading" });
   const [join, setJoin] = useState(false);
   const [ask, setAsk] = useState(false);
-  /** 목공도 골랐어요(#193): 시장 단가 표준견적서에 목공도 같이 세요(#207) */
-  const [mok, setMok] = useState(false);
+  /** 도배 밖에 고른 공정(공사 순서 띠). 목공은 시장 단가 표준견적서에도 같이 세요(#207) */
+  const [extra, setExtra] = useState<("mokgong" | "floor")[]>([]);
 
   const load = useCallback(async () => {
     const g = readGuest();
     const d = g ? draftOf(g) : null;
     if (!d || Object.keys(checkDraft(d)).length) { setSt({ kind: "none" }); return; }
-    setMok(d.mok && d.mokgong.length > 0);
+    setExtra([...(d.mok && d.mokgong.length ? ["mokgong" as const] : []), ...(d.flo && d.floor ? ["floor" as const] : [])]);
     setSt({ kind: "loading" });
     const info = toHomeInfo(d);
     try {
-      if (info.scope === "full" && !mock) {
+      if (info.scope === "full" && !info.floor && !mock) {
         setSt({ kind: "market", q: await call<MqOut>("POST", "/v2/market-quote", toMarketIn(info)) });
         return;
       }
@@ -97,7 +98,7 @@ export function GuestStandard({ mock }: { mock: boolean }) {
               </div>
             </div>
           ) : null}
-          {mok ? <TradeOrder has={["dobae", "mokgong"]} /> : null}
+          {extra.length ? <TradeOrder has={["dobae", ...extra]} /> : null}
           {ok ? <StandardSheet view={ok} changeHref="/start" /> : null}
           {ok?.parts?.length ? <TradePartSheets parts={ok.parts} /> : null}
           {st.kind === "market" ? (

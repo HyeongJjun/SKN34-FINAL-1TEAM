@@ -8,6 +8,7 @@ import { BigFigure } from "@/components/ui/Money";
 import { QuoteLines } from "@/components/ui/QuoteLines";
 import { wonFull } from "@/lib/format";
 import { daysCaption, type StdView } from "@/lib/guest/standard";
+import { tradeLabel } from "@/lib/labels";
 import s from "./standard.module.css";
 
 export function StandardSheet({ view, changeHref, onChange }: { view: StdView; changeHref: string; /** 재재 화면 창: 그 자리에서 고치기 */ onChange?: () => void }) {
@@ -19,7 +20,7 @@ export function StandardSheet({ view, changeHref, onChange }: { view: StdView; c
         <div className={s.totalRow}>
           {/* 목공도 하면 큰 금액은 모든 공정 합계(서버 값). 줄 표 합계는 공정마다예요 */}
           <BigFigure value={view.sum?.total ?? view.total}
-            caption={[view.sum ? "도배 + 목공 합계" : "", daysCaption(view.days)].filter(Boolean).join(" · ") || false}
+            caption={[view.sum ? `${["도배", ...(view.parts ?? []).map((x) => tradeLabel(x.trade))].join(" + ")} 합계` : "", daysCaption(view.days)].filter(Boolean).join(" · ") || false}
             sub={view.sum ? `공급가 ${wonFull(view.sum.supply)} + 부가세 ${wonFull(view.sum.vat)}` : view.budget ?? undefined} />
           {onChange ? <Button variant="text" onClick={onChange} aria-label={`조건 바꾸기 · 지금 조건: ${view.condition}`}>조건 바꾸기</Button>
             : <Button variant="text" href={changeHref} aria-label={`조건 바꾸기 · 지금 조건: ${view.condition}`}>조건 바꾸기</Button>}
