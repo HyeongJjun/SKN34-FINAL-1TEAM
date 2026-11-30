@@ -6,7 +6,7 @@ import type { Schemas } from "@/lib/backend/client";
 export type ProjectBody = Schemas["ProjectCreate"];
 
 export function bodyOf(p: ApiProject): ProjectBody {
-  const { dobae, mokgong, floor } = p.trades;
+  const { dobae, mokgong, floor, tile } = p.trades;
   return {
     sido: p.sido,
     sgg: p.sgg,
@@ -22,6 +22,7 @@ export function bodyOf(p: ApiProject): ProjectBody {
       dobae: dobae ? { spaces: dobae.spaces, grade: dobae.grade ?? "basic" } : null,
       mokgong: mokgong ? { spaces: mokgong.spaces, items: mokgong.items } : null,
       floor: floor ? { kind: floor.kind } : null,
+      tile: tile ? { items: tile.items } : null,
     },
     photos: p.photos.map((ph) => ({ space: ph.space_id, file_id: ph.file_id })),
     plans: p.plans,
