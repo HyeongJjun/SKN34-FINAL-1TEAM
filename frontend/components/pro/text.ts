@@ -49,7 +49,40 @@ export const PRICE_UNIT: Record<string, string> = {
 
 /** 공사 한 건 기록 줄(V23, LogItemOut.code). 모르는 코드는 영어를 보이지 않고 '기록이 남았어요' */
 const LOG_TEXT: Record<string, string> = {
+  // 실측 단계(visit_events)
+  asked: "고객이 실측을 요청했어요",
+  re_asked: "고객이 실측을 한 번 더 요청했어요",
+  open_days: "고객이 영업일에서 실측 날을 골랐어요",
+  answered: "실측할 수 있는 기간을 답했어요",
+  declined: "실측 요청을 못 받는다고 답했어요",
+  picked: "고객이 실측 날을 골랐어요",
+  proposed: "다른 실측 날을 제안했어요",
+  proposal_picked: "고객이 제안한 날을 골라 실측이 확정됐어요",
+  booked: "실측 날이 확정됐어요",
+  repick: "고객이 답한 기간에서 날을 다시 골랐어요",
+  change_requested: "고객이 실측 일정 바꾸기를 요청했어요",
+  change_accepted: "실측 일정이 바뀌었어요",
+  change_countered: "일정 바꾸기에 다른 날을 제안했어요",
+  change_withdrawn: "고객이 일정 바꾸기 요청을 거뒀어요",
+  change_expired: "일정 바꾸기에 답이 없어 원래 일정 그대로예요",
+  cancelled: "실측이 취소됐어요",
+  visited: "고객이 실측을 받았다고 알렸어요",
+  no_show: "고객이 업체가 오지 않았다고 알렸어요",
+  expired: "답할 기한이 지나 요청이 닫혔어요",
+  closed: "요청이 닫혔어요",
+  other_chosen: "고객이 다른 업체를 골라 요청이 닫혔어요",
+  chosen: "고객이 이 업체를 골랐어요",
+  quote_resent: "실측 견적서를 고쳐 다시 보냈어요",
+  requote: "고객이 견적서를 다시 요청했어요",
+  // 공사 단계(deal_events)
   confirmed: "고객이 견적서를 확정했어요",
+  reselected: "고객이 확정을 풀고 업체를 다시 골라요",
+  dates_changed: "공사 날짜가 바뀌었어요",
+  extra_revised: "추가 금액을 고쳐 보냈어요",
+  extra_approved: "고객이 추가 금액을 확인했어요",
+  extra_asked: "고객이 추가 금액을 채팅으로 묻기로 했어요",
+  extra_rejected: "고객이 추가 금액을 거절했어요",
+  fixing: "고객이 고칠 곳을 알렸어요",
   dates_sent: "공사 날짜를 보냈어요",
   dates_accepted: "고객이 공사 날짜를 수락했어요",
   date_requested: "고객이 다른 날짜를 요청했어요",
@@ -62,6 +95,9 @@ const LOG_TEXT: Record<string, string> = {
   quote_sent: "실측 견적서를 보냈어요",
 };
 export const logText = (code: string) => LOG_TEXT[code] ?? "기록이 남았어요";
+/** 업체에게 뜻이 없는 줄(고객이 잡아 둔 반나절이 풀림)은 기록에 보이지 않아요 */
+const LOG_HIDDEN = new Set(["hold_released"]);
+export const logShown = (code: string) => !LOG_HIDDEN.has(code);
 
 /** 시공 사례 공간 · 벽지(V16) */
 export const SPACES = ["거실", "안방", "작은방", "복도", "주방", "현관", "드레스룸", "그 밖"];
