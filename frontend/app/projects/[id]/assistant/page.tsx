@@ -23,14 +23,14 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
   const [p, ov] = await Promise.all([getVisitProject(id), getOverview(id)]);
   if (!p || !ov) notFound();
   const safe = <T,>(x: Promise<T>) => x.catch(() => null);
-  // 실측은 도배 · 목공 · 바닥 다 읽어요(팀 피드백 5). 목공 · 바닥 초안은 그 공정을 고른 공사만 있어요(아니면 null)
+  // 실측은 도배 · 목공 · 마루 다 읽어요(팀 피드백 5). 목공 · 마루 초안은 그 공정을 고른 공사만 있어요(아니면 null)
   const [compare, sched, visits, vendors, draft, shell, market, mokVendors, mokDraft, regions, plan, checks, parts, floorVendors, floorDraft] = await Promise.all([
     safe(getCompare(p.id)), getSchedule(p.id).catch(() => "failed" as const), safe(listProjectVisits(p.id)), safe(listProjectVendors(p.id, "dobae")), safe(getVisitDraft(p.id, "dobae")),
     safe(getProjectShell(p.id)), safe(getMyMarketQuote(p.id)), safe(listProjectVendors(p.id, "mokgong")), safe(getVisitDraft(p.id, "mokgong")), // 목공을 고르지 않은 공사는 null
     // 재재 화면 창(기본 정보 고치기 · 공정표)에 쓰는 값
     getRegions().catch(() => []), safe(getPlanView(p.id)), getChecks(p.id).catch(() => []),
     safe(getMyMarketQuotes(p.id)), // 공정 탭: 공정마다 따로 계산한 표준견적서와 합계
-    safe(listProjectVendors(p.id, "floor")), safe(getVisitDraft(p.id, "floor")), // 바닥을 고르지 않은 공사는 null
+    safe(listProjectVendors(p.id, "floor")), safe(getVisitDraft(p.id, "floor")), // 마루를 고르지 않은 공사는 null
   ]);
   // 공사 일정 조회 실패는 업체 미확정(null)과 나눠 넘겨요(#237 리뷰)
   const schedule = sched === "failed" ? null : sched;
