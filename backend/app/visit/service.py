@@ -761,7 +761,7 @@ async def visits_for(
     p = await project_service.get_for(s, user, project_id)
     trades = [
         t
-        for t in ("mokgong", "tile", "dobae", "jangpan", "floor")
+        for t in ("mokgong", "tile", "floor", "dobae", "jangpan")
         if getattr(p.trades, t) is not None
     ]
     if trade is not None and trade not in trades:
@@ -1353,7 +1353,7 @@ async def compare(
     )
     trades = [
         t
-        for t in ("mokgong", "tile", "dobae", "jangpan", "floor")
+        for t in ("mokgong", "tile", "floor", "dobae", "jangpan")
         if getattr(p.trades, t) is not None
     ]
     return CompareOut(

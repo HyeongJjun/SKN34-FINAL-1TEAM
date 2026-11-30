@@ -100,7 +100,7 @@ function bandOf(id: string, item: ApiProjectItem | undefined): Pick<ProjectShell
   const linkOf = (link: string | null | undefined, trade: string | null | undefined) => { const h = safeHref(link); return h ? withTrade(h, trade) : undefined; };
   if (!todo.length && item?.todo) todo.push({ label: item.todo.action || item.todo.text, href: linkOf(item.todo.link, item.todo.trade), trade: item.todo.trade ?? undefined });
   // 공정마다 지금 칸(#203). 목공 → 타일 → 도배 → 장판 → 마루 공사 순서로
-  const order = ["mokgong", "tile", "dobae", "jangpan", "floor"];
+  const order = ["mokgong", "tile", "floor", "dobae", "jangpan"];
   const tracks = [...(item?.trade_steps ?? [])]
     .sort((a, b) => order.indexOf(a.trade) - order.indexOf(b.trade))
     .map((t) => ({

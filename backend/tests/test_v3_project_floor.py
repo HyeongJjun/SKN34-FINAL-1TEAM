@@ -17,8 +17,8 @@ def test_home_with_floor_makes_floor_trade(api):
     assert p["home"]["floor"] == "maru"
 
     st = api.get(f"/projects/{p['id']}/standard").json()
-    assert [t["trade"] for t in st["trades"]] == ["dobae", "floor"]  # 공사 순서: 도배 → 바닥
-    fl = st["trades"][1]
+    assert [t["trade"] for t in st["trades"]] == ["floor", "dobae"]  # 공사 순서: 마루 → 도배
+    fl = st["trades"][0]
     assert [ln["key"] for ln in fl["lines"]][:4] == [
         "maru",
         "labor",
@@ -32,7 +32,7 @@ def test_three_trades_in_order(api):
     signup(api)
     p = create(api, ALL).json()
     st = api.get(f"/projects/{p['id']}/standard").json()
-    assert [t["trade"] for t in st["trades"]] == ["mokgong", "tile", "dobae", "floor"]
+    assert [t["trade"] for t in st["trades"]] == ["mokgong", "tile", "floor", "dobae"]
 
 
 def test_patch_can_drop_floor(api):
@@ -71,13 +71,13 @@ def test_unknown_floor_kind_is_422(api):
         assert r.status_code == 422
 
 
-def test_plan_puts_floor_after_dobae(api):
+def test_plan_puts_floor_before_dobae(api):
     signup(api)
     p = create(api, FLOOR).json()
     r = api.get(f"/projects/{p['id']}/plan")
     assert r.status_code == 200, r.text
     work = [b for b in r.json()["blocks"] if b["kind"] == "work"]
-    assert [b["trade"] for b in work] == ["dobae", "floor"]
+    assert [b["trade"] for b in work] == ["floor", "dobae"]
     assert work[1]["start"] > work[0]["end"]
 
 

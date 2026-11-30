@@ -51,7 +51,7 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
     )
     v = dobae.standard_v3(h, DOBAE_2026H2, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2)
     q = v.quote
-    others: list = []  # 도배 밖 공정 계산 결과 (목공 → 타일 → 마루)
+    others: list = []  # 도배 밖 공정 계산 결과 (목공 → 타일 → 마루 → 장판)
     if data.mokgong:
         items = tuple(data.mokgong)
         m = mokgong.quote(
@@ -71,18 +71,18 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
             TILE_2026H2,
         )
         others.append(("tile", t))
-    if data.jangpan:
-        j = floor.quote(
-            floor.FloorInput(data.area_m2, data.area_basis, "jangpan", data.occupied),
-            FLOOR_2026H2,
-        )
-        others.append(("jangpan", j))
     if data.floor:
         f = floor.quote(
             floor.FloorInput(data.area_m2, data.area_basis, data.floor, data.occupied),
             FLOOR_2026H2,
         )
         others.append(("floor", f))
+    if data.jangpan:
+        j = floor.quote(
+            floor.FloorInput(data.area_m2, data.area_basis, "jangpan", data.occupied),
+            FLOOR_2026H2,
+        )
+        others.append(("jangpan", j))
     parts: list[GuestPartOut] = [
         GuestPartOut(trade=t, lines=_lines(x.lines), supply=x.subtotal, vat=x.vat, total=x.total)
         for t, x in others

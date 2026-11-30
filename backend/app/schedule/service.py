@@ -959,9 +959,9 @@ async def vendor_summary(s: AsyncSession, vendor: User) -> InboxSummaryOut:
 ORDER = (
     "mokgong",
     "tile",
+    "floor",
     "dobae",
     "jangpan",
-    "floor",
 )  # 앞 공정이 끝난 다음 날부터 뒤 공정을 한다
 AFTER_DATES_ACCEPTED = ("scheduled", "checking", "fixing", "done")
 DATE_JOBS = ("deal_dates_due", "deal_request_due")  # 공사 날짜 기한 일 (ref = 확정 · 요청 id)
