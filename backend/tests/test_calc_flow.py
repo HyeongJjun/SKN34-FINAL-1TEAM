@@ -148,3 +148,28 @@ def test_three_trades_hand_off_in_order():
     hand = [(e.kind, e.prev, e.trade) for e in out if e.kind.startswith("handoff")]
     assert hand == [("handoff_done", "mokgong", "dobae"), ("handoff_dates", "dobae", "jangpan")]
     assert next(e for e in out if e.kind == "handoff_dates").day == date(2026, 12, 15)
+
+
+def test_both_dated_says_next_start_not_later():
+    """두 공정 날짜를 다 정하면 '그 뒤로 잡아요' 대신 뒤 공정 시작일, 뒤 공정 수락 뒤에 세워요"""
+    mok = dealt("mokgong", "scheduled", accepted_on=date(2026, 12, 6), start=date(2026, 12, 8),
+                end=date(2026, 12, 10))  # fmt: skip
+    dob = dealt("dobae", "scheduled", accepted_on=date(2026, 12, 7), start=date(2026, 12, 11),
+                end=date(2026, 12, 14))  # fmt: skip
+    out = run(mok, dob, today=date(2026, 12, 7))
+    h = next(e for e in out if e.kind == "handoff_dates")
+    assert (h.day, h.next_day, h.on) == (date(2026, 12, 10), date(2026, 12, 11), date(2026, 12, 7))
+    assert [e.kind for e in out].index("handoff_dates") > [(e.kind, e.trade) for e in out].index(
+        ("dates", "dobae")
+    )
+
+
+def test_back_dated_first_asks_front_to_finish_before():
+    """뒤 공정 날짜만 먼저 정했으면 '순서' 말 대신 그 시작 전에 앞 공정을 끝내라는 말"""
+    dob = dealt("dobae", "scheduled", accepted_on=date(2026, 12, 6), start=date(2026, 12, 15),
+                end=date(2026, 12, 16))  # fmt: skip
+    out = run(dealt("mokgong", "confirmed"), dob)
+    now = [e for e in out if e.on is None]
+    assert [(e.kind, e.prev, e.trade, e.day) for e in now] == [
+        ("before_dates", "mokgong", "dobae", date(2026, 12, 15))
+    ]

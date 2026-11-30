@@ -2825,8 +2825,15 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
         return f"{who} {label} 공사를 끝냈다고 알렸어요 · 같이 확인하고 완료를 눌러 주세요"
     if e.kind == "done":
         return f"{label} 공사가 끝났어요"
+    if e.kind == "handoff_dates" and e.day and e.next_day:
+        return f"{prev} 공사는 {_md(e.day)}에 끝나고, {label} 공사는 {_md(e.next_day)}에 시작해요"
     if e.kind == "handoff_dates" and e.day:
         return f"{i_ga(prev)} {_md(e.day)}에 끝나요. {label} 공사 날짜는 그 뒤로 잡아요"
+    if e.kind == "before_dates" and e.day:
+        return (
+            f"{label} 공사가 {_md(e.day)}에 시작해요. {prev} 공사는 그 전에 끝나야 해서, "
+            f"{prev} 날짜는 {label} 시작 전날까지로 잡아요"
+        )
     if e.kind == "handoff_done":
         return f"{prev} 공사가 끝났어요. 이제 {label} 차례예요"
     if e.kind == "all_done":

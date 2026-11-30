@@ -11,6 +11,7 @@ test("순서 말은 앞 공정 탭으로, 넘겨주는 말 · 같이 담기는 �
   assert.deepEqual(flowGo({ kind: "together", trade: "dobae", prev: "mokgong", on: null, text: "" }, T, L), { trade: "dobae", label: "도배 업체 담으러 가기" });
   assert.deepEqual(flowGo({ kind: "handoff_done", trade: "dobae", prev: "mokgong", on: "2026-12-10", text: "" }, T, L), { trade: "dobae", label: "도배 탭으로" });
   assert.deepEqual(flowGo({ kind: "work_done", trade: "mokgong", on: "2026-12-10", text: "" }, T, L), { trade: "mokgong", label: "목공 끝 확인하러 가기" });
+  assert.deepEqual(flowGo({ kind: "before_dates", trade: "dobae", prev: "mokgong", on: null, text: "" }, T, L), { trade: "mokgong", label: "목공 날짜 잡으러 가기" });
 });
 
 test("지난 일 · 이 공사에 없는 공정은 단추 없음", () => {
