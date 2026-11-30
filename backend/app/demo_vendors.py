@@ -97,9 +97,14 @@ CAL_FULL_DAYS = 28  # 꽉 찬 업체: 4주는 칸을 모두 채우고 그 뒤 2�
 # 지난 공사 집(공급 ㎡): 명세 history.quote_won의 순서와 같다
 HOMES = tuple(Decimal(x) for x in ("59.9", "84.9", "105.8", "134.0"))
 HOME_WEIGHTS = (25, 40, 25, 10)
-WORK_DAYS = {"dobae": (2, 2, 3, 3), "mokgong": (1, 1, 2, 2), "floor": (1, 2, 2, 3)}  # 집 크기마다
+WORK_DAYS = {
+    "dobae": (2, 2, 3, 3),
+    "mokgong": (1, 1, 2, 2),
+    "floor": (1, 2, 2, 3),
+    "tile": (2, 2, 2, 3),
+}  # 집 크기마다
 MOK_ITEMS = (["molding", "base"], ["door"], ["molding"], ["molding", "base", "door"])
-PRICE_PDF_NAME = {"mokgong": "목공단가표.pdf", "floor": "바닥단가표.pdf"}
+PRICE_PDF_NAME = {"mokgong": "목공단가표.pdf", "floor": "마루단가표.pdf", "tile": "타일단가표.pdf"}
 IP_NET = "198.51.100."  # 문서용 주소(TEST-NET-2): 가입 요청 한도를 업체마다 따로 센다
 # 명세 상태 → 관리자 결정(보완해서 다시 보냄 · 거절 뒤 다시 신청은 결정 뒤 업체가 한 번 더 낸다)
 DECIDE = {
@@ -381,7 +386,9 @@ async def _profile(s, v: dict, user: User, admin: User, now: datetime) -> bool:
             with _at(at + timedelta(minutes=30)):
                 await vendor_service.confirm_prices_v3(s, user, "dobae", data)
             changed = True
-    for i, trade in enumerate(("mokgong", "floor")):  # 옛 단가표 길(줄 키 = 계산 엔진 줄 키)
+    for i, trade in enumerate(
+        ("mokgong", "floor", "tile")
+    ):  # 옛 단가표 길(줄 키 = 계산 엔진 줄 키)
         if not v.get(f"{trade}_prices") or await vendor_repo.price_sets(
             s, [user.id], trade, ("confirmed",)
         ):
@@ -452,6 +459,8 @@ def _plan_jobs(v: dict, now: datetime, off: frozenset[date]) -> list[dict]:
         kind = None
         if h.get("floor_kinds"):  # 마루 업체: 고른 자재 중 하나(마루만 하는 업체)
             trade, kind = "floor", rng.choice(h["floor_kinds"])
+        elif h.get("tile_sets"):  # 타일 업체: 할 곳 묶음 중 하나(타일만 하는 업체)
+            trade, kind = "tile", "+".join(rng.choice(h["tile_sets"]))
         else:
             trade = "mokgong" if rng.random() < h["mok_share"] else "dobae"
         k = rng.choices(range(len(HOMES)), weights=HOME_WEIGHTS)[0]
@@ -477,16 +486,18 @@ def _plan_jobs(v: dict, now: datetime, off: frozenset[date]) -> list[dict]:
 
 
 def _items(trade: str, rng: random.Random, kind: str | None) -> list[str]:
-    """공사 공정 줄 items: 목공은 할 곳, 바닥은 바닥재 하나, 도배는 없음"""
+    """공사 공정 줄 items: 목공 · 타일은 할 곳, 마루는 자재 하나, 도배는 없음"""
     if trade == "mokgong":
         return list(rng.choice(MOK_ITEMS))
+    if trade == "tile" and kind:
+        return kind.split("+")
     return [kind] if trade == "floor" and kind else []
 
 
 def _won_key(trade: str, x: dict) -> str:
-    """명세 history.quote_won 키: 도배는 벽지, 목공은 mokgong, 바닥은 floor_바닥재"""
-    if trade == "floor":
-        return f"floor_{x['kind']}"
+    """명세 history.quote_won 키: 도배는 벽지, 목공은 mokgong, 마루는 floor_자재, 타일은 tile_할곳+할곳"""
+    if trade in ("floor", "tile"):
+        return f"{trade}_{x['kind']}"
     return "mokgong" if trade == "mokgong" else x["grade"]
 
 
