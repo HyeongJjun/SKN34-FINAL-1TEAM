@@ -10,7 +10,7 @@
 //   업체 칸은 공정별 탭(도배 · 목공, 목공은 고른 공사만)과 찾기 칸이 있고, 공정마다 3곳까지 담아요(서버도 slots_full 409로 막아요).
 //   AI 카드 모양은 그대로예요. 강조는 답 글 · 표 · 초안에 나온 이름을 이 공사 업체 목록과 맞춰 봐요(화면에서만).
 // 2026-11-26 팀 피드백: 위 칩 줄을 빼고(결정 기록 · 서류는 플랜 머리로), 실측 반나절은 달력으로, 실측을 기다리는 동안 할 거리 카드,
-//   목공도 담은 업체에 실측을 요청해요(견적서 비교 · 확정 · 공사 일정은 아직 도배만). 바닥 탭도 목공 탭과 같은 길이에요.
+//   목공도 담은 업체에 실측을 요청해요(견적서 비교 · 확정 · 공사 일정은 아직 도배만). 마루 탭도 목공 탭과 같은 길이에요.
 // 2026-11-26 사용자: 업체 담기 · 실측 요청 · 표준견적서도 이 화면 안에서. 업체 보기 · 실측 요청 · 표준견적서 화면은 여기로 넘어와요
 //   (보드 업체 칸 · 실측 칸(BoardVisitRequest) · 표준견적서 창). 업체 이름을 누르면 업체 자세히(리뷰 · 사례) 화면이에요.
 // - 질문은 POST /ai/turns(로그인한 고객 AI). 금액 · 날짜는 API 값 그대로이고, 저장 · 확정 · 승인은 사람이 보드 단추를 눌러요.
@@ -58,10 +58,10 @@ type Half = "am" | "pm";
 const HALF: Record<Half, string> = { am: "오전", pm: "오후" };
 const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong" | "floor";
-const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공", floor: "바닥" };
+const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공", floor: "마루" };
 const MAX_PICK = 3;
-/** 바닥 탭 백과 용어(용어 사전에 있는 것만) */
-const FLOOR_TERMS = ["장판", "마루", "걸레받이"];
+/** 마루 탭 백과 용어(용어 사전에 있는 것만) */
+const FLOOR_TERMS = ["마루", "걸레받이"];
 const FLOOR_TERM = FLOOR_TERMS[0];
 export type FlowData = {
   p: VisitProject;
@@ -79,7 +79,7 @@ export type FlowData = {
   mokDraft: VisitDraft | null;
   /** 목공 업체 목록(목공을 고른 공사만, 아니면 null) */
   mokVendors: ProjectVendors | null;
-  /** 바닥 실측 요청 초안 · 업체 목록(바닥을 고른 공사만, 아니면 null). 목공과 같은 길이에요 */
+  /** 마루 실측 요청 초안 · 업체 목록(마루를 고른 공사만, 아니면 null). 목공과 같은 길이에요 */
   floorDraft?: VisitDraft | null;
   floorVendors?: ProjectVendors | null;
   /** 목공 실측 요청(목공을 고른 공사만, 담기 · 빼기 막을 때 봐요) */
@@ -140,7 +140,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const active: Trade = tradeKeys.includes(want as Trade) ? (want as Trade) : tradeKeys.includes("dobae") ? "dobae" : (tradeKeys[0] ?? "dobae");
   const isMok = active === "mokgong";
   const isFloor = active === "floor";
-  /** 목공 · 바닥 탭: 실측 칸까지만 이 화면에서 해요(견적서 비교 · 확정 · 일정은 아직 도배만) */
+  /** 목공 · 마루 탭: 실측 칸까지만 이 화면에서 해요(견적서 비교 · 확정 · 일정은 아직 도배만) */
   const isOther = isMok || isFloor;
   /** 도배 밖 공정 중 지금 보는 것(공정이 하나면 목공) */
   const oTrade: "mokgong" | "floor" = isFloor ? "floor" : "mokgong";
@@ -390,7 +390,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const all = (visits?.visits ?? []).filter((v) => v.trade === "dobae");
   // 닫힌 요청(거절 · 기한 지남 · 취소 · 안 옴 · 다시 고름)은 진행 중이 아니에요
   const vs = all.filter((v) => !CLOSED.includes(v.status));
-  // 목공 · 바닥 실측(팀 피드백 5): 그 공정을 고른 공사만. 견적서 비교 · 확정은 아직 도배만이라 실측 칸까지만 보여요
+  // 목공 · 마루 실측(팀 피드백 5): 그 공정을 고른 공사만. 견적서 비교 · 확정은 아직 도배만이라 실측 칸까지만 보여요
   const otherVendors = vendorsOf(oTrade);
   const otherDraft = isFloor ? floorDraft : mokDraft;
   const mvs = otherVendors ? (visits?.visits ?? []).filter((v) => v.trade === oTrade && !CLOSED.includes(v.status)) : [];
@@ -436,7 +436,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 지금 할 일은 그 공정 것만(다른 공정 할 일은 그 탭에서)
   const myTodo = multi ? ov.trades.find((t) => t.trade === active)?.todo : ov.todo;
   if (myTodo?.text) cards.push({ key: "todo", alert: true, node: <p><b>{myTodo.text}</b></p> });
-  // 공사 순서는 목공 → 도배(→ 바닥)예요. 앞 공정이 뒤처져 있으면 뒤 공정 탭에서 먼저 알려요(막지는 않아요)
+  // 공사 순서는 목공 → 도배(→ 마루)예요. 앞 공정이 뒤처져 있으면 뒤 공정 탭에서 먼저 알려요(막지는 않아요)
   const mokStep = multi ? stepOf(data, "mokgong") : 8;
   if (multi && isDobae && mokStep < 6 && now > mokStep) {
     cards.push({ key: "order", alert: true, node: (
@@ -472,10 +472,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     else if (v.status === "booked") cards.push({ key: v.id, node: <>{v.trade === "mokgong"
       ? <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 몰딩 · 걸레받이 · 문 치수와 상태를 재고 견적서를 보내요.</p><p className={s.why}>실측 전날: 문과 벽 아래가 보이게 짐을 떼어 두고, 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>
       : v.trade === "floor"
-      ? <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 바닥 면적과 기존 바닥 상태를 보고 견적서를 보내요.</p><p className={s.why}>실측 전날: 바닥이 보이게 짐을 한쪽으로 옮겨 두고, 기존 바닥 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>
+      ? <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 마루 깔 면적과 기존 바닥 상태를 보고 견적서를 보내요.</p><p className={s.why}>실측 전날: 바닥이 보이게 짐을 한쪽으로 옮겨 두고, 기존 바닥 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>
       : <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 벽 크기와 상태를 재고 견적서를 보내요.</p><p className={s.why}>실측 전날: 가구 앞 벽이 보이게 비워 두고, 벽지 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>}</> });
     else if (v.status === "visited") cards.push({ key: v.id, node: <p><b>{v.vendor_name}</b> 실측을 마쳤어요. 실측 견적서를 기다리고 있어요.</p> });
-    // 목공 · 바닥 견적서는 비교 칸이 아직 도배만이라 여기서 알려요(보드 4칸부터는 준비 중 안내)
+    // 목공 · 마루 견적서는 비교 칸이 아직 도배만이라 여기서 알려요(보드 4칸부터는 준비 중 안내)
     else if (v.status === "quoted" && (v.trade === "mokgong" || v.trade === "floor")) cards.push({ key: v.id, alert: true, node: <p><b>{iga(v.vendor_name)} {TRADE_WORD[v.trade]} 실측 견적서를 보냈어요.</b> {TRADE_WORD[v.trade]} 견적서 비교 · 확정은 아직 준비 중이에요. 견적서 내용은 <button type="button" className={s.inlineLink} onClick={() => setWin({ kind: "chat", vendorName: v.vendor_name, visitId: v.id })}>업체 채팅</button>으로 물어봐 주세요.</p> });
   }
   if (waiting) {
@@ -485,7 +485,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         <p>기다리는 동안 미리 해 두면 좋은 것들이에요. 다른 업체도 둘러보고 더 담으면 실측을 같이 물어볼 수 있어요(공정마다 3곳까지).</p>
         <div className={s.row}>
           <button type="button" className={s.boardLink} onClick={() => toBoard(2)}>다른 업체 둘러보기</button>
-          <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "term", name: multi && isMok ? "천장 몰딩" : multi && isFloor ? FLOOR_TERM : "실크 벽지" })}>{multi && isMok ? "몰딩 알아보기" : multi && isFloor ? "바닥재 알아보기" : "벽지 자재 알아보기"}</button>
+          <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "term", name: multi && isMok ? "천장 몰딩" : multi && isFloor ? FLOOR_TERM : "실크 벽지" })}>{multi && isMok ? "몰딩 알아보기" : multi && isFloor ? "마루 알아보기" : "벽지 자재 알아보기"}</button>
           <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "plan" })}>공사 순서 다시 보기</button>
           {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>표준견적서 다시 보기</button> : null}
         </div>
@@ -533,7 +533,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 
   // ── 오른쪽 보드: 단계별 고르기 · 단추 ──
   function board(step: number): ReactNode {
-    // 목공 · 바닥 탭: 견적서 비교부터는 아직 도배만 이 화면에서 해요(#206)
+    // 목공 · 마루 탭: 견적서 비교부터는 아직 도배만 이 화면에서 해요(#206)
     if (multi && isOther && step >= 4) return <p className={s.note}>{TRADE_WORD[oTrade]} 견적서 비교 · 확정 · 공사 일정은 이 화면에서 아직 준비 중이에요. 실측 칸까지 여기서 하고, 그 뒤는 업체 채팅과 내 공사 화면에서 이어 가요.</p>;
     if (step === 0) return (
       <>
@@ -563,8 +563,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <div className={s.search} role="search">
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="업체 이름 · 지역으로 찾기" aria-label={`${TRADE_WORD[trade]} 업체 찾기`} />
             </div>
-            {/* 표준견적서 합계에는 목공 · 바닥도 들어 있어서, 가견적 % 기준(도배만 시장 단가 · 서버 값)을 따로 보여요 */}
-            {trade === "dobae" && (mokVendors || floorVendors) && vendors ? <p className={s.note}>가견적 %는 도배만 시장 단가 <b className="mj-num">{won(vendors.standard_total)}</b>와 견줘요. 표준견적서 합계에는 {[mokVendors ? "목공" : "", floorVendors ? "바닥" : ""].filter(Boolean).join(" · ")}도 들어 있어요.</p> : null}
+            {/* 표준견적서 합계에는 목공 · 마루도 들어 있어서, 가견적 % 기준(도배만 시장 단가 · 서버 값)을 따로 보여요 */}
+            {trade === "dobae" && (mokVendors || floorVendors) && vendors ? <p className={s.note}>가견적 %는 도배만 시장 단가 <b className="mj-num">{won(vendors.standard_total)}</b>와 견줘요. 표준견적서 합계에는 {[mokVendors ? "목공" : "", floorVendors ? "마루" : ""].filter(Boolean).join(" · ")}도 들어 있어요.</p> : null}
             <VendorRows list={listOf(trade).filter((v) => v.state === "ok")} query={query} hi={hi} trade={trade} pick={pickOf(trade)} pid={pid} busy={busy} act={act} onOpen={(vendorId) => setVOpen({ vendorId, trade })} />
           </>
         ) : <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정했어요. {trade === "dobae" ? "일정 칸을 봐 주세요." : "업체 채팅과 내 공사 화면에서 이어 가요."}</p>}
@@ -737,7 +737,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     );
   }
 
-  // 재재가 챙긴 일은 고른 공정 탭 상태로(목공 · 바닥 탭은 그 공정 실측 · 확정, 보드는 실측 칸까지, #234 리뷰)
+  // 재재가 챙긴 일은 고른 공정 탭 상태로(목공 · 마루 탭은 그 공정 실측 · 확정, 보드는 실측 칸까지, #234 리뷰)
   const auto = multi && isOther
     ? autoDone({ asked: mvs.length > 0, quoted: false, deal: !!myDeal, maxTab: 3 })
     : autoDone({ asked: vs.length > 0, quoted: quoted.length > 0, deal: !!deal, maxTab: 7 });

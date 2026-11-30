@@ -24,7 +24,7 @@ import s from "./standard.module.css";
 
 // 전체 도배는 시장 단가 표준견적서(업체 견적서 235건 중앙값, /estimate와 같은 계산)로 보여요.
 // 부분 공사는 고른 공간만 어림하는 계산이라 기존 표준견적서 계산 그대로예요. 목공도 골랐으면 목공 줄 · 합계(parts · sum)도 같이 받아요.
-// 바닥은 시장 단가가 없어서, 바닥을 고르면 전체 도배도 공공 기준 표준견적서(공정별 줄 + 서버 합계)로 보여요.
+// 마루는 시장 단가가 없어서, 마루를 고르면 전체 도배도 공공 기준 표준견적서(공정별 줄 + 서버 합계)로 보여요.
 type State = { kind: "loading" } | { kind: "none" } | { kind: "error"; msg: string } | { kind: "ok"; view: StdView } | { kind: "market"; q: MqOut };
 
 export function GuestStandard({ mock }: { mock: boolean }) {

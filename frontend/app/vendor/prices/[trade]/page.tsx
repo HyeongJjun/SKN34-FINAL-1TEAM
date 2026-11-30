@@ -9,12 +9,12 @@ import { approvedVendorGate, getMyPriceSet, getMyPricesV3, getMyProfile } from "
 
 export const metadata = { title: "도배 단가" };
 
-// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 바닥은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
+// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 마루는 기존 단가 묶음(SetPriceForm). 승인된 업체만.
 export default async function VendorPricesPage({ params }: { params: Promise<{ trade: string }> }) {
   const { trade } = await params;
   if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor") notFound();
   const me = await approvedVendorGate(`/vendor/prices/${trade}`);
-  const header = <ProHeader me={me} phone={{ title: trade === "dobae" ? "도배 단가" : trade === "floor" ? "바닥 단가" : "목공 단가", back: "/vendor/profile" }} />;
+  const header = <ProHeader me={me} phone={{ title: trade === "dobae" ? "도배 단가" : trade === "floor" ? "마루 단가" : "목공 단가", back: "/vendor/profile" }} />;
   if (trade === "mokgong") {
     return (
       <>
@@ -32,7 +32,7 @@ export default async function VendorPricesPage({ params }: { params: Promise<{ t
         {header}
         {set ? <SetPriceForm trade="floor" initial={set} /> : (
           <Main narrow>
-            <EmptyState icon="doc" as="h1" title="바닥 단가표를 불러오지 못했어요" action={<Button variant="text" arrow href="/vendor/profile">업체 정보</Button>}>업체 정보에서 하는 공사에 바닥을 넣었는지 봐 주세요.</EmptyState>
+            <EmptyState icon="doc" as="h1" title="마루 단가표를 불러오지 못했어요" action={<Button variant="text" arrow href="/vendor/profile">업체 정보</Button>}>업체 정보에서 하는 공사에 마루를 넣었는지 봐 주세요.</EmptyState>
           </Main>
         )}
       </>

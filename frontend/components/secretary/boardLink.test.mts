@@ -22,9 +22,9 @@ test("답 글 · 표에 나온 업체를 강조하고 업체 칸으로", () => {
   assert.deepEqual(boardTarget("어디가 나아요?", a, V, st), { tab: 2, hi: ["d1", "d2"], trade: "dobae" }); // 띄어쓰기는 달라도 같은 이름
 });
 
-test("바닥 업체만 나오면 바닥 업체 칸", () => {
-  const F = [{ vendor_id: "f1", name: "바닥나라", trade: "floor" as const }];
-  const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["바닥나라"] } }] });
+test("마루 업체만 나오면 마루 업체 칸", () => {
+  const F = [{ vendor_id: "f1", name: "한결마루", trade: "floor" as const }];
+  const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["한결마루"] } }] });
   assert.deepEqual(boardTarget("초안", a, F, st), { tab: 2, hi: ["f1"], trade: "floor" });
 });
 
@@ -177,7 +177,7 @@ test("보드 이동은 고른 공정 탭 상태로(#234 리뷰): 목공 탭은 �
 test("공정이 주소에서 재재 화면까지 이어져요(#234 리뷰: 목공 할 일 링크가 도배 보드로 가지 않게)", () => {
   assert.equal(tradeQuery("mokgong"), "&trade=mokgong");
   assert.equal(tradeQuery(["dobae", "mokgong"]), "&trade=dobae");
-  assert.equal(tradeQuery("floor"), "&trade=floor"); // 새 공정(바닥)도 목록을 고치지 않고 넘겨요
+  assert.equal(tradeQuery("floor"), "&trade=floor"); // 새 공정(마루)도 목록을 고치지 않고 넘겨요
   for (const bad of ["", "Dobae", "a&b=1", "../x", "dobae mokgong"]) assert.equal(tradeQuery(bad), ""); // 공정 키 모양이 아니면 버려요
   assert.equal(tradeQuery(undefined), "");
   assert.equal(withTrade("/projects/p1/visits/v1", "mokgong"), "/projects/p1/visits/v1?trade=mokgong");
