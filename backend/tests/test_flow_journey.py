@@ -113,3 +113,87 @@ def test_front_reselected_after_back_dated(api):
     if r.status_code == 200:
         assert "handoff_dates" not in kinds(lines)
         assert any(k in ("order", "before_dates") for k in kinds(lines)), lines
+
+
+# ---- 바닥(마루 · 장판) 공정까지: 공정 순서 목공 → 마루 → 도배 → 장판 ----
+
+
+def floor_home(api, floor: dict):
+    """목공 · 도배 + 바닥 하나(마루 또는 장판)를 고르고, 세 공정 모두 업체를 확정한 집"""
+    from tests.helpers import signup
+    from tests.test_deal import confirm
+    from tests.test_final_plan import BOTH, visit_of
+    from tests.test_project import body as project_body
+    from tests.test_quote_compare import quote
+    from tests.test_visit_request import SHARE, listed, send
+    from tests.test_visit_vendors import NOWON_32
+
+    m = listed(api, "barum@mitjip.test", "바름집수리", trades=["mokgong"])
+    a = listed(api, "maru@mitjip.test", "마루와벽")
+    (ft,) = floor
+    f = listed(api, "badak@mitjip.test", "바닥장인", trades=[ft])
+    customer = signup(api, "home@mitjip.test")
+    r = api.post("/projects", json=project_body(**{**NOWON_32, "trades": {**BOTH, **floor}}))
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    assert send(api, pid, [a], share_contact_ids=[a], **SHARE).status_code == 201
+    assert send(api, pid, [m], trade="mokgong").status_code == 201
+    r = send(api, pid, [f], trade=ft)
+    assert r.status_code == 201, r.text
+    deals = {}
+    for trade, email, won in (
+        ("mokgong", "barum@mitjip.test", 1_200_000),
+        ("dobae", "maru@mitjip.test", 3_080_000),
+        (ft, "badak@mitjip.test", 2_500_000),
+    ):
+        login(api, email)
+        quote(api, visit_of(pid, trade), won)
+    use(api, customer)
+    for trade in ("mokgong", "dobae", ft):
+        r = confirm(api, pid, visit_of(pid, trade))
+        assert r.status_code == 200, (trade, r.text)
+        deals[trade] = r.json()["deal"]["id"]
+    return customer, pid, deals
+
+
+def test_maru_goes_between_mokgong_and_dobae(api):
+    """마루 공사: 목공 → 마루 → 도배로 넘겨줘요(도배 → 마루가 아니에요)"""
+    customer, pid, deals = floor_home(api, {"floor": {"kind": "maru"}})
+    o = api.get(f"/projects/{pid}/overview").json()
+    assert [t["trade"] for t in o["trades"]] == ["mokgong", "floor", "dobae"]
+    xm = proposal_of(api, "barum@mitjip.test", deals["mokgong"], MOK)
+    use(api, customer)
+    assert accept(api, pid, deals["mokgong"], xm, 0).status_code == 200
+    print("\n[마루 공사: 목공 날짜 수락]")
+    lines = flow(api, pid)
+    hand = [(k, t) for k, t, _ in lines if k.startswith("handoff")]
+    assert hand == [("handoff_dates", "floor")], lines  # 목공 다음은 마루
+    floor_dates = after(MOK[1])
+    xf = proposal_of(api, "badak@mitjip.test", deals["floor"], floor_dates)
+    use(api, customer)
+    assert accept(api, pid, deals["floor"], xf, 1).status_code == 200
+    print("[마루 날짜 수락]")
+    lines = flow(api, pid)
+    hand = [(k, t, x) for k, t, x in lines if k.startswith("handoff")]
+    assert [(k, t) for k, t, _ in hand] == [("handoff_dates", "floor"), ("handoff_dates", "dobae")]
+    assert "마루" in hand[1][2] and "도배 공사 날짜는 그 뒤로" in hand[1][2], hand
+
+
+def test_jangpan_comes_after_dobae(api):
+    """장판 공사: 목공 → 도배 → 장판. 도배 날짜를 정하면 장판은 그 뒤로"""
+    customer, pid, deals = floor_home(api, {"jangpan": {}})
+    o = api.get(f"/projects/{pid}/overview").json()
+    assert [t["trade"] for t in o["trades"]] == ["mokgong", "dobae", "jangpan"]
+    xm = proposal_of(api, "barum@mitjip.test", deals["mokgong"], MOK)
+    xd = proposal_of(api, "maru@mitjip.test", deals["dobae"], DOB)
+    use(api, customer)
+    assert accept(api, pid, deals["mokgong"], xm, 0).status_code == 200
+    assert accept(api, pid, deals["dobae"], xd, 1).status_code == 200
+    print("\n[장판 공사: 목공 · 도배 날짜 수락]")
+    lines = flow(api, pid)
+    hand = [(k, t, x) for k, t, x in lines if k.startswith("handoff")]
+    assert [(k, t) for k, t, _ in hand] == [
+        ("handoff_dates", "dobae"),
+        ("handoff_dates", "jangpan"),
+    ]
+    assert "장판 공사 날짜는 그 뒤로" in hand[1][2], hand
