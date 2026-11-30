@@ -18,6 +18,7 @@ test("칩 고르기: 고른 칩만 켜요. 장판과 마루는 새로 고른 쪽
 
 test("제출할 때: 화면 위에서부터 첫 오류 칸으로 옮겨요", () => {
   assert.equal(firstErrorId(["mokgong"], true), "inf-mokgong");
+  assert.equal(firstErrorId(["mokSpaces", "floor"], true), "inf-mokgong"); // 부분 목공 공간도 목공 자세히 칸으로
   assert.equal(firstErrorId(["floor", "grade"], true), "inf-floor"); // 마루 칸이 도배 칸보다 위(공사 순서)
   assert.equal(firstErrorId(["floor", "mokgong"], true), "inf-mokgong");
   assert.equal(firstErrorId(["floor"], false), "inf-trades"); // 도배를 끄면 칩 줄이 먼저

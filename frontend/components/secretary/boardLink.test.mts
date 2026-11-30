@@ -33,7 +33,7 @@ test("타일 업체만 나오면 타일 업체 칸", () => {
   const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["반듯타일"] } }] });
   assert.deepEqual(boardTarget("초안", a, T, st), { tab: 2, hi: ["t1"], trade: "tile" });
   assert.equal(cameFrom({ vendor: "00000000-0000-4000-8000-000000000001", trade: "tile" }).openVendor?.trade, "tile");
-  assert.deepEqual(quotesTarget(["mokgong", "tile"], "tile"), { trade: "tile", step: 3 }); // 타일 비교는 아직 없어 실측 칸
+  assert.deepEqual(quotesTarget(["mokgong", "tile"], "tile"), { trade: "tile", step: 4 }); // 타일도 그 공정 비교 칸(#206)
   assert.equal(vendorView({ estimate: { total: 1 } }, "tile").state, "ok"); // 타일은 기존 가견적(estimate)
 });
 
@@ -42,8 +42,8 @@ test("장판 업체만 나오면 장판 업체 칸", () => {
   const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["고운장판"] } }] });
   assert.deepEqual(boardTarget("초안", a, J, st), { tab: 2, hi: ["j1"], trade: "jangpan" });
   assert.equal(cameFrom({ vendor: "00000000-0000-4000-8000-000000000001", trade: "jangpan" }).openVendor?.trade, "jangpan");
-  assert.deepEqual(quotesTarget(["dobae", "jangpan"], "jangpan"), { trade: "dobae", step: 4 }); // 도배가 있으면 도배 비교 칸
-  assert.deepEqual(quotesTarget(["jangpan"], "jangpan"), { trade: "jangpan", step: 3 }); // 장판 비교는 아직 없어 실측 칸
+  assert.deepEqual(quotesTarget(["dobae", "jangpan"], "jangpan"), { trade: "jangpan", step: 4 }); // 지금 공정 탭의 비교 칸(#206 · #249 리뷰)
+  assert.deepEqual(quotesTarget(["dobae", "jangpan"], "floor"), { trade: "dobae", step: 4 }); // 이 공사에 없는 공정이면 첫 공정
   assert.equal(vendorView({ estimate: null }, "jangpan").state, "no_estimate"); // 장판은 기존 가견적(estimate)
   assert.equal(vendorView({ estimate: { total: 1 } }, "jangpan").canAdd, true);
 });

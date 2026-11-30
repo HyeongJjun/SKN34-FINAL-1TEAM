@@ -34,6 +34,9 @@ type StoredInfo = {
   floor?: string | null;
   /** 예전에 둔 타일 할 곳. 타일은 준비 중이라 읽을 때 버려요 */
   tile?: unknown;
+  /** 목공 범위 · 부분일 때 공간(11/29). 이 칸이 생기기 전에 둔 답에는 없어요(= 전체) */
+  mokgong_scope?: "full" | "partial";
+  mokgong_spaces?: string[];
 };
 export type GuestSaved = { v: 3; key: string; saved_at: string; info: StoredInfo };
 
@@ -61,7 +64,9 @@ function valid(x: unknown): x is GuestSaved {
     day(i.start_date) &&
     (i.mokgong === undefined || (Array.isArray(i.mokgong) && i.mokgong.length <= 4 && i.mokgong.every((m) => MOK_KEYS.has(m as string)))) &&
     (i.jangpan === undefined || typeof i.jangpan === "boolean") &&
-    (i.floor === undefined || i.floor === null || str(i.floor, 20))
+    (i.floor === undefined || i.floor === null || str(i.floor, 20)) &&
+    (i.mokgong_scope === undefined || i.mokgong_scope === "full" || i.mokgong_scope === "partial") &&
+    (i.mokgong_spaces === undefined || (Array.isArray(i.mokgong_spaces) && i.mokgong_spaces.length <= 8 && i.mokgong_spaces.every((s) => typeof s === "string" && SPACE_KEYS.has(s))))
   );
 }
 
@@ -87,6 +92,8 @@ function toStored(d: InfoDraft): StoredInfo {
     mokgong: d.mok ? d.mokgong : [],
     jangpan: d.jang && !d.flo,
     floor: d.flo ? d.floor : null,
+    mokgong_scope: d.mokScope ?? "full",
+    mokgong_spaces: d.mokSpaces ?? [],
   };
 }
 
@@ -109,6 +116,8 @@ export function draftOf(s: GuestSaved): InfoDraft {
     floor: i.floor && FLOOR_KEYS.has(i.floor) ? (i.floor as InfoDraft["floor"]) : null,
     // 마루와 함께 둔 장판은 버려요(서버가 함께 받지 않아요)
     jang: i.jangpan === true && !(i.floor && FLOOR_KEYS.has(i.floor)),
+    mokScope: i.mokgong_scope ?? "full",
+    mokSpaces: (i.mokgong_spaces ?? []) as InfoDraft["spaces"],
   };
 }
 
