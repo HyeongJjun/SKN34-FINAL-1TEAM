@@ -154,3 +154,11 @@
 /* 11/29 점검: 화면 높이를 고정하고 대화 칸 안에서만 스크롤해요(머리 · 띠 · 플랜 · 입력 칸은 그대로) */
 .log { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 @media (min-width: 1024px) { .log { padding-inline: max(28px, calc((100% - 760px) / 2)); } }
+
+/* 전체 탭 공종별 금액 표(표준견적서 · 최종견적서) */
+.money { width: 100%; border-collapse: collapse; font-size: var(--mj-type-label); }
+.money th, .money td { padding: 6px 0; text-align: right; font-weight: var(--mj-weight-regular); }
+.money th[scope="row"], .money thead th:first-child { text-align: left; }
+.money thead th { color: var(--mj-text-mute); font-size: var(--mj-type-caption); border-bottom: 1px solid var(--mj-line); }
+.money tfoot th, .money tfoot td { border-top: 1px solid var(--mj-line); font-weight: var(--mj-weight-bold); }
+.moneyWait { color: var(--mj-text-mute); }
