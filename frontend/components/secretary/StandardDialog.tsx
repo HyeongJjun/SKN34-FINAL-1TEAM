@@ -1,7 +1,7 @@
 "use client";
 // 표준견적서 창(2026-11-25 사용자 요청): 재재 화면에서 누르면 페이지를 옮기지 않고 바로 가운데 큰 창으로 봐요.
 // 큰 합계 + 조건 바꾸기 → 줄 표(공급가 + 부가세) → [예상 공정표] [업체 고르기]. 숫자는 서버 계산 엔진 값 그대로예요.
-// 전체 도배는 시장 단가(내 공사 표준견적서 화면과 같은 값), 부분 공사는 공공 기준 표준견적서예요.
+// 모든 공정이 시장 단가예요(2026-11-30, 부분 공사는 집 전체 시장 견적 × 고른 공간 몫). 서버가 시장 단가를 주지 않을 때(옛 응답 · 예시)만 공공 기준 표준견적서예요.
 import { useId, useRef } from "react";
 import { StandardSheet } from "@/components/start/StandardSheet";
 import { TradeOrder, TradePartSheets } from "@/components/start/TradeParts";
@@ -32,7 +32,7 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
   const all = src === "parts" ? data.parts ?? null : null;
   const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t === "floor" ? "마루" : t === "tile" ? "타일" : t === "jangpan" ? "장판" : t);
   const one = trade && all ? all.parts.find((x) => x.trade === trade) ?? null : null;
-  // 시장 단가 공정별 견적이 없는 공사(부분 도배 + 목공, 장판 · 마루 · 타일을 고른 공사): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
+  // 공정별 시장 단가가 오지 않은 공사(옛 응답 · 예시 · 타일): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
   const sepTrade = trade && src === "public" && parts.length && view.sum ? trade : null;
   const sepPart = sepTrade && sepTrade !== "dobae" ? parts.find((x) => x.trade === sepTrade) ?? null : null;
   const sepWords = view.sum ? `도배 ${won(view.total)} + ${parts.map((x) => `${word(x.trade)} ${won(x.total)}`).join(" + ")}` : "";
