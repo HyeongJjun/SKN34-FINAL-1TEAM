@@ -82,6 +82,14 @@ PRICE_ROWS: dict[str, tuple[PriceRow, ...]] = {
         PriceRow("deco", "데코타일 깔기", "㎡"),
         PriceRow("deco_mat", "데코타일 자재", "㎡"),
     ),
+    "tile": (
+        PriceRow("entry", "현관 바닥 타일 붙이기", "㎡"),
+        PriceRow("entry_mat", "현관 바닥 타일 자재", "㎡"),
+        PriceRow("kitchen_wall", "주방 벽 타일 붙이기", "㎡"),
+        PriceRow("kitchen_wall_mat", "주방 벽 타일 자재", "㎡"),
+        PriceRow("balcony", "베란다 바닥 타일 붙이기", "㎡"),
+        PriceRow("balcony_mat", "베란다 바닥 타일 자재", "㎡"),
+    ),
     "dobae_v3": V3_ROWS,
 }
 PRICE_KEYS: dict[str, tuple[str, ...]] = {
