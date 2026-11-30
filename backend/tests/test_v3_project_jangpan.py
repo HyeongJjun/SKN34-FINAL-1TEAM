@@ -76,3 +76,22 @@ def test_db_keeps_one_floor_per_project(api):
             "insert into project_trades (project_id, trade, items) values ($1, 'floor', '{maru}')",
             __import__("uuid").UUID(p["id"]),
         )
+
+
+def test_market_parts_include_floor_trades(api):
+    """공정별 시장 단가 표준견적서(market-quotes)에 장판 · 마루도 들어가요. 화면이 모든 공정을 시장 단가로 보여요.
+    장판 · 마루 금액은 시장 실견적으로 센 표준견적서 금액 그대로예요"""
+    signup(api)
+    for home, trade in ((JANGPAN, "jangpan"), ({**HOME, "floor": "maru"}, "floor")):
+        p = create(api, home).json()
+        parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
+        got = {x["trade"]: x["quote"]["total"] for x in parts["parts"]}
+        assert set(got) == {"dobae", trade}
+        st = api.get(f"/projects/{p['id']}/standard").json()
+        std = next(t for t in st["trades"] if t["trade"] == trade)
+        assert got[trade] == std["total"] and parts["total"] == sum(got.values())
+        q = next(x["quote"] for x in parts["parts"] if x["trade"] == trade)
+        assert [ln["item"] for ln in q["trades"][0]["lines"]][:2] == [
+            "jangpan" if trade == "jangpan" else "maru",
+            "labor",
+        ]
