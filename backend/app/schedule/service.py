@@ -2991,11 +2991,18 @@ async def overview_for(
     trades = [_trade_out(p.id, pr, d, ctx, today) for pr, d, ctx, _ in rows]
     top = first_todo([pr for pr, *_ in rows])
     quotes = await quote_service.briefs_by_id(s, [d.quote_id for d in deals.values()])
+    # 표준견적서는 공정마다 standard_basis 한 출처(전체 탭 · 공정 탭 · 비교 · 서류가 같은 값)
+    basis = {t: quote_service.standard_basis(x, p) for t, x in std.items()}
     by_trade = [
-        TradeMoneyOut(trade=t.trade, total=quotes[deals[t.trade].quote_id].total, source="deal")
+        TradeMoneyOut(
+            trade=t.trade,
+            total=quotes[deals[t.trade].quote_id].total,
+            source="deal",
+            standard=basis.get(t.trade),
+        )
         if t.trade in deals
         else TradeMoneyOut(
-            trade=t.trade, total=quote_service.standard_basis(std[t.trade], p), source="standard"
+            trade=t.trade, total=basis[t.trade], source="standard", standard=basis[t.trade]
         )
         for t in trades
         if t.trade in deals or t.trade in std
@@ -3033,6 +3040,7 @@ async def overview_for(
             total=total,
             by_trade=by_trade,
             all_confirmed=bool(by_trade) and all(m.source == "deal" for m in by_trade),
+            standard_total=sum_won(basis[t.trade] for t in trades if t.trade in basis),
             budget=budget,
         ),
         period=PeriodOut(

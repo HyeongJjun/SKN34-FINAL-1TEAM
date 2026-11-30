@@ -5086,6 +5086,11 @@ export interface components {
             by_trade: components["schemas"]["TradeMoneyOut"][];
             /** All Confirmed */
             all_confirmed: boolean;
+            /**
+             * Standard Total
+             * @description 공정별 표준견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 표준견적서 금액
+             */
+            standard_total?: number | null;
             /** @description 넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다) */
             budget: components["schemas"]["BudgetOut"] | null;
         };
@@ -8098,6 +8103,11 @@ export interface components {
              * @enum {string}
              */
             source: "deal" | "standard";
+            /**
+             * Standard
+             * @description 그 공정 표준견적서(부가세 포함, 화면 표준견적서와 같은 값). 확정해도 그대로 둔다
+             */
+            standard?: number | null;
         };
         /** TradeProgressOut */
         TradeProgressOut: {
