@@ -24,7 +24,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import type { Region } from "@/lib/api/project";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { dateShort } from "@/lib/format";
-import { EMPTY_DRAFT, FACES, FLOOR_KINDS, GRADE_WORD, PYEONG_M2, MOK_ITEMS, SPACES, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type FloorKind, type InfoDraft, type InfoErrors, type MokItem, type SpaceKind } from "@/lib/guest/info";
+import { EMPTY_DRAFT, FACES, FLOOR_KINDS, GRADE_WORD, PYEONG_M2, MOK_ITEMS, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type FloorKind, type InfoDraft, type InfoErrors, type MokItem } from "@/lib/guest/info";
 import { clearGuest, draftOf, readGuest, writeGuest } from "@/lib/guest/store";
 import { termByName, type Term } from "@/lib/guide";
 import { TermDetail, TermHead } from "@/components/guide/TermDetail";
@@ -32,13 +32,14 @@ import { TermPanel } from "@/components/guide/TermPanel";
 import { DateSheet } from "./DateSheet";
 import { RoomPick } from "./RoomPick";
 import { RegionSheet } from "./RegionSheet";
+import { START_SAY_KEY, readLine } from "./StartChat";
 import { firstErrorId, pickTrades, ERROR_ID, TRADE_CHIPS } from "./workTab";
 import s from "./StepForm.module.css";
 
 export type StepMode = "guest" | "member" | "edit";
 type Step = "home" | "work";
 const STEPS = ["우리 집", "원하는 공사", "표준견적서"] as const;
-const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "floor"] };
+const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces", "floor"] };
 /** '하고 싶은 공사' 칩 이름 */
 const TRADE_NAME: Record<(typeof TRADE_CHIPS)[number], string> = { mokgong: "목공", dobae: "도배", jangpan: "장판", floor: "마루", tile: "타일" };
 const errorsIn = (e: InfoErrors, step: Step): InfoErrors => Object.fromEntries(KEYS[step].filter((k) => e[k]).map((k) => [k, e[k]]));
@@ -263,6 +264,12 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                 <Row id={ERROR_ID.mokgong} label="목공 할 곳" error={eWork.mokgong}>
                   <ChoiceChips multiple legend="목공 할 곳" hideLegend value={d.mokgong} onChange={(v) => set({ mokgong: v as MokItem[] })} options={MOK_ITEMS.map((x) => ({ value: x.key, label: x.label }))} />
                 </Row>
+                {/* 11/29: 목공도 도배처럼 전체 · 부분(방 개수 + 그 밖의 곳). 부분이면 몰딩 · 걸레받이는 고른 곳만, 방문은 고른 방 수로 세요 */}
+                <Row label="목공 범위" help={<Tip label="목공 범위" terms={[]} note="전체는 집 안 모든 방 · 거실이에요. 방 몇 개만 바꾸려면 부분을 골라요. 방문은 고른 방 수만큼 세요." />}>
+                  <Segmented legend="목공 범위" hideLegend full value={d.mokScope ?? "full"} onChange={(v) => set(v === "partial" ? { mokScope: "partial" } : { mokScope: "full", mokSpaces: [] })}
+                    options={[{ value: "full", label: "전체" }, { value: "partial", label: "부분" }]} />
+                  {d.mokScope === "partial" ? <RoomPick what="목공" value={d.mokSpaces ?? []} error={eWork.mokSpaces} onChange={(v) => set({ mokSpaces: v })} /> : null}
+                </Row>
               </section>
             ) : null}
             {d.flo ? (
@@ -285,7 +292,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                     </div>
                   </Row>
                   <Row id={eWork.spaces || !eWork.faces ? ERROR_ID.spaces : ERROR_ID.faces} label="도배 범위" help={<Tip label="도배 범위" terms={[]} note="전체는 집 안 벽 + 천장이에요. 방 몇 개나 벽만 하려면 부분을 골라요." />}>
-                    <Segmented legend="도배 범위" hideLegend value={d.scope} onChange={(v) => set(v === "partial" ? { scope: "partial" } : { scope: "full", spaces: [], faces: ["wall", "ceiling"] })}
+                    <Segmented legend="도배 범위" hideLegend full value={d.scope} onChange={(v) => set(v === "partial" ? { scope: "partial" } : { scope: "full", spaces: [], faces: ["wall", "ceiling"] })}
                       options={[{ value: "full", label: "전체" }, { value: "partial", label: "부분" }]} />
                     {d.scope === "partial" ? (
                       <div className={s.part}>
