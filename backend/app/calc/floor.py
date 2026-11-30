@@ -24,9 +24,9 @@ from app.calc.common import (
     won,
 )
 
-Kind = Literal["maru", "deco"]
-KINDS: tuple[Kind, ...] = ("maru", "deco")
-KIND_NAME: dict[str, str] = {"maru": "강마루", "deco": "데코타일"}
+Kind = Literal["maru", "deco", "jangpan"]
+KINDS: tuple[Kind, ...] = ("maru", "deco", "jangpan")
+KIND_NAME: dict[str, str] = {"maru": "강마루", "deco": "데코타일", "jangpan": "장판"}
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ def _later(key: str, name: str, src: str) -> Line:
 
 
 def _market_lines(k: str, mk: MarketFloor, py: Decimal, src: dict[str, str]):
-    """강마루 시장 줄: 자재 · 시공(평) · 인건비(품) · 식대 · 운송비 · 보양(묶음 포함)"""
+    """시장 줄: 자재 · 시공(평) · 인건비(품) · 식대 · 운송비, 강마루는 보양(묶음 포함)"""
     name = KIND_NAME[k]
     qty = m2(py * mk.qty_per_py)  # 평, 소수 한 자리
     md = half_up(py * mk.md_per_py)
@@ -121,18 +121,21 @@ def _market_lines(k: str, mk: MarketFloor, py: Decimal, src: dict[str, str]):
         Line(
             "ship", "운송비", Decimal(1), "대", mk.ship, mk.ship, "included", src["labor"], "market"
         ),
-        Line(
-            "protect",
-            "시공 뒤 바닥 보양",
-            None,
-            "식",
-            None,
-            None,
-            "bundled",
-            src["protect"],
-            "none",
-        ),
     ]
+    if k == "maru":  # 강마루 보양은 업체가 서비스로 넣는 경우가 많아요
+        lines.append(
+            Line(
+                "protect",
+                "시공 뒤 바닥 보양",
+                None,
+                "식",
+                None,
+                None,
+                "bundled",
+                src["protect"],
+                "none",
+            )
+        )
     return lines, m2(qty * PYEONG_M2), md
 
 
@@ -197,13 +200,14 @@ def quote(inp: FloorInput, p: FloorPrices) -> FloorQuote:
     days = Decimal(sum(s.half_days for s in steps)) / 2
 
     assumptions = []
+    if k == "maru":
+        assumptions.append("바닥 보양은 업체가 서비스로 넣는 경우가 많아 묶음 포함으로 뒀어요.")
     if mk is not None:
         if inp.area_basis == "exclusive":
             assumptions.append(f"공급면적은 전용면적 × {p.supply_per_exclusive}로 환산했어요.")
         assumptions += [
             f"{name}은 실제 업체 견적서 {mk.quotes}건의 중앙값이에요. 평당 단가에 자재와 시공이 들어 있어요.",
             f"까는 양은 공급 {py}평의 {int(mk.qty_per_py * 100)}%로 잡았어요. 실측 때 방마다 다시 재요.",
-            "바닥 보양은 업체가 서비스로 넣는 경우가 많아 묶음 포함으로 뒀어요.",
         ]
     else:
         if inp.area_basis == "supply":

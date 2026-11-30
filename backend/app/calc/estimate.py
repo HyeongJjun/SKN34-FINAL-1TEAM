@@ -84,6 +84,12 @@ PRICE_ROWS: dict[str, tuple[PriceRow, ...]] = {
         PriceRow("deco", "데코타일 깔기", "㎡"),
         PriceRow("deco_mat", "데코타일 자재", "㎡"),
     ),
+    "jangpan": (
+        PriceRow("jangpan", "장판 (자재 · 시공)", "평"),
+        PriceRow("labor", "인건비", "품"),
+        PriceRow("meal", "식대", "품"),
+        PriceRow("ship", "운송비", "대"),
+    ),
     "tile": (
         PriceRow("entry", "현관 바닥 타일 붙이기", "㎡"),
         PriceRow("entry_mat", "현관 바닥 타일 자재", "㎡"),
