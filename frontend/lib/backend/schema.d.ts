@@ -4381,7 +4381,7 @@ export interface components {
             tile: ("entry" | "kitchen_wall" | "balcony")[];
             /**
              * Jangpan
-             * @description 장판도 해요. 마루(floor)와 함께는 못 골라요(방마다 나누기는 준비 중)
+             * @description 장판도 해요. 바닥은 마루(floor) · 장판 중 하나만 골라요
              * @default false
              */
             jangpan: boolean;
