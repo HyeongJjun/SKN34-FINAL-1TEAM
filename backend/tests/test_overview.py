@@ -118,6 +118,26 @@ def test_my_projects_list(api):
     assert api.get("/projects").status_code == 403
 
 
+def test_standard_amount_is_one_source(api):
+    """표준견적서 금액은 한 출처: 개요 금액 · 서류 · 공정 탭 표준견적서(시장 단가)가 같은 값이에요"""
+    _customer, pid, _dm, _dd = finished_and_reselected(api)
+    parts = api.get(f"/v2/projects/{pid}/market-quotes").json()["parts"]
+    screen = {x["trade"]: x["quote"]["total"] for x in parts}
+    assert set(screen) == {"dobae", "mokgong"}
+    money = api.get(f"/projects/{pid}/overview").json()["money"]
+    dob = next(m for m in money["by_trade"] if m["trade"] == "dobae")
+    assert (dob["source"], dob["total"]) == (
+        "standard",
+        screen["dobae"],
+    )  # 도배는 다시 골라 표준견적서
+    docs = api.get(f"/projects/{pid}/docs").json()
+    latest = {x["trade"]: x["total"] for x in docs["standard"] if x["latest"]}
+    assert latest == screen
+    assert docs["standard_total"] == sum(screen.values())
+    cmp = api.get(f"/projects/{pid}/quotes?trade=dobae").json()
+    assert cmp["standard_total"] == screen["dobae"]
+
+
 def test_docs(api):
     _customer, pid, _dm, _dd = finished_and_reselected(api)
     d = api.get(f"/projects/{pid}/docs").json()

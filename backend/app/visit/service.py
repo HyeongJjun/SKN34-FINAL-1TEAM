@@ -37,7 +37,6 @@ from app.quote import service as quote_service
 from app.quote.models import QUOTE_FILES_MAX, VAT_MODES, StandardQuote, StandardQuoteLine
 from app.quote.schemas import QuoteBriefOut, QuoteDraftIn
 from app.realtime import service as realtime
-from app.refprice import market_basis
 from app.shared.clock import SEOUL, now_utc
 from app.shared.errors import AppError, app_error
 from app.shared.ids import uuid7
@@ -231,26 +230,8 @@ def _estimate(
 
 
 def _basis(std: StandardQuote, p: ProjectOut) -> int:
-    """비교 기준 표준견적서 금액 = 화면이 보여 주는 그 공정 표준견적서 금액.
-    화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정), 아니면 기존 표준견적서(목공만 하는 공사).
-    부분 공사도 고른 공간 몫으로 센 시장 단가예요(2026-11-30). 목공은 고객이 고른 목공 할 곳만 넣어요"""
-    trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
-    h = p.home
-    dobae_scope = h.scope if h else (std.scope if std.trade == "dobae" else None)
-    mok_scope = h.mokgong_scope if h else (p.trades.mokgong.scope if p.trades.mokgong else None)
-    if not market_basis.screen_market(trades, dobae_scope, mok_scope):
-        return std.total
-    mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
-    part = (
-        market_basis.partial_input(h.scope, h.spaces, h.faces, h.mokgong_scope, h.mokgong_spaces)
-        if h
-        else {}
-    )
-    deco = std.trade == "floor" and p.trades.floor is not None and p.trades.floor.kind == "deco"
-    got = market_basis.basis_total(
-        std.trade, std.area_m2, std.area_basis, std.grade, std.scope, mok, part, deco
-    )
-    return got if got is not None else std.total
+    """비교 기준 표준견적서 금액(quote.service.standard_basis 한 곳, #252 규칙 그대로)"""
+    return quote_service.standard_basis(std, p)
 
 
 def _vs(total: int, standard: int) -> tuple[Decimal | None, Direction | None]:
