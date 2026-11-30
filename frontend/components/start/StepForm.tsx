@@ -27,6 +27,7 @@ import { clearGuest, draftOf, readGuest, writeGuest } from "@/lib/guest/store";
 import { termByName, termHref } from "@/lib/guide";
 import { DateSheet } from "./DateSheet";
 import { RegionSheet } from "./RegionSheet";
+import { START_SAY_KEY, readLine } from "./StartChat";
 import { moveTab } from "@/components/ui/tabKeys";
 import { badTabs, errorTab, WORK_TABS, type WorkTab } from "./workTab";
 import s from "./StepForm.module.css";
@@ -78,13 +79,22 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
   const head = useRef<HTMLHeadingElement>(null);
+  const started = useRef(false);
 
-  // 이 기기에 둔 답을 이어 채워요(고치기는 그 공사 값)
+  // 이 기기에 둔 답을 이어 채워요(고치기는 그 공사 값). 첫 화면에 쓴 한 줄이 있으면 규칙으로 읽은 칸만 덮어요(#205)
   useEffect(() => {
-    if (mode === "edit") return;
+    if (mode === "edit" || started.current) return;
+    started.current = true;
     const g = readGuest();
-    if (g) setD(draftOf(g));
+    const base = g ? draftOf(g) : null;
+    let say = "";
+    try { say = window.sessionStorage.getItem(START_SAY_KEY) ?? ""; window.sessionStorage.removeItem(START_SAY_KEY); } catch { /* 없으면 저장된 답만 */ }
+    const got = say ? readLine(say, regions, today) : {};
+    if (Object.keys(got).length) { setD({ ...(base ?? EMPTY_DRAFT), ...got }); setDirty(true); }
+    else if (base) setD(base);
     setReady(true);
+    // 처음 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
   // 손님 · 새 공사는 바꿀 때마다 이 기기에 둬요(백과 '자세히'를 보고 와도 이어져요)
   useEffect(() => { if (ready && dirty && mode !== "edit") writeGuest(d); }, [d, ready, dirty, mode]);
