@@ -1,10 +1,10 @@
-// 원하는 공사 공정 탭(목공 · 도배 · 마루 · 타일 · 장판)의 고를 칸 표시와 제출할 때 옮겨 갈 탭(#234). 순수 함수라 pnpm test:unit으로 봐요.
-export type WorkTab = "mokgong" | "dobae" | "floor" | "tile" | "jangpan";
+// 원하는 공사 공정 탭(목공 · 도배 · 장판 · 마루 · 타일)의 고를 칸 표시와 제출할 때 옮겨 갈 탭(#234). 순수 함수라 pnpm test:unit으로 봐요.
+export type WorkTab = "mokgong" | "dobae" | "jangpan" | "floor" | "tile";
 
 /** 오류 칸 → 그 칸이 있는 탭 */
-const TAB_OF: Partial<Record<string, WorkTab>> = { mokgong: "mokgong", grade: "dobae", spaces: "dobae", faces: "dobae", floor: "floor", tile: "tile" };
-/** 탭 순서(사용자가 정한 순서, 공사 순서와 달라요). 장판은 '준비 중' 탭이라 고를 칸이 없어요 */
-export const WORK_TABS: readonly WorkTab[] = ["mokgong", "dobae", "floor", "tile", "jangpan"];
+const TAB_OF: Partial<Record<string, WorkTab>> = { mokgong: "mokgong", grade: "dobae", spaces: "dobae", faces: "dobae", floor: "floor" };
+/** 탭 순서(사용자가 정한 순서). 장판은 고를 칸이 없고, 타일은 '준비 중' 탭이라 고를 칸이 없어요 */
+export const WORK_TABS: readonly WorkTab[] = ["mokgong", "dobae", "jangpan", "floor", "tile"];
 
 /** 고를 칸이 남은 탭들. 도배를 끄면 도배 탭(지금은 도배가 꼭 들어가요) */
 export function badTabs(errorKeys: readonly string[], dobaeOn: boolean): Set<WorkTab> {
