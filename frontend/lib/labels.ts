@@ -60,7 +60,7 @@ export function priceVerLabel(v: string) {
 }
 
 /** 고객 화면의 공정 순서: 공사 순서(목공 → 타일 → 도배 → 장판 → 마루). 탭 · 공정별 상태 · 공정표 · 공사 이름이 같이 쓴다 */
-export const TRADE_ORDER = ["mokgong", "tile", "dobae", "jangpan", "floor"] as const;
+export const TRADE_ORDER = ["mokgong", "tile", "floor", "dobae", "jangpan"] as const;
 
 /** 이동 경로 · 서류 머리의 공사 이름: "서울 노원구 · 목공 · 도배" */
 export function projectTitle(region: string, trades: string[]) {
