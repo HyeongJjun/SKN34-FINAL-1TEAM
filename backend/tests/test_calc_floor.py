@@ -33,13 +33,13 @@ def test_deco_lay_price_is_standard_labor_times_h2_wages():
 
 def test_maru_is_seoul12_market_median():
     r = q()
-    # 공급 84.9㎡ = 25.7평 → 까는 양 25.7 × 0.904 = 23.2평, 품 25.7 × 0.049 = 1.26 → 1.5품
+    # 공급 84.9㎡ = 25.7평 → 까는 양 25.7 × 0.9 = 23.1평, 품 25.7 × 0.048 = 1.23 → 1.5품 (floor_book)
     a = {ln.key: (ln.qty, ln.unit_price, ln.amount, ln.basis) for ln in r.lines}
-    assert a["maru"] == (Decimal("23.2"), 120_000, 2_784_000, "market")
+    assert a["maru"] == (Decimal("23.1"), 120_000, 2_772_000, "market")
     assert a["labor"] == (Decimal("1.5"), 300_000, 450_000, "market")
     assert a["meal"][2] == 22_500 and a["ship"][2] == 30_000
     assert a["protect"][2] is None  # 보양은 업체 서비스(묶음 포함)
-    assert r.subtotal == 3_286_500 and r.total == 3_615_150
+    assert r.subtotal == 3_274_500 and r.total == 3_601_950
     check_quote(r)
 
 
@@ -57,7 +57,7 @@ def test_every_kind_keeps_quote_rules(kind):
 
 def test_jangpan_is_seoul12_market_median():
     r = q(kind="jangpan")
-    # 25.7평 × 0.875 = 22.5평 × 95,000 · 품 25.7 × 0.043 = 1.1 → 1.5품, 보양 줄 없음 · 굳히기 없음
+    # 25.7평 × 0.875 = 22.5평 × 95,000 · 품 25.7 × 0.048 = 1.23 → 1.5품, 보양 줄 없음 · 굳히기 없음
     a = {ln.key: ln.amount for ln in r.lines}
     assert a["jangpan"] == 2_137_500 and a["labor"] == 450_000 and "protect" not in a
     assert r.subtotal == 2_640_000 and r.total == 2_904_000
