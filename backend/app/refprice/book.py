@@ -1,4 +1,4 @@
-"""도배 · 목공 · 바닥 기준 단가 한 벌 (2026 하반기). 수집 · DB 표는 다음 단계라 지금은 코드에 둔다.
+"""도배 · 목공 · 마루 기준 단가 한 벌 (2026 하반기). 수집 · DB 표는 다음 단계라 지금은 코드에 둔다.
 
 값마다 출처와 적용 시점을 붙이고, 공공 값이 없는 칸은 '팀 가정값'으로 적는다.
 견적에는 version을 고정해서 나중에 값이 바뀌어도 만든 때의 기준을 알 수 있게 한다.
@@ -105,14 +105,13 @@ MOKGONG_2026H2 = MokgongPrices(
 )
 
 
-# 바닥: 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임. 재료는 따로
+# 마루(강마루 · 데코타일): 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임. 재료는 따로
 _WAGE_INTERIOR = 258_904  # 내장공 2026 하반기 시중노임단가 (대한건설협회)
 _FLOOR_MD = {  # (내장공, 보통인부) 인/㎡
-    "jangpan": (Decimal("0.02"), Decimal("0.01")),  # 수장-04 PVC계 바닥재(시트) 일반
     "deco": (Decimal("0.05"), Decimal("0.025")),  # 수장-01 PVC계 바닥재(타일) 일반
     "maru": (Decimal("0.04"), Decimal("0.02")),  # 목공-03 플로어링 마루
 }
-_FLOOR_TOOLS = {"jangpan": Decimal(0), "deco": Decimal(0), "maru": Decimal("0.02")}  # 공구손료
+_FLOOR_TOOLS = {"deco": Decimal(0), "maru": Decimal("0.02")}  # 공구손료
 
 
 def _floor_lay(kind: str) -> int:
@@ -126,18 +125,16 @@ _FLOOR_MAT_SRC = "팀 가정값 (바닥재 자재는 공공 가격이 없어요)
 FLOOR_2026H2 = FloorPrices(
     version="2026H2",
     lay={k: _floor_lay(k) for k in _FLOOR_MD},
-    mat={"jangpan": 12_000, "maru": 35_000, "deco": 14_000},
-    mat_ratio={"jangpan": Decimal("1.1"), "maru": Decimal("1.1"), "deco": Decimal("1.05")},
+    mat={"maru": 35_000, "deco": 14_000},
+    mat_ratio={"maru": Decimal("1.1"), "deco": Decimal("1.05")},
     md={k: v[0] for k, v in _FLOOR_MD.items()},
     supply_per_exclusive=Decimal("1.2"),
     floor_share=Decimal("0.85"),
     crew=2,
     vat_rate=Decimal("0.1"),
     sources={
-        "jangpan": _FLOOR_SRC.format("수장-04 PVC계 바닥재(시트)"),
         "deco": _FLOOR_SRC.format("수장-01 PVC계 바닥재(타일)"),
         "maru": _FLOOR_SRC.format("목공-03 플로어링 마루"),
-        "jangpan_mat": _FLOOR_MAT_SRC,
         "maru_mat": _FLOOR_MAT_SRC,
         "deco_mat": _FLOOR_MAT_SRC,
         "none": "공공 단가가 없어 업체 견적에서 확인해요",

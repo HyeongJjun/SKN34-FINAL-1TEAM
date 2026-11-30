@@ -132,7 +132,7 @@ def _fill_home(p: Project, data: HomeInfoIn) -> None:
 async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> None:
     """도배 공정 한 줄(범위 · 면 · 벽지) + 부분 공사면 고른 공간(종류)과 공정 × 공간 연결.
     목공 할 곳을 골랐으면 목공 공정 한 줄(#193). 부분 목공이면 목공 × 공간 연결도 둔다(공간 행은 공정끼리 같이 씀).
-    바닥재를 골랐으면 바닥 공정 한 줄(바닥재 하나만, 공간 연결 없음)을 더한다."""
+    마루 자재를 골랐으면 마루 공정 한 줄(자재 하나만, 공간 연결 없음)을 더한다."""
     kind_id: dict[str, uuid.UUID] = {}
     for i, kind in enumerate(dict.fromkeys([*data.spaces, *data.mokgong_spaces])):
         row = ProjectSpace(project_id=p.id, name=SPACE_NAMES[kind], sort=i, kind=kind)
