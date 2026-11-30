@@ -1,22 +1,33 @@
-// 원하는 공사 공정 탭(목공 · 도배 · 장판 · 마루 · 타일)의 고를 칸 표시와 제출할 때 옮겨 갈 탭(#234). 순수 함수라 pnpm test:unit으로 봐요.
-export type WorkTab = "mokgong" | "dobae" | "jangpan" | "floor" | "tile";
+// 원하는 공사 '하고 싶은 공사' 칩 고르기와 제출할 때 옮겨 갈 오류 칸(#234). 순수 함수라 pnpm test:unit으로 봐요.
+// 탭은 없어요(2026-11-30 사용자): 칩으로 공정을 고르면 고른 공정의 자세히 칸이 아래에 공사 순서대로 펼쳐져요.
+export type WorkTrade = "mokgong" | "dobae" | "jangpan" | "floor" | "tile";
 
-/** 오류 칸 → 그 칸이 있는 탭 */
-const TAB_OF: Partial<Record<string, WorkTab>> = { mokgong: "mokgong", grade: "dobae", spaces: "dobae", faces: "dobae", floor: "floor" };
-/** 탭 순서(사용자가 정한 순서). 장판은 고를 칸이 없고, 타일은 '준비 중' 탭이라 고를 칸이 없어요 */
-export const WORK_TABS: readonly WorkTab[] = ["mokgong", "dobae", "jangpan", "floor", "tile"];
+/** 칩 순서(사용자가 정한 순서). 타일은 '준비 중' 칩이에요 */
+export const TRADE_CHIPS: readonly WorkTrade[] = ["mokgong", "dobae", "jangpan", "floor", "tile"];
 
-/** 고를 칸이 남은 탭들. 도배를 끄면 도배 탭(지금은 도배가 꼭 들어가요) */
-export function badTabs(errorKeys: readonly string[], dobaeOn: boolean): Set<WorkTab> {
-  const bad = new Set<WorkTab>();
-  for (const k of errorKeys) { const t = TAB_OF[k]; if (t) bad.add(t); }
-  if (!dobaeOn) bad.add("dobae");
-  return bad;
+export type Picked = { mok: boolean; dobae: boolean; jang: boolean; flo: boolean };
+/** 칩에서 고른 값 → 공정 켜기 · 끄기. 장판과 마루는 함께 못 골라요: 새로 고른 쪽만 남겨요 */
+export function pickTrades(prev: Picked, next: readonly string[]): Picked {
+  let jang = next.includes("jangpan");
+  let flo = next.includes("floor");
+  if (jang && flo) {
+    if (!prev.jang) flo = false;
+    else jang = false;
+  }
+  return { mok: next.includes("mokgong"), dobae: next.includes("dobae"), jang, flo };
 }
 
-/** 제출할 때 보여 줄 탭: 보고 있는 탭에 고를 칸이 있으면 그대로, 아니면 탭 순서대로 첫 탭. 없으면 null */
-export function errorTab(errorKeys: readonly string[], dobaeOn: boolean, now: WorkTab): WorkTab | null {
-  const bad = badTabs(errorKeys, dobaeOn);
-  if (bad.has(now)) return now;
-  return WORK_TABS.find((t) => bad.has(t)) ?? null;
+/** 오류 칸 id(InfoForm FIELD_ID와 같은 이름). trades는 '하고 싶은 공사' 칩 줄(도배를 끄면) */
+export const ERROR_ID: Record<string, string> = {
+  trades: "inf-trades", mokgong: "inf-mokgong", grade: "inf-grade", spaces: "inf-spaces", faces: "inf-faces", floor: "inf-floor",
+};
+/** 화면 위에서 아래 순서: 칩 줄 → 목공 → 마루 → 도배(벽지 · 범위) */
+const ORDER = ["trades", "mokgong", "floor", "grade", "spaces", "faces"];
+
+/** 제출할 때 옮겨 갈 첫 오류 칸 id. 도배를 끄면 칩 줄. 없으면 null */
+export function firstErrorId(errorKeys: readonly string[], dobaeOn: boolean): string | null {
+  const keys = new Set(errorKeys);
+  if (!dobaeOn) keys.add("trades");
+  const k = ORDER.find((x) => keys.has(x));
+  return k ? ERROR_ID[k] : null;
 }
