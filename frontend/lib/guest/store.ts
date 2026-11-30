@@ -1,8 +1,8 @@
 // 로그인 전에 넣은 답을 이 기기에만 둬요(dev-03 A · security-02). 브라우저에서만 불러요.
 // - 키 mj_guest_v3 = { v: 3, key: UUID(가입 뒤 POST /projects의 Idempotency-Key), saved_at, info }
-// - 두는 것: 공종 · 범위 · 주거 · 지역 코드 · 면적 · 집 상태 · 벽지 · 예산 · 희망일. 이름 · 연락처 · 동 · 호 · 사진 · 금액은 두지 않아요.
+// - 두는 것: 공종(목공 할 곳 · 바닥재 포함) · 범위 · 주거 · 지역 코드 · 면적 · 집 상태 · 벽지 · 예산 · 희망일. 이름 · 연락처 · 동 · 호 · 사진 · 금액은 두지 않아요.
 // - 읽을 때 믿지 않고 모양을 검사해요. 틀리거나 30일이 지나면 지워요. 옛 키(mj_start_draft_v4)는 읽어 옮기고 지워요.
-import { EMPTY_DRAFT, MOK_ITEMS, SPACES, type InfoDraft } from "./info";
+import { EMPTY_DRAFT, FLOOR_KINDS, MOK_ITEMS, SPACES, type InfoDraft } from "./info";
 
 const KEY = "mj_guest_v3";
 const LEGACY = "mj_start_draft_v4";
@@ -28,14 +28,14 @@ type StoredInfo = {
   start_date: string | null;
   /** 목공 할 곳(#193). 이 칸이 생기기 전에 둔 답에는 없어요 */
   mokgong?: string[];
-  /** 목공 범위 · 부분일 때 공간(11/29). 이 칸이 생기기 전에 둔 답에는 없어요(= 전체) */
-  mokgong_scope?: "full" | "partial";
-  mokgong_spaces?: string[];
+  /** 바닥재(장판 · 강마루 · 데코타일). 이 칸이 생기기 전에 둔 답에는 없어요 */
+  floor?: string | null;
 };
 export type GuestSaved = { v: 3; key: string; saved_at: string; info: StoredInfo };
 
 const SPACE_KEYS = new Set<string>(SPACES.map((s) => s.key));
 const MOK_KEYS = new Set<string>(MOK_ITEMS.map((m) => m.key));
+const FLOOR_KEYS = new Set<string>(FLOOR_KINDS.map((f) => f.key));
 const str = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 const day = (v: unknown) => v === null || (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v));
 
@@ -56,8 +56,7 @@ function valid(x: unknown): x is GuestSaved {
     (i.budget_won === null || (Number.isInteger(i.budget_won) && (i.budget_won as number) >= 0 && (i.budget_won as number) <= 10_000_000_000)) &&
     day(i.start_date) &&
     (i.mokgong === undefined || (Array.isArray(i.mokgong) && i.mokgong.length <= 4 && i.mokgong.every((m) => MOK_KEYS.has(m as string)))) &&
-    (i.mokgong_scope === undefined || i.mokgong_scope === "full" || i.mokgong_scope === "partial") &&
-    (i.mokgong_spaces === undefined || (Array.isArray(i.mokgong_spaces) && i.mokgong_spaces.length <= 8 && i.mokgong_spaces.every((s) => typeof s === "string" && SPACE_KEYS.has(s))))
+    (i.floor === undefined || i.floor === null || (typeof i.floor === "string" && FLOOR_KEYS.has(i.floor)))
   );
 }
 
@@ -81,8 +80,7 @@ function toStored(d: InfoDraft): StoredInfo {
     budget_won: /^\d{1,6}$/.test(b) ? Number(b) * 10000 : null,
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],
-    mokgong_scope: d.mokScope ?? "full",
-    mokgong_spaces: d.mokSpaces ?? [],
+    floor: d.flo ? d.floor : null,
   };
 }
 
@@ -100,8 +98,8 @@ export function draftOf(s: GuestSaved): InfoDraft {
     start: i.start_date,
     mok: (i.mokgong ?? []).length > 0,
     mokgong: (i.mokgong ?? []) as InfoDraft["mokgong"],
-    mokScope: i.mokgong_scope ?? "full",
-    mokSpaces: (i.mokgong_spaces ?? []) as InfoDraft["spaces"],
+    flo: !!i.floor,
+    floor: (i.floor ?? null) as InfoDraft["floor"],
   };
 }
 
