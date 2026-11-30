@@ -104,7 +104,12 @@ WORK_DAYS = {
     "tile": (2, 2, 2, 3),
 }  # 집 크기마다
 MOK_ITEMS = (["molding", "base"], ["door"], ["molding"], ["molding", "base", "door"])
-PRICE_PDF_NAME = {"mokgong": "목공단가표.pdf", "floor": "마루단가표.pdf", "tile": "타일단가표.pdf"}
+PRICE_PDF_NAME = {
+    "mokgong": "목공단가표.pdf",
+    "floor": "마루단가표.pdf",
+    "tile": "타일단가표.pdf",
+    "jangpan": "장판단가표.pdf",
+}
 IP_NET = "198.51.100."  # 문서용 주소(TEST-NET-2): 가입 요청 한도를 업체마다 따로 센다
 # 명세 상태 → 관리자 결정(보완해서 다시 보냄 · 거절 뒤 다시 신청은 결정 뒤 업체가 한 번 더 낸다)
 DECIDE = {
@@ -387,7 +392,7 @@ async def _profile(s, v: dict, user: User, admin: User, now: datetime) -> bool:
                 await vendor_service.confirm_prices_v3(s, user, "dobae", data)
             changed = True
     for i, trade in enumerate(
-        ("mokgong", "floor", "tile")
+        ("mokgong", "floor", "tile", "jangpan")
     ):  # 옛 단가표 길(줄 키 = 계산 엔진 줄 키)
         if not v.get(f"{trade}_prices") or await vendor_repo.price_sets(
             s, [user.id], trade, ("confirmed",)

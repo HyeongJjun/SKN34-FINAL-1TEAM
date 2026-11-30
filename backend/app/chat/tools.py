@@ -36,7 +36,7 @@ from app.shared.clock import now_utc
 from app.shared.errors import AppError
 
 STATES = {"included", "bundled", "separate", "optional", "after_visit", "excluded"}
-TRADES = {"dobae", "mokgong", "floor", "tile"}
+TRADES = {"dobae", "mokgong", "floor", "tile", "jangpan"}
 # overview_for phase → 에이전트 단계(다음 할 일 버튼)
 PHASE = {"estimate": "standard", "progress": "visit", "work": "construction", "done": "done"}
 
@@ -59,7 +59,9 @@ async def project_facts(
 
     p = await project_service.get_for(s, user, project_id)
     trades = [
-        t for t in ("dobae", "mokgong", "floor", "tile") if getattr(p.trades, t, None) is not None
+        t
+        for t in ("dobae", "mokgong", "floor", "tile", "jangpan")
+        if getattr(p.trades, t, None) is not None
     ]
     dobae = getattr(p.trades, "dobae", None)
     facts = ProjectFacts(

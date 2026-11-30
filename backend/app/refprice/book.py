@@ -108,7 +108,8 @@ MOKGONG_2026H2 = MokgongPrices(
 
 # 마루: 강마루는 시장 실견적(data/market_quotes/seoul12_2026/floor_lines.csv, 서울12호 2026 · 고른 강마루 152건
 # 중앙값 — evaluation 분석: 평당 120,000원 · 수량 ÷ 평형 0.904 · 품 ÷ 평형 0.049 · 인건비 300,000원/품 ·
-# 식대 15,000원/품 · 운송비 30,000원/대 · 보양은 서비스). 부가세 별도.
+# 식대 15,000원/품 · 운송비 30,000원/대 · 보양은 서비스). 장판도 같은 자료(고른 장판 70건: 평당 95,000원 ·
+# 수량 ÷ 평형 0.875 · 품 ÷ 평형 0.043). 부가세 별도.
 # 데코타일은 모은 견적서에 없어 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임 + 자재 팀 가정값.
 _WAGE_INTERIOR = 258_904  # 내장공 2026 하반기 시중노임단가 (대한건설협회)
 _FLOOR_MD = {  # (내장공, 보통인부) 인/㎡
@@ -136,7 +137,16 @@ FLOOR_2026H2 = FloorPrices(
             meal=15_000,
             ship=30_000,
             quotes=152,
-        )
+        ),
+        "jangpan": MarketFloor(
+            per_py=95_000,
+            qty_per_py=Decimal("0.875"),
+            md_per_py=Decimal("0.043"),
+            labor=300_000,
+            meal=15_000,
+            ship=30_000,
+            quotes=70,
+        ),
     },
     lay={k: _floor_lay(k) for k in _FLOOR_MD},
     mat={"deco": 14_000},
@@ -148,6 +158,7 @@ FLOOR_2026H2 = FloorPrices(
     vat_rate=Decimal("0.1"),
     sources={
         "maru": _SEOUL12,
+        "jangpan": "시장 실견적 서울12호 2026 · 고른 장판 70건 중앙값",
         "labor": _SEOUL12,
         "protect": "시장 실견적 서울12호 2026 · 보양은 업체 서비스가 많아요",
         "deco": _FLOOR_SRC.format("수장-01 PVC계 바닥재(타일)"),
