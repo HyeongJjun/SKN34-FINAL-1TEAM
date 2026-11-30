@@ -882,8 +882,9 @@ def _estimate_v3_out(
 
 def _basis_v3(h: dobae.HomeV3, std: dobae.StandardV3) -> tuple[int, bool]:
     """가견적 '표준견적서보다 몇 %'의 기준과 시장 단가인지: 시장 단가 견적(2026-11-26 팀 결정).
-    부분 공사는 시장 단가로 셀 수 없어 기존 표준견적서(같은 줄끼리 비교)"""
-    got = market_basis.basis_total("dobae", h.area_m2, h.area_basis, h.grade, h.scope)
+    부분 공사도 고른 공간 몫 · 면으로 센 시장 단가예요(2026-11-30)"""
+    part = market_basis.partial_input(h.scope, h.spaces, h.faces)
+    got = market_basis.basis_total("dobae", h.area_m2, h.area_basis, h.grade, h.scope, part=part)
     return (got, True) if got is not None else (std.quote.total, False)
 
 
