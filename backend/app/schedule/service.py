@@ -2936,7 +2936,9 @@ async def overview_for(
     by_trade = [
         TradeMoneyOut(trade=t.trade, total=quotes[deals[t.trade].quote_id].total, source="deal")
         if t.trade in deals
-        else TradeMoneyOut(trade=t.trade, total=std[t.trade].total, source="standard")
+        else TradeMoneyOut(
+            trade=t.trade, total=quote_service.standard_basis(std[t.trade], p), source="standard"
+        )
         for t in trades
         if t.trade in deals or t.trade in std
     ]
@@ -3225,14 +3227,14 @@ async def docs_for(s: AsyncSession, user: User, project_id: uuid.UUID, today: da
             StandardDocOut(
                 trade=x.trade,
                 version=x.version,
-                total=x.total,
+                total=quote_service.standard_basis(x, p),  # 표준견적서 화면 · 개요와 같은 금액
                 computed_at=x.created_at,
                 latest=latest_std.get(x.trade) is not None and latest_std[x.trade].id == x.id,
                 link=f"{base}/standard?trade={x.trade}",
             )
             for x in stds
         ],
-        standard_total=sum_won(x.total for x in latest_std.values()),
+        standard_total=sum_won(quote_service.standard_basis(x, p) for x in latest_std.values()),
         plans=[
             PlanDocOut(
                 kind=x.kind,
