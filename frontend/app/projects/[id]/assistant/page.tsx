@@ -23,14 +23,19 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
   const [p, ov] = await Promise.all([getVisitProject(id), getOverview(id)]);
   if (!p || !ov) notFound();
   const safe = <T,>(x: Promise<T>) => x.catch(() => null);
-  // 실측은 도배 · 목공 둘 다 읽어요(팀 피드백 5). 목공 초안은 목공을 고른 공사만 있어요(아니면 null)
-  const [compare, sched, visits, vendors, draft, shell, market, mokVendors, mokDraft, regions, plan, checks, parts, mokCompare] = await Promise.all([
+  // 실측은 도배 · 목공 · 장판 · 마루 · 타일 다 읽어요(팀 피드백 5). 목공 · 장판 · 마루 · 타일 초안 · 비교는 그 공정을 고른 공사만 있어요(아니면 null)
+  const [compare, sched, visits, vendors, draft, shell, market, mokVendors, mokDraft, regions, plan, checks, parts, mokCompare, floorVendors, floorDraft, tileVendors, tileDraft, jangpanVendors, jangpanDraft, floorCompare, tileCompare, jangpanCompare] = await Promise.all([
     safe(getCompare(p.id)), getSchedule(p.id).catch(() => "failed" as const), safe(listProjectVisits(p.id)), safe(listProjectVendors(p.id, "dobae")), safe(getVisitDraft(p.id, "dobae")),
     safe(getProjectShell(p.id)), safe(getMyMarketQuote(p.id)), safe(listProjectVendors(p.id, "mokgong")), safe(getVisitDraft(p.id, "mokgong")), // 목공을 고르지 않은 공사는 null
     // 재재 화면 창(기본 정보 고치기 · 공정표)에 쓰는 값
     getRegions().catch(() => []), safe(getPlanView(p.id)), getChecks(p.id).catch(() => []),
     safe(getMyMarketQuotes(p.id)), // 공정 탭: 공정마다 따로 계산한 표준견적서와 합계
     safe(getCompare(p.id, "mokgong")), // 목공 실측 견적서 비교(#206). 목공을 고르지 않은 공사는 null
+    safe(listProjectVendors(p.id, "floor")), safe(getVisitDraft(p.id, "floor")), // 마루를 고르지 않은 공사는 null
+    safe(listProjectVendors(p.id, "tile")), safe(getVisitDraft(p.id, "tile")), // 타일을 고르지 않은 공사는 null
+    safe(listProjectVendors(p.id, "jangpan")), safe(getVisitDraft(p.id, "jangpan")), // 장판을 고르지 않은 공사는 null
+    // 마루 · 타일 · 장판 실측 견적서 비교(목공과 같은 칸, #206). 그 공정을 고르지 않은 공사는 null
+    safe(getCompare(p.id, "floor")), safe(getCompare(p.id, "tile")), safe(getCompare(p.id, "jangpan")),
   ]);
   // 공사 일정 조회 실패는 업체 미확정(null)과 나눠 넘겨요(#237 리뷰)
   const schedule = sched === "failed" ? null : sched;
@@ -43,7 +48,7 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
   return (
     <>
       <AppHeader only="phone" phone={{ title: "재재와 진행하기", back: "/my" }} />
-      <ProjectFlow data={{ p, ov, compare, mokCompare, schedule, scheduleFailed: sched === "failed", mock: !!shell?.mock, visits, vendors, mokVendors, draft, mokDraft, today, std, openStd, step: board, openWin, scheduleView, openVendor, focusVisit,
+      <ProjectFlow data={{ p, ov, compare, mokCompare, floorCompare, tileCompare, jangpanCompare, schedule, scheduleFailed: sched === "failed", mock: !!shell?.mock, visits, vendors, mokVendors, draft, mokDraft, floorVendors, floorDraft, tileVendors, tileDraft, jangpanVendors, jangpanDraft, today, std, openStd, step: board, openWin, scheduleView, openVendor, focusVisit,
         win: { regions, draft: shell?.home ? fromSaved(shell.home) : null, plan, checks } }} />
       <LiveRefresh projectId={p.id} />
     </>

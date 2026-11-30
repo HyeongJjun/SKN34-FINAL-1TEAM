@@ -32,8 +32,10 @@ from app.project.models import (
 from app.project.schemas import (
     DobaeOut,
     EmdOut,
+    FloorOut,
     HomeInfoIn,
     HomeInfoOut,
+    JangpanOut,
     MokgongOut,
     PhotoOut,
     ProjectBrief,
@@ -45,6 +47,7 @@ from app.project.schemas import (
     SiteOut,
     SizeIn,
     SpaceOut,
+    TileOut,
     TradesOut,
     WhenIn,
     check_home,
@@ -130,7 +133,8 @@ def _fill_home(p: Project, data: HomeInfoIn) -> None:
 
 async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> None:
     """도배 공정 한 줄(범위 · 면 · 벽지) + 부분 공사면 고른 공간(종류)과 공정 × 공간 연결.
-    목공 할 곳을 골랐으면 목공 공정 한 줄(#193). 부분 목공이면 목공 × 공간 연결도 둔다(공간 행은 공정끼리 같이 씀)."""
+    목공 할 곳을 골랐으면 목공 공정 한 줄(#193). 부분 목공이면 목공 × 공간 연결도 둔다(공간 행은 공정끼리 같이 씀).
+    마루 자재를 골랐으면 마루 공정 한 줄(자재 하나만), 타일 할 곳을 골랐으면 타일 공정 한 줄을 더한다."""
     kind_id: dict[str, uuid.UUID] = {}
     for i, kind in enumerate(dict.fromkeys([*data.spaces, *data.mokgong_spaces])):
         row = ProjectSpace(project_id=p.id, name=SPACE_NAMES[kind], sort=i, kind=kind)
@@ -157,6 +161,12 @@ async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> No
                 scope=data.mokgong_scope,
             )
         )
+    if data.floor:
+        s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.floor]))
+    if data.tile:
+        s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.tile)))
+    if data.jangpan:
+        s.add(ProjectTrade(project_id=p.id, trade="jangpan", items=[]))
     await s.flush()
     s.add_all([ProjectTradeSpace(project_id=p.id, trade=data.trade, space_id=i) for i in ids])
     if data.mokgong:
@@ -176,6 +186,12 @@ async def _write_parts(s: AsyncSession, p: Project, data: ProjectCreate) -> None
         await s.flush()
         space_id[sp.key] = row.id
 
+    if data.trades.floor:
+        s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.trades.floor.kind]))
+    if data.trades.tile:
+        s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.trades.tile.items)))
+    if data.trades.jangpan:
+        s.add(ProjectTrade(project_id=p.id, trade="jangpan", items=[]))
     for trade, t in (("dobae", data.trades.dobae), ("mokgong", data.trades.mokgong)):
         if t is None:
             continue
@@ -222,6 +238,8 @@ async def _commit(s: AsyncSession) -> None:
         await s.rollback()
         if "uq_projects_client_key" in str(exc.orig):  # 같은 멱등 키 (잠금을 지나 온 드문 경우)
             raise app_error("in_progress") from exc
+        if "uq_project_trades_one_floor" in str(exc.orig):  # 마루 · 장판이 함께 들어온 드문 경우
+            raise AppError(409, "one_floor", "바닥은 마루와 장판 중 하나만 골라요.") from exc
         raise AppError(409, "file_used", "이미 다른 프로젝트에 붙인 파일이 있어요.") from exc
 
 
@@ -360,6 +378,9 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
         mokgong=list(mok.items) if mok else [],
         mokgong_scope=mok.scope if mok else "full",
         mokgong_spaces=[sp.kind for sp in spaces if sp.kind and sp.id in mok_linked],
+        floor=next((x.items[0] for x in trades if x.trade == "floor" and x.items), None),
+        tile=next((list(x.items) for x in trades if x.trade == "tile"), []),
+        jangpan=any(x.trade == "jangpan" for x in trades),
     )
 
 
@@ -370,6 +391,12 @@ async def _out(s: AsyncSession, p: Project) -> ProjectOut:
         ids = [link.space_id for link in links if link.trade == t.trade]
         if t.trade == "dobae":
             tr.dobae = DobaeOut(spaces=ids, grade=t.grade)
+        elif t.trade == "floor":
+            tr.floor = FloorOut(kind=t.items[0])
+        elif t.trade == "tile":
+            tr.tile = TileOut(items=list(t.items))
+        elif t.trade == "jangpan":
+            tr.jangpan = JangpanOut()
         else:
             tr.mokgong = MokgongOut(spaces=ids, items=list(t.items), scope=t.scope)
     return ProjectOut(

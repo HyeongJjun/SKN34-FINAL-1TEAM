@@ -3,7 +3,7 @@
 - 결론: 담당이 만든 첫 문장을 그대로 올린다(새 글을 짓지 않음).
 - 이 집 견적서 카드: 질문과 맞는 표준견적서 줄을 계산 엔진 값 그대로 옮긴다(수량 · 단가 · 금액). 금액을 만들지 않는다.
 - 업체에 요청할 말: 정해 둔 정중한 부탁 2줄. 숫자는 그 줄의 계산 값 글자만, 계산 값이 없으면 숫자를 쓰지 않는다.
-  판정(하자예요 · 보상하세요)은 쓰지 않는다. 전문 공종이 제공한 문구를 쓰고, 기존 문구는 도배 · 목공 · 견적서 줄 질문에 붙인다.
+  판정(하자예요 · 보상하세요)은 쓰지 않는다. 전문 공종이 제공한 문구를 쓰고, 기존 문구는 도배 · 목공 · 바닥 · 견적서 줄 질문에 붙인다.
 """
 
 import re
@@ -14,7 +14,7 @@ from app.agent.v3.schemas import AgentAnswer, CompareTable, StandardLineFact, Ta
 from app.agent.v3.templates import EXTRACT_SUMMARY_LEAD, josa
 
 ON_ROUTES = ("trade", "quote_explanation")
-ON_TRADES = ("dobae", "mokgong")
+ON_TRADES = ("dobae", "mokgong", "floor", "tile")
 PROBLEM = re.compile(
     r"곰팡|들뜸|들떠|들뜨|금\s*갔|갈라|누수|물\s*자국|결로|썩|깨짐|깨졌|벗겨|안\s*닫|흔들|그을|냄새|벌어|빈\s*소리|하자|보수|울어|운\s*곳"
 )

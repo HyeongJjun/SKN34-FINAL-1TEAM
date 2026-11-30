@@ -83,12 +83,13 @@ _BUILTIN_SPECS: tuple[TradeSpec, ...] = (
     TradeSpec(
         "tile",
         "타일",
-        "knowledge",
+        "deep",
         r"타일|줄눈|메지|포세린",
         ("타일",),
         5,
         cautions=("타일 덧방은 바탕 상태를 보고 정해요.",),
         survey=("바탕 벽 · 바닥 상태", "물 빠짐 기울기"),
+        calc=True,
     ),
     TradeSpec(
         "bath",
@@ -213,7 +214,7 @@ ORDER_RULES: dict[tuple[str, str], str] = {
     (
         "dobae",
         "floor",
-    ): "믿집 공정표는 도배 다음에 바닥을 놓아요. 다만 마루는 도배 전에, 장판은 도배 뒤에 까는 경우가 많아서 실측 때 업체와 순서를 정해요.",
+    ): "믿집 공정표는 마루를 도배 전에, 장판을 도배 뒤에 놓아요. 현장에 따라 다를 수 있어 실측 때 업체와 순서를 정해요.",
     ("floor", "kitchen"): "바닥재를 깐 뒤 주방 가구를 설치해요.",
     ("demolition", "floor"): "철거 뒤 바닥 상태를 보고 바닥재를 정해요.",
 }

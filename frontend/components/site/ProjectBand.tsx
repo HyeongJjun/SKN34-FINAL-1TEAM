@@ -27,7 +27,7 @@ export type BandTask = {
 };
 
 export type BandTrack = {
-  /** 'dobae' · 'mokgong'(주소 ?trade= 값) */
+  /** 'dobae' · 'mokgong' · 'floor'(주소 ?trade= 값) */
   trade?: string;
   /** '도배' · '목공' */
   label: string;

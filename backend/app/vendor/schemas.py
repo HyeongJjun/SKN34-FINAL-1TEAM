@@ -25,7 +25,7 @@ from app.vendor.models import (
     REVIEW_LINKS_MAX,
 )
 
-Trade = Literal["dobae", "mokgong"]
+Trade = Literal["dobae", "mokgong", "floor", "tile", "jangpan"]
 # 전화 · 문자 · 카카오톡 채널 · 홈페이지 상담
 ContactMethod = Literal["phone", "sms", "kakao", "web"]
 FaqKey = Literal["process", "pricing", "extra_cost", "duration", "as_refund"]
@@ -100,7 +100,7 @@ class ApplicationFields(BaseModel):
     biz_name: str = Field(max_length=100, description="상호")
     owner_name: str = Field(max_length=50, description="대표자 이름")
     phone: str = Field(max_length=20, description="휴대폰 (승인 뒤 실측을 요청한 고객에게 보인다)")
-    trades: list[Trade] = Field(min_length=1, max_length=2)
+    trades: list[Trade] = Field(min_length=1, max_length=5)
     areas: list[AreaIn] = Field(min_length=1, max_length=100)
 
     _biz = field_validator("biz_name")(_biz_name)
@@ -357,7 +357,7 @@ class ProfileIn(BaseModel):
     phone: str = Field(max_length=20)
     address: Annotated[Text, Field(max_length=200)] | None = None
     site_url: str | None = None
-    trades: list[Trade] = Field(min_length=1, max_length=2)
+    trades: list[Trade] = Field(min_length=1, max_length=5)
     areas: list[AreaIn] = Field(min_length=1, max_length=100)
     contact_method: ContactMethod
     contact_url: str | None = Field(

@@ -160,7 +160,7 @@ LEAD_DAYS = 14  # 공사 시기를 아직 모를 때: 오늘부터 2주 뒤 첫 
 REDO_LOCKED = (
     "업체를 확정한 뒤에는 날짜를 바꿔 볼 수 없어요. 공사 날짜 화면에서 다른 날짜를 요청해 주세요."
 )
-LABEL = {"mokgong": "목공", "dobae": "도배"}
+LABEL = {"mokgong": "목공", "dobae": "도배", "floor": "마루", "tile": "타일", "jangpan": "장판"}
 
 
 def _field(loc: str, message: str) -> AppError:
@@ -965,7 +965,13 @@ async def vendor_summary(s: AsyncSession, vendor: User) -> InboxSummaryOut:
 
 # ---- 공사 날짜: 업체가 내고 고객이 수락하거나 다른 날짜를 요청한다. 날짜 · 기간 · 기한은 calc가 만든다 ----
 
-ORDER = ("mokgong", "dobae")  # 앞 공정이 끝난 다음 날부터 뒤 공정을 한다
+ORDER = (
+    "mokgong",
+    "tile",
+    "floor",
+    "dobae",
+    "jangpan",
+)  # 앞 공정이 끝난 다음 날부터 뒤 공정을 한다
 AFTER_DATES_ACCEPTED = ("scheduled", "checking", "fixing", "done")
 DATE_JOBS = ("deal_dates_due", "deal_request_due")  # 공사 날짜 기한 일 (ref = 확정 · 요청 id)
 DONE_JOBS = ("deal_done_remind", "deal_auto_done")  # 공사 끝 기한 일 (ref = 확정 id, D24)

@@ -41,9 +41,9 @@ export const budgetLabel = (k: string | null | undefined) => BUDGETS.find((b) =>
 export const mokLabel = (k: string) => MOK_ITEMS.find((m) => m.key === k)?.label ?? k;
 export const gradeLabel = (k: string | null | undefined) => DOBAE_GRADES.find((g) => g.key === k)?.label ?? "벽지 미정";
 
-export const tradeLabel = (k: string) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k);
+export const tradeLabel = (k: string) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "마루" : k === "tile" ? "타일" : k === "jangpan" ? "장판" : k);
 /** 공정별 기능공 이름 (공정표 '기간은 이렇게 계산해요') */
-export const crewLabel = (k: string) => (k === "dobae" ? "도배공" : k === "mokgong" ? "목수" : "기능공");
+export const crewLabel = (k: string) => (k === "dobae" ? "도배공" : k === "mokgong" ? "목수" : k === "floor" ? "마루 기사" : k === "tile" ? "타일 기사" : k === "jangpan" ? "장판 기사" : "기능공");
 
 /** 견적 줄 포함 상태 6종 (AGENTS.md 3장). 합계에는 '포함'과 '따로 계산'만 들어간다 */
 export const LINE_STATES: Record<string, string> = {
@@ -59,8 +59,8 @@ export function priceVerLabel(v: string) {
   return m ? `${m[1]} ${m[2] === "1" ? "상반기" : "하반기"}` : v;
 }
 
-/** 고객 화면의 공정 순서: 공사 순서(목공 → 도배). 탭 · 공정별 상태 · 공정표 · 공사 이름이 같이 쓴다 */
-export const TRADE_ORDER = ["mokgong", "dobae"] as const;
+/** 고객 화면의 공정 순서: 공사 순서(목공 → 타일 → 도배 → 장판 → 마루). 탭 · 공정별 상태 · 공정표 · 공사 이름이 같이 쓴다 */
+export const TRADE_ORDER = ["mokgong", "tile", "floor", "dobae", "jangpan"] as const;
 
 /** 이동 경로 · 서류 머리의 공사 이름: "서울 노원구 · 목공 · 도배" */
 export function projectTitle(region: string, trades: string[]) {

@@ -31,8 +31,8 @@ type Detail = Schemas["VendorDetailOut"];
 type Reviews = Schemas["ReviewPageOut"];
 type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
 /** grade: 벽지(도배만, ?grade=) · photo: 처음 크게 볼 시공 사례(1부터, ?photo=). 옛 업체 화면 주소에서 넘어와요(#237 리뷰) */
-export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
-const TRADE_WORD = { dobae: "도배", mokgong: "목공" } as const;
+export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong" | "floor" | "tile" | "jangpan"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
+const TRADE_WORD = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일", jangpan: "장판" } as const;
 
 export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: string; open: VendorOpen; onClose: () => void; busy: string | null; act: Act; pick: PickState }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -89,9 +89,9 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   // 보드 줄과 같은 규칙(#220 리뷰): 확정 · 실측 요청 · 남은 칸에 따라 담기 · 빼기를 막아요
   const can = open ? pickRule({ vendor_id: open.vendorId, shortlisted: picked }, pick) : { add: false, remove: false };
   const shut = open && pick.live.has(open.vendorId) ? "실측 요청한 업체예요" : pick.locked ? `${TRADE_WORD[t]} 업체를 확정했어요` : !picked && !can.add ? "3곳을 다 담았어요" : null;
-  // 도배는 v3 가견적(보드 · 목록과 같은 값). 서버가 v3를 도배만 세서 목공은 목록과 같은 기존 가견적(estimate)을 써요
+  // 도배는 v3 가견적(보드 · 목록과 같은 값). 서버가 v3를 도배만 세서 목공 · 장판 · 마루 · 타일은 목록과 같은 기존 가견적(estimate)을 써요
   const est = t === "dobae" ? v?.estimate_v3 ?? null : null;
-  const mok = t === "mokgong" ? v?.estimate ?? null : null;
+  const mok = t !== "dobae" ? v?.estimate ?? null : null;
   // 고른 벽지를 업체가 안 하면 금액 · 비교 · 줄을 숨기고 담기를 막아요(옛 업체 화면과 같은 규칙, #237 리뷰)
   const vv = v ? vendorView(v, t) : null;
   const shownGrade = v?.grade ?? grade ?? "basic";
@@ -177,9 +177,9 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                 ) : null}
                 {mok ? (
                   <details className={s.card}>
-                    <summary className={s.site}>목공 가견적 줄 보기 · 업체 단가 × 믿집 수량</summary>
+                    <summary className={s.site}>{TRADE_WORD[t]} 가견적 줄 보기 · 업체 단가 × 믿집 수량</summary>
                     <QuoteLines lines={mok.lines.map((l) => ({ key: l.key, name: l.name, note: l.included_in_name ? `${l.included_in_name}에 포함` : undefined, qty: l.qty, unit: l.unit, unitPrice: l.unit_price, amount: l.included_in ? null : l.amount }))}
-                      totals={{ supply: mok.supply, vat: mok.vat, total: mok.total }} vatSplit caption={`${name} 목공 가견적 줄`} />
+                      totals={{ supply: mok.supply, vat: mok.vat, total: mok.total }} vatSplit caption={`${name} ${TRADE_WORD[t]} 가견적 줄`} />
                   </details>
                 ) : null}
                 {v.profile.portfolio.length ? (

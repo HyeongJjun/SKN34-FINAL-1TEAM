@@ -17,8 +17,8 @@ import s from "./flow.module.css";
 type Created = Schemas["VisitCreateOut"];
 type Act = (key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)) => Promise<void>;
 
-export function BoardVisitRequest({ pid, trade, draft, today, busy, act }: { pid: string; trade: "dobae" | "mokgong"; draft: VisitDraft; today: string; busy: string | null; act: Act }) {
-  const word = trade === "dobae" ? "도배" : "목공";
+export function BoardVisitRequest({ pid, trade, draft, today, busy, act }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile" | "jangpan"; draft: VisitDraft; today: string; busy: string | null; act: Act }) {
+  const word = trade === "dobae" ? "도배" : trade === "floor" ? "마루" : trade === "tile" ? "타일" : trade === "jangpan" ? "장판" : "목공";
   const [days, setDays] = useState<Record<string, DayPick | null>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const picks = draft.vendors.flatMap((v) => (days[v.vendor_id] ? [{ vendor_id: v.vendor_id, name: v.name, ...days[v.vendor_id]! }] : []));
