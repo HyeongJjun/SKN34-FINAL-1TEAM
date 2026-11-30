@@ -237,7 +237,8 @@ export function withQuery(path: string, search: string, set: Record<string, stri
 /** 표준견적서 금액의 출처를 한 곳에서 정해요(#234 리뷰: 공정별 금액 · 전체 금액 · 창이 같은 기준).
  *  - 공정이 둘 이상(view.parts가 있음): 모든 공정의 공정별 시장 단가가 왔을 때만 시장 단가("parts"), 하나라도 없으면 공공 기준("public").
  *    전체 시장 단가(market)는 쓰지 않아요(공정별 값과 기준이 섞이지 않게)
- *  - 공정이 하나: 시장 단가가 있으면 그 값("market"), 없으면 공공 기준 */
+ *  - 공정이 하나: 시장 단가가 있으면 그 값("market"), 없으면 공공 기준
+ *  지금(2026-11-30)은 서버가 부분 공사 · 장판 · 마루도 시장 단가를 줘요(부분은 고른 공간 몫). 공공 기준은 시장 단가가 오지 않을 때(옛 응답 · 예시)만이에요 */
 export type StdSource = { src: "parts" | "market" | "public"; total: number; per: Record<string, number> | null };
 export function stdSource(d: {
   view: { total: number; sum?: { total: number }; parts?: { trade: string; total: number }[] };

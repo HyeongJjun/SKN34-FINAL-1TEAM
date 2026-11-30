@@ -4251,6 +4251,8 @@ export interface components {
             parts: components["schemas"]["GuestPartOut"][];
             /** @description 공정이 둘 이상이면 모든 공정 합계. 예산 안/밖 · days도 이 합계 기준 */
             sum?: components["schemas"]["GuestSumOut"] | null;
+            /** @description 공정별 시장 단가 표준견적서(가입 뒤 market-quotes와 같은 계산). 화면은 이 금액을 보여요 */
+            market?: components["schemas"]["V2MqPartsOut"] | null;
         };
         /**
          * GuestSumOut
@@ -4388,7 +4390,7 @@ export interface components {
             floor?: ("maru" | "deco") | null;
             /**
              * Tile
-             * @description 타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 비우면 타일 공사 안 함
+             * @description 타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)
              * @default []
              */
             tile: ("entry" | "kitchen_wall" | "balcony")[];
@@ -9464,14 +9466,14 @@ export interface components {
         };
         /**
          * V2MqPartOut
-         * @description 공정 하나만 따로 계산한 시장 단가 표준견적서 (공정 탭)
+         * @description 공정 하나만 따로 계산한 시장 단가 표준견적서 (공정 탭). 마루 · 장판은 시장 실견적 표준견적서 줄
          */
         V2MqPartOut: {
             /**
              * Trade
              * @enum {string}
              */
-            trade: "dobae" | "mokgong";
+            trade: "dobae" | "mokgong" | "floor" | "jangpan";
             quote: components["schemas"]["V2MqOut"];
         };
         /** V2MqPartsOut */
@@ -9490,7 +9492,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "dobae" | "mokgong";
+            key: "dobae" | "mokgong" | "floor" | "jangpan";
             /** Name */
             name: string;
             /** Material */
