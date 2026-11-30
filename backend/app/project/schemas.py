@@ -122,6 +122,8 @@ class TradesIn(BaseModel):
     def _any(self) -> "TradesIn":
         if self.dobae is None and self.mokgong is None:
             raise ValueError("공정을 하나 이상 골라 주세요.")
+        if self.tile is not None:  # 시장 단가 자료가 오면 열어요
+            raise ValueError("타일은 준비 중이에요.")
         if self.floor is not None and self.jangpan is not None:
             raise ValueError("바닥은 마루와 장판 중 하나만 골라요.")
         return self
@@ -270,7 +272,7 @@ class HomeInfoIn(BaseModel):
     tile: list[TileItem] = Field(
         default=[],
         max_length=3,
-        description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 비우면 타일 공사 안 함",
+        description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)",
     )
     jangpan: bool = Field(
         default=False,
@@ -292,6 +294,8 @@ class HomeInfoIn(BaseModel):
             or len(set(self.tile)) != len(self.tile)
         ):
             raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
+        if self.tile:  # 시장 단가 자료가 오면 열어요
+            raise ValueError("타일은 준비 중이에요.")
         if self.jangpan and self.floor:
             raise ValueError("바닥은 마루와 장판 중 하나만 골라요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):

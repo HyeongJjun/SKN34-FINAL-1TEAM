@@ -5,7 +5,7 @@ from tests.helpers import signup
 from tests.test_v3_project_home import HOME, create
 
 FLOOR = {**HOME, "floor": "maru"}
-ALL = {**HOME, "mokgong": ["molding"], "floor": "deco", "tile": ["entry", "balcony"]}
+ALL = {**HOME, "mokgong": ["molding"], "floor": "maru"}  # 타일은 준비 중
 
 
 def test_home_with_floor_makes_floor_trade(api):
@@ -32,7 +32,7 @@ def test_three_trades_in_order(api):
     signup(api)
     p = create(api, ALL).json()
     st = api.get(f"/projects/{p['id']}/standard").json()
-    assert [t["trade"] for t in st["trades"]] == ["mokgong", "tile", "floor", "dobae"]
+    assert [t["trade"] for t in st["trades"]] == ["mokgong", "floor", "dobae"]
 
 
 def test_patch_can_drop_floor(api):
@@ -66,7 +66,7 @@ def test_guest_matches_member(api):
 
 
 def test_unknown_floor_kind_is_422(api):
-    for bad in ("tile", "jangpan"):  # 장판은 준비 중
+    for bad in ("tile", "jangpan"):  # 장판은 마루 종류가 아니라 따로 공정
         r = api.post("/guest/standard", json={**HOME, "floor": bad})
         assert r.status_code == 422
 
