@@ -31,3 +31,9 @@ export function firstErrorId(errorKeys: readonly string[], dobaeOn: boolean): st
   const k = ORDER.find((x) => keys.has(x));
   return k ? ERROR_ID[k] : null;
 }
+
+/** 제출해도 되는지(finish 맨 앞). 오류 칸이 없고 도배가 켜져 있어야 해요.
+ *  지금은 도배가 꼭 들어가서 toHomeInfo가 늘 도배를 보내요. 버튼 disabled와 따로 finish가 직접 막아요(#278 리뷰) */
+export function canSubmit(errorKeys: readonly string[], dobaeOn: boolean): boolean {
+  return dobaeOn && errorKeys.length === 0;
+}

@@ -1,7 +1,7 @@
 // 원하는 공사 '하고 싶은 공사' 칩 · 오류 칸 시험(#234): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { firstErrorId, pickTrades } from "./workTab.ts";
+import { canSubmit, firstErrorId, pickTrades } from "./workTab.ts";
 
 const none = { mok: false, dobae: true, jang: false, flo: false };
 
@@ -24,4 +24,12 @@ test("제출할 때: 화면 위에서부터 첫 오류 칸으로 옮겨요", () 
   assert.equal(firstErrorId(["floor"], false), "inf-trades"); // 도배를 끄면 칩 줄이 먼저
   assert.equal(firstErrorId(["region", "tile"], true), null); // 이 카드 밖 칸 · 준비 중 공정은 옮기지 않아요
   assert.equal(firstErrorId([], true), null);
+});
+
+test("제출 막기(#278 리뷰): 도배를 끄면 오류 칸이 없어도 손님 · 회원 · 고치기 모두 제출하지 않아요", () => {
+  // 화면 칩에서 도배를 꺼도 toHomeInfo는 늘 도배를 보내서, 막지 않으면 끈 도배가 공사 · 표준견적서에 들어가요
+  assert.equal(canSubmit([], false), false);
+  assert.equal(canSubmit(["grade"], false), false);
+  assert.equal(canSubmit(["grade"], true), false); // 오류 칸이 있으면 막아요
+  assert.equal(canSubmit([], true), true);
 });

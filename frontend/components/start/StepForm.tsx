@@ -33,7 +33,7 @@ import { DateSheet } from "./DateSheet";
 import { RoomPick } from "./RoomPick";
 import { RegionSheet } from "./RegionSheet";
 import { START_SAY_KEY, readLine } from "./StartChat";
-import { firstErrorId, pickTrades, ERROR_ID, TRADE_CHIPS } from "./workTab";
+import { canSubmit, firstErrorId, pickTrades, ERROR_ID, TRADE_CHIPS } from "./workTab";
 import s from "./StepForm.module.css";
 
 export type StepMode = "guest" | "member" | "edit";
@@ -154,7 +154,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
     // 첫 오류 칸으로 옮기고 초점을 줘요(#234: 아래 칸 오류가 안 보이지 않게)
     const to = firstErrorId(workErr, dobae);
     if (to) requestAnimationFrame(() => { const el = document.getElementById(to); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); });
-    if (busy || workErr.length) return;
+    if (busy || !canSubmit(workErr, dobae)) return;
     if (Object.keys(errorsIn(checkDraft(d), "home")).length) { setTried({ home: true, work: true }); setStep("home"); return; }
     if (mode === "guest") {
       writeGuest(d);
