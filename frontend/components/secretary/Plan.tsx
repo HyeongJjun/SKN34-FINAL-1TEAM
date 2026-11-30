@@ -75,7 +75,13 @@ export function Plan({ now, scope, open, render, auto, tab: shown, onTab, extra,
         ))}
       </div>
       <div className={s.panel} role="tabpanel">
-        <h3>{tab + 1}. {PLAN_STEPS[tab]} {tab === now ? <Badge tone="now">지금</Badge> : tab < now ? <Badge tone="ok">끝남</Badge> : null}</h3>
+        <h3>{tab + 1}. {PLAN_STEPS[tab]} {tab === now ? <Badge tone="now">지금</Badge> : tab < now ? <Badge tone="ok">끝남</Badge> : null}
+          {/* 웹: 단계 동그라미 줄은 숨기고(위 공사 띠와 겹쳐요) 앞뒤 칸으로 옮겨요 */}
+          <span className={s.stepNav}>
+            <button type="button" disabled={tab === 0} onClick={() => setTab(tab - 1)} aria-label={tab > 0 ? `앞 단계 ${PLAN_STEPS[tab - 1]} 보기` : "앞 단계 없음"}>‹</button>
+            <button type="button" disabled={tab === 7} onClick={() => setTab(tab + 1)} aria-label={tab < 7 ? `다음 단계 ${PLAN_STEPS[tab + 1]} 보기` : "다음 단계 없음"}>›</button>
+          </span>
+        </h3>
         {render ? render(tab) : null}
         {auto?.[tab]?.length ? (
           <>

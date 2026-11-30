@@ -262,15 +262,22 @@ export function autoDone(st: { asked: boolean; quoted: boolean; deal: boolean; m
   return Object.fromEntries(Object.entries(all).filter(([k]) => Number(k) <= st.maxTab));
 }
 
-/** 내 공사 목록 업체 줄: 담은 업체마다 한 줄, 상태판 줄이 있으면 그 상태. 링크는 그 업체 공정 탭으로(#234 리뷰) */
-export function myVendorRows<V extends { visit_id: string; trade: string }, R extends { visit_id: string; status: string }>(
+/** 업체 상태의 일을 하는 화면(#252 리뷰: 견적서가 와도 실측 칸으로 가던 것).
+ *  날짜 고르기(기간 옴 · 다른 날 제안) → 그 실측, 견적서 옴 → 비교 칸, 확정 → 공사 일정 창, 나머지 → 실측 칸 */
+export function vendorWorkPath(base: string, visitId: string, status: string | null | undefined): string {
+  if (status === "offered" || status === "proposed") return `${base}/visits/${encodeURIComponent(visitId)}`;
+  if (status === "quoted") return `${base}/quotes`;
+  if (status === "chosen") return `${base}/schedule`;
+  return `${base}/visits`;
+}
+/** 내 공사 목록 업체 줄: 담은 업체마다 한 줄, 상태판 줄이 있으면 그 상태(없으면 업체 상태). 링크는 그 상태의 일 화면 · 그 업체 공정 탭으로(#234 · #252 리뷰) */
+export function myVendorRows<V extends { visit_id: string; trade: string; status?: string }, R extends { visit_id: string; status: string }>(
   base: string, vendors: readonly V[], rows: readonly R[] | null,
 ): { vendor: V; row: R | null; href: string }[] {
   const got = new Map((rows ?? []).map((r) => [r.visit_id, r]));
   return vendors.map((v) => {
     const row = got.get(v.visit_id) ?? null;
-    const to = row && (row.status === "offered" || row.status === "proposed") ? `${base}/visits/${encodeURIComponent(v.visit_id)}` : `${base}/visits`;
-    return { vendor: v, row, href: withTrade(to, v.trade) };
+    return { vendor: v, row, href: withTrade(vendorWorkPath(base, v.visit_id, row?.status ?? v.status), v.trade) };
   });
 }
 

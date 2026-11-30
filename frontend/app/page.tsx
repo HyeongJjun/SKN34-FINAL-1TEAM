@@ -8,6 +8,7 @@ import { TabBar } from "@/components/site/TabBar";
 import { HomeLinks, HowItWorks, ResumeStrip } from "@/components/home/HomeParts";
 import { SampleMarket, SampleQuote } from "@/components/home/SampleQuote";
 import { StartCta } from "@/components/home/StartCta";
+import { Button } from "@/components/ui/Button";
 import { HomeAsk } from "@/components/home/HomeAsk";
 import { getSampleMarket, getSampleStandard } from "@/lib/api/guest";
 import type { Ongoing } from "@/lib/guest/api";
@@ -54,7 +55,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
               <p className={s.note}>{member || preview ? "1분이면 나와요" : "1분 · 가입 없이 바로 봐요"}</p>
             </div>
           </section>
-          {market ? <SampleMarket q={market} /> : std ? <SampleQuote std={std} /> : null}
+          {/* 11/29 점검: 진행 중 공사가 있으면 견본 금액 대신 내 표준견적서로 가는 칸(견본 숫자와 내 금액이 나란히 헷갈려요) */}
+          {ongoing ? (
+            <section className={s.group} aria-labelledby="mine-t">
+              <p className={s.eb}>내 표준견적서</p>
+              <h2 id="mine-t" className={s.mineT}>{ongoing.name}</h2>
+              <p className={s.note}>우리 집 조건으로 계산한 금액이에요. 업체 견적은 실측 뒤에 받아요.</p>
+              <Button variant="secondary" href={`${ongoing.href}?open=standard`}>표준견적서 보기</Button>
+            </section>
+          ) : market ? <SampleMarket q={market} /> : std ? <SampleQuote std={std} /> : null}
         </div>
         <div className={s.webBlock}><HowItWorks /></div>
         <HomeLinks guest={!session && !preview} />

@@ -48,7 +48,7 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
             {parts.length && !one && !sepTrade ? <TradeOrder has={["dobae", ...parts.map((x) => x.trade)]} /> : null}
             {one && all ? (
               <>
-                <MarketTotal q={one.quote} changeHref={change} onChange={onEdit} caption={`${word(one.trade)}만 · 부가세 포함`} />
+                <MarketTotal q={one.quote} changeHref={change} onChange={onEdit} locked={locked} caption={`${word(one.trade)}만 · 부가세 포함`} />
                 <p className={s.note}>전체 표준견적서 <b className="mj-num">{won(all.total)}</b>은 공종별 금액을 합친 금액이에요({all.parts.map((x) => `${word(x.trade)} ${won(x.quote.total)}`).join(" + ")}).</p>
                 <MarketSheet q={one.quote} />
               </>
@@ -59,12 +59,12 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
                     <BigFigure value={sepPart.total} caption="목공만 · 부가세 포함" />
                     <TradePartSheets parts={[sepPart]} />
                   </>
-                ) : <StandardSheet view={{ ...view, parts: undefined, sum: undefined }} changeHref={change} onChange={onEdit} />}
+                ) : <StandardSheet view={{ ...view, parts: undefined, sum: undefined }} changeHref={change} onChange={onEdit} locked={locked} />}
                 <p className={s.note}>전체 표준견적서 <b className="mj-num">{won(view.sum.total)}</b>은 공종별 금액을 합친 금액이에요({sepWords}).</p>
               </>
             ) : src === "market" && market ? (
               <>
-                <MarketTotal q={market} changeHref={change} onChange={onEdit} caption={["부가세 포함", daysCaption(view.days)].filter(Boolean).join(" · ")} />
+                <MarketTotal q={market} changeHref={change} onChange={onEdit} locked={locked} caption={["부가세 포함", daysCaption(view.days)].filter(Boolean).join(" · ")} />
                 {/* 목공도 한 공사는 합계와 가견적 % 기준이 달라서, 기준(도배만)을 서버 값 그대로 보여요(#207) */}
                 {basis != null && market.trades.some((t) => t.key === "mokgong") ? (
                   <p className={s.note}>도배만 시장 단가 <b className="mj-num">{won(basis)}</b> · 업체 도배 가견적의 &lsquo;표준견적서보다 몇 %&rsquo;는 이 금액과 견줘요.</p>
@@ -72,12 +72,12 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
                 <MarketSheet q={market} />
               </>
             ) : (
-              <StandardSheet view={view} changeHref={change} onChange={onEdit} />
+              <StandardSheet view={view} changeHref={change} onChange={onEdit} locked={locked} />
             )}
             {/* 시장 단가 견적은 목공 줄도 들어 있어요(#207). 시장 단가가 없을 때만 공정별 줄을 따로 */}
             {/* 공정 탭이 없고 공공 기준일 때만 다른 공정 줄을 아래에 붙여요(시장 단가 견적엔 이미 들어 있어요) */}
             {!trade && src === "public" && parts.length ? <TradePartSheets parts={parts} /> : null}
-            {locked ? <p className={s.note}>실측을 요청한 뒤라 조건은 잠겼어요. 조건 바꾸기에서 넣은 값만 볼 수 있어요.</p> : null}
+            {locked ? <p className={s.note}>실측을 요청한 뒤라 조건은 잠겼어요. 조건 보기에서 넣은 값만 볼 수 있어요.</p> : null}
           </div>
           <div className={s.actions}>
             {view.scope === "partial" ? null : <Button size="lg" variant="secondary" onClick={onPlan}>예상 공정표</Button>}

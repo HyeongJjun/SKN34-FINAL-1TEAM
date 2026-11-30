@@ -2,16 +2,17 @@
 
 DB에 쓰지 않고 입력을 로그에 남기지 않는다. 숫자는 가입 뒤 표준견적서와 같은 계산 엔진(calc.dobae.standard_v3 ·
 calc.mokgong.quote)이 만든다(화면이 보낸 금액은 믿지 않음). 목공 할 곳을 골랐으면 가입 뒤처럼 목공도 센다
-(방은 이 단계에서 고르지 않아 방문은 1개, quote.service.calc_trades와 같음).
+(방문은 부분이면 고른 방 수, 전체면 평형으로 어림한 방 + 욕실 수. quote.service.calc_trades와 같음).
 지역 · 동 · 희망일 검사는 공사 만들기와 같은 project.schemas.check_home.
 """
 
 from datetime import date
+from decimal import Decimal
 
-from app.calc import dobae, mokgong
+from app.calc import dobae, market_quote, mokgong
 from app.calc.common import FORMULA_VERSION, Line, sum_days, sum_won
 from app.calc.quote_diff import budget_fit
-from app.calc.space_share import SPACE_SHARE_2026_11
+from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
 from app.guest.schemas import GuestLineOut, GuestPartOut, GuestStandardOut, GuestSumOut
 from app.project.schemas import HomeInfoIn, check_home
 from app.refprice.book import DOBAE_2026H2, MOKGONG_2026H2
@@ -57,13 +58,21 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
     sum_out = None
     if data.mokgong:
         items = tuple(data.mokgong)
+        # 방문 개수 · 공간 몫은 가입 뒤 표준견적서(quote.service.mok_doors_share)와 같은 규칙
+        if data.mokgong_scope == "partial":
+            doors = rooms_in(data.mokgong_spaces)
+            share = share_of(data.mokgong_spaces, SPACE_SHARE_2026_11)
+        else:
+            r, b = market_quote.default_rooms(v.pyeong)
+            doors, share = r + b, Decimal(1)
         m = mokgong.quote(
             mokgong.MokgongInput(
                 data.area_m2,
                 data.area_basis,
                 items,
                 data.occupied,
-                doors=1 if "door" in items else 0,
+                doors=doors if "door" in items else 0,
+                share=share,
             ),
             MOKGONG_2026H2,
         )

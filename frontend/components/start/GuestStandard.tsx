@@ -41,7 +41,8 @@ export function GuestStandard({ mock }: { mock: boolean }) {
     setSt({ kind: "loading" });
     const info = toHomeInfo(d);
     try {
-      if (info.scope === "full" && !mock) {
+      // 시장 단가 표준견적서는 집 전체 기준이라 도배 · 목공 둘 다 전체일 때만(부분이면 공공 기준, 가입 뒤 quote.service.market_of와 같음)
+      if (info.scope === "full" && info.mokgong_scope !== "partial" && !mock) {
         setSt({ kind: "market", q: await call<MqOut>("POST", "/v2/market-quote", toMarketIn(info)) });
         return;
       }

@@ -223,8 +223,15 @@ def _estimate(
 
 
 def _basis(std: StandardQuote, p: ProjectOut) -> int:
-    """비교 기준 표준견적서 금액: 시장 단가 견적(2026-11-26 팀 결정). 부분 공사처럼 셀 수 없으면 기존 표준견적서.
-    목공은 고객이 고른 목공 할 곳만 넣어요(화면 표준견적서와 같은 값)"""
+    """비교 기준 표준견적서 금액 = 화면이 보여 주는 그 공정 표준견적서 금액.
+    화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정), 아니면 기존 표준견적서(#252 리뷰:
+    도배 · 목공 한쪽이라도 부분 공사이거나 목공만 하는 공사). 목공은 고객이 고른 목공 할 곳만 넣어요"""
+    trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
+    h = p.home
+    dobae_scope = h.scope if h else (std.scope if std.trade == "dobae" else None)
+    mok_scope = h.mokgong_scope if h else (p.trades.mokgong.scope if p.trades.mokgong else None)
+    if not market_basis.screen_market(trades, dobae_scope, mok_scope):
+        return std.total
     mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
     got = market_basis.basis_total(
         std.trade, std.area_m2, std.area_basis, std.grade, std.scope, mok

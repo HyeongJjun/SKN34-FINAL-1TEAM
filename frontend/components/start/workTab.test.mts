@@ -5,6 +5,7 @@ import { badTabs, errorTab } from "./workTab.ts";
 
 test("고를 칸이 있는 탭에 점: 목공 할 곳은 목공 탭, 벽지 · 공간 · 면은 도배 탭, 다른 칸은 탭과 상관없어요", () => {
   assert.deepEqual([...badTabs(["mokgong"], true)], ["mokgong"]);
+  assert.deepEqual([...badTabs(["mokSpaces"], true)], ["mokgong"]); // 부분 목공 공간도 목공 탭
   assert.deepEqual([...badTabs(["grade", "spaces", "faces"], true)], ["dobae"]);
   assert.deepEqual([...badTabs(["region", "area", "budget"], true)], []);
   assert.deepEqual([...badTabs([], false)], ["dobae"]); // 도배를 끄면 도배 탭

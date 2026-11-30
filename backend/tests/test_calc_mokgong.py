@@ -27,6 +27,26 @@ def amounts(r: mokgong.MokgongQuote) -> dict[str, int | None]:
     return {ln.key: ln.amount for ln in r.lines}
 
 
+def test_partial_share_scales_trim_and_flatten_not_doors():
+    # 부분 목공: 고른 공간 몫(0.36 = 안방 0.19 + 작은방 1 0.17)만큼 몰딩 · 걸레받이 · 평탄화를 줄이고, 방문은 넣은 개수 그대로
+    full, part = q(), q(share=Decimal("0.36"), doors=2)
+    assert (part.molding_m, part.base_m, part.flatten_m2, part.doors) == (
+        Decimal("29.4"),  # 81.6 × 0.36 = 29.376
+        Decimal("22.0"),  # 61.2 × 0.36 = 22.032
+        Decimal("10.1"),  # 28.1 × 0.36 = 10.116
+        2,
+    )
+    assert part.subtotal < full.subtotal
+    assert any("고른 공간 몫(36%)" in a for a in part.assumptions)
+    assert not any("고른 공간 몫" in a for a in full.assumptions)
+
+
+@pytest.mark.parametrize("share", [Decimal(0), Decimal("-0.1"), Decimal("1.01")])
+def test_share_must_be_in_range(share):
+    with pytest.raises(ValueError):
+        q(share=share)
+
+
 def test_all_items_for_34_pyeong_supply():
     r = q()
     # 공급 112.4㎡ = 34평 → 몰딩 81.6m · 걸레받이 61.2m, 전용 93.7㎡ × 0.3 = 평탄화 28.1㎡

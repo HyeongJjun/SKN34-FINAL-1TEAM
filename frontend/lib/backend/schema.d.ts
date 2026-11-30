@@ -4349,6 +4349,19 @@ export interface components {
              * @default []
              */
             mokgong: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Mokgong Scope
+             * @description 목공 전체 · 부분(고른 공간만)
+             * @default full
+             * @enum {string}
+             */
+            mokgong_scope: "full" | "partial";
+            /**
+             * Mokgong Spaces
+             * @description 부분 목공일 때 고른 공간 (전체면 비움)
+             * @default []
+             */
+            mokgong_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "entry" | "dress")[];
         };
         /**
          * HomeInfoOut
@@ -4391,6 +4404,17 @@ export interface components {
              * @default []
              */
             mokgong: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Mokgong Scope
+             * @default full
+             * @enum {string}
+             */
+            mokgong_scope: "full" | "partial";
+            /**
+             * Mokgong Spaces
+             * @default []
+             */
+            mokgong_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "entry" | "dress")[];
         };
         /** InboxPageOut */
         InboxPageOut: {
@@ -4993,6 +5017,12 @@ export interface components {
             spaces: string[];
             /** Items */
             items: ("molding" | "base" | "door" | "flatten")[];
+            /**
+             * Scope
+             * @default full
+             * @enum {string}
+             */
+            scope: "full" | "partial";
         };
         /** MoneyOut */
         MoneyOut: {
@@ -7576,6 +7606,17 @@ export interface components {
              * @description 예상 공사 일수 (C07 '예상 2일', 반나절 단위 · 계산 엔진, 손님 계산 days와 같은 값. 여러 공정이면 공정별 일수의 합)
              */
             days?: string | null;
+            /**
+             * Mokgong Scope
+             * @description 목공 전체 · 부분 (목공이 없으면 비움)
+             */
+            mokgong_scope?: ("full" | "partial") | null;
+            /**
+             * Mokgong Spaces
+             * @description 부분 목공 공간 kind 사본
+             * @default []
+             */
+            mokgong_spaces: string[];
         };
         /** StandardTradeOut */
         StandardTradeOut: {
@@ -7860,6 +7901,11 @@ export interface components {
              * @description 고객 화면: 업체 상호 · 업체 화면: '상계동 고객'
              */
             title: string;
+            /**
+             * Project Label
+             * @description 고객 화면만: 어느 공사 대화인지 '노원구 · 도배'
+             */
+            project_label?: string | null;
             /**
              * Visit Label
              * @description 실측 12.15(화) 오전 (화면 말)

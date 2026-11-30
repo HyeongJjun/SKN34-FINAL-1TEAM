@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -434,4 +434,25 @@ test("일정 알림 · 할 일 링크는 그 일을 처리하는 일정 창 화�
   assert.deepEqual(land("/projects/p1/schedule?trade=dobae"), { path: "/projects/p1/assistant", win: "schedule", view: null, trade: "dobae" });
   assert.deepEqual(land("/projects/p1/schedule?view=plan&trade=dobae"), { path: "/projects/p1/assistant", win: "schedule", view: null, trade: "dobae" });
   assert.equal(scheduleRedirect("p 1", ["extra", "done"], undefined), "/projects/p%201/assistant?open=schedule&view=extra");
+});
+
+test("내 공사 목록: 업체 상태의 일을 하는 화면으로 가요(#252 리뷰: 견적서가 와도 실측 칸으로 가던 것)", () => {
+  // 상태판 줄 상태 → 그 일 화면 · 그 업체 공정 탭
+  const cases: [string, string][] = [
+    ["requested", "/projects/p1/visits?trade=mokgong"], // 업체 답 기다림 · 실측 칸
+    ["offered", "/projects/p1/visits/vm?trade=mokgong"], // 날짜 고르기
+    ["proposed", "/projects/p1/visits/vm?trade=mokgong"], // 제안한 날 고르기
+    ["booked", "/projects/p1/visits?trade=mokgong"], // 실측 받았는지 알려 주기 · 실측 칸
+    ["visited", "/projects/p1/visits?trade=mokgong"], // 견적서 기다림 · 실측 칸
+    ["quoted", "/projects/p1/quotes?trade=mokgong"], // 견적서 보고 확정하기 · 비교 칸
+    ["chosen", "/projects/p1/schedule?trade=mokgong"], // 확정 뒤 · 공사 일정 창
+  ];
+  for (const [status, href] of cases) {
+    assert.equal(myVendorRows(B, [MV[0]], [{ visit_id: "vm", status }])[0].href, href, status);
+  }
+  // 상태판 줄이 없으면 업체 상태로(내 공사 목록 API 값)
+  assert.equal(myVendorRows(B, [{ ...MV[1], status: "quoted" }], null)[0].href, "/projects/p1/quotes?trade=dobae");
+  assert.equal(myVendorRows(B, [{ ...MV[1], status: "quoted" }], [{ visit_id: "vd", status: "chosen" }])[0].href, "/projects/p1/schedule?trade=dobae"); // 상태판이 먼저
+  assert.equal(vendorWorkPath(B, "a b", "offered"), "/projects/p1/visits/a%20b");
+  assert.equal(vendorWorkPath(B, "v", null), "/projects/p1/visits");
 });

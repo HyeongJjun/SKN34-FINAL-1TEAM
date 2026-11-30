@@ -16,6 +16,7 @@
 .item[aria-current="page"] { background: var(--mj-primary-weak); }
 .itemText { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .itemTitle { font-size: var(--mj-type-body); font-weight: var(--mj-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.itemProj { font-size: var(--mj-type-caption); font-weight: var(--mj-weight-regular); color: var(--mj-text-sub); }
 .itemVisit { font-size: var(--mj-type-caption); font-weight: var(--mj-weight-semibold); color: var(--mj-link); }
 .itemPrev { font-size: var(--mj-type-caption); color: var(--mj-text-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .itemRo .itemTitle, .itemRo .itemVisit { color: var(--mj-text-mute); }
