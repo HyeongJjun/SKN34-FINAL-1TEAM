@@ -3,7 +3,7 @@
 // 칸 이름은 API HomeInfoIn과 같아요(dev-03 mj_guest_v3 info). 넣는 동안은 덜 찬 값도 두니 Draft로 따로 둬요.
 import type { Schemas } from "@/lib/backend/client";
 import { dateShort, won } from "@/lib/format";
-import { ROOMS } from "./rooms";
+import { ROOMS, roomCount } from "./rooms";
 
 export type HomeInfo = Schemas["HomeInfoIn"];
 export type HomeInfoSaved = Schemas["HomeInfoOut"];
