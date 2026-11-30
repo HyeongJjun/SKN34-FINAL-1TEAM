@@ -151,7 +151,7 @@ LEAD_DAYS = 14  # 공사 시기를 아직 모를 때: 오늘부터 2주 뒤 첫 
 REDO_LOCKED = (
     "업체를 확정한 뒤에는 날짜를 바꿔 볼 수 없어요. 공사 날짜 화면에서 다른 날짜를 요청해 주세요."
 )
-LABEL = {"mokgong": "목공", "dobae": "도배", "floor": "바닥"}
+LABEL = {"mokgong": "목공", "dobae": "도배", "floor": "마루"}
 
 
 def _field(loc: str, message: str) -> AppError:

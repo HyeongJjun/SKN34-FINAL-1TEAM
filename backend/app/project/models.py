@@ -172,7 +172,7 @@ class ProjectTrade(Base):
         CheckConstraint("trade in ('mokgong', 'floor') or cardinality(items) = 0", name="items"),
         CheckConstraint("trade <> 'floor' or cardinality(items) = 1", name="floor_one"),
         CheckConstraint(
-            "items <@ array['molding', 'base', 'door', 'flatten', 'jangpan', 'maru', 'deco']::varchar[]",
+            "items <@ array['molding', 'base', 'door', 'flatten', 'maru', 'deco']::varchar[]",
             name="item_keys",
         ),
         CheckConstraint("grade is null or grade in ('economy', 'basic')", name="grade"),

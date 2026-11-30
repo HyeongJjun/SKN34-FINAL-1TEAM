@@ -19,7 +19,7 @@ from app.shared.regions import is_region
 SizeBand = Literal["10", "20", "30", "40", "50"]
 Budget = Literal["u300", "300-500", "500-700", "700-1000", "o1000", "undecided"]
 MokItem = Literal["molding", "base", "door", "flatten"]
-FloorKind = Literal["jangpan", "maru", "deco"]  # 장판 · 강마루 · 데코타일
+FloorKind = Literal["maru", "deco"]  # 강마루 · 데코타일 (장판은 준비 중)
 DobaeGrade = Literal["economy", "basic"]  # 저가형 · 기본형 (v3 화면 말: 합지 · 실크)
 # v3 기본 정보
 Scope = Literal["full", "partial"]  # 전체 · 부분 공사
@@ -234,7 +234,7 @@ class HomeInfoIn(BaseModel):
         description="목공 할 곳(몰딩 · 걸레받이 · 문 · 벽 평탄화). 비우면 도배만",
     )
     floor: FloorKind | None = Field(
-        default=None, description="바닥재(장판 · 강마루 · 데코타일). 비우면 바닥 공사 안 함"
+        default=None, description="마루 자재(강마루 · 데코타일). 비우면 마루 공사 안 함"
     )
 
     @field_validator("emd")

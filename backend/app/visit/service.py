@@ -123,7 +123,7 @@ log = logging.getLogger(__name__)
 NOT_LISTED = "이 집에서 고를 수 있는 업체가 아니에요."
 # 연락처 보내기 동의 문구 버전. 문구를 바꾸면 올리고, 화면은 요청할 때 이 값을 그대로 보낸다
 CONSENT_VER = "2026-11-01"
-TRADE_LABEL = {"dobae": "도배", "mokgong": "목공", "floor": "바닥"}
+TRADE_LABEL = {"dobae": "도배", "mokgong": "목공", "floor": "마루"}
 GRADE_LABEL = {"economy": "저가형", "basic": "기본형"}
 MOK_LABEL = {
     "molding": "천장 몰딩",
@@ -601,7 +601,7 @@ def request_text(p: ProjectOut, std: StandardQuote) -> str:
     if std.trade == "dobae":
         work = f"도배 {GRADE_LABEL.get(std.grade or '', '')}".strip()
     elif std.trade == "floor":
-        work = f"바닥 {KIND_NAME[p.trades.floor.kind]}" if p.trades.floor else "바닥"
+        work = f"마루 {KIND_NAME[p.trades.floor.kind]}" if p.trades.floor else "마루"
     else:
         items = p.trades.mokgong.items if p.trades.mokgong else []
         work = " ".join(["목공", " · ".join(MOK_LABEL[i] for i in items if i in MOK_LABEL)]).strip()
