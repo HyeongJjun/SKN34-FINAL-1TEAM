@@ -55,11 +55,12 @@ def test_no_vendor_answer_means_no_recommend():
 
 
 # ---- 표준견적서: 화면과 AI 칸이 같은 시장 단가 견적을 쓴다 (PR #164 리뷰) ----
-def _st(scope="full", grade="basic", trades=("dobae",)):
+def _st(scope="full", grade="basic", trades=("dobae",), mokgong_scope=None):
     from decimal import Decimal
 
     return SimpleNamespace(
         scope=scope,
+        mokgong_scope=mokgong_scope,
         area_m2=Decimal("69.4"),
         area_basis="supply",
         trades=[SimpleNamespace(trade=t, grade=grade) for t in trades],
@@ -91,6 +92,7 @@ def test_market_only_for_full_dobae():
 
     assert market_of(_st(scope="partial")) is None
     assert market_of(_st(trades=("mokgong",))) is None
+    assert market_of(_st(trades=("dobae", "mokgong"), mokgong_scope="partial")) is None
     assert market_of(_st(scope=None)) is not None  # v2 공사는 전체로 본다
     silk = market_of(_st(grade="basic"))[0].total
     assert market_of(_st(grade="economy"))[0].total < silk
