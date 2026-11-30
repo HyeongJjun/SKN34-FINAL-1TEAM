@@ -119,10 +119,10 @@ export function isWaiting(visits: { status: string }[], st: { deal: boolean; quo
   return visits.some((v) => ["requested", "picked", "booked", "visited"].includes(v.status));
 }
 
-/** 보드 이동을 판단할 공정 상태(#234 리뷰): 목공 · 장판 · 마루 · 타일 탭이면 그 공정의 확정 · 진행 실측만 봐요(도배 견적서 · 확정을 섞지 않아요).
- *  목공 · 장판 · 마루 · 타일은 비교 · 일정 칸이 아직 없어 보드가 실측 칸(3)까지예요 */
-export function boardStateFor(mokTab: boolean, dobae: BoardState, mok: { deal: boolean; chosen: boolean }): BoardState & { maxTab: number } {
-  return mokTab ? { quoted: false, deal: mok.deal, chosen: mok.chosen, maxTab: 3 } : { ...dobae, maxTab: 7 };
+/** 보드 이동을 판단할 공정 상태(#234 리뷰): 목공 · 장판 · 마루 · 타일 탭이면 그 공정의 견적서 · 확정 · 진행 실측만 봐요(도배 것을 섞지 않아요).
+ *  목공 · 장판 · 마루 · 타일도 비교 · 일정 칸까지 있어요(#206) */
+export function boardStateFor(mokTab: boolean, dobae: BoardState, mok: BoardState): BoardState & { maxTab: number } {
+  return { ...(mokTab ? mok : dobae), maxTab: 7 };
 }
 /** 고른 칸을 그 공정 보드에 있는 칸으로 맞춰요 */
 export function clampTarget<T extends { tab: number }>(to: T | null, maxTab: number): T | null {
@@ -186,8 +186,8 @@ export function fitTrade<T extends string>(t: string | null | undefined, keys: r
   return keys.includes(t as T) ? (t as T) : fallback;
 }
 /** 주소로 연 업체 창의 공정을 이 공사 공정으로 맞춰요. 벽지(grade)는 도배일 때만 남겨요 */
-export function fitVendorOpen<V extends { trade: "dobae" | "mokgong"; grade?: "basic" | "economy" | null }>(
-  o: V | null | undefined, keys: readonly ("dobae" | "mokgong")[], active: "dobae" | "mokgong",
+export function fitVendorOpen<V extends { trade: BoardTrade; grade?: "basic" | "economy" | null }>(
+  o: V | null | undefined, keys: readonly BoardTrade[], active: BoardTrade,
 ): V | null {
   if (!o) return null;
   const trade = fitTrade(o.trade, keys, active);
@@ -200,12 +200,14 @@ export function reviewState(deal: { review_open?: boolean | null; review_id?: st
 }
 /** 업체 창 가견적 상태(옛 업체 화면과 같은 규칙, #237 리뷰).
  *  도배: 고른 벽지를 업체가 안 하면(estimate_v3.paper_ok false) 서버 state가 ok여도 paper_unsupported예요(서버 state는 공사 벽지 기준).
- *  목공 · 장판 · 마루 · 타일: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만 */
+ *  목공 · 장판 · 마루 · 타일: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만.
+ *  서버가 blocked_retry(두 번 답이 없음)를 주면 공정 · 가견적과 상관없이 담기를 막아요(#247) */
 export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?: boolean | null } | null; estimate?: unknown }, trade: BoardTrade): {
   state: "ok" | "no_estimate" | "paper_unsupported" | "blocked_retry";
   canAdd: boolean;
   showGrade: boolean;
 } {
+  if (d.state === "blocked_retry") return { state: "blocked_retry", canAdd: false, showGrade: trade === "dobae" };
   if (trade !== "dobae") { const ok = d.estimate != null; return { state: ok ? "ok" : "no_estimate", canAdd: ok, showGrade: false }; }
   const v3 = d.estimate_v3 ?? null;
   const known = ["ok", "no_estimate", "paper_unsupported", "blocked_retry"] as const;
@@ -290,10 +292,10 @@ export function scheduleState(sch: { trades: unknown[] } | null, failed: boolean
   if (failed) return "failed";
   return sch?.trades.length ? "ok" : "no_deal";
 }
-/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 실측 칸(3, 목공 · 장판 · 마루 · 타일 비교는 아직 없어요 #206) */
+/** '실측 견적서 보기'가 갈 보드 칸: 지금 공정 탭의 비교 칸(4). 목공 · 장판 · 마루 · 타일도 비교 칸이 있어요(#206 · #249 리뷰) */
 export function quotesTarget(trades: BoardTrade[], active: BoardTrade): { trade: BoardTrade; step: number } {
-  const trade = trades.includes("dobae") ? "dobae" : active;
-  return { trade, step: trade === "dobae" ? 4 : 3 };
+  const trade = trades.includes(active) ? active : trades[0] ?? "dobae";
+  return { trade, step: 4 };
 }
 
 /** 지금 단계(now)가 바뀌면 보드가 따라갈 칸(#237 리뷰). 단추가 공정을 바꾸며 칸을 정했으면(pinned) 그 칸을 지켜요.
