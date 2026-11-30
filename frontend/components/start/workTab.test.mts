@@ -10,6 +10,8 @@ test("고를 칸이 있는 탭에 점: 목공 할 곳은 목공 탭, 벽지 · �
   assert.deepEqual([...badTabs(["region", "area", "budget"], true)], []);
   assert.deepEqual([...badTabs([], false)], ["dobae"]); // 도배를 끄면 도배 탭
   assert.deepEqual([...badTabs(["floor"], true)], ["floor"]); // 마루 종류를 안 고르면 마루 탭
+  assert.deepEqual([...badTabs(["tile"], true)], ["tile"]); // 타일 할 곳을 안 고르면 타일 탭
+  assert.equal([...badTabs(["mokgong", "grade", "floor", "tile"], true)].includes("jangpan"), false); // 장판 탭은 준비 중이라 점이 없어요
 });
 
 test("제출할 때: 다른 탭에만 고를 칸이 있으면 그 탭으로 옮겨요", () => {
@@ -19,4 +21,7 @@ test("제출할 때: 다른 탭에만 고를 칸이 있으면 그 탭으로 옮�
   assert.equal(errorTab(["mokgong", "grade"], true, "floor"), "mokgong"); // 아니면 공사 순서대로 첫 탭
   assert.equal(errorTab(["region"], true, "dobae"), null); // 탭 밖 칸만이면 옮기지 않아요
   assert.equal(errorTab(["floor"], true, "dobae"), "floor");
+  assert.equal(errorTab(["tile"], true, "jangpan"), "tile"); // 장판 탭에서 눌러도 타일 탭으로
+  assert.equal(errorTab(["tile", "floor"], true, "mokgong"), "floor"); // 탭 순서(목공 · 도배 · 마루 · 타일 · 장판)대로 첫 탭
+  assert.equal(errorTab([], true, "jangpan"), null);
 });

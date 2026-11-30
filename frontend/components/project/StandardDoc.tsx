@@ -5,7 +5,7 @@ import type { ApiProject } from "@/lib/api/project";
 import type { ApiStandard } from "@/lib/api/quote";
 import { budgetLabel, gradeLabel, lineStateLabel, mokLabel, outsideTotal, sizeLabel, tradeLabel } from "@/lib/labels";
 import { dateSeoul, decText, dotDate, numText, won } from "@/lib/format";
-import { floorLabel } from "@/lib/guest/info";
+import { floorLabel, tileLabel } from "@/lib/guest/info";
 import { RegradeButton } from "./RegradeButton";
 import s from "./StandardDoc.module.css";
 
@@ -103,6 +103,7 @@ export function StandardDoc({ p, q, title }: { p: ApiProject; q: ApiStandard; ti
               {i + 1}. {tradeName(t)}
               {t.trade === "mokgong" && items ? <span className={s.tradeSub}>{items}</span> : null}
               {t.trade === "floor" && p.trades.floor ? <span className={s.tradeSub}>{floorLabel(p.trades.floor.kind)}</span> : null}
+              {t.trade === "tile" && p.trades.tile?.items.length ? <span className={s.tradeSub}>{p.trades.tile.items.map(tileLabel).join(" · ")}</span> : null}
             </h2>
             <div className="mj-table-box" role="region" tabIndex={0} aria-label={`${name} 표준견적서 표, 옆으로 넘겨 볼 수 있어요`}>
               <table className={`mj-table mj-num ${s.tbl}`}>
