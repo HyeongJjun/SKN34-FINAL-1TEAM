@@ -246,8 +246,9 @@ def _basis(std: StandardQuote, p: ProjectOut) -> int:
         if h
         else {}
     )
+    deco = std.trade == "floor" and p.trades.floor is not None and p.trades.floor.kind == "deco"
     got = market_basis.basis_total(
-        std.trade, std.area_m2, std.area_basis, std.grade, std.scope, mok, part
+        std.trade, std.area_m2, std.area_basis, std.grade, std.scope, mok, part, deco
     )
     return got if got is not None else std.total
 

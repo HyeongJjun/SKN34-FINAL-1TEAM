@@ -645,12 +645,30 @@ def market_parts(
         out.append((t.trade, q, note))
     for t in trades:
         if t.trade in FLOOR_MARKET:
-            out.append((t.trade, _floor_market(pyeong, t), "공급 평형 기준 · 시장 실견적 중앙값"))
+            out.append((t.trade, *_floor_quote(area_m2, area_basis, pyeong, t)))
     return out
 
 
-# 마루 · 장판 표준견적서는 이미 시장 실견적(서울12호) 중앙값이라 그 줄을 시장 견적 모양으로 옮겨요
 FLOOR_MARKET = {"floor": ("마루", "maru"), "jangpan": ("장판", "jangpan")}
+
+
+def _floor_quote(
+    area_m2: Decimal, area_basis: str, pyeong: Decimal, t: StandardTradeOut
+) -> tuple[market_quote.Quote, str]:
+    """마루(강마루) · 장판 시장 단가 견적: 바닥 참고 금액(floor_quotes)과 같은 계산이에요.
+    데코타일은 시장 실견적이 없어 표준견적서 줄을 시장 견적 모양으로 옮겨요"""
+    if any(ln.key == "deco" for ln in t.lines):
+        return _floor_market(pyeong, t), "공급 평형 기준 · 데코타일은 표준견적서 그대로"
+    q, note = market_calc(
+        pyeong=None,
+        area_m2=area_m2,
+        area_basis="exclusive" if area_basis == "exclusive" else "supply",
+        **market_basis.trade_input(t.trade, None, None),
+    )
+    tr = replace(q.trades[0], key=t.trade, name=FLOOR_MARKET[t.trade][0])
+    return replace(q, trades=[tr]), note
+
+
 _FLOOR_KIND = {"labor": "labor", "meal": "expense", "ship": "expense"}
 
 

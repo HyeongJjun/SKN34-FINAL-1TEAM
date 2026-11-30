@@ -39,6 +39,9 @@ def mok_base(items: list[str] | None) -> dict[str, bool]:
 
 # 시장 단가 견적(235건)으로 셀 수 있는 공정. 새 공정은 시장 단가 자료가 생기면 여기에 더해요
 MARKET_TRADES = ("dobae", "mokgong")
+# 마루(강마루) · 장판: 바닥 참고 금액(floor_book)과 같은 시장 단가 계산. 장판 두께는 2.7 ~ 3.2T(고른 장판 중앙값과 같은 평당 단가)
+# 데코타일은 시장 실견적이 없어 기존 표준견적서 금액을 써요
+FLOOR_MARKET: dict[str, market_quote.Floor] = {"floor": "kang", "jangpan": "sheet32"}
 
 
 def partial_input(
@@ -68,6 +71,8 @@ def trade_input(
 ) -> dict:
     """그 공정 하나만 하는 시장 단가 견적의 공정 입력(가견적 % 기준 · 공정 탭 표준견적서가 같은 값).
     part는 partial_input 결과(부분 공사면 그 공정 몫만 넣어요)"""
+    if trade in FLOOR_MARKET:
+        return {"dobae": False, "mokgong": False, "floor": FLOOR_MARKET[trade]}
     mok = trade == "mokgong"
     keys = _MOK_PART if mok else _DOBAE_PART
     return {
@@ -97,10 +102,12 @@ def basis_total(
     scope: str | None,
     mok_items: list[str] | None = None,
     part: dict | None = None,
+    deco: bool = False,
 ) -> int | None:
     """그 공정 하나의 시장 단가 견적 합계(부가세 포함). 시장 단가가 없는 공정이면 None.
-    목공은 고른 목공 할 곳(mok_items)만 선택 항목으로 켜요. 부분 공사는 part(공간 몫)로 세요"""
-    if trade not in MARKET_TRADES:
+    목공은 고른 목공 할 곳(mok_items)만 선택 항목으로 켜요. 부분 공사는 part(공간 몫)로 세요.
+    마루가 데코타일이면(deco) None"""
+    if deco or (trade not in MARKET_TRADES and trade not in FLOOR_MARKET):
         return None
     k = MOKGONG_2026H2.supply_per_exclusive if area_basis == "exclusive" else None
     py = market_quote.pyeong_from_m2(Decimal(str(area_m2)), k)

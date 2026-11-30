@@ -79,19 +79,32 @@ def test_db_keeps_one_floor_per_project(api):
 
 
 def test_market_parts_include_floor_trades(api):
-    """공정별 시장 단가 표준견적서(market-quotes)에 장판 · 마루도 들어가요. 화면이 모든 공정을 시장 단가로 보여요.
-    장판 · 마루 금액은 시장 실견적으로 센 표준견적서 금액 그대로예요"""
+    """공정별 시장 단가 표준견적서(market-quotes)에 장판 · 마루도 들어가요.
+    강마루 · 장판 금액은 상담 바닥 참고 금액(floor_quotes)과 같은 계산이고, 데코타일은 표준견적서 그대로예요"""
+    from decimal import Decimal
+
+    from app.quote.service import floor_quotes
+
     signup(api)
-    for home, trade in ((JANGPAN, "jangpan"), ({**HOME, "floor": "maru"}, "floor")):
+    ref = {k: q.total for k, _, q, _ in floor_quotes(Decimal(str(HOME["area_m2"])), "supply")}
+    cases = (
+        (JANGPAN, "jangpan", "sheet32", "1101-sheet32"),
+        ({**HOME, "floor": "maru"}, "floor", "kang", "1101-kang"),
+    )
+    for home, trade, kind, item in cases:
         p = create(api, home).json()
         parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
         got = {x["trade"]: x["quote"]["total"] for x in parts["parts"]}
         assert set(got) == {"dobae", trade}
-        st = api.get(f"/projects/{p['id']}/standard").json()
-        std = next(t for t in st["trades"] if t["trade"] == trade)
-        assert got[trade] == std["total"] and parts["total"] == sum(got.values())
+        assert got[trade] == ref[kind] and parts["total"] == sum(got.values())
         q = next(x["quote"] for x in parts["parts"] if x["trade"] == trade)
-        assert [ln["item"] for ln in q["trades"][0]["lines"]][:2] == [
-            "jangpan" if trade == "jangpan" else "maru",
-            "labor",
-        ]
+        assert q["trades"][0]["key"] == trade
+        assert [ln["item"] for ln in q["trades"][0]["lines"]][:2] == [item, "1109"]
+
+    p = create(api, {**HOME, "floor": "deco"}).json()
+    parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
+    st = api.get(f"/projects/{p['id']}/standard").json()
+    std = next(t for t in st["trades"] if t["trade"] == "floor")
+    assert (
+        next(x["quote"]["total"] for x in parts["parts"] if x["trade"] == "floor") == std["total"]
+    )

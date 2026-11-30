@@ -12,6 +12,7 @@ from app.calc.floor import FloorPrices, MarketFloor
 from app.calc.mokgong import MokgongPrices
 from app.calc.precise_common import SilkPaper
 from app.calc.tile import TilePrices
+from app.refprice import floor_book
 
 _WAGE_HELPER = 172_698  # 보통인부 2026.9.1 시중노임단가 (대한건설협회)
 # 목재창호 설치 여닫이 1.0~3.0㎡ 원/개소: 단가표 재료비 3,294 + 노무비 79,045 (문 자재는 따로)
@@ -106,10 +107,8 @@ MOKGONG_2026H2 = MokgongPrices(
 )
 
 
-# 마루: 강마루는 시장 실견적(data/market_quotes/seoul12_2026/floor_lines.csv, 서울12호 2026 · 고른 강마루 152건
-# 중앙값 — evaluation 분석: 평당 120,000원 · 수량 ÷ 평형 0.904 · 품 ÷ 평형 0.049 · 인건비 300,000원/품 ·
-# 식대 15,000원/품 · 운송비 30,000원/대 · 보양은 서비스). 장판도 같은 자료(고른 장판 70건: 평당 95,000원 ·
-# 수량 ÷ 평형 0.875 · 품 ÷ 평형 0.043). 부가세 별도.
+# 마루 · 장판: 시장 실견적(서울12호 2026) 중앙값을 floor_book(바닥 참고 금액)에서 그대로 읽어요.
+# 강마루 1101-kang, 장판은 2.7 ~ 3.2T(1101-sheet32). 보양은 서비스. 부가세 별도.
 # 데코타일은 모은 견적서에 없어 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임 + 자재 팀 가정값.
 _WAGE_INTERIOR = 258_904  # 내장공 2026 하반기 시중노임단가 (대한건설협회)
 _FLOOR_MD = {  # (내장공, 보통인부) 인/㎡
@@ -122,31 +121,29 @@ def _floor_lay(kind: str) -> int:
     return won(a * _WAGE_INTERIOR + b * _WAGE_HELPER)
 
 
-_SEOUL12 = "시장 실견적 서울12호 2026 · 고른 강마루 152건 중앙값"
+def _market_floor(item: str, coef: str) -> MarketFloor:
+    """마루 · 장판 시장 단가는 바닥 참고 금액과 같은 floor_book 한 곳에서 읽어요"""
+    it, c = floor_book.ITEMS, floor_book.COEF
+    return MarketFloor(
+        per_py=it[item]["price"],
+        qty_per_py=Decimal(str(c[coef])),
+        md_per_py=Decimal(str(c["품_바닥"])),
+        labor=it["1109"]["price"],
+        meal=it["1110"]["price"],
+        ship=it["1111"]["price"],
+        quotes=it[item]["n"],
+    )
+
+
+_SEOUL12 = "시장 실견적 서울12호 2026 · 고른 강마루 155건 중앙값"
 _FLOOR_SRC = "실내건축 표준일위대가 2026 · {} 품 × 2026 하반기 노임 (재료 제외)"
 _FLOOR_MAT_SRC = "팀 가정값 (데코타일은 모은 견적서에 없어요) · 소요량 표준일위대가"
 
 FLOOR_2026H2 = FloorPrices(
     version="2026H2-m1",
     market={
-        "maru": MarketFloor(
-            per_py=120_000,
-            qty_per_py=Decimal("0.904"),
-            md_per_py=Decimal("0.049"),
-            labor=300_000,
-            meal=15_000,
-            ship=30_000,
-            quotes=152,
-        ),
-        "jangpan": MarketFloor(
-            per_py=95_000,
-            qty_per_py=Decimal("0.875"),
-            md_per_py=Decimal("0.043"),
-            labor=300_000,
-            meal=15_000,
-            ship=30_000,
-            quotes=70,
-        ),
+        "maru": _market_floor("1101-kang", "바닥_강마루"),
+        "jangpan": _market_floor("1101-sheet32", "바닥_장판"),
     },
     lay={k: _floor_lay(k) for k in _FLOOR_MD},
     mat={"deco": 14_000},
@@ -158,7 +155,7 @@ FLOOR_2026H2 = FloorPrices(
     vat_rate=Decimal("0.1"),
     sources={
         "maru": _SEOUL12,
-        "jangpan": "시장 실견적 서울12호 2026 · 고른 장판 70건 중앙값",
+        "jangpan": "시장 실견적 서울12호 2026 · 고른 장판 2.7 ~ 3.2T 30건 중앙값",
         "labor": _SEOUL12,
         "protect": "시장 실견적 서울12호 2026 · 보양은 업체 서비스가 많아요",
         "deco": _FLOOR_SRC.format("수장-01 PVC계 바닥재(타일)"),
