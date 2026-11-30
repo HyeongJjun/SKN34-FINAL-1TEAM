@@ -33,8 +33,8 @@ const DOBAE_WORD = /도배|벽지|초배|실크|합지/;
 /** 업체 이름이 나오면
  *  1) 공종: 물은 말에 적은 공종(도배 · 목공 하나만)이 먼저. 안 적었으면 그 업체가 하는 공종,
  *     둘 다 하는 업체는 도배 실측 · 견적서가 있으면 도배, 도배 업체를 이미 골랐으면 목공, 아니면 도배
- *  2) 칸: 도배는 그 업체 상태대로(견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸, 아직 없음 → 업체 칸), 목공은 업체 칸 목공 탭
- *  (비교 칸 · 실측 칸은 도배 견적서 · 실측만 보여요) */
+ *  2) 칸: 그 공정 업체 상태대로(견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸, 아직 없음 · 확정 뒤 → 업체 칸).
+ *     목공도 비교 · 실측 칸이 있어서 도배와 같아요(#249 리뷰) */
 export function boardTarget(question: string, a: BoardAnswer, vendors: BoardVendor[], st: BoardState): BoardTarget {
   const pick = (text: string) => vendors.filter((v) => norm(v.name).length >= 2 && text.includes(norm(v.name)));
   // 물은 말에 나온 업체가 먼저예요(답이 다른 공정 업체를 같이 말해도 물은 업체 칸으로)
@@ -54,7 +54,7 @@ export function boardTarget(question: string, a: BoardAnswer, vendors: BoardVend
     else if (!of("mokgong").length) trade = "dobae";
     else trade = of("dobae").some((v) => v.stage) ? "dobae" : st.chosen || st.quoted || st.deal ? "mokgong" : "dobae";
     const xs = of(trade);
-    if (trade === "mokgong" || st.deal) return { tab: 2, hi: ids(xs), trade };
+    if (st.deal) return { tab: 2, hi: ids(xs), trade };
     const sent = xs.filter((v) => v.stage === "quoted");
     if (sent.length) return { tab: 4, hi: ids(sent), trade };
     const going = xs.filter((v) => v.stage === "visit");
@@ -115,10 +115,10 @@ export function isWaiting(visits: { status: string }[], st: { deal: boolean; quo
   return visits.some((v) => ["requested", "picked", "booked", "visited"].includes(v.status));
 }
 
-/** 보드 이동을 판단할 공정 상태(#234 리뷰): 목공 탭이면 목공의 확정 · 진행 실측만 봐요(도배 견적서 · 확정을 섞지 않아요).
- *  목공은 비교 · 일정 칸이 아직 없어 보드가 실측 칸(3)까지예요 */
-export function boardStateFor(mokTab: boolean, dobae: BoardState, mok: { deal: boolean; chosen: boolean }): BoardState & { maxTab: number } {
-  return mokTab ? { quoted: false, deal: mok.deal, chosen: mok.chosen, maxTab: 3 } : { ...dobae, maxTab: 7 };
+/** 보드 이동을 판단할 공정 상태(#234 리뷰): 목공 탭이면 목공의 견적서 · 확정 · 진행 실측만 봐요(도배 것을 섞지 않아요).
+ *  목공도 비교 · 일정 칸까지 있어요(#206) */
+export function boardStateFor(mokTab: boolean, dobae: BoardState, mok: BoardState): BoardState & { maxTab: number } {
+  return { ...(mokTab ? mok : dobae), maxTab: 7 };
 }
 /** 고른 칸을 그 공정 보드에 있는 칸으로 맞춰요 */
 export function clampTarget<T extends { tab: number }>(to: T | null, maxTab: number): T | null {
@@ -135,6 +135,11 @@ export function tradeQuery(raw: string | string[] | undefined | null, lead: "?" 
 export function withTrade(href: string, trade: string | null | undefined): string {
   if (!trade || /[?&]trade=/.test(href)) return href;
   return `${href}${tradeQuery(trade, href.includes("?") ? "&" : "?")}`;
+}
+/** 옛 공사 일정 주소(/projects/{id}/schedule?view=&trade=, 알림 · 할 일 링크) → 재재 화면 일정 창의 그 보기 · 그 공정 */
+export function scheduleRedirect(id: string, view: string | string[] | undefined | null, trade: string | string[] | undefined | null): string {
+  const v = Array.isArray(view) ? view[0] : view;
+  return `/projects/${encodeURIComponent(id)}/assistant?open=schedule${v && (VIEWS as readonly string[]).includes(v) ? `&view=${v}` : ""}${tradeQuery(trade)}`;
 }
 /** 재재 화면이 한 번만 쓰고 지우는 주소 값(옛 화면 · 다른 화면에서 넘어옴). 읽기(cameFrom)와 지우기(ProjectFlow)가 이 목록 하나를 같이 써요(#237) */
 export const CAME_KEYS = ["step", "open", "view", "vendor", "grade", "photo", "sort", "visit"] as const;
@@ -170,6 +175,18 @@ export function cameFrom(q: Q): {
     openStd: open === "standard",
     focusVisit: visit && /^[0-9a-f-]{36}$/i.test(visit) ? visit : null,
   };
+}
+/** 이 공사에 있는 공정만 써요(#249 리뷰): 주소 · 이 기기 저장값의 공정이 이 공사에 없으면(목공만 하는 공사에 도배) 기본 공정으로 */
+export function fitTrade<T extends string>(t: string | null | undefined, keys: readonly T[], fallback: T): T {
+  return keys.includes(t as T) ? (t as T) : fallback;
+}
+/** 주소로 연 업체 창의 공정을 이 공사 공정으로 맞춰요. 벽지(grade)는 도배일 때만 남겨요 */
+export function fitVendorOpen<V extends { trade: "dobae" | "mokgong"; grade?: "basic" | "economy" | null }>(
+  o: V | null | undefined, keys: readonly ("dobae" | "mokgong")[], active: "dobae" | "mokgong",
+): V | null {
+  if (!o) return null;
+  const trade = fitTrade(o.trade, keys, active);
+  return { ...o, trade, grade: trade === "dobae" ? o.grade ?? null : null };
 }
 /** 리뷰 창: 쓸 수 있으면 "form", 이미 썼으면 "done", 아직이면 "wait"(옛 리뷰 화면과 같은 조건, #237 리뷰) */
 export function reviewState(deal: { review_open?: boolean | null; review_id?: string | null } | null): "form" | "done" | "wait" {
@@ -263,10 +280,10 @@ export function scheduleState(sch: { trades: unknown[] } | null, failed: boolean
   if (failed) return "failed";
   return sch?.trades.length ? "ok" : "no_deal";
 }
-/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 실측 칸(3, 목공 비교는 아직 없어요 #206) */
+/** '실측 견적서 보기'가 갈 보드 칸: 지금 공정 탭의 비교 칸(4). 목공도 비교 칸이 있어요(#206 · #249 리뷰) */
 export function quotesTarget(trades: ("dobae" | "mokgong")[], active: "dobae" | "mokgong"): { trade: "dobae" | "mokgong"; step: number } {
-  const trade = trades.includes("dobae") ? "dobae" : active;
-  return { trade, step: trade === "mokgong" ? 3 : 4 };
+  const trade = trades.includes(active) ? active : trades[0] ?? "dobae";
+  return { trade, step: 4 };
 }
 
 /** 지금 단계(now)가 바뀌면 보드가 따라갈 칸(#237 리뷰). 단추가 공정을 바꾸며 칸을 정했으면(pinned) 그 칸을 지켜요.

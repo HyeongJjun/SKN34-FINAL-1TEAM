@@ -119,7 +119,7 @@ async def on_dates_due(s: AsyncSession, job: Job, now: datetime) -> Outcome | bo
         key=f"dates_due:{d.id}",
         to_customer=f"{i_ga(d.vendor_name)} 아직 공사 날짜를 내지 않았어요 · {LABEL[d.trade]}",
         to_vendor=f"공사 날짜를 낼 기한이 지났어요 · 날짜를 올려 주세요 · {await _work(s, d)}",
-        customer_link=catalog.link("dates_due", pid=d.project_id),
+        customer_link=catalog.link("dates_due", pid=d.project_id, trade=d.trade),
     )
     return _signal(d, owner, [owner, d.vendor_id]) if wrote else False
 
@@ -143,7 +143,7 @@ async def on_request_due(s: AsyncSession, job: Job, now: datetime) -> Outcome | 
         key=f"request_due:{r.id}",
         to_customer=f"다른 날짜 요청에 {i_ga(d.vendor_name)} 아직 답하지 않았어요",
         to_vendor=f"고객이 요청한 다른 날짜에 답할 기한이 지났어요 · {await _work(s, d)}",
-        customer_link=catalog.link("request_due", pid=d.project_id),
+        customer_link=catalog.link("request_due", pid=d.project_id, trade=d.trade),
     )
     return _signal(d, owner, [owner, d.vendor_id]) if wrote else False
 
@@ -162,7 +162,7 @@ async def on_done_remind(s: AsyncSession, job: Job, now: datetime) -> Outcome | 
         user_id=owner,
         kind="done_remind",
         body=f"{_md(auto)}에 공사가 자동으로 끝나요 · 공사 끝을 확인해 주세요",
-        link=catalog.link("done_remind", pid=d.project_id),
+        link=catalog.link("done_remind", pid=d.project_id, trade=d.trade),
         dedup_key=f"done_remind:{d.id}:{_stamp(d.done_posted_at)}",
         project_id=d.project_id,
     )
@@ -204,7 +204,7 @@ async def on_auto_done(s: AsyncSession, job: Job, now: datetime) -> Outcome | bo
         user_id=owner,
         kind="auto_done",
         body=f"공사가 끝났어요 · {d.vendor_name} 리뷰를 남겨 주세요",
-        link=catalog.link("auto_done", pid=d.project_id),
+        link=catalog.link("auto_done", pid=d.project_id, trade=d.trade),
         dedup_key=f"auto_done:{d.id}",
         project_id=d.project_id,
     )

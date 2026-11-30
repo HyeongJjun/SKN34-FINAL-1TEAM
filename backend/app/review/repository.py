@@ -50,6 +50,13 @@ async def review(s: AsyncSession, review_id: uuid.UUID) -> Review | None:
     return (await s.execute(q)).scalar_one_or_none()
 
 
+async def deal_trade(s: AsyncSession, deal_id: uuid.UUID | None) -> str | None:
+    """리뷰가 달린 확정의 공정(알림 링크 ?trade=). 확정이 없으면 None"""
+    if deal_id is None:
+        return None
+    return (await s.execute(select(Deal.trade).where(Deal.id == deal_id))).scalar_one_or_none()
+
+
 async def by_deal(s: AsyncSession, deal_id: uuid.UUID) -> Review | None:
     return (await s.execute(select(Review).where(Review.deal_id == deal_id))).scalar_one_or_none()
 

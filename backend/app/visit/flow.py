@@ -265,7 +265,7 @@ async def _book(
         user_id=h.owner_id,
         kind="visit_booked",
         body=f"실측이 {when} 정해졌어요 · {v.vendor_name}",
-        link=link("visit_booked", pid=v.project_id, vid=v.id),
+        link=link("visit_booked", pid=v.project_id, vid=v.id, trade=v.trade),
         dedup_key=key,
         project_id=v.project_id,
     )
@@ -684,7 +684,7 @@ async def answer_window(
         user_id=h.owner_id,
         kind="visit_offered",
         body=f"{i_ga(v.vendor_name)} 기간을 보냈어요. 날짜를 골라 주세요",
-        link=link("visit_offered", pid=v.project_id, vid=v.id),
+        link=link("visit_offered", pid=v.project_id, vid=v.id, trade=v.trade),
         dedup_key=f"visit_offered:{v.id}",
         project_id=v.project_id,
     )
@@ -839,7 +839,7 @@ async def propose(
         user_id=h.owner_id,
         kind="visit_proposed",
         body=f"{i_ga(v.vendor_name)} 다른 날을 제안했어요",
-        link=link("visit_proposed", pid=v.project_id, vid=v.id),
+        link=link("visit_proposed", pid=v.project_id, vid=v.id, trade=v.trade),
         dedup_key=f"visit_proposed:{p.id}",
         project_id=v.project_id,
     )
@@ -1000,7 +1000,11 @@ async def _thread_link(s: AsyncSession, v: Visit, kind: str, *, vendor_side: boo
     tid = await thread_service.find(s, v.project_id, v.vendor_id) if v.vendor_id else None
     if tid is not None:
         return link(kind, tid=tid)
-    return f"/vendor/requests/{v.id}" if vendor_side else f"/projects/{v.project_id}/visits/{v.id}"
+    return (
+        f"/vendor/requests/{v.id}"
+        if vendor_side
+        else f"/projects/{v.project_id}/visits/{v.id}?trade={v.trade}"
+    )
 
 
 async def _post(s: AsyncSession, v: Visit, code: str, ref_id: uuid.UUID) -> None:

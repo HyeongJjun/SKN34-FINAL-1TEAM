@@ -59,7 +59,7 @@ def test_window_then_instant_pick_books_and_opens_thread(api):
     assert [j["run_at"] for j in pending_jobs(f["visit"], "visit_pick_due")] == [w["pick_due_at"]]
     assert code(answer(api, f["visit"])) == (409, "stale")  # 두 번 답하기
     (n,) = notes("home@mitjip.test", "visit_offered")
-    assert n["link"] == f"/projects/{f['pid']}/visits/{f['visit']}"
+    assert n["link"] == f"/projects/{f['pid']}/visits/{f['visit']}?trade=dobae"
 
     use(api, f["token"])
     v = view(api, f)

@@ -37,7 +37,7 @@ def test_progress_after_start_notifies_once(api):
     assert notes("work_progress") == [
         {
             "body": "마루와벽이 공사 진행 사진을 올렸어요 · 거실 초배 끝",
-            "link": f"/projects/{pid}/assistant",
+            "link": f"/projects/{pid}/assistant?trade=dobae",
             "dedup_key": f"progress:{p['id']}",
         }
     ]

@@ -211,8 +211,11 @@ async def set_read_only(
     thread_id: uuid.UUID | None = None,
     project_id: uuid.UUID | None = None,
     vendor_id: uuid.UUID | None = None,
+    trade: str | None = None,
 ) -> uuid.UUID | None:
     """대화를 읽기만(read_only)으로 바꾼다. thread_id 또는 (project_id, vendor_id)로 찾는다.
+    trade(끝난 요청의 공정)를 주면, 그 업체가 이 공사 다른 공정에서 아직 일하는 중일 때는 닫지 않는다(#249 리뷰:
+    도배 요청이 끝났다고 같은 업체의 목공 공사 대화가 막히지 않게).
     이미 읽기만이면 사유를 바꾸지 않는다(처음 사유가 남음). 돌려주는 값: 바뀐 대화 id (없거나 이미면 None).
     부르는 곳: 다른 업체 확정(other_chosen) · 실측 취소(cancelled) · 못 받아요(declined) · 탈퇴(withdrawn) ·
     고객 차단(blocked) · 관리자(admin)."""
@@ -220,6 +223,13 @@ async def set_read_only(
         raise ValueError(f"알 수 없는 사유: {reason}")
     if thread_id is None and (project_id is None or vendor_id is None):
         raise ValueError("thread_id 또는 (project_id, vendor_id)가 있어야 해요")
+    if (
+        trade is not None
+        and project_id is not None
+        and vendor_id is not None
+        and await repo.other_trade_live(s, project_id, vendor_id, trade)
+    ):
+        return None
     where = (
         [Thread.id == thread_id]
         if thread_id is not None
@@ -401,14 +411,16 @@ async def _mine(s: AsyncSession, user: User, thread_id: uuid.UUID) -> tuple[Side
 
 
 async def _head(s: AsyncSession, user: User, side: Side, t: Thread) -> ThreadOut:
-    v_status, open_change = await repo.visit_state(s, t.visit_id)
+    v_status, trade, open_change = await repo.visit_state(s, t.visit_id)
     deal_id = await repo.deal_of(s, t.visit_id)
     is_open = t.status == "open"
     customer = side == "customer"
     write = is_open and not (side == "vendor" and t.vendor_muted_at is not None)
     if customer:
-        quote = f"/projects/{t.project_id}/quotes" if v_status in ("quoted", "chosen") else None
-        project = f"/projects/{t.project_id}" if t.project_id else None
+        # 그 실측 공정 탭으로 가요(도배 · 목공 공사에서 목공 대화가 도배 칸을 열지 않게, #249 리뷰)
+        tq = f"?trade={trade}" if trade else ""
+        quote = f"/projects/{t.project_id}/quotes{tq}" if v_status in ("quoted", "chosen") else None
+        project = f"/projects/{t.project_id}{tq}" if t.project_id else None
     else:
         quote = (
             f"/vendor/requests/{t.visit_id}/quote"

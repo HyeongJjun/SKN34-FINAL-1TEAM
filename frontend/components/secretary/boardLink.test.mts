@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -37,6 +37,20 @@ test("도배 견적서가 와도 목공 업체를 물으면 업체 칸 목공 �
   assert.deepEqual(boardTarget("나무손은 어때요?", A(), Q, sq), { tab: 2, hi: ["m1"], trade: "mokgong" });
   // 답이 도배 업체를 같이 말해도 물은 목공 업체로
   assert.deepEqual(boardTarget("나무손 가견적 봐 줘", A({ lead: "마루와벽 견적서도 왔어요" }), Q, sq), { tab: 2, hi: ["m1"], trade: "mokgong" });
+});
+
+test("목공 업체도 그 업체 상태대로: 견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸(#249 리뷰)", () => {
+  const M = [
+    { vendor_id: "m1", name: "나무손", trade: "mokgong" as const, stage: "quoted" as const },
+    { vendor_id: "m2", name: "한뼘목공", trade: "mokgong" as const, stage: "visit" as const },
+    { vendor_id: "m3", name: "결목수", trade: "mokgong" as const },
+  ];
+  const ms = { quoted: true, deal: false, chosen: true };
+  assert.deepEqual(boardTarget("나무손 견적서 어때요?", A(), M, ms), { tab: 4, hi: ["m1"], trade: "mokgong" });
+  assert.deepEqual(boardTarget("한뼘목공은 언제 와요?", A(), M, ms), { tab: 3, hi: ["m2"], trade: "mokgong" });
+  assert.deepEqual(boardTarget("결목수는 어때요?", A(), M, ms), { tab: 2, hi: ["m3"], trade: "mokgong" });
+  // 목공 업체를 확정했으면 업체 칸
+  assert.deepEqual(boardTarget("나무손 견적서 어때요?", A(), M, { ...ms, deal: true }), { tab: 2, hi: ["m1"], trade: "mokgong" });
 });
 
 test("도배 · 목공을 둘 다 하는 업체: 물은 공종이 먼저", () => {
@@ -152,14 +166,16 @@ test("기다림 카드는 그 공정의 확정 · 견적서 · 고를 날만 봐
 
 test("보드 이동은 고른 공정 탭 상태로(#234 리뷰): 목공 탭은 도배 견적서 · 확정을 보지 않고 실측 칸까지만", () => {
   const dobae = { quoted: true, deal: true, chosen: true };
-  const mok = { deal: false, chosen: false };
+  const mok = { quoted: false, deal: false, chosen: false };
   const mokSt = boardStateFor(true, dobae, mok);
   // 도배가 견적서를 받고 확정했어도 목공 탭 질문은 목공 기준
   assert.equal(clampTarget(boardTarget("업체 추천해 줘", A(), [], mokSt), mokSt.maxTab)?.tab, 2);
   assert.equal(clampTarget(boardTarget("실측 날짜는 언제 잡아요?", A(), [], mokSt), mokSt.maxTab)?.tab, 3);
-  // 목공을 확정했어도 목공 보드는 실측 칸(3)까지
-  const mokDeal = boardStateFor(true, dobae, { deal: true, chosen: true });
-  assert.equal(clampTarget(boardTarget("공사 일정 알려 줘", A(), [], mokDeal), mokDeal.maxTab)?.tab, 3);
+  // 목공도 견적서를 받으면 비교 칸, 확정하면 일정 칸(#206)
+  const mokQuoted = boardStateFor(true, dobae, { quoted: true, deal: false, chosen: true });
+  assert.equal(clampTarget(boardTarget("업체 추천해 줘", A(), [], mokQuoted), mokQuoted.maxTab)?.tab, 4);
+  const mokDeal = boardStateFor(true, dobae, { quoted: true, deal: true, chosen: true });
+  assert.equal(clampTarget(boardTarget("공사 일정 알려 줘", A(), [], mokDeal), mokDeal.maxTab)?.tab, 5);
   // 도배 탭은 그대로 도배 기준(견적서 받으면 비교 칸, 확정이면 공정표)
   const dob = boardStateFor(false, { quoted: true, deal: false, chosen: true }, mok);
   assert.equal(clampTarget(boardTarget("업체 추천해 줘", A(), [], dob), dob.maxTab)?.tab, 4);
@@ -341,10 +357,14 @@ test("공사 일정 창 상태: 조회 실패와 업체 미확정을 나눠요(#
   assert.equal(scheduleState({ trades: [{}] }, false), "ok");
 });
 
-test("실측 견적서 보기: 옛 /quotes처럼 도배 비교 칸, 도배가 없으면 목공 실측 칸(#237 리뷰)", () => {
+test("실측 견적서 보기: 지금 공정 탭의 비교 칸(#206 · #249 리뷰)", () => {
   assert.deepEqual(quotesTarget(["dobae"], "dobae"), { trade: "dobae", step: 4 });
-  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "dobae", step: 4 });
-  assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 3 });
+  // 도배 · 목공 공사의 목공 일정 창이면 목공 비교 칸(도배 비교 칸으로 가던 것)
+  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "mokgong"), { trade: "mokgong", step: 4 });
+  assert.deepEqual(quotesTarget(["dobae", "mokgong"], "dobae"), { trade: "dobae", step: 4 });
+  assert.deepEqual(quotesTarget(["mokgong"], "mokgong"), { trade: "mokgong", step: 4 });
+  // 공사에 없는 공정 탭이면 그 공사의 첫 공정
+  assert.deepEqual(quotesTarget(["mokgong"], "dobae"), { trade: "mokgong", step: 4 });
 });
 
 test("공정을 바꾸며 고른 보드 칸은 지금 단계로 덮지 않아요(#237 리뷰)", () => {
@@ -366,4 +386,52 @@ test("비교 칸: 유효기간이 지난 견적서는 확정 대신 다시 요�
   // 확정한 뒤에는 만료여도 확정 · 닫힘만
   assert.equal(quoteAction({ ...r, expired: true }, "v1"), "done");
   assert.equal(quoteAction({ ...r }, "v2"), "closed");
+});
+
+test("이 공사에 없는 공정은 쓰지 않아요: 목공만 하는 공사(#249 리뷰)", () => {
+  const mok = ["mokgong"] as const;
+  const both = ["dobae", "mokgong"] as const;
+  // 이 기기에 공정 표시가 없는 옛 대화 · 다른 기기: 목공만 하는 공사는 목공 탭으로(도배로 숨지 않게)
+  assert.equal(fitTrade(null, mok, mok[0]), "mokgong");
+  assert.equal(fitTrade("dobae", mok, "mokgong"), "mokgong");
+  assert.equal(fitTrade("mokgong", mok, "mokgong"), "mokgong");
+  // 둘 다 하는 공사는 그대로, 모르는 값은 첫 공정(도배)
+  assert.equal(fitTrade("mokgong", both, "dobae"), "mokgong");
+  assert.equal(fitTrade("xx", both, "dobae"), "dobae");
+  assert.equal(fitTrade(undefined, both, "dobae"), "dobae");
+});
+
+test("주소로 연 업체 창: 공정이 없으면 이 공사 공정으로, 벽지는 도배만(#249 리뷰)", () => {
+  const V = "0193b9a0-0000-7000-8000-000000000001";
+  // 목공만 하는 공사에 ?vendor=만 오면 cameFrom은 도배라서(→ 서버 422) 목공으로 맞춰요
+  const came = cameFrom({ vendor: V, grade: "economy" }).openVendor;
+  assert.equal(came?.trade, "dobae");
+  assert.deepEqual(fitVendorOpen(came, ["mokgong"], "mokgong"), { vendorId: V, trade: "mokgong", grade: null, photo: null, sort: null });
+  // 도배 공사는 그대로(벽지도 남아요)
+  assert.deepEqual(fitVendorOpen(came, ["dobae", "mokgong"], "dobae"), came);
+  assert.equal(fitVendorOpen(null, ["dobae"], "dobae"), null);
+});
+
+test("일정 알림 · 할 일 링크는 그 일을 처리하는 일정 창 화면 · 그 공정으로 열려요(#249 리뷰)", () => {
+  // 서버 알림 링크(notify/catalog.py) → /schedule 페이지 넘김 → 재재 화면이 읽는 값
+  const land = (link: string) => {
+    const u = new URL(link, "https://x");
+    const [, , id] = u.pathname.split("/");
+    const to = new URL(scheduleRedirect(id, u.searchParams.get("view"), u.searchParams.get("trade")), "https://x");
+    const q = Object.fromEntries(to.searchParams);
+    const c = cameFrom(q);
+    return { path: to.pathname, win: c.openWin, view: c.scheduleView, trade: q.trade ?? null };
+  };
+  const cases: [string, "dates" | "extra" | "done"][] = [
+    ["/projects/p1/schedule?view=dates&trade=mokgong", "dates"], // 공사 날짜 · 새 날짜 · 바꾸자고 함 · 날짜 기한
+    ["/projects/p1/schedule?view=extra&trade=mokgong", "extra"], // 추가 금액
+    ["/projects/p1/schedule?view=done&trade=mokgong", "done"], // 공사 끝 · 끝 안내 · 할 일 '확인하기'
+  ];
+  for (const [link, view] of cases) {
+    assert.deepEqual(land(link), { path: "/projects/p1/assistant", win: "schedule", view, trade: "mokgong" }, link);
+  }
+  // 보기가 없거나 모르는 값이면 보기 없이(창이 가장 급한 것을 골라요), 공정은 그대로
+  assert.deepEqual(land("/projects/p1/schedule?trade=dobae"), { path: "/projects/p1/assistant", win: "schedule", view: null, trade: "dobae" });
+  assert.deepEqual(land("/projects/p1/schedule?view=plan&trade=dobae"), { path: "/projects/p1/assistant", win: "schedule", view: null, trade: "dobae" });
+  assert.equal(scheduleRedirect("p 1", ["extra", "done"], undefined), "/projects/p%201/assistant?open=schedule&view=extra");
 });

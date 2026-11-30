@@ -83,14 +83,18 @@ export type WinData = {
   /** 서류 창 머리 줄 면적 · 공정(옛 서류 화면과 같아요) */
   sizeText: string;
   trades: ("dobae" | "mokgong")[];
+  /** 지금 보는 공정 탭(공사 일정 · 리뷰 창이 이 공정 확정을 보여요, #206) */
+  trade?: "dobae" | "mokgong";
   /** 리뷰 창 '하자가 보이면' 줄: 확정 견적서의 하자 보수 기간(개월) */
   warrantyMonths: number | null;
 };
 
 /** 공사 일정 · 리뷰 창이 보는 확정(도배, 없으면 첫 공정). 옛 공사 일정 · 리뷰 화면과 같아요(#237) */
-export const mainTrade = (sch: ApiSchedule | null) => sch?.trades.find((x) => x.deal.trade === "dobae") ?? sch?.trades[0] ?? null;
+/** 창이 보여 줄 공정 확정: 공정(trade)을 주면 그 공정만(다른 공정 확정을 섞지 않아요, #206), 아니면 도배 먼저 */
+export const mainTrade = (sch: ApiSchedule | null, trade?: string) =>
+  trade ? (sch?.trades.find((x) => x.deal.trade === trade) ?? null) : (sch?.trades.find((x) => x.deal.trade === "dobae") ?? sch?.trades[0] ?? null);
 /** 공사 일정 창을 보기 없이 열면 가장 급한 것(공사 끝 확인 > 추가 금액 답 > 공사 날짜). 옛 공사 일정 화면과 같아요(#237) */
-export const scheduleViewOf = (sch: ApiSchedule | null, asked: ScheduleView | null | undefined): ScheduleView => asked ?? defaultView(mainTrade(sch));
+export const scheduleViewOf = (sch: ApiSchedule | null, asked: ScheduleView | null | undefined, trade?: string): ScheduleView => asked ?? defaultView(mainTrade(sch, trade));
 
 const TITLE: Record<NonNullable<Win>["kind"], string> = { edit: "기본 정보 고치기", plan: "공정표", chat: "업체 채팅", review: "리뷰 쓰기", schedule: "공사 일정", term: "믿집 백과", log: "결정 기록", docs: "서류" };
 
@@ -180,7 +184,7 @@ function ChatBody({ data, vendorName, visitId, threadId }: { data: WinData; vend
 
 function ReviewBody({ data, onDone, onOpen, onVendor }: { data: WinData; onDone: () => void; onOpen: (w: Win) => void; onVendor: (vendorId: string) => void }) {
   // 옛 리뷰 화면과 같은 조건(#237 리뷰): 공사 끝을 확인한 뒤(review_open)만 쓰고, 이미 썼으면 쓴 안내
-  const deal = mainTrade(data.schedule)?.deal ?? null;
+  const deal = mainTrade(data.schedule, data.trade)?.deal ?? null;
   const st = reviewState(deal);
   const months = data.warrantyMonths;
   if (st === "form" && deal) {
@@ -215,7 +219,7 @@ function ReviewBody({ data, onDone, onOpen, onVendor }: { data: WinData; onDone:
 
 function ScheduleBody({ data, view, onView, onQuotes }: { data: WinData; view: ScheduleView; onView: (v: ScheduleView) => void; onQuotes: () => void }) {
   const sch = data.schedule;
-  const t = mainTrade(sch);
+  const t = mainTrade(sch, data.trade);
   const st = scheduleState(sch, data.scheduleFailed);
   if (st === "failed") return <p className={s.note} role="alert">공사 일정을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>;
   // 옛 공사 일정 화면처럼 실측 견적서로 가는 단추를 같이 둬요(#237 리뷰)
