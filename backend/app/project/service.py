@@ -223,6 +223,8 @@ async def _commit(s: AsyncSession) -> None:
         await s.rollback()
         if "uq_projects_client_key" in str(exc.orig):  # 같은 멱등 키 (잠금을 지나 온 드문 경우)
             raise app_error("in_progress") from exc
+        if "uq_project_trades_one_floor" in str(exc.orig):  # 마루 · 장판이 함께 들어온 드문 경우
+            raise AppError(409, "one_floor", "바닥은 마루와 장판 중 하나만 골라요.") from exc
         raise AppError(409, "file_used", "이미 다른 프로젝트에 붙인 파일이 있어요.") from exc
 
 

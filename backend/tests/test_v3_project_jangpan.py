@@ -1,6 +1,10 @@
 """장판 공정: v3 기본 정보에 장판(jangpan)을 고르면 공사가 장판 공정을 가진다(시장 실견적).
-마루와 함께는 못 골라요(방마다 나누기는 준비 중). 공사 순서는 도배 → 장판."""
+한 공사에 바닥은 마루 · 장판 중 하나만(요청 두 길 422 · DB 부분 고유 인덱스). 공사 순서는 도배 → 장판."""
 
+import asyncpg
+import pytest
+
+from tests.conftest import query
 from tests.helpers import signup
 from tests.test_v3_project_home import HOME, create
 
@@ -40,3 +44,35 @@ def test_patch_can_drop_jangpan(api):
     r = api.patch(f"/projects/{p['id']}", json=HOME)
     assert r.status_code == 200, r.text
     assert r.json()["trades"]["jangpan"] is None and r.json()["home"]["jangpan"] is False
+
+
+def test_old_body_with_maru_and_jangpan_is_422(api):
+    """옛 몸통(ProjectCreate)으로 고칠 때도 마루 · 장판을 함께 보내면 422"""
+    signup(api)
+    p = create(api, JANGPAN).json()
+    body = {
+        "sido": p["sido"],
+        "sgg": p["sgg"],
+        "size": {"basis": p["size"]["basis"], "m2": p["size"]["m2"]},
+        "when": {"kind": "unknown"},
+        "occupied": p["occupied"],
+        "spaces": [{"key": "a", "name": "거실"}],
+        "trades": {
+            "dobae": {"spaces": ["a"], "grade": "basic"},
+            "floor": {"kind": "maru"},
+            "jangpan": {},
+        },
+    }
+    r = api.patch(f"/projects/{p['id']}", json=body)
+    assert r.status_code == 422, r.text
+
+
+def test_db_keeps_one_floor_per_project(api):
+    """요청 검사를 지나도(동시 요청 등) DB가 한 공사에 마루 · 장판 줄을 하나만 둔다"""
+    signup(api)
+    p = create(api, JANGPAN).json()
+    with pytest.raises(asyncpg.UniqueViolationError):
+        query(
+            "insert into project_trades (project_id, trade, items) values ($1, 'floor', '{maru}')",
+            __import__("uuid").UUID(p["id"]),
+        )

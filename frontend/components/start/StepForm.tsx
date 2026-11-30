@@ -232,7 +232,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
               <ChoiceChips multiple legend="하고 싶은 공사" hideLegend value={picked} onChange={onTrades}
                 options={TRADE_CHIPS.map((k) => ({ value: k, label: TRADE_NAME[k], soon: k === "tile" }))} />
               {!dobae ? <span className={s.fieldErr}><Icon name="error" size={16} />지금은 도배가 꼭 들어가요. &apos;도배&apos;를 다시 골라 주세요.</span> : null}
-              {d.jang || d.flo ? <p className={s.mute}>장판과 마루는 함께 고를 수 없어요. 방마다 나누는 건 준비 중이에요.</p> : null}
+              {d.jang || d.flo ? <p className={s.mute}>바닥은 마루와 장판 중 하나만 골라요.</p> : null}
               {/* 실제 공사 순서(목공 → 마루 → 도배 → 장판). 준비 중인 타일은 빼요 */}
               {d.mok || d.jang || d.flo ? <p className={s.order} aria-label="공사 순서">공사 순서 {d.mok ? <b>목공</b> : <span>목공</span>} → {d.flo ? <b>마루</b> : <span>마루</span>} → <b>도배</b> → {d.jang ? <b>장판</b> : <span>장판</span>}</p> : null}
             </Row>

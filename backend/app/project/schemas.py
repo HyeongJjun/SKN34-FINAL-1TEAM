@@ -121,6 +121,8 @@ class TradesIn(BaseModel):
     def _any(self) -> "TradesIn":
         if self.dobae is None and self.mokgong is None:
             raise ValueError("공정을 하나 이상 골라 주세요.")
+        if self.floor is not None and self.jangpan is not None:
+            raise ValueError("바닥은 마루와 장판 중 하나만 골라요.")
         return self
 
 
@@ -266,7 +268,7 @@ class HomeInfoIn(BaseModel):
     )
     jangpan: bool = Field(
         default=False,
-        description="장판도 해요. 마루(floor)와 함께는 못 골라요(방마다 나누기는 준비 중)",
+        description="장판도 해요. 바닥은 마루(floor) · 장판 중 하나만 골라요",
     )
 
     @field_validator("emd")
@@ -284,7 +286,7 @@ class HomeInfoIn(BaseModel):
         ):
             raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
         if self.jangpan and self.floor:
-            raise ValueError("장판과 마루는 함께 고를 수 없어요. 방마다 나누는 건 준비 중이에요.")
+            raise ValueError("바닥은 마루와 장판 중 하나만 골라요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):
             raise ValueError("전체 공사는 공간을 고르지 않고 벽 · 천장을 모두 해요.")
         if self.scope == "partial" and not self.spaces:
