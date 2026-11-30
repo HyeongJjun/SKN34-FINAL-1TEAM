@@ -73,3 +73,25 @@ def test_plan_puts_floor_after_dobae(api):
     work = [b for b in r.json()["blocks"] if b["kind"] == "work"]
     assert [b["trade"] for b in work] == ["dobae", "floor"]
     assert work[1]["start"] > work[0]["end"]
+
+
+def test_patch_with_old_body_keeps_floor(api):
+    """표준견적서의 벽지 바꾸기(옛 몸통 ProjectCreate)로 고쳐도 바닥 공정이 남는다"""
+    signup(api)
+    p = create(api, FLOOR).json()
+    body = {
+        "sido": p["sido"],
+        "sgg": p["sgg"],
+        "size": {"basis": p["size"]["basis"], "m2": p["size"]["m2"]},
+        "when": {"kind": "unknown"},
+        "occupied": p["occupied"],
+        "spaces": [{"key": sp["id"], "name": sp["name"]} for sp in p["spaces"]]
+        or [{"key": "a", "name": "거실"}],
+        "trades": {
+            "dobae": {"spaces": [sp["id"] for sp in p["spaces"]] or ["a"], "grade": "economy"},
+            "floor": p["trades"]["floor"],
+        },
+    }
+    r = api.patch(f"/projects/{p['id']}", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["trades"]["floor"] == {"kind": "maru"}
