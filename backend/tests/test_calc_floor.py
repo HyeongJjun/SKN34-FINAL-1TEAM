@@ -26,20 +26,20 @@ def amounts(r: floor.FloorQuote) -> dict[str, int | None]:
     return {ln.key: ln.amount for ln in r.lines}
 
 
-def test_lay_prices_are_standard_labor_times_h2_wages():
-    # 내장공 258,904 · 보통인부 172,698 (2026 하반기), 마루는 공구손료 2%
-    assert P.lay == {"deco": 17_263, "maru": 14_086}
+def test_deco_lay_price_is_standard_labor_times_h2_wages():
+    # 데코타일은 모은 견적서에 없어 내장공 258,904 · 보통인부 172,698 (2026 하반기) 표준 품
+    assert P.lay == {"deco": 17_263} and "maru" not in P.lay
 
 
-def test_maru_32_pyeong_supply():
+def test_maru_is_seoul12_market_median():
     r = q()
-    # 공급 84.9 ÷ 1.2 = 전용 70.8 → × 0.85 = 60.2㎡, 자재 × 1.1 = 66.2㎡
-    assert r.floor_m2 == Decimal("60.2")
-    a = amounts(r)
-    assert a["maru"] == 847_977  # 60.2 × 14,086
-    assert a["maru_mat"] == 2_317_000  # 66.2 × 35,000
-    assert r.subtotal == 3_164_977 and r.total == 3_481_475
-    assert r.man_days == Decimal("2.5")  # 60.2 × 0.04 = 2.4 → 0.5 단위 올림
+    # 공급 84.9㎡ = 25.7평 → 까는 양 25.7 × 0.904 = 23.2평, 품 25.7 × 0.049 = 1.26 → 1.5품
+    a = {ln.key: (ln.qty, ln.unit_price, ln.amount, ln.basis) for ln in r.lines}
+    assert a["maru"] == (Decimal("23.2"), 120_000, 2_784_000, "market")
+    assert a["labor"] == (Decimal("1.5"), 300_000, 450_000, "market")
+    assert a["meal"][2] == 22_500 and a["ship"][2] == 30_000
+    assert a["protect"][2] is None  # 보양은 업체 서비스(묶음 포함)
+    assert r.subtotal == 3_286_500 and r.total == 3_615_150
     check_quote(r)
 
 
@@ -49,16 +49,19 @@ def test_every_kind_keeps_quote_rules(kind):
         r = q(kind=kind, occupied=occupied)
         check_quote(r)
         keys = [ln.key for ln in r.lines]
-        assert keys[:2] == [kind, f"{kind}_mat"]
+        assert keys[0] == kind
         # 철거 · 수평 보수 · 폐기물은 실측 후, 짐 있는 집만 짐 이동 줄
         later = {ln.key for ln in r.lines if ln.state == "after_visit"}
         assert later == {"remove_floor", "level", "waste"} | ({"moving"} if occupied else set())
 
 
-def test_exclusive_area_is_not_converted():
-    r = q(area_m2=Decimal("70.8"), area_basis="exclusive")
-    assert r.floor_m2 == Decimal("60.2")
-    assert not any("환산" in a for a in r.assumptions)
+def test_exclusive_area_is_converted_for_market_and_not_for_deco():
+    assert q(kind="deco", area_m2=Decimal("70.8"), area_basis="exclusive").floor_m2 == Decimal(
+        "60.2"
+    )
+    # 시장 견적은 공급 평형 기준: 전용 70.8 × 1.2 = 공급 85.0㎡ = 25.7평 → 공급 84.9와 같은 금액
+    m = q(area_m2=Decimal("70.8"), area_basis="exclusive")
+    assert m.subtotal == q().subtotal
 
 
 def test_maru_waits_a_day_for_glue():
