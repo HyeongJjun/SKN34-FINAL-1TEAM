@@ -9,7 +9,7 @@ from app.agent.v3.specialists import registered
 def test_floor_folder_replaces_builtin_setting():
     s = trades.BY_CODE["floor"]
     assert [x.code for x in trades.SPECS].count("floor") == 1
-    assert s.ko == "바닥" and s.depth == "knowledge" and not s.calc  # 계산 엔진이 붙기 전
+    assert s.ko == "바닥" and s.depth == "deep" and s.calc  # 계산 엔진(calc.floor)이 붙음
     assert s.check_where == "실측 때 바닥 업체"
     assert s.slots == ()  # 되묻기 칸은 쓰는 곳(바닥 되묻기 도구)과 같이 더해요
     sp = registered()["floor"]
