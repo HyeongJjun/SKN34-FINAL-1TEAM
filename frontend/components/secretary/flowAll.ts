@@ -6,12 +6,14 @@
 export type FlowLine = { kind: string; trade: string | null; prev?: string | null; on: string | null; text: string };
 export type FlowCard = { key: string; on: string | null; text: string; alert: boolean; go: { trade: string; label: string } | null };
 
-/** 이 줄에서 갈 공정 탭과 단추 글. 순서 말은 앞 공정으로, 넘겨주는 말 · 같이 담기는 뒤 공정으로 */
+/** 이 줄에서 갈 공정 탭과 단추 글. 순서 말 · 앞 공정 먼저 끝내기는 앞 공정으로, 넘겨주는 말 · 같이 담기는 뒤 공정으로 */
 export function flowGo(l: FlowLine, trades: readonly string[], label: (t: string) => string): FlowCard["go"] {
-  const to = l.kind === "order" ? l.prev : l.trade;
+  const front = l.kind === "order" || l.kind === "before_dates";
+  const to = front ? l.prev : l.trade;
   if (!to || !trades.includes(to)) return null;
   const w = label(to);
   if (l.kind === "order") return { trade: to, label: `${w} 먼저 진행하기` };
+  if (l.kind === "before_dates") return { trade: to, label: `${w} 날짜 잡으러 가기` };
   if (l.kind === "together") return { trade: to, label: `${w} 업체 담으러 가기` };
   if (l.kind === "handoff_done" || l.kind === "handoff_dates") return { trade: to, label: `${w} 탭으로` };
   if (l.kind === "work_done") return { trade: to, label: `${w} 끝 확인하러 가기` };

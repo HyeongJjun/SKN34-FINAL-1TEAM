@@ -196,6 +196,7 @@ FlowKind = Literal[
     "handoff_done",  # 앞 공정이 끝남 → 이제 뒤 공정 차례
     "all_done",  # 모든 공정 끝
     "order",  # 지금: 뒤 공정이 앞 공정보다 앞서 감
+    "before_dates",  # 지금: 뒤 공정 날짜가 먼저 정해짐 → 앞 공정은 그 시작 전에 끝내야 함
     "together",  # 지금: 앞 공정 실측을 기다리는 동안 뒤 공정 업체도 담기
 ]
 
@@ -207,7 +208,10 @@ class FlowEvent:
     on: date | None  # 지난 일은 그날, '지금' 말은 None
     prev: str | None = None  # 넘겨주는 말 · 순서 말의 앞 공정
     count: int | None = None  # 요청한 곳 · 받은 견적서 수
-    day: date | None = None  # 앞 공정이 끝나는 날 (handoff_dates)
+    day: date | None = (
+        None  # 앞 공정이 끝나는 날 (handoff_dates) · 뒤 공정이 시작하는 날 (before_dates)
+    )
+    next_day: date | None = None  # handoff_dates: 뒤 공정 날짜도 정했으면 그 시작일
 
 
 DONE_LIKE = ("checking", "fixing", "done")
@@ -257,14 +261,19 @@ def flow(items: Sequence[tuple[TradeFacts, Progress]], today: date) -> tuple[Flo
     now: list[FlowEvent] = []
     for (a, pa), (b, pb) in itertools.pairwise(items):
         a_dates = a.deal_status in AFTER_DATES
+        b_start = b.start if b.deal_status in AFTER_DATES else None
         if a.deal_status == "done" and a.work_done_on:
             if b.deal_status != "done":
                 e = FlowEvent("handoff_done", b.trade, a.work_done_on, prev=a.trade)
                 past.append((max(a.work_done_on, last[a.trade]), e))
         elif a_dates and a.accepted_on and a.end:
-            e = FlowEvent("handoff_dates", b.trade, a.accepted_on, prev=a.trade, day=a.end)
-            past.append((max(a.accepted_on, last[a.trade]), e))
-        if not a_dates and pb.current > pa.current:
+            # 뒤 공정 날짜도 정했으면 '그 뒤로 잡아요'가 아니라 이어지는 날을 알리고, 그 수락 뒤에 세운다
+            on = max(a.accepted_on, b.accepted_on) if b_start and b.accepted_on else a.accepted_on
+            e = FlowEvent("handoff_dates", b.trade, on, prev=a.trade, day=a.end, next_day=b_start)
+            past.append((max(on, last[a.trade], last[b.trade] if b_start else on), e))
+        if not a_dates and b_start:
+            now.append(FlowEvent("before_dates", b.trade, None, prev=a.trade, day=b_start))
+        elif not a_dates and pb.current > pa.current:
             now.append(FlowEvent("order", b.trade, None, prev=a.trade))
         elif a.asked and a.deal_status is None and not b.asked and b.deal_status is None:
             now.append(FlowEvent("together", b.trade, None, prev=a.trade))
