@@ -7,7 +7,7 @@ import { LinksForm } from "@/components/pro/profile/LinksForm";
 import { ProfileTabs, type ProfileTab } from "@/components/pro/profile/ProfileTabs";
 import { ProHeader, ProTabBar } from "@/components/pro/Shell";
 import { Main } from "@/components/site/Frame";
-import { approvedVendorGate, getMyProfile, getReviewLinks, getSetupDone, getVendorReviews, listRegions } from "@/lib/api/vendor";
+import { approvedVendorGate, getMyPriceSet, getMyProfile, getReviewLinks, getSetupDone, getVendorReviews, listRegions } from "@/lib/api/vendor";
 
 export const metadata = { title: "업체 정보" };
 
@@ -21,14 +21,16 @@ export default async function VendorProfilePage({ searchParams }: { searchParams
   const want = one((await searchParams).tab);
   const tab = TABS.find((t) => t === want);
   if (!tab) {
-    const [done, reviews] = await Promise.all([getSetupDone(), getVendorReviews("waiting").catch(() => null)]);
+    const [done, reviews, prof] = await Promise.all([getSetupDone(), getVendorReviews("waiting").catch(() => null), getMyProfile().catch(() => null)]);
+    // 바닥을 맡은 업체만 바닥 단가 줄을 보여요(확인한 묶음이 있으면 마침)
+    const floorDone = prof?.trades.includes("floor") ? !!(await getMyPriceSet("floor").catch(() => null))?.confirmed : undefined;
     return (
       <>
         <ProHeader me={me} />
         <Main>
           <div className={hs.hub}>
             <h1 className={hs.hubT}>업체 정보</h1>
-            <FirstDay done={done} waiting={reviews?.waiting} />
+            <FirstDay done={done} waiting={reviews?.waiting} floorDone={floorDone} />
           </div>
         </Main>
         <ProTabBar />
