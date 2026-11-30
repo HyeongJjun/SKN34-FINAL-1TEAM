@@ -41,9 +41,9 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
   const schedule = sched === "failed" ? null : sched;
   // 오늘은 옛 화면처럼 visitToday(시연 모드면 시나리오 날짜, 아니면 서울 오늘)
   const today = await visitToday();
-  // 표준견적서 창: 내 공사 표준견적서 화면과 같은 값(전체 도배는 시장 단가, 아니면 공공 기준)
+  // 표준견적서 창: 내 공사 표준견적서 화면과 같은 값(모든 공정 시장 단가, 부분 공사는 고른 공간 몫)
   const view = shell ? await safe(getStandardView(shell)) : null;
-  // 표준견적서는 업체 견적서 시장 단가(#207). 목공을 고른 공사는 서버가 목공도 켜서 줘요. 부분 공사처럼 없으면 기존 표준견적서
+  // 표준견적서는 업체 견적서 시장 단가(#207). 공정이 둘 이상이면 공정별 시장 단가(parts)예요. 시장 단가가 오지 않을 때만 기존 표준견적서
   const std = view ? { view, market: shell?.mock ? null : market, parts: shell?.mock ? null : parts } : null;
   return (
     <>

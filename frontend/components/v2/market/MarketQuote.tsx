@@ -3,7 +3,7 @@
 // 목공 선택 항목을 켜고 끄면 총액이 얼마 바뀌는지 보여 준다.
 // 화면 틀은 내 공사 표준견적서(/projects/{id}/standard)와 같다: 큰 합계 → 줄 표(공급가 + 부가세) · 옆 AI 칸.
 // 숫자는 모두 POST /v2/market-quote(계산 엔진) 응답을 보이기만 한다. 공급가 · 부가세를 나눠 보이는 곳은 합계 표 하나다.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { GuestAsk } from "@/components/ai/GuestAsk";
 import { JoinDialog } from "@/components/auth/JoinDialog";
 import { Main, PageHead, WithAside } from "@/components/site/Frame";
@@ -218,11 +218,13 @@ function Conditions({ f, q, set, err, busy }: { f: Form; q: Out | null; set: (p:
   );
 }
 
-/** 줄 표: 공종마다 줄(수량 · 단가 · 금액) → 합계 표(순공사비 · 요율 · 공급가 + 부가세) */
-export function MarketSheet({ q }: { q: Out }) {
+/** 줄 표: 공종마다 줄(수량 · 단가 · 금액) → 합계 표(순공사비 · 요율 · 공급가 + 부가세).
+ *  title: 한 화면에 공정별로 여러 장을 놓을 때 제목(예: '목공 표준견적서 줄') */
+export function MarketSheet({ q, title = "표준견적서 줄" }: { q: Out; title?: string }) {
+  const hid = useId();
   return (
-    <section className={s.group} aria-labelledby="mq-lines">
-      <h2 id="mq-lines" className={s.h2}>표준견적서 줄</h2>
+    <section className={s.group} aria-labelledby={hid}>
+      <h2 id={hid} className={s.h2}>{title}</h2>
       {q.trades.map((t) => (
         <div key={t.key} className={s.trade}>
           <h3 className={s.tradeHead}>
