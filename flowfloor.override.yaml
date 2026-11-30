@@ -1,0 +1,9 @@
+# 전체 탭 + 바닥 합친 확인용(커밋 안 함): 시연 이미지를 빌려 쓰고, 화면은 폴더를 붙여 바로 반영
+services:
+  migrate: {image: mitjip-demo1130/api:dev}
+  api: {image: mitjip-demo1130/api:dev}
+  worker: {image: mitjip-demo1130/api:dev}
+  web:
+    image: mitjip-demo1130/web:dev
+    environment: {WATCHPACK_POLLING: "true"}
+    volumes: ["./frontend:/app", "/app/node_modules", "/app/.next"]

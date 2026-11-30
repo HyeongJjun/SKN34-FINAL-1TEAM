@@ -197,3 +197,19 @@ def test_jangpan_comes_after_dobae(api):
         ("handoff_dates", "jangpan"),
     ]
     assert "장판 공사 날짜는 그 뒤로" in hand[1][2], hand
+
+
+def test_floor_home_standard_is_one_source(api):
+    """마루 · 장판이 섞여도 표준견적서는 한 출처: 개요 공정별 값 = 실측 비교 기준, 합계 = 공정별 합"""
+    for floor in ({"floor": {"kind": "maru"}}, {"jangpan": {}}):
+        query("truncate users cascade")
+        _customer, pid, _deals = floor_home(api, floor)
+        money = api.get(f"/projects/{pid}/overview").json()["money"]
+        per = {m["trade"]: m["standard"] for m in money["by_trade"]}
+        assert len(per) == 3 and all(v for v in per.values()), per
+        for trade, won in per.items():
+            cmp = api.get(f"/projects/{pid}/quotes?trade={trade}").json()
+            assert cmp["standard_total"] == won, (trade, cmp["standard_total"], won)
+        assert money["standard_total"] == sum(per.values())
+        docs = api.get(f"/projects/{pid}/docs").json()
+        assert docs["standard_total"] == money["standard_total"]
