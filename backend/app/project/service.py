@@ -46,6 +46,7 @@ from app.project.schemas import (
     SiteOut,
     SizeIn,
     SpaceOut,
+    TileOut,
     TradesOut,
     WhenIn,
     check_home,
@@ -132,7 +133,7 @@ def _fill_home(p: Project, data: HomeInfoIn) -> None:
 async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> None:
     """도배 공정 한 줄(범위 · 면 · 벽지) + 부분 공사면 고른 공간(종류)과 공정 × 공간 연결.
     목공 할 곳을 골랐으면 목공 공정 한 줄(항목만, 공간 연결 없음)을 더한다(#193).
-    마루 자재를 골랐으면 마루 공정 한 줄(자재 하나만, 공간 연결 없음)을 더한다."""
+    마루 자재를 골랐으면 마루 공정 한 줄(자재 하나만), 타일 할 곳을 골랐으면 타일 공정 한 줄을 더한다."""
     ids: list[uuid.UUID] = []
     for i, kind in enumerate(data.spaces):
         row = ProjectSpace(project_id=p.id, name=SPACE_NAMES[kind], sort=i, kind=kind)
@@ -153,6 +154,8 @@ async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> No
         s.add(ProjectTrade(project_id=p.id, trade="mokgong", items=list(data.mokgong)))
     if data.floor:
         s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.floor]))
+    if data.tile:
+        s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.tile)))
     await s.flush()
     s.add_all([ProjectTradeSpace(project_id=p.id, trade=data.trade, space_id=i) for i in ids])
 
@@ -167,6 +170,8 @@ async def _write_parts(s: AsyncSession, p: Project, data: ProjectCreate) -> None
 
     if data.trades.floor:
         s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.trades.floor.kind]))
+    if data.trades.tile:
+        s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.trades.tile.items)))
     for trade, t in (("dobae", data.trades.dobae), ("mokgong", data.trades.mokgong)):
         if t is None:
             continue
@@ -348,6 +353,7 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
         start_date=p.start_date,
         mokgong=next((list(x.items) for x in trades if x.trade == "mokgong"), []),
         floor=next((x.items[0] for x in trades if x.trade == "floor" and x.items), None),
+        tile=next((list(x.items) for x in trades if x.trade == "tile"), []),
     )
 
 
@@ -360,6 +366,8 @@ async def _out(s: AsyncSession, p: Project) -> ProjectOut:
             tr.dobae = DobaeOut(spaces=ids, grade=t.grade)
         elif t.trade == "floor":
             tr.floor = FloorOut(kind=t.items[0])
+        elif t.trade == "tile":
+            tr.tile = TileOut(items=list(t.items))
         else:
             tr.mokgong = MokgongOut(spaces=ids, items=list(t.items))
     return ProjectOut(

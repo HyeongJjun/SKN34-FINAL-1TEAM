@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
-from app.calc import deadline, dobae, floor, market_quote, mokgong
+from app.calc import deadline, dobae, floor, market_quote, mokgong, tile
 from app.calc.common import FORMULA_VERSION, Money, Step, from_entered, sum_days, sum_won
 from app.calc.quote_diff import budget_fit, budget_gap
 from app.calc.space_share import SPACE_SHARE_2026_11
@@ -48,7 +48,7 @@ from app.quote.schemas import (
     VendorQuoteOut,
 )
 from app.refprice import market_basis
-from app.refprice.book import DOBAE_2026H2, FLOOR_2026H2, MOKGONG_2026H2
+from app.refprice.book import DOBAE_2026H2, FLOOR_2026H2, MOKGONG_2026H2, TILE_2026H2
 from app.refprice.house import HOUSE_2026H2
 from app.refprice.wallpaper_market import paper_market
 from app.shared.clock import SEOUL, now_utc
@@ -110,7 +110,7 @@ def standard_v3(h: dobae.HomeV3, crew: int | None = None) -> dobae.StandardV3:
 
 
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
-    """이 집 정보로 고른 공정을 계산한다(목공 → 도배 → 마루 순서). 공정표도 이 결과를 쓴다.
+    """이 집 정보로 고른 공정을 계산한다(목공 → 타일 → 도배 → 마루 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
     crews = crews or {}
     mp = replace(MOKGONG_2026H2, crew=crews["mokgong"]) if "mokgong" in crews else MOKGONG_2026H2
@@ -143,6 +143,24 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 m.steps,
                 notes,
                 days=m.days,
+            )
+        )
+    if p.trades.tile:
+        tp = replace(TILE_2026H2, crew=crews["tile"]) if "tile" in crews else TILE_2026H2
+        t = tile.quote(tile.TileInput(area, basis, tuple(p.trades.tile.items), p.occupied), tp)
+        out.append(
+            TradeCalc(
+                "tile",
+                None,
+                t.lines,
+                t.subtotal,
+                t.vat,
+                t.total,
+                t.man_days,
+                tp.crew,
+                t.steps,
+                list(t.assumptions),
+                days=t.days,
             )
         )
     if p.trades.dobae:
@@ -329,7 +347,7 @@ async def standard_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> St
     """GET /projects/{id}/standard: 만든 사람 · 관리자만(남의 것은 404)."""
     p = await project_service.get_for(s, user, project_id)
     rows = await ensure_standard(s, p)
-    order = [t for t in ("mokgong", "dobae", "floor") if t in rows]
+    order = [t for t in ("mokgong", "tile", "dobae", "floor") if t in rows]
     lines = await _lines(s, [rows[t].id for t in order])
     trades = [
         StandardTradeOut(

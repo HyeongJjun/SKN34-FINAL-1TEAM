@@ -8,13 +8,13 @@ calc.mokgong.quote · calc.floor.quote)이 만든다(화면이 보낸 금액은 
 
 from datetime import date
 
-from app.calc import dobae, floor, mokgong
+from app.calc import dobae, floor, mokgong, tile
 from app.calc.common import FORMULA_VERSION, Line, sum_days, sum_won
 from app.calc.quote_diff import budget_fit
 from app.calc.space_share import SPACE_SHARE_2026_11
 from app.guest.schemas import GuestLineOut, GuestPartOut, GuestStandardOut, GuestSumOut
 from app.project.schemas import HomeInfoIn, check_home
-from app.refprice.book import DOBAE_2026H2, FLOOR_2026H2, MOKGONG_2026H2
+from app.refprice.book import DOBAE_2026H2, FLOOR_2026H2, MOKGONG_2026H2, TILE_2026H2
 from app.refprice.house import HOUSE_2026H2
 from app.refprice.wallpaper_market import paper_market
 
@@ -51,7 +51,7 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
     )
     v = dobae.standard_v3(h, DOBAE_2026H2, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2)
     q = v.quote
-    others: list = []  # 도배 밖 공정 계산 결과 (목공 → 바닥)
+    others: list = []  # 도배 밖 공정 계산 결과 (목공 → 타일 → 마루)
     if data.mokgong:
         items = tuple(data.mokgong)
         m = mokgong.quote(
@@ -65,6 +65,12 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
             MOKGONG_2026H2,
         )
         others.append(("mokgong", m))
+    if data.tile:
+        t = tile.quote(
+            tile.TileInput(data.area_m2, data.area_basis, tuple(data.tile), data.occupied),
+            TILE_2026H2,
+        )
+        others.append(("tile", t))
     if data.floor:
         f = floor.quote(
             floor.FloorInput(data.area_m2, data.area_basis, data.floor, data.occupied),

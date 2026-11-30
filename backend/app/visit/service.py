@@ -25,6 +25,7 @@ from app.calc import rating as rating_calc
 from app.calc.floor import KIND_NAME
 from app.calc.quote_diff import percent_vs
 from app.calc.schedule import JOB_MAX_DAYS, days_since, years_since
+from app.calc.tile import ITEM_NAME as TILE_NAME
 from app.calc.visit_view import grade_diff
 from app.files import service as files_service
 from app.jobs import service as jobs_service
@@ -123,7 +124,7 @@ log = logging.getLogger(__name__)
 NOT_LISTED = "이 집에서 고를 수 있는 업체가 아니에요."
 # 연락처 보내기 동의 문구 버전. 문구를 바꾸면 올리고, 화면은 요청할 때 이 값을 그대로 보낸다
 CONSENT_VER = "2026-11-01"
-TRADE_LABEL = {"dobae": "도배", "mokgong": "목공", "floor": "마루"}
+TRADE_LABEL = {"dobae": "도배", "mokgong": "목공", "floor": "마루", "tile": "타일"}
 GRADE_LABEL = {"economy": "저가형", "basic": "기본형"}
 MOK_LABEL = {
     "molding": "천장 몰딩",
@@ -568,7 +569,7 @@ async def vendor_photo(
 ) -> Response:
     """이 집에서 고를 수 있는 업체의 시공 사진만 내준다. 근거 파일 · 등록증 · 남의 사진은 404."""
     p = await project_service.get_for(s, user, project_id)
-    trades = [t for t in ("dobae", "mokgong", "floor") if getattr(p.trades, t) is not None]
+    trades = [t for t in ("dobae", "mokgong", "floor", "tile") if getattr(p.trades, t) is not None]
     if not any([await choosable(s, p, t, vendor_id) for t in trades]):
         raise AppError(404, "not_found", NOT_LISTED)
     f = await vendor_service.portfolio_file(s, vendor_id, file_id)
@@ -600,6 +601,9 @@ def request_text(p: ProjectOut, std: StandardQuote) -> str:
     고객 이름 · 연락처 · 동 · 호수는 넣지 않는다. 동네(법정동) 칸이 없어 구까지만 쓴다."""
     if std.trade == "dobae":
         work = f"도배 {GRADE_LABEL.get(std.grade or '', '')}".strip()
+    elif std.trade == "tile":
+        items = p.trades.tile.items if p.trades.tile else []
+        work = " ".join(["타일", " · ".join(TILE_NAME[i] for i in items)]).strip()
     elif std.trade == "floor":
         work = f"마루 {KIND_NAME[p.trades.floor.kind]}" if p.trades.floor else "마루"
     else:
@@ -743,7 +747,7 @@ async def visits_for(
 ) -> VisitListOut:
     """이 집 실측 요청 목록 · 공정마다 보낼 문구 · 남은 칸 · v3 상태판(head · board)"""
     p = await project_service.get_for(s, user, project_id)
-    trades = [t for t in ("mokgong", "dobae", "floor") if getattr(p.trades, t) is not None]
+    trades = [t for t in ("mokgong", "tile", "dobae", "floor") if getattr(p.trades, t) is not None]
     if trade is not None and trade not in trades:
         raise AppError(422, "trade", "이 집에서 고른 공정이 아니에요.")
     every = await repo.of_project(s, p.id, None)
@@ -1331,7 +1335,7 @@ async def compare(
             r.requested_at,
         )
     )
-    trades = [t for t in ("mokgong", "dobae", "floor") if getattr(p.trades, t) is not None]
+    trades = [t for t in ("mokgong", "tile", "dobae", "floor") if getattr(p.trades, t) is not None]
     return CompareOut(
         project_id=p.id,
         trade=trade,
