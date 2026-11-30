@@ -28,6 +28,17 @@ test("마루 업체만 나오면 마루 업체 칸", () => {
   assert.deepEqual(boardTarget("초안", a, F, st), { tab: 2, hi: ["f1"], trade: "floor" });
 });
 
+test("타일 업체만 나오면 타일 업체 칸", () => {
+  const T = [{ vendor_id: "t1", name: "반듯타일", trade: "tile" as const }];
+  const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["반듯타일"] } }] });
+  assert.deepEqual(boardTarget("초안", a, T, st), { tab: 2, hi: ["t1"], trade: "tile" });
+  assert.equal(cameFrom({ vendor: "00000000-0000-4000-8000-000000000001", trade: "tile" }).openVendor?.trade, "tile");
+  assert.deepEqual(quotesTarget(["mokgong", "tile"], "tile"), { trade: "tile", step: 3 }); // 타일 비교는 아직 없어 실측 칸
+  assert.equal(vendorView({ estimate: { total: 1 } }, "tile").state, "ok"); // 타일은 기존 가견적(estimate)
+  // 장판은 공정 탭만 '준비 중'이고 서버 공정이 아니에요. 주소로 와도 도배로 봐요
+  assert.equal(cameFrom({ vendor: "00000000-0000-4000-8000-000000000001", trade: "jangpan" }).openVendor?.trade, "dobae");
+});
+
 test("목공 업체만 나오면 목공 탭", () => {
   const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["나무손"] } }] });
   assert.deepEqual(boardTarget("초안", a, V, st)?.trade, "mokgong");

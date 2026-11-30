@@ -21,6 +21,12 @@ export const FLOOR_KINDS: { key: FloorKind; label: string }[] = [
   { key: "maru", label: "강마루" }, { key: "deco", label: "데코타일" },
 ];
 export const floorLabel = (k: string) => FLOOR_KINDS.find((f) => f.key === k)?.label ?? k;
+/** 타일 할 곳: 현관 바닥 · 주방 벽 · 베란다 바닥 */
+export type TileItem = NonNullable<HomeInfo["tile"]>[number];
+export const TILE_ITEMS: { key: TileItem; label: string }[] = [
+  { key: "entry", label: "현관 바닥" }, { key: "kitchen_wall", label: "주방 벽" }, { key: "balcony", label: "베란다 바닥" },
+];
+export const tileLabel = (k: string) => TILE_ITEMS.find((t) => t.key === k)?.label ?? k;
 
 /** 넣는 중인 답(기기에 저장하는 모양). 다 차면 toHomeInfo로 API 몸통이 돼요 */
 export type InfoDraft = {
@@ -45,11 +51,14 @@ export type InfoDraft = {
   /** 마루도 해요. 켜면 마루 종류를 하나 골라요 */
   flo: boolean;
   floor: FloorKind | null;
+  /** 타일도 해요. 켜면 할 곳을 하나 이상 골라요 */
+  til: boolean;
+  tile: TileItem[];
 };
 
 export const EMPTY_DRAFT: InfoDraft = {
   scope: "full", spaces: [], faces: ["wall", "ceiling"], sido: "", sgg: "", emd: "",
-  area: "", basis: "supply", occupied: null, grade: null, budget: "", start: null, mok: false, mokgong: [], flo: false, floor: null,
+  area: "", basis: "supply", occupied: null, grade: null, budget: "", start: null, mok: false, mokgong: [], flo: false, floor: null, til: false, tile: [],
 };
 
 export const SPACES: { key: SpaceKind; label: string }[] = [
@@ -97,10 +106,10 @@ export function budgetWon(budget: string): number | null {
   return t ? Number(t) * 10000 : null;
 }
 
-export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong" | "floor", string>>;
+export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong" | "floor" | "tile", string>>;
 /** 틀린 칸 순서(첫 칸으로 초점을 옮겨요, I6 B) */
-export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "floor", "budget"];
-export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", floor: "마루 종류" };
+export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "floor", "tile", "budget"];
+export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", floor: "마루 종류", tile: "타일 할 곳" };
 
 /** 제출할 때 한 번 검사해요(I6 B). 오류 글은 [무엇이 문제] + [고치는 법](U5) */
 export function checkDraft(d: InfoDraft): InfoErrors {
@@ -126,6 +135,7 @@ export function checkDraft(d: InfoDraft): InfoErrors {
   if (!d.grade) e.grade = "벽지를 골라 주세요. 합지 · 실크 중 하나예요.";
   if (d.mok && !d.mokgong.length) e.mokgong = "목공 할 곳을 하나 이상 골라 주세요.";
   if (d.flo && !d.floor) e.floor = "마루 종류를 골라 주세요. 강마루 · 데코타일 중 하나예요.";
+  if (d.til && !d.tile.length) e.tile = "타일 할 곳을 하나 이상 골라 주세요.";
   const b = d.budget.replace(/[,\s]/g, "");
   if (b) {
     if (!/^\d{1,6}$/.test(b)) e.budget = "예산은 만 원 단위 숫자로 넣어 주세요. 예: 300";
@@ -153,6 +163,7 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],
     floor: d.flo ? d.floor : null,
+    tile: d.til ? d.tile : [],
   };
 }
 
@@ -175,6 +186,8 @@ export function fromSaved(h: HomeInfoSaved): InfoDraft {
     mokgong: h.mokgong ?? [],
     flo: !!h.floor,
     floor: h.floor ?? null,
+    til: (h.tile ?? []).length > 0,
+    tile: h.tile ?? [],
   };
 }
 
@@ -232,7 +245,7 @@ export const stepName = (current: number | null | undefined): string => STEP_NAM
 /** 공사 이름 '상계동 아파트 도배'(동이 없으면 구) */
 export function projectName(emd: string | null | undefined, region: string, trades: string[]): string {
   const place = emd || region.split(" ").at(-1) || region;
-  const t = trades.length ? trades.map((k) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "마루" : k)).join(" · ") : "도배";
+  const t = trades.length ? trades.map((k) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "마루" : k === "tile" ? "타일" : k)).join(" · ") : "도배";
   return `${place} 아파트 ${t}`;
 }
 

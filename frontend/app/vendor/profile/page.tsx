@@ -21,12 +21,13 @@ export default async function VendorProfilePage({ searchParams }: { searchParams
   const tab = TABS.find((t) => t === want);
   if (!tab) {
     const [done, reviews, prof] = await Promise.all([getSetupDone(), getVendorReviews("waiting").catch(() => null), getMyProfile().catch(() => null)]);
-    // 마루를 맡은 업체만 마루 단가 줄을 보여요(확인한 묶음이 있으면 마침)
-    const floorDone = prof?.trades.includes("floor") ? !!(await getMyPriceSet("floor").catch(() => null))?.confirmed : undefined;
+    // 마루 · 타일을 맡은 업체만 그 단가 줄을 보여요(확인한 묶음이 있으면 마침)
+    const doneOf = async (t: "floor" | "tile") => (prof?.trades.includes(t) ? !!(await getMyPriceSet(t).catch(() => null))?.confirmed : undefined);
+    const [floorDone, tileDone] = await Promise.all([doneOf("floor"), doneOf("tile")]);
     return (
       <>
         <ProHeader me={me} />
-        <Main narrow><FirstDay done={done} waiting={reviews?.waiting} floorDone={floorDone} /></Main>
+        <Main narrow><FirstDay done={done} waiting={reviews?.waiting} floorDone={floorDone} tileDone={tileDone} /></Main>
         <ProTabBar />
       </>
     );
