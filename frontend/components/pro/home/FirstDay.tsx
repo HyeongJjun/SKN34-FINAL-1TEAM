@@ -9,9 +9,10 @@ import s from "./home.module.css";
 
 export type FirstDone = { prices: boolean; profile: boolean; links: boolean };
 
-export function FirstDay({ done, waiting }: { done: FirstDone; /** 답글 기다리는 리뷰 수 */ waiting?: number }) {
+export function FirstDay({ done, waiting, floorDone }: { done: FirstDone; /** 답글 기다리는 리뷰 수 */ waiting?: number; /** 바닥을 맡은 업체만: 바닥 단가를 확인했나 */ floorDone?: boolean }) {
   const items = [
     { k: "prices", on: done.prices, t: "도배 단가 넣기", d: "견적서 줄마다 단가 · 다른 줄에 포함 · 빼기", href: "/vendor/prices/dobae" },
+    ...(floorDone === undefined ? [] : [{ k: "floor", on: floorDone, t: "바닥 단가 넣기", d: "장판 · 강마루 · 데코타일 ㎡당 단가", href: "/vendor/prices/floor" }]),
     { k: "profile", on: done.profile, t: "업체 정보 · 시공 사례", d: "출장비 · 연락 방법 · 사진", href: "/vendor/profile?tab=basic" },
     { k: "links", on: done.links, t: "외부 리뷰 · 시공 사례 링크", d: "외부 리뷰 링크는 3개까지 · 관리자가 확인해요", href: "/vendor/profile?tab=links" },
   ];

@@ -78,6 +78,11 @@ export async function getMyPricesV3(trade: "dobae"): Promise<PricesV3 | null> {
   const p = await serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
   return (p?.v3 as PricesV3 | null | undefined) ?? null;
 }
+/** 기존 단가 묶음(바닥): 표준 행 · 고치는 중 · 확인한 묶음. 승인 전 · 안 맡은 공정이면 null */
+export async function getMyPriceSet(trade: "floor"): Promise<S["PricesOut"] | null> {
+  if (MOCK) return null;
+  return serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
+}
 /** 외부 리뷰 링크(3개까지 · 관리자 확인) */
 export async function getReviewLinks(): Promise<VendorReviewLinks> {
   if (MOCK) return M.MOCK_REVIEW_LINKS;
