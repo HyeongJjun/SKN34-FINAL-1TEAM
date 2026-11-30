@@ -2,7 +2,7 @@
 export type WorkTab = "mokgong" | "dobae" | "floor";
 
 /** 오류 칸 → 그 칸이 있는 탭 */
-const TAB_OF: Partial<Record<string, WorkTab>> = { mokgong: "mokgong", mokSpaces: "mokgong", grade: "dobae", spaces: "dobae", faces: "dobae" };
+const TAB_OF: Partial<Record<string, WorkTab>> = { mokgong: "mokgong", grade: "dobae", spaces: "dobae", faces: "dobae", floor: "floor" };
 /** 탭 순서 = 공사 순서(목공 → 도배 → 바닥) */
 export const WORK_TABS: readonly WorkTab[] = ["mokgong", "dobae", "floor"];
 
