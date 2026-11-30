@@ -9,12 +9,12 @@ import { approvedVendorGate, getMyPriceSet, getMyPricesV3, getMyProfile } from "
 
 export const metadata = { title: "도배 단가" };
 
-// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 마루는 기존 단가 묶음(SetPriceForm). 승인된 업체만.
+// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
 export default async function VendorPricesPage({ params }: { params: Promise<{ trade: string }> }) {
   const { trade } = await params;
-  if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor") notFound();
+  if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor" && trade !== "tile") notFound();
   const me = await approvedVendorGate(`/vendor/prices/${trade}`);
-  const header = <ProHeader me={me} phone={{ title: trade === "dobae" ? "도배 단가" : trade === "floor" ? "마루 단가" : "목공 단가", back: "/vendor/profile" }} />;
+  const header = <ProHeader me={me} phone={{ title: trade === "dobae" ? "도배 단가" : trade === "floor" ? "마루 단가" : trade === "tile" ? "타일 단가" : "목공 단가", back: "/vendor/profile" }} />;
   if (trade === "mokgong") {
     return (
       <>
@@ -25,14 +25,15 @@ export default async function VendorPricesPage({ params }: { params: Promise<{ t
       </>
     );
   }
-  if (trade === "floor") {
-    const set = await getMyPriceSet("floor").catch(() => null);
+  if (trade === "floor" || trade === "tile") {
+    const set = await getMyPriceSet(trade).catch(() => null);
+    const word = trade === "floor" ? "마루" : "타일";
     return (
       <>
         {header}
-        {set ? <SetPriceForm trade="floor" initial={set} /> : (
+        {set ? <SetPriceForm trade={trade} initial={set} /> : (
           <Main narrow>
-            <EmptyState icon="doc" as="h1" title="마루 단가표를 불러오지 못했어요" action={<Button variant="text" arrow href="/vendor/profile">업체 정보</Button>}>업체 정보에서 하는 공사에 마루를 넣었는지 봐 주세요.</EmptyState>
+            <EmptyState icon="doc" as="h1" title={`${word} 단가표를 불러오지 못했어요`} action={<Button variant="text" arrow href="/vendor/profile">업체 정보</Button>}>업체 정보에서 하는 공사에 {word}{trade === "floor" ? "를" : "을"} 넣었는지 봐 주세요.</EmptyState>
           </Main>
         )}
       </>
