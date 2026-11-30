@@ -19,7 +19,12 @@ def test_home_with_floor_makes_floor_trade(api):
     st = api.get(f"/projects/{p['id']}/standard").json()
     assert [t["trade"] for t in st["trades"]] == ["dobae", "floor"]  # 공사 순서: 도배 → 바닥
     fl = st["trades"][1]
-    assert [ln["key"] for ln in fl["lines"]][:4] == ["maru", "labor", "meal", "ship"]  # 시장 견적 꼴
+    assert [ln["key"] for ln in fl["lines"]][:4] == [
+        "maru",
+        "labor",
+        "meal",
+        "ship",
+    ]  # 시장 견적 꼴
     assert st["total"] == sum(t["total"] for t in st["trades"])
 
 

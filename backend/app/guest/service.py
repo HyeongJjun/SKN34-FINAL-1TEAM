@@ -80,6 +80,12 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
             TILE_2026H2,
         )
         others.append(("tile", t))
+    if data.jangpan:
+        j = floor.quote(
+            floor.FloorInput(data.area_m2, data.area_basis, "jangpan", data.occupied),
+            FLOOR_2026H2,
+        )
+        others.append(("jangpan", j))
     if data.floor:
         f = floor.quote(
             floor.FloorInput(data.area_m2, data.area_basis, data.floor, data.occupied),

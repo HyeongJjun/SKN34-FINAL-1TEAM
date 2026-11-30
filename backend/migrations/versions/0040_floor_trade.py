@@ -1,13 +1,14 @@
-"""마루(floor) · 타일(tile) 공정 더하기
+"""마루(floor) · 타일(tile) · 장판(jangpan) 공정 더하기
 
 Revision ID: 0040_floor_trade
 Revises: 0039_thread_ro_expired
 Create Date: 2026-11-29
 
-- 공정 CHECK 9곳에 floor · tile을 더해요
-- 공사 공정 줄: 마루는 자재 하나(maru 강마루 · deco 데코타일)를 items에 둬요. 장판은 준비 중
+- 공정 CHECK 9곳에 floor · tile · jangpan을 더해요
+- 공사 공정 줄: 마루는 자재 하나(maru 강마루 · deco 데코타일)를 items에 둬요
 - 공사 공정 줄: 타일은 할 곳 1~3개(entry 현관 바닥 · kitchen_wall 주방 벽 · balcony 베란다 바닥)
-- 업체 단가 묶음: 마루는 floor_v1, 타일은 tile_v1 묶음만 써요
+- 장판은 할 곳 없이 공정만(items 비움)
+- 업체 단가 묶음: 마루 floor_v1, 타일 tile_v1, 장판 jangpan_v1 묶음만 써요
 """
 
 from collections.abc import Sequence
@@ -20,7 +21,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 OLD = "trade in ('dobae', 'mokgong')"
-NEW = "trade in ('dobae', 'mokgong', 'floor', 'tile')"
+NEW = "trade in ('dobae', 'mokgong', 'floor', 'tile', 'jangpan')"
 TRADE_TABLES = (
     "project_trades",
     "standard_quotes",
@@ -65,7 +66,9 @@ def upgrade() -> None:
 
     op.drop_constraint(op.f("ck_vendor_price_sets_rows_ver"), "vendor_price_sets", type_="check")
     op.create_check_constraint(
-        "rows_ver", "vendor_price_sets", f"rows_ver in ({OLD_VERS}, 'floor_v1', 'tile_v1')"
+        "rows_ver",
+        "vendor_price_sets",
+        f"rows_ver in ({OLD_VERS}, 'floor_v1', 'tile_v1', 'jangpan_v1')",
     )
     op.create_check_constraint(
         "rows_ver_floor", "vendor_price_sets", "(trade = 'floor') = (rows_ver = 'floor_v1')"
@@ -73,10 +76,15 @@ def upgrade() -> None:
     op.create_check_constraint(
         "rows_ver_tile", "vendor_price_sets", "(trade = 'tile') = (rows_ver = 'tile_v1')"
     )
+    op.create_check_constraint(
+        "rows_ver_jangpan",
+        "vendor_price_sets",
+        "(trade = 'jangpan') = (rows_ver = 'jangpan_v1')",
+    )
 
 
 def downgrade() -> None:
-    # 마루 · 타일 행은 되돌릴 곳이 없어 지워요 (공사 · 업체 쪽 기록만)
+    # 마루 · 타일 · 장판 행은 되돌릴 곳이 없어 지워요 (공사 · 업체 쪽 기록만)
     for t in (
         "plan_steps",
         "deals",
@@ -88,9 +96,9 @@ def downgrade() -> None:
         "vendor_trades",
         "project_trades",
     ):
-        op.execute(f"delete from {t} where trade in ('floor', 'tile')")
+        op.execute(f"delete from {t} where trade in ('floor', 'tile', 'jangpan')")
 
-    for name in ("rows_ver_tile", "rows_ver_floor", "rows_ver"):
+    for name in ("rows_ver_jangpan", "rows_ver_tile", "rows_ver_floor", "rows_ver"):
         op.drop_constraint(op.f(f"ck_vendor_price_sets_{name}"), "vendor_price_sets", "check")
     op.create_check_constraint("rows_ver", "vendor_price_sets", f"rows_ver in ({OLD_VERS})")
 

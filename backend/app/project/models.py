@@ -168,7 +168,7 @@ class ProjectTrade(Base):
 
     __tablename__ = "project_trades"
     __table_args__ = (
-        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile')", name="trade"),
+        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile', 'jangpan')", name="trade"),
         CheckConstraint(
             "trade in ('mokgong', 'floor', 'tile') or cardinality(items) = 0", name="items"
         ),
