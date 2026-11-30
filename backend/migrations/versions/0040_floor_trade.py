@@ -5,7 +5,7 @@ Revises: 0039_thread_ro_expired
 Create Date: 2026-11-29
 
 - 공정 CHECK 9곳에 floor를 더해요
-- 공사 공정 줄: 바닥은 바닥재 하나(jangpan · maru · deco)를 items에 둬요
+- 공사 공정 줄: 마루는 자재 하나(maru 강마루 · deco 데코타일)를 items에 둬요. 장판은 준비 중
 - 업체 단가 묶음: 바닥은 floor_v1 묶음만 써요
 """
 
@@ -31,7 +31,7 @@ TRADE_TABLES = (
     "deals",
 )
 MOK_KEYS = "'molding', 'base', 'door', 'flatten'"
-FLOOR_KEYS = "'jangpan', 'maru', 'deco'"
+FLOOR_KEYS = "'maru', 'deco'"
 
 
 def _trade(table: str, check: str) -> None:

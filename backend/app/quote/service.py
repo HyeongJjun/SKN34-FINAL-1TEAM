@@ -140,7 +140,7 @@ def mok_doors_share(p: ProjectOut) -> tuple[int, str, Decimal, tuple[str, ...]]:
 
 
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
-    """이 집 정보로 고른 공정을 계산한다(목공 → 도배 → 바닥 순서). 공정표도 이 결과를 쓴다.
+    """이 집 정보로 고른 공정을 계산한다(목공 → 도배 → 마루 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
     crews = crews or {}
     mp = replace(MOKGONG_2026H2, crew=crews["mokgong"]) if "mokgong" in crews else MOKGONG_2026H2

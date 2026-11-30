@@ -77,8 +77,6 @@ PRICE_ROWS: dict[str, tuple[PriceRow, ...]] = {
         PriceRow("base_mat", "걸레받이 자재", "m"),
     ),
     "floor": (
-        PriceRow("jangpan", "장판 깔기", "㎡"),
-        PriceRow("jangpan_mat", "장판 자재", "㎡"),
         PriceRow("maru", "강마루 깔기", "㎡"),
         PriceRow("maru_mat", "강마루 자재", "㎡"),
         PriceRow("deco", "데코타일 깔기", "㎡"),

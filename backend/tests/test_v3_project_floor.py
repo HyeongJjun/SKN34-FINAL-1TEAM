@@ -1,11 +1,11 @@
-"""바닥 공정: v3 기본 정보에 바닥재(floor)를 같이 받으면 공사가 도배 · 바닥 공정으로 만들어진다.
-고치기에서 빼면 바닥 공정이 없어지고, 손님 계산도 가입 뒤처럼 바닥을 센다. 모르는 바닥재는 422."""
+"""마루 공정: v3 기본 정보에 마루 자재(floor)를 같이 받으면 공사가 도배 · 바닥 공정으로 만들어진다.
+고치기에서 빼면 마루 공정이 없어지고, 손님 계산도 가입 뒤처럼 마루를 센다. 모르는 자재 · 장판은 422."""
 
 from tests.helpers import signup
 from tests.test_v3_project_home import HOME, create
 
 FLOOR = {**HOME, "floor": "maru"}
-ALL = {**HOME, "mokgong": ["molding"], "floor": "jangpan"}
+ALL = {**HOME, "mokgong": ["molding"], "floor": "deco"}
 
 
 def test_home_with_floor_makes_floor_trade(api):
@@ -61,8 +61,9 @@ def test_guest_matches_member(api):
 
 
 def test_unknown_floor_kind_is_422(api):
-    r = api.post("/guest/standard", json={**HOME, "floor": "tile"})
-    assert r.status_code == 422
+    for bad in ("tile", "jangpan"):  # 장판은 준비 중
+        r = api.post("/guest/standard", json={**HOME, "floor": bad})
+        assert r.status_code == 422
 
 
 def test_plan_puts_floor_after_dobae(api):
