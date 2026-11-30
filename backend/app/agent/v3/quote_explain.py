@@ -18,7 +18,13 @@ ESTIMATE_Q = re.compile(
 VENDOR_QUOTE_Q = re.compile(
     r"실측\s*견적서?|받은\s*견적서|견적서\s*(?:두|세|2|3)\s*(?:곳|장|개)|비교"
 )
+STANDARD_TOTAL_Q = re.compile(
+    r"(?:표준\s*)?견적(?:서)?(?:의|에\s*(?:적힌|나온))?\s*"
+    r"(?:총\s*(?:액|금액|비용)|전체\s*(?:금액|비용)|합계)"
+    r"(?:[이가은는을를]|요)?(?:\s*[?？.!]?\s*$|\s*(?:얼마|알려|보여|확인해))"
+)
 VAT_Q = re.compile(r"부가세|공급가|VAT", re.IGNORECASE)
+ASK_QUOTE_TARGET = "표준견적서 전체 금액과 개별 항목 중 어떤 부분을 확인하고 싶으세요?"
 # 줄 이름에 없는 말 → 줄 이름 낱말 (화면 말 그대로)
 ALIAS = {
     "뜯": "철거",
@@ -66,7 +72,8 @@ def run(task: Task, kb: KB) -> Part:
     lines: list[str] = []
     allowed: list[str] = []
     trade = task.trades[0] if task.trades else None
-    if ESTIMATE_Q.search(q) and f.estimates:
+    target = kb.interpretations.get(("quote_explanation", q))
+    if target in (None, "other") and ESTIMATE_Q.search(q) and f.estimates:
         lines.append(templates.ESTIMATE_GAP)
         for e in f.estimates[:3]:
             pct = e.vs_standard
@@ -106,13 +113,22 @@ def run(task: Task, kb: KB) -> Part:
         part.cards.append(
             UiCard(kind="next_step", choices=[Choice(text="업체 보기", action="vendors")])
         )
-    elif VENDOR_QUOTE_Q.search(q) and "실측" in q:
+    elif target in (None, "other") and VENDOR_QUOTE_Q.search(q) and "실측" in q:
         lines.append(templates.QUOTE_COMPARE)
         part.cards.append(
             UiCard(kind="next_step", choices=[Choice(text="실측 견적서 비교", action="quotes")])
         )
     else:
-        ln = match_line(q, st.lines)
+        if target in ("other", "unclear"):
+            part.unknown.append(ASK_QUOTE_TARGET)
+            return part
+        wants_total = (
+            target == "standard_total" if target is not None else STANDARD_TOTAL_Q.search(q)
+        )
+        ln = None if wants_total else match_line(q, st.lines)
+        if target == "standard_line" and ln is None:
+            part.unknown.append("견적서의 어떤 항목인지 이름을 조금 더 알려 주세요.")
+            return part
         if ln is not None:
             key = (ln.key, ln.state)
             text = templates.LINE_STATE_SPECIAL.get(key) or templates.LINE_STATE[ln.state].format(
