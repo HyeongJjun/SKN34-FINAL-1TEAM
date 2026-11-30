@@ -227,7 +227,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                 {([["mokgong", "목공", d.mok], ["dobae", "도배", dobae], ["jangpan", "장판", d.jang], ["floor", "마루", d.flo], ["tile", "타일", false]] as const).map(([k, label, on]) => { const bad = badTab.has(k); return (
                   <button key={k} type="button" role="tab" id={`sf-tab-${k}`} aria-selected={wtab === k} tabIndex={wtab === k ? 0 : -1} aria-controls="sf-tabpanel" className={wtab === k ? `${s.wtab} ${s.wtabOn}` : s.wtab} onClick={() => setWtab(k)}>
                     {label}
-                    {k === "tile" ? <span className={s.soon}>준비 중</span> : on ? <span className={s.wOn}><Icon name="check" size={14} strokeWidth={3} /><span className="mj-sr">고름</span></span> : <span className={s.soon}>안 함</span>}
+                    {k === "tile" ? <span className={s.soon}>준비 중</span> : on ? <span className={s.wOn}><Icon name="check" size={14} strokeWidth={3} /><span className="mj-sr">고름</span></span> : null}
                     {bad ? <span className={s.wBad}><span className="mj-sr">고를 칸이 있어요</span></span> : null}
                   </button>
                 ); })}
