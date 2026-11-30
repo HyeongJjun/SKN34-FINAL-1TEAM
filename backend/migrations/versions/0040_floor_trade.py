@@ -1,12 +1,13 @@
-"""바닥(floor) 공정 더하기
+"""마루(floor) · 타일(tile) 공정 더하기
 
 Revision ID: 0040_floor_trade
 Revises: 0039_thread_ro_expired
 Create Date: 2026-11-29
 
-- 공정 CHECK 9곳에 floor를 더해요
+- 공정 CHECK 9곳에 floor · tile을 더해요
 - 공사 공정 줄: 마루는 자재 하나(maru 강마루 · deco 데코타일)를 items에 둬요. 장판은 준비 중
-- 업체 단가 묶음: 바닥은 floor_v1 묶음만 써요
+- 공사 공정 줄: 타일은 할 곳 1~3개(entry 현관 바닥 · kitchen_wall 주방 벽 · balcony 베란다 바닥)
+- 업체 단가 묶음: 마루는 floor_v1, 타일은 tile_v1 묶음만 써요
 """
 
 from collections.abc import Sequence
@@ -19,7 +20,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 OLD = "trade in ('dobae', 'mokgong')"
-NEW = "trade in ('dobae', 'mokgong', 'floor')"
+NEW = "trade in ('dobae', 'mokgong', 'floor', 'tile')"
 TRADE_TABLES = (
     "project_trades",
     "standard_quotes",
@@ -31,7 +32,8 @@ TRADE_TABLES = (
     "deals",
 )
 MOK_KEYS = "'molding', 'base', 'door', 'flatten'"
-FLOOR_KEYS = "'maru', 'deco'"
+NEW_KEYS = "'maru', 'deco', 'entry', 'kitchen_wall', 'balcony'"
+OLD_VERS = "'dobae_v2', 'dobae_v3', 'mokgong_v1'"
 
 
 def _trade(table: str, check: str) -> None:
@@ -46,29 +48,35 @@ def upgrade() -> None:
 
     op.drop_constraint(op.f("ck_project_trades_items"), "project_trades", type_="check")
     op.create_check_constraint(
-        "items", "project_trades", "trade in ('mokgong', 'floor') or cardinality(items) = 0"
+        "items",
+        "project_trades",
+        "trade in ('mokgong', 'floor', 'tile') or cardinality(items) = 0",
     )
     op.create_check_constraint(
         "floor_one", "project_trades", "trade <> 'floor' or cardinality(items) = 1"
     )
+    op.create_check_constraint(
+        "tile_items", "project_trades", "trade <> 'tile' or cardinality(items) between 1 and 3"
+    )
     op.drop_constraint(op.f("ck_project_trades_item_keys"), "project_trades", type_="check")
     op.create_check_constraint(
-        "item_keys", "project_trades", f"items <@ array[{MOK_KEYS}, {FLOOR_KEYS}]::varchar[]"
+        "item_keys", "project_trades", f"items <@ array[{MOK_KEYS}, {NEW_KEYS}]::varchar[]"
     )
 
     op.drop_constraint(op.f("ck_vendor_price_sets_rows_ver"), "vendor_price_sets", type_="check")
     op.create_check_constraint(
-        "rows_ver",
-        "vendor_price_sets",
-        "rows_ver in ('dobae_v2', 'dobae_v3', 'mokgong_v1', 'floor_v1')",
+        "rows_ver", "vendor_price_sets", f"rows_ver in ({OLD_VERS}, 'floor_v1', 'tile_v1')"
     )
     op.create_check_constraint(
         "rows_ver_floor", "vendor_price_sets", "(trade = 'floor') = (rows_ver = 'floor_v1')"
     )
+    op.create_check_constraint(
+        "rows_ver_tile", "vendor_price_sets", "(trade = 'tile') = (rows_ver = 'tile_v1')"
+    )
 
 
 def downgrade() -> None:
-    # 바닥 행은 되돌릴 곳이 없어 지워요 (공사 · 업체 쪽 바닥 기록만)
+    # 마루 · 타일 행은 되돌릴 곳이 없어 지워요 (공사 · 업체 쪽 기록만)
     for t in (
         "plan_steps",
         "deals",
@@ -80,22 +88,18 @@ def downgrade() -> None:
         "vendor_trades",
         "project_trades",
     ):
-        op.execute(f"delete from {t} where trade = 'floor'")
+        op.execute(f"delete from {t} where trade in ('floor', 'tile')")
 
-    op.drop_constraint(
-        op.f("ck_vendor_price_sets_rows_ver_floor"), "vendor_price_sets", type_="check"
-    )
-    op.drop_constraint(op.f("ck_vendor_price_sets_rows_ver"), "vendor_price_sets", type_="check")
-    op.create_check_constraint(
-        "rows_ver", "vendor_price_sets", "rows_ver in ('dobae_v2', 'dobae_v3', 'mokgong_v1')"
-    )
+    for name in ("rows_ver_tile", "rows_ver_floor", "rows_ver"):
+        op.drop_constraint(op.f(f"ck_vendor_price_sets_{name}"), "vendor_price_sets", "check")
+    op.create_check_constraint("rows_ver", "vendor_price_sets", f"rows_ver in ({OLD_VERS})")
 
     op.drop_constraint(op.f("ck_project_trades_item_keys"), "project_trades", type_="check")
     op.create_check_constraint(
         "item_keys", "project_trades", f"items <@ array[{MOK_KEYS}]::varchar[]"
     )
-    op.drop_constraint(op.f("ck_project_trades_floor_one"), "project_trades", type_="check")
-    op.drop_constraint(op.f("ck_project_trades_items"), "project_trades", type_="check")
+    for name in ("tile_items", "floor_one", "items"):
+        op.drop_constraint(op.f(f"ck_project_trades_{name}"), "project_trades", type_="check")
     op.create_check_constraint(
         "items", "project_trades", "trade = 'mokgong' or cardinality(items) = 0"
     )

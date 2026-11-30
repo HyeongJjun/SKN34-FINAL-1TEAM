@@ -168,11 +168,14 @@ class ProjectTrade(Base):
 
     __tablename__ = "project_trades"
     __table_args__ = (
-        CheckConstraint("trade in ('dobae', 'mokgong', 'floor')", name="trade"),
-        CheckConstraint("trade in ('mokgong', 'floor') or cardinality(items) = 0", name="items"),
-        CheckConstraint("trade <> 'floor' or cardinality(items) = 1", name="floor_one"),
+        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile')", name="trade"),
         CheckConstraint(
-            "items <@ array['molding', 'base', 'door', 'flatten', 'maru', 'deco']::varchar[]",
+            "trade in ('mokgong', 'floor', 'tile') or cardinality(items) = 0", name="items"
+        ),
+        CheckConstraint("trade <> 'floor' or cardinality(items) = 1", name="floor_one"),
+        CheckConstraint("trade <> 'tile' or cardinality(items) between 1 and 3", name="tile_items"),
+        CheckConstraint(
+            "items <@ array['molding', 'base', 'door', 'flatten', 'maru', 'deco', 'entry', 'kitchen_wall', 'balcony']::varchar[]",
             name="item_keys",
         ),
         CheckConstraint("grade is null or grade in ('economy', 'basic')", name="grade"),
