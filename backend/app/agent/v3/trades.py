@@ -83,12 +83,13 @@ _BUILTIN_SPECS: tuple[TradeSpec, ...] = (
     TradeSpec(
         "tile",
         "타일",
-        "knowledge",
+        "deep",
         r"타일|줄눈|메지|포세린",
         ("타일",),
         5,
         cautions=("타일 덧방은 바탕 상태를 보고 정해요.",),
         survey=("바탕 벽 · 바닥 상태", "물 빠짐 기울기"),
+        calc=True,
     ),
     TradeSpec(
         "bath",
