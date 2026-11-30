@@ -1,8 +1,8 @@
 // 로그인 전에 넣은 답을 이 기기에만 둬요(dev-03 A · security-02). 브라우저에서만 불러요.
 // - 키 mj_guest_v3 = { v: 3, key: UUID(가입 뒤 POST /projects의 Idempotency-Key), saved_at, info }
-// - 두는 것: 공종(목공 할 곳 · 마루 종류 포함) · 범위 · 주거 · 지역 코드 · 면적 · 집 상태 · 벽지 · 예산 · 희망일. 이름 · 연락처 · 동 · 호 · 사진 · 금액은 두지 않아요.
+// - 두는 것: 공종(목공 할 곳 · 마루 종류 · 타일 할 곳 포함) · 범위 · 주거 · 지역 코드 · 면적 · 집 상태 · 벽지 · 예산 · 희망일. 이름 · 연락처 · 동 · 호 · 사진 · 금액은 두지 않아요.
 // - 읽을 때 믿지 않고 모양을 검사해요. 틀리거나 30일이 지나면 지워요. 옛 키(mj_start_draft_v4)는 읽어 옮기고 지워요.
-import { EMPTY_DRAFT, FLOOR_KINDS, MOK_ITEMS, SPACES, type InfoDraft } from "./info";
+import { EMPTY_DRAFT, FLOOR_KINDS, MOK_ITEMS, SPACES, TILE_ITEMS, type InfoDraft } from "./info";
 
 const KEY = "mj_guest_v3";
 const LEGACY = "mj_start_draft_v4";
@@ -30,12 +30,15 @@ type StoredInfo = {
   mokgong?: string[];
   /** 마루 종류(강마루 · 데코타일). 이 칸이 생기기 전에 둔 답에는 없어요. 옛 값(장판)은 읽을 때 버려요 */
   floor?: string | null;
+  /** 타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 이 칸이 생기기 전에 둔 답에는 없어요 */
+  tile?: string[];
 };
 export type GuestSaved = { v: 3; key: string; saved_at: string; info: StoredInfo };
 
 const SPACE_KEYS = new Set<string>(SPACES.map((s) => s.key));
 const MOK_KEYS = new Set<string>(MOK_ITEMS.map((m) => m.key));
 const FLOOR_KEYS = new Set<string>(FLOOR_KINDS.map((f) => f.key));
+const TILE_KEYS = new Set<string>(TILE_ITEMS.map((t) => t.key));
 const str = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 const day = (v: unknown) => v === null || (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v));
 
@@ -56,7 +59,8 @@ function valid(x: unknown): x is GuestSaved {
     (i.budget_won === null || (Number.isInteger(i.budget_won) && (i.budget_won as number) >= 0 && (i.budget_won as number) <= 10_000_000_000)) &&
     day(i.start_date) &&
     (i.mokgong === undefined || (Array.isArray(i.mokgong) && i.mokgong.length <= 4 && i.mokgong.every((m) => MOK_KEYS.has(m as string)))) &&
-    (i.floor === undefined || i.floor === null || str(i.floor, 20))
+    (i.floor === undefined || i.floor === null || str(i.floor, 20)) &&
+    (i.tile === undefined || (Array.isArray(i.tile) && i.tile.length <= 3 && new Set(i.tile).size === i.tile.length && i.tile.every((t) => TILE_KEYS.has(t as string))))
   );
 }
 
@@ -81,6 +85,7 @@ function toStored(d: InfoDraft): StoredInfo {
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],
     floor: d.flo ? d.floor : null,
+    tile: d.til ? d.tile : [],
   };
 }
 
@@ -101,6 +106,8 @@ export function draftOf(s: GuestSaved): InfoDraft {
     // 고를 수 있는 값(강마루 · 데코타일)만 이어요. 옛 값(장판)은 버려서 '마루 안 함'으로 돌아가요
     flo: !!i.floor && FLOOR_KEYS.has(i.floor),
     floor: i.floor && FLOOR_KEYS.has(i.floor) ? (i.floor as InfoDraft["floor"]) : null,
+    til: (i.tile ?? []).length > 0,
+    tile: (i.tile ?? []) as InfoDraft["tile"],
   };
 }
 

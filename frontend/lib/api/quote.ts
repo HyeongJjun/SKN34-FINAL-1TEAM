@@ -33,7 +33,7 @@ export async function getMyQuoteBoard(visitId: string) {
 
 export type QuoteCompare = Schemas["CompareDealOut"];
 /** 고객: 한 공정의 실측 견적서 비교(표준견적서 · 업체마다 최신 버전 · 이전 버전). 남의 공사 · 고르지 않은 공정이면 null */
-export async function getQuoteCompare(projectId: string, trade: "dobae" | "mokgong" | "floor") {
+export async function getQuoteCompare(projectId: string, trade: "dobae" | "mokgong" | "floor" | "tile") {
   return isUuid(projectId) ? serverGet<QuoteCompare>(`/projects/${seg(projectId)}/quotes?trade=${trade}`) : null;
 }
 
@@ -56,7 +56,7 @@ export async function getStandardView(shell: ProjectShell): Promise<StdView | nu
   // 예상 일수는 계산 엔진 값(StandardOut.days). v2로 만든 옛 공사처럼 비어 있으면 예상 공정표의 일하는 날 수를 써요
   const days = q.days ?? (await getPlanView(shell.id).then((p) => (p ? String(p.work_days) : null)).catch(() => null));
   const fit = q.budget_fit ?? (q.budget && q.budget.status !== "open" ? q.budget.status : null);
-  const parts = q.trades.filter((x) => x.trade === "mokgong" || x.trade === "floor").map((x) => ({ trade: x.trade as "mokgong" | "floor", lines: toQuoteLines(x.lines, "full"), supply: x.supply, vat: x.vat, total: x.total }));
+  const parts = q.trades.filter((x) => x.trade === "mokgong" || x.trade === "floor" || x.trade === "tile").map((x) => ({ trade: x.trade as "mokgong" | "floor" | "tile", lines: toQuoteLines(x.lines, "full"), supply: x.supply, vat: x.vat, total: x.total }));
   return { scope, lines: toQuoteLines(t.lines, scope), supply: t.supply, vat: t.vat, total: t.total, days, budget: budgetText(fit, shell.budgetWon), condition: cond, parts,
     sum: parts.length ? { supply: q.supply, vat: q.vat, total: q.total } : undefined };
 }
