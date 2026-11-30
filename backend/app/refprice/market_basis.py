@@ -49,6 +49,16 @@ def trade_input(trade: str, grade: str | None, mok_items: list[str] | None) -> d
     }
 
 
+def screen_market(trades: set[str], dobae_scope: str | None, mokgong_scope: str | None) -> bool:
+    """화면 표준견적서가 시장 단가 견적인지(quote.service market_of · market_parts_of와 같은 조건).
+    도배가 있고 도배 · 목공 모두 전체 공사일 때만. 아니면 화면은 기존 표준견적서(공공 기준)를 보여서
+    가견적 · 견적서 '표준견적서보다 몇 %'도 그 금액과 견줘야 해요(#252 리뷰: 도배 전체 + 목공 부분이면
+    화면은 공공 기준, % 기준만 시장 단가였음)"""
+    if "dobae" not in trades:
+        return False
+    return (dobae_scope or "full") == "full" and (mokgong_scope or "full") == "full"
+
+
 def basis_total(
     trade: str,
     area_m2: Decimal | str,

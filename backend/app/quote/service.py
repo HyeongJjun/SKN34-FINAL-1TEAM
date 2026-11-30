@@ -466,13 +466,17 @@ def market_calc(
         raise AppError(422, "invalid", str(e)) from e
 
 
+def _trades_of(st: StandardOut) -> set[str]:
+    return {t.trade for t in st.trades}
+
+
 def market_of(
     st: StandardOut, mok_items: list[str] | None = None
 ) -> tuple[market_quote.Quote, str] | None:
     """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
     부분 공사(도배 · 목공 어느 쪽이든) · 도배 없는 공사는 None(기존 표준견적서)."""
-    if (st.scope or "full") != "full" or st.mokgong_scope == "partial":
+    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
         return None
     d = next((t for t in st.trades if t.trade == "dobae"), None)
     if d is None:
@@ -496,7 +500,7 @@ def market_parts_of(
 ) -> list[tuple[str, market_quote.Quote, str]]:
     """공정마다 따로 계산한 시장 단가 표준견적서(공정 탭, 2026-11-27): (공정, 견적, 면적 설명).
     그 공정만 하는 공사로 계산해서 경비 · 부가세까지 든 금액이에요. 전체 공사가 아니면 빈 목록."""
-    if (st.scope or "full") != "full" or st.mokgong_scope == "partial":
+    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
         return []
     d = next((t for t in st.trades if t.trade == "dobae"), None)
     out = []
