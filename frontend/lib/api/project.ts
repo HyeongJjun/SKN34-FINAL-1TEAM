@@ -90,7 +90,7 @@ function bandOf(id: string, item: ApiProjectItem | undefined): Pick<ProjectShell
     if (v.next.who === "customer" && CUSTOMER_NEXT[v.next.kind]) {
       const href = v.next.kind === "pick" || v.next.kind === "proposal" ? `/projects/${id}/visits/${seg(v.visit_id)}` : v.next.kind === "confirm" ? `/projects/${id}/quotes` : `/projects/${id}/visits`;
       // 업체 공정을 주소에 붙여 그 공정 탭 보드로 가요(#234 리뷰)
-      // 목공 · 바닥 견적서 확정은 아직 준비 중이라(#206) '확정'을 말하지 않아요
+      // 목공 · 마루 견적서 확정은 아직 준비 중이라(#206) '확정'을 말하지 않아요
       const what = v.next.kind === "confirm" && (v.trade === "mokgong" || v.trade === "floor") ? "견적서 도착" : CUSTOMER_NEXT[v.next.kind];
       todo.push({ label: `${v.vendor_name} ${what}`, href: withTrade(href, v.trade), due, trade: v.trade });
     } else if (v.next.who === "vendor" && VENDOR_NEXT[v.next.kind]) {
@@ -99,7 +99,7 @@ function bandOf(id: string, item: ApiProjectItem | undefined): Pick<ProjectShell
   }
   const linkOf = (link: string | null | undefined, trade: string | null | undefined) => { const h = safeHref(link); return h ? withTrade(h, trade) : undefined; };
   if (!todo.length && item?.todo) todo.push({ label: item.todo.action || item.todo.text, href: linkOf(item.todo.link, item.todo.trade), trade: item.todo.trade ?? undefined });
-  // 공정마다 지금 칸(#203). 목공 → 도배 → 바닥 공사 순서로
+  // 공정마다 지금 칸(#203). 목공 → 도배 → 마루 공사 순서로
   const order = ["mokgong", "dobae", "floor"];
   const tracks = [...(item?.trade_steps ?? [])]
     .sort((a, b) => order.indexOf(a.trade) - order.indexOf(b.trade))

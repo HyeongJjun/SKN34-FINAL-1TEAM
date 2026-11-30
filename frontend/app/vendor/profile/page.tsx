@@ -22,7 +22,7 @@ export default async function VendorProfilePage({ searchParams }: { searchParams
   const tab = TABS.find((t) => t === want);
   if (!tab) {
     const [done, reviews, prof] = await Promise.all([getSetupDone(), getVendorReviews("waiting").catch(() => null), getMyProfile().catch(() => null)]);
-    // 바닥을 맡은 업체만 바닥 단가 줄을 보여요(확인한 묶음이 있으면 마침)
+    // 마루를 맡은 업체만 마루 단가 줄을 보여요(확인한 묶음이 있으면 마침)
     const floorDone = prof?.trades.includes("floor") ? !!(await getMyPriceSet("floor").catch(() => null))?.confirmed : undefined;
     return (
       <>
