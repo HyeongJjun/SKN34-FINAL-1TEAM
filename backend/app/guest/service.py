@@ -8,6 +8,7 @@ calc.mokgong.quote · calc.floor.quote)이 만든다(화면이 보낸 금액은 
 
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 from app.calc import dobae, floor, market_quote, mokgong, tile
 from app.calc.common import FORMULA_VERSION, Line, sum_days, sum_won
@@ -15,9 +16,12 @@ from app.calc.quote_diff import budget_fit
 from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
 from app.guest.schemas import GuestLineOut, GuestPartOut, GuestStandardOut, GuestSumOut
 from app.project.schemas import HomeInfoIn, check_home
+from app.quote import service as quote_service
+from app.refprice import market_basis
 from app.refprice.book import DOBAE_2026H2, FLOOR_2026H2, MOKGONG_2026H2, TILE_2026H2
 from app.refprice.house import HOUSE_2026H2
 from app.refprice.wallpaper_market import paper_market
+from app.v2 import service as v2_service
 
 
 def _lines(lines: tuple[Line, ...] | list[Line]) -> list[GuestLineOut]:
@@ -108,6 +112,26 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
         )
         days = sum_days(x.days for x in every)
         total = sum_out.total
+    # 화면 금액은 시장 단가(2026-11-30: 부분 공사도 공간 몫으로). 가입 뒤 market-quotes와 같은 계산이에요
+    trades = [SimpleNamespace(trade="dobae")]
+    if data.mokgong:
+        trades.append(SimpleNamespace(trade="mokgong"))
+    trades += [x for x in parts if x.trade in quote_service.FLOOR_MARKET]
+    market = v2_service.parts_out(
+        quote_service.market_parts(
+            area_m2=data.area_m2,
+            area_basis=data.area_basis,
+            pyeong=v.pyeong,
+            grade=data.grade,
+            trades=trades,
+            mok_items=list(data.mokgong) or None,
+            part=market_basis.partial_input(
+                data.scope, data.spaces, data.faces, data.mokgong_scope, data.mokgong_spaces
+            ),
+        )
+    )
+    if market.parts:
+        total = market.total  # 예산 안 · 밖도 화면 금액(시장 단가)과 견줘요
     return GuestStandardOut(
         formula_ver=FORMULA_VERSION,
         price_ver=q.version,
@@ -127,4 +151,5 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
         assumptions=list(q.assumptions),
         parts=parts,
         sum=sum_out,
+        market=market if market.parts else None,
     )

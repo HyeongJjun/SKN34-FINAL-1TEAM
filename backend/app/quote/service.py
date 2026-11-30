@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
 from app.calc import deadline, dobae, floor, market_quote, mokgong, tile
-from app.calc.common import FORMULA_VERSION, Money, Step, from_entered, sum_days, sum_won
+from app.calc.common import FORMULA_VERSION, Money, Step, from_entered, sum_days, sum_won, won
 from app.calc.quote_diff import budget_fit, budget_gap
 from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
 from app.calc.standard_quote import house_area, house_pyeong
@@ -492,6 +492,10 @@ def market_calc(
     molding: bool = True,
     skirting: bool = True,
     floor: market_quote.Floor | None = None,
+    dobae_share: Decimal | None = None,
+    dobae_faces: frozenset[str] = market_quote.FULL_FACES,
+    mok_share: Decimal | None = None,
+    mok_doors: int | None = None,
 ) -> tuple[market_quote.Quote, str]:
     """시장 단가 견적과 면적 → 평형 설명. 평형이 없으면 면적(전용이면 공급으로 바꿈)으로 센다."""
     note = ""
@@ -519,7 +523,13 @@ def market_calc(
         molding,
         skirting,
         floor,
+        dobae_share=dobae_share,
+        dobae_faces=dobae_faces,
+        mok_share=mok_share,
+        mok_doors=mok_doors,
     )
+    if dobae_share is not None or mok_share is not None:
+        note = (note + " · " if note else "") + "부분 공사는 고른 공간 몫으로 어림했어요"
     try:
         return market_quote.build(inp, MARKET_BOOK), note
     except ValueError as e:
@@ -557,8 +567,16 @@ def floor_quotes(
     return out
 
 
+def market_part(p: ProjectOut) -> dict:
+    """이 공사의 부분 공사 몫(시장 단가 견적 입력). v2 공사 · 전체 공사는 빈 dict"""
+    h = p.home
+    if h is None:
+        return {}
+    return market_basis.partial_input(h.scope, h.spaces, h.faces, h.mokgong_scope, h.mokgong_spaces)
+
+
 def market_of(
-    st: StandardOut, mok_items: list[str] | None = None
+    st: StandardOut, mok_items: list[str] | None = None, part: dict | None = None
 ) -> tuple[market_quote.Quote, str] | None:
     """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
@@ -579,29 +597,113 @@ def market_of(
         wallpaper="hapji" if d.grade == "economy" else "silk",
         options=options,
         **base,
+        **(part or {}),
     )
 
 
 def market_parts_of(
-    st: StandardOut, mok_items: list[str] | None = None
+    st: StandardOut, mok_items: list[str] | None = None, part: dict | None = None
 ) -> list[tuple[str, market_quote.Quote, str]]:
     """공정마다 따로 계산한 시장 단가 표준견적서(공정 탭, 2026-11-27): (공정, 견적, 면적 설명).
-    그 공정만 하는 공사로 계산해서 경비 · 부가세까지 든 금액이에요. 전체 공사가 아니면 빈 목록."""
-    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
-        return []
+    그 공정만 하는 공사로 계산해서 경비 · 부가세까지 든 금액이에요. 부분 공사는 part(공간 몫)로 세요."""
     d = next((t for t in st.trades if t.trade == "dobae"), None)
+    return market_parts(
+        area_m2=st.area_m2,
+        area_basis=st.area_basis,
+        pyeong=st.pyeong,
+        grade=d.grade if d else None,
+        trades=st.trades,
+        mok_items=mok_items,
+        part=part,
+    )
+
+
+def market_parts(
+    *,
+    area_m2: Decimal,
+    area_basis: str,
+    pyeong: Decimal,
+    grade: str | None,
+    trades: list,
+    mok_items: list[str] | None,
+    part: dict | None,
+) -> list[tuple[str, market_quote.Quote, str]]:
+    """공정별 시장 단가 표준견적서 (가입 뒤 공사 · 로그인 전 손님 계산이 같이 써요).
+    trades는 공정(.trade)이 있는 것, 마루 · 장판은 표준견적서 줄(.lines · supply · vat · total)도 있어야 해요"""
+    if not market_basis.screen_market({t.trade for t in trades}):
+        return []
     out = []
-    for t in st.trades:
+    for t in trades:
         if t.trade not in market_basis.MARKET_TRADES:
             continue
         q, note = market_calc(
             pyeong=None,
-            area_m2=st.area_m2,
-            area_basis="exclusive" if st.area_basis == "exclusive" else "supply",
-            **market_basis.trade_input(t.trade, d.grade if d else None, mok_items),
+            area_m2=area_m2,
+            area_basis="exclusive" if area_basis == "exclusive" else "supply",
+            **market_basis.trade_input(t.trade, grade, mok_items, part),
         )
         out.append((t.trade, q, note))
+    for t in trades:
+        if t.trade in FLOOR_MARKET:
+            out.append((t.trade, _floor_market(pyeong, t), "공급 평형 기준 · 시장 실견적 중앙값"))
     return out
+
+
+# 마루 · 장판 표준견적서는 이미 시장 실견적(서울12호) 중앙값이라 그 줄을 시장 견적 모양으로 옮겨요
+FLOOR_MARKET = {"floor": ("마루", "maru"), "jangpan": ("장판", "jangpan")}
+_FLOOR_KIND = {"labor": "labor", "meal": "expense", "ship": "expense"}
+
+
+def _floor_market(pyeong: Decimal, t: StandardTradeOut) -> market_quote.Quote:
+    """마루 · 장판 표준견적서 줄(합계에 들어가는 줄) → 시장 견적 모양. 금액 · 합계는 저장된 표준견적서 값 그대로"""
+    name, key = FLOOR_MARKET[t.trade]
+    mk = FLOOR_2026H2.market[key]
+    lines = [
+        market_quote.QLine(
+            item=ln.key,
+            group="base",
+            name=ln.name,
+            spec="",
+            kind=_FLOOR_KIND.get(ln.key, "material"),  # type: ignore[arg-type]
+            qty=ln.qty or Decimal(0),
+            unit=ln.unit,
+            unit_price=ln.unit_price or 0,
+            amount=ln.amount or 0,
+            qty_why="공급 평형 × 시장 실견적 비율",
+            price_why=ln.source,
+            note="",
+        )
+        for ln in t.lines
+        if ln.state in ("included", "separate") and ln.amount is not None
+    ]
+    by = {
+        k: sum_won(x.amount for x in lines if x.kind == k) for k in ("material", "labor", "expense")
+    }
+    net = sum_won(x.amount for x in lines)
+    trade = market_quote.QTrade(
+        t.trade, name, by["material"], by["labor"], by["expense"], net, Decimal(1), lines
+    )  # type: ignore[arg-type]
+    rooms, baths = market_quote.default_rooms(pyeong)
+    return market_quote.Quote(
+        pyeong=pyeong,
+        rooms=rooms,
+        baths=baths,
+        doors=0,
+        trades=[trade],
+        options=[],
+        material=by["material"],
+        labor=by["labor"],
+        expense=by["expense"],
+        net=net,
+        overheads=[],
+        cut=0,
+        supply=t.supply,
+        vat=t.vat,
+        total=t.total,
+        per_pyeong=won(Decimal(t.total) / pyeong) if pyeong else 0,
+        quotes=mk.quotes,
+        version=FLOOR_2026H2.version,
+    )
 
 
 async def market_parts_for(
@@ -610,7 +712,8 @@ async def market_parts_for(
     """GET /v2/projects/{id}/market-quotes: 남의 것은 404."""
     st = await standard_for(s, user, project_id)
     p = await project_service.get_for(s, user, project_id)
-    return market_parts_of(st, list(p.trades.mokgong.items) if p.trades.mokgong else None)
+    mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
+    return market_parts_of(st, mok, market_part(p))
 
 
 async def market_for(
@@ -619,7 +722,8 @@ async def market_for(
     """GET /v2/projects/{id}/market-quote · AI 칸: 남의 것은 404. 고른 목공 할 곳을 맞춰 넣어요."""
     st = await standard_for(s, user, project_id)
     p = await project_service.get_for(s, user, project_id)
-    return market_of(st, list(p.trades.mokgong.items) if p.trades.mokgong else None)
+    mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
+    return market_of(st, mok, market_part(p))
 
 
 # ---- 업체 실측 견적서: 업체 양식 파일 + 요약 칸. 실측 요청(visit) 확인 · 상태 바꾸기는 visit.service가 한다 ----
