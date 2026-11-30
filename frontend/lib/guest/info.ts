@@ -3,6 +3,7 @@
 // 칸 이름은 API HomeInfoIn과 같아요(dev-03 mj_guest_v3 info). 넣는 동안은 덜 찬 값도 두니 Draft로 따로 둬요.
 import type { Schemas } from "@/lib/backend/client";
 import { dateShort, won } from "@/lib/format";
+import { ROOMS } from "./rooms";
 
 export type HomeInfo = Schemas["HomeInfoIn"];
 export type HomeInfoSaved = Schemas["HomeInfoOut"];
@@ -47,16 +48,11 @@ export const EMPTY_DRAFT: InfoDraft = {
   mokScope: "full", mokSpaces: [],
 };
 
-/** 방(안방 · 작은방 1 · 2). '방 개수'는 이 순서로 앞에서부터 채워요(서버 calc.space_share.ROOM_KINDS와 같음) */
-export const ROOM_KINDS: readonly SpaceKind[] = ["master", "room1", "room2"];
+/** 방(안방 · 작은방 1 · 2). 고르는 규칙은 ./rooms(저장한 방을 지켜요, #252 리뷰) */
+export const ROOM_KINDS: readonly SpaceKind[] = ROOMS;
 /** 방 말고 고르는 곳 */
 export const OTHER_SPACES: readonly SpaceKind[] = ["living", "kitchen", "hall", "entry", "dress"];
-/** 고른 공간 중 방 수 */
-export const roomCount = (spaces: readonly string[]) => ROOM_KINDS.filter((k) => spaces.includes(k)).length;
-/** 방 개수를 바꾸면 방만 앞에서부터 n개로 바꾸고 나머지 곳은 그대로 */
-export function withRooms(spaces: readonly SpaceKind[], n: number): SpaceKind[] {
-  return [...ROOM_KINDS.slice(0, n), ...spaces.filter((k) => !ROOM_KINDS.includes(k))];
-}
+export { roomCount, roomsOf, withOthers, withRooms } from "./rooms";
 
 export const SPACES: { key: SpaceKind; label: string }[] = [
   { key: "living", label: "거실" }, { key: "kitchen", label: "주방" }, { key: "master", label: "안방" },
