@@ -16,7 +16,7 @@ def q(**kw) -> floor.FloorQuote:
     base = {
         "area_m2": Decimal("84.9"),
         "area_basis": "supply",
-        "kind": "jangpan",
+        "kind": "maru",
         "occupied": False,
     }
     return floor.quote(floor.FloorInput(**(base | kw)), P)
@@ -28,18 +28,18 @@ def amounts(r: floor.FloorQuote) -> dict[str, int | None]:
 
 def test_lay_prices_are_standard_labor_times_h2_wages():
     # 내장공 258,904 · 보통인부 172,698 (2026 하반기), 마루는 공구손료 2%
-    assert P.lay == {"jangpan": 6_905, "deco": 17_263, "maru": 14_086}
+    assert P.lay == {"deco": 17_263, "maru": 14_086}
 
 
-def test_jangpan_32_pyeong_supply():
+def test_maru_32_pyeong_supply():
     r = q()
     # 공급 84.9 ÷ 1.2 = 전용 70.8 → × 0.85 = 60.2㎡, 자재 × 1.1 = 66.2㎡
     assert r.floor_m2 == Decimal("60.2")
     a = amounts(r)
-    assert a["jangpan"] == 415_681  # 60.2 × 6,905
-    assert a["jangpan_mat"] == 794_400  # 66.2 × 12,000
-    assert r.subtotal == 1_210_081 and r.total == 1_331_089
-    assert r.man_days == Decimal("1.5")  # 60.2 × 0.02 = 1.2 → 0.5 단위 올림
+    assert a["maru"] == 847_977  # 60.2 × 14,086
+    assert a["maru_mat"] == 2_317_000  # 66.2 × 35,000
+    assert r.subtotal == 3_164_977 and r.total == 3_481_475
+    assert r.man_days == Decimal("2.5")  # 60.2 × 0.04 = 2.4 → 0.5 단위 올림
     check_quote(r)
 
 
@@ -64,14 +64,15 @@ def test_exclusive_area_is_not_converted():
 def test_maru_waits_a_day_for_glue():
     steps = {s.key: s.half_days for s in q(kind="maru").steps}
     assert steps["cure"] == 2
-    assert "cure" not in {s.key for s in q(kind="jangpan").steps}
+    assert "cure" not in {s.key for s in q(kind="deco").steps}
 
 
 def test_bad_input():
     with pytest.raises(ValueError):
         q(area_m2=Decimal(0))
-    with pytest.raises(ValueError):
-        q(kind="tile")
+    for bad in ("tile", "jangpan"):  # 장판은 준비 중
+        with pytest.raises(ValueError):
+            q(kind=bad)
 
 
 def test_plan_dries_after_floor_that_follows_dobae():

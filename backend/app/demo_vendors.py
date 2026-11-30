@@ -99,7 +99,6 @@ HOMES = tuple(Decimal(x) for x in ("59.9", "84.9", "105.8", "134.0"))
 HOME_WEIGHTS = (25, 40, 25, 10)
 WORK_DAYS = {"dobae": (2, 2, 3, 3), "mokgong": (1, 1, 2, 2), "floor": (1, 2, 2, 3)}  # 집 크기마다
 MOK_ITEMS = (["molding", "base"], ["door"], ["molding"], ["molding", "base", "door"])
-FLOOR_KINDS = ("jangpan", "maru", "deco")
 PRICE_PDF_NAME = {"mokgong": "목공단가표.pdf", "floor": "바닥단가표.pdf"}
 IP_NET = "198.51.100."  # 문서용 주소(TEST-NET-2): 가입 요청 한도를 업체마다 따로 센다
 # 명세 상태 → 관리자 결정(보완해서 다시 보냄 · 거절 뒤 다시 신청은 결정 뒤 업체가 한 번 더 낸다)
@@ -451,7 +450,7 @@ def _plan_jobs(v: dict, now: datetime, off: frozenset[date]) -> list[dict]:
     for j in range(n):
         rng = random.Random(f"v4m-{v['no']}-{j}")
         kind = None
-        if h.get("floor_kinds"):  # 바닥 업체: 고른 바닥재 중 하나(바닥만 하는 업체)
+        if h.get("floor_kinds"):  # 마루 업체: 고른 자재 중 하나(마루만 하는 업체)
             trade, kind = "floor", rng.choice(h["floor_kinds"])
         else:
             trade = "mokgong" if rng.random() < h["mok_share"] else "dobae"

@@ -806,7 +806,7 @@ def estimate_out(
 
 def _example_lines(trade: str) -> list:
     """고객에게 보이는 모습 예: 32평 아파트 · 빈 집 · 도배 기본형(천장 포함) · 목공 몰딩 · 걸레받이 ·
-    바닥 강마루"""
+    마루 강마루"""
     if trade == "dobae":
         inp = dobae.DobaeInput(EXAMPLE_M2, "supply", "basic", True, False)
         return dobae.quote(inp, DOBAE_2026H2).lines
