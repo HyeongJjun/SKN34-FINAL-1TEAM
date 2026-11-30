@@ -14,7 +14,7 @@ from app.agent.v3.schemas import AgentAnswer, CompareTable, StandardLineFact, Ta
 from app.agent.v3.templates import EXTRACT_SUMMARY_LEAD, josa
 
 ON_ROUTES = ("trade", "quote_explanation")
-ON_TRADES = ("dobae", "mokgong", "floor")
+ON_TRADES = ("dobae", "mokgong", "floor", "tile")
 PROBLEM = re.compile(
     r"곰팡|들뜸|들떠|들뜨|금\s*갔|갈라|누수|물\s*자국|결로|썩|깨짐|깨졌|벗겨|안\s*닫|흔들|그을|냄새|벌어|빈\s*소리|하자|보수|울어|운\s*곳"
 )
