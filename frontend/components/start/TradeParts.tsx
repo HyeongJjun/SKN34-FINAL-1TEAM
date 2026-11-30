@@ -1,11 +1,11 @@
-// 표준견적서 공정별 줄 · 순서 띠(#193): 목공 → 도배 → 바닥. 고른 공정만 줄이 와요.
+// 표준견적서 공정별 줄 · 순서 띠(#193): 목공 → 도배 → 마루. 고른 공정만 줄이 와요.
 // 금액은 공정마다 계산 엔진 값 그대로예요. 공정 합계를 화면에서 더하지 않아요.
 import { QuoteLines } from "@/components/ui/QuoteLines";
 import type { StdView } from "@/lib/guest/standard";
 import { tradeLabel } from "@/lib/labels";
 import s from "./standard.module.css";
 
-const ORDER = [{ key: "mokgong", label: "목공" }, { key: "dobae", label: "도배" }, { key: "floor", label: "바닥" }] as const;
+const ORDER = [{ key: "mokgong", label: "목공" }, { key: "dobae", label: "도배" }, { key: "floor", label: "마루" }] as const;
 
 export function TradeOrder({ has }: { has: string[] }) {
   return (

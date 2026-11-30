@@ -16,10 +16,10 @@ export type MokItem = NonNullable<HomeInfo["mokgong"]>[number];
 export const MOK_ITEMS: { key: MokItem; label: string }[] = [
   { key: "molding", label: "몰딩" }, { key: "base", label: "걸레받이" }, { key: "door", label: "문 · 문틀" }, { key: "flatten", label: "벽 평탄화" },
 ];
-/** 바닥재: 장판 · 강마루 · 데코타일 */
+/** 마루 종류: 강마루 · 데코타일(장판은 화면에 '준비 중'으로만 보여요) */
 export type FloorKind = NonNullable<HomeInfo["floor"]>;
 export const FLOOR_KINDS: { key: FloorKind; label: string }[] = [
-  { key: "jangpan", label: "장판" }, { key: "maru", label: "강마루" }, { key: "deco", label: "데코타일" },
+  { key: "maru", label: "강마루" }, { key: "deco", label: "데코타일" },
 ];
 export const floorLabel = (k: string) => FLOOR_KINDS.find((f) => f.key === k)?.label ?? k;
 
@@ -43,7 +43,7 @@ export type InfoDraft = {
   /** 목공도 해요(#193). 켜면 할 곳을 하나 이상 골라요 */
   mok: boolean;
   mokgong: MokItem[];
-  /** 바닥도 해요. 켜면 바닥재를 하나 골라요 */
+  /** 마루도 해요. 켜면 마루 종류를 하나 골라요 */
   flo: boolean;
   floor: FloorKind | null;
 };
@@ -107,7 +107,7 @@ export function budgetWon(budget: string): number | null {
 export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong" | "floor", string>>;
 /** 틀린 칸 순서(첫 칸으로 초점을 옮겨요, I6 B) */
 export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "floor", "budget"];
-export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", floor: "바닥재" };
+export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", floor: "마루 종류" };
 
 /** 제출할 때 한 번 검사해요(I6 B). 오류 글은 [무엇이 문제] + [고치는 법](U5) */
 export function checkDraft(d: InfoDraft): InfoErrors {
@@ -132,7 +132,7 @@ export function checkDraft(d: InfoDraft): InfoErrors {
   if (d.occupied === null) e.occupied = "공사할 때 집에 사는지 골라 주세요.";
   if (!d.grade) e.grade = "벽지를 골라 주세요. 합지 · 실크 중 하나예요.";
   if (d.mok && !d.mokgong.length) e.mokgong = "목공 할 곳을 하나 이상 골라 주세요.";
-  if (d.flo && !d.floor) e.floor = "바닥재를 골라 주세요. 장판 · 강마루 · 데코타일 중 하나예요.";
+  if (d.flo && !d.floor) e.floor = "마루 종류를 골라 주세요. 강마루 · 데코타일 중 하나예요.";
   const b = d.budget.replace(/[,\s]/g, "");
   if (b) {
     if (!/^\d{1,6}$/.test(b)) e.budget = "예산은 만 원 단위 숫자로 넣어 주세요. 예: 300";
@@ -240,7 +240,7 @@ export const stepName = (current: number | null | undefined): string => STEP_NAM
 /** 공사 이름 '상계동 아파트 도배'(동이 없으면 구) */
 export function projectName(emd: string | null | undefined, region: string, trades: string[]): string {
   const place = emd || region.split(" ").at(-1) || region;
-  const t = trades.length ? trades.map((k) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "바닥" : k)).join(" · ") : "도배";
+  const t = trades.length ? trades.map((k) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "마루" : k)).join(" · ") : "도배";
   return `${place} 아파트 ${t}`;
 }
 

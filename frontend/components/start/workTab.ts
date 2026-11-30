@@ -1,9 +1,9 @@
-// 원하는 공사 공정 탭(목공 · 도배 · 바닥)의 고를 칸 표시와 제출할 때 옮겨 갈 탭(#234). 순수 함수라 pnpm test:unit으로 봐요.
+// 원하는 공사 공정 탭(목공 · 도배 · 마루)의 고를 칸 표시와 제출할 때 옮겨 갈 탭(#234). 순수 함수라 pnpm test:unit으로 봐요.
 export type WorkTab = "mokgong" | "dobae" | "floor";
 
 /** 오류 칸 → 그 칸이 있는 탭 */
 const TAB_OF: Partial<Record<string, WorkTab>> = { mokgong: "mokgong", grade: "dobae", spaces: "dobae", faces: "dobae", floor: "floor" };
-/** 탭 순서 = 공사 순서(목공 → 도배 → 바닥) */
+/** 탭 순서 = 공사 순서(목공 → 도배 → 마루) */
 export const WORK_TABS: readonly WorkTab[] = ["mokgong", "dobae", "floor"];
 
 /** 고를 칸이 남은 탭들. 도배를 끄면 도배 탭(지금은 도배가 꼭 들어가요) */

@@ -30,9 +30,9 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
   // 공정 탭: 모든 공정의 시장 단가가 왔으면 그 공정 시장 단가, 아니면 기존 표준견적서의 그 공정 줄
   const src = stdSource(data).src;
   const all = src === "parts" ? data.parts ?? null : null;
-  const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t === "floor" ? "바닥" : t);
+  const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t === "floor" ? "마루" : t);
   const one = trade && all ? all.parts.find((x) => x.trade === trade) ?? null : null;
-  // 시장 단가 공정별 견적이 없는 공사(부분 도배 + 목공, 바닥을 고른 공사): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
+  // 시장 단가 공정별 견적이 없는 공사(부분 도배 + 목공, 마루를 고른 공사): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
   const sepTrade = trade && src === "public" && parts.length && view.sum ? trade : null;
   const sepPart = sepTrade && sepTrade !== "dobae" ? parts.find((x) => x.trade === sepTrade) ?? null : null;
   const sepWords = view.sum ? `도배 ${won(view.total)} + ${parts.map((x) => `${word(x.trade)} ${won(x.total)}`).join(" + ")}` : "";
