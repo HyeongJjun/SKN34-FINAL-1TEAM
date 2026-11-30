@@ -1,4 +1,4 @@
-"""바닥 표준견적서와 예상 공정표. 바닥재는 장판 · 강마루 · 데코타일 중 하나다.
+"""마루 표준견적서와 예상 공정표. 자재는 강마루 · 데코타일 중 하나다(장판은 준비 중).
 
 금액은 원 정수이고 반올림은 won() 한 곳에서만 한다. 면적은 소수 한 자리, 품은 0.5 단위로 올린다.
 실측 전이라 까는 면적은 전용면적에서 가정 비율로 추정하고, 그 가정은 결과의 assumptions에 남긴다.
@@ -10,9 +10,9 @@ from typing import Literal
 
 from app.calc.common import COUNTED, AreaBasis, Line, Step, half_days, half_up, m2, won
 
-Kind = Literal["jangpan", "maru", "deco"]
-KINDS: tuple[Kind, ...] = ("jangpan", "maru", "deco")
-KIND_NAME: dict[str, str] = {"jangpan": "장판", "maru": "강마루", "deco": "데코타일"}
+Kind = Literal["maru", "deco"]
+KINDS: tuple[Kind, ...] = ("maru", "deco")
+KIND_NAME: dict[str, str] = {"maru": "강마루", "deco": "데코타일"}
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ def quote(inp: FloorInput, p: FloorPrices) -> FloorQuote:
     if inp.area_m2 <= 0:
         raise ValueError("면적은 0보다 커야 해요")
     if inp.kind not in KINDS:
-        raise ValueError("바닥재를 골라야 해요")
+        raise ValueError("마루 자재를 골라야 해요")
     k, src, name = inp.kind, p.sources, KIND_NAME[inp.kind]
     if inp.area_basis == "supply":
         exclusive = m2(inp.area_m2 / p.supply_per_exclusive)
