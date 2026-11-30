@@ -27,7 +27,7 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
         WORDS,
         ("바닥재",),
         8,
-        cautions=("바닥재는 도배가 끝난 뒤에 깔아요.",),
+        cautions=("마루는 도배 전에, 장판은 도배가 끝난 뒤에 깔아요.",),
         survey=(
             "바닥 수평 · 들뜸",
             "기존 바닥 종류 · 습기",

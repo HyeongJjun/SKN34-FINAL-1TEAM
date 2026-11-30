@@ -140,7 +140,7 @@ def mok_doors_share(p: ProjectOut) -> tuple[int, str, Decimal, tuple[str, ...]]:
 
 
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
-    """이 집 정보로 고른 공정을 계산한다(목공 → 타일 → 도배 → 장판 → 마루 순서). 공정표도 이 결과를 쓴다.
+    """이 집 정보로 고른 공정을 계산한다(목공 → 타일 → 마루 → 도배 → 장판 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
     crews = crews or {}
     mp = replace(MOKGONG_2026H2, crew=crews["mokgong"]) if "mokgong" in crews else MOKGONG_2026H2
@@ -196,6 +196,24 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 days=t.days,
             )
         )
+    if p.trades.floor:
+        fp = replace(FLOOR_2026H2, crew=crews["floor"]) if "floor" in crews else FLOOR_2026H2
+        f = floor.quote(floor.FloorInput(area, basis, p.trades.floor.kind, p.occupied), fp)
+        out.append(
+            TradeCalc(
+                "floor",
+                None,
+                f.lines,
+                f.subtotal,
+                f.vat,
+                f.total,
+                f.man_days,
+                fp.crew,
+                f.steps,
+                list(f.assumptions),
+                days=f.days,
+            )
+        )
     if p.trades.dobae:
         h = home_v3(p)
         v = standard_v3(h, crews.get("dobae"))
@@ -236,24 +254,6 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 j.steps,
                 list(j.assumptions),
                 days=j.days,
-            )
-        )
-    if p.trades.floor:
-        fp = replace(FLOOR_2026H2, crew=crews["floor"]) if "floor" in crews else FLOOR_2026H2
-        f = floor.quote(floor.FloorInput(area, basis, p.trades.floor.kind, p.occupied), fp)
-        out.append(
-            TradeCalc(
-                "floor",
-                None,
-                f.lines,
-                f.subtotal,
-                f.vat,
-                f.total,
-                f.man_days,
-                fp.crew,
-                f.steps,
-                list(f.assumptions),
-                days=f.days,
             )
         )
     return out
@@ -402,7 +402,7 @@ async def standard_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> St
     """GET /projects/{id}/standard: 만든 사람 · 관리자만(남의 것은 404)."""
     p = await project_service.get_for(s, user, project_id)
     rows = await ensure_standard(s, p)
-    order = [t for t in ("mokgong", "tile", "dobae", "jangpan", "floor") if t in rows]
+    order = [t for t in ("mokgong", "tile", "floor", "dobae", "jangpan") if t in rows]
     lines = await _lines(s, [rows[t].id for t in order])
     trades = [
         StandardTradeOut(
