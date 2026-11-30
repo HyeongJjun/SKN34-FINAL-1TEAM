@@ -5,7 +5,7 @@ import type { StdView } from "@/lib/guest/standard";
 import { tradeLabel } from "@/lib/labels";
 import s from "./standard.module.css";
 
-const ORDER = [{ key: "mokgong", label: "목공" }, { key: "tile", label: "타일" }, { key: "dobae", label: "도배" }, { key: "jangpan", label: "장판" }, { key: "floor", label: "마루" }] as const;
+const ORDER = [{ key: "mokgong", label: "목공" }, { key: "tile", label: "타일" }, { key: "floor", label: "마루" }, { key: "dobae", label: "도배" }, { key: "jangpan", label: "장판" }] as const;
 
 export function TradeOrder({ has }: { has: string[] }) {
   return (

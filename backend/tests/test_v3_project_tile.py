@@ -39,5 +39,5 @@ def test_plan_puts_tile_before_dobae(api):
     signup(api)
     p = create(api, {**TILE, "floor": "maru"}).json()
     work = [b for b in api.get(f"/projects/{p['id']}/plan").json()["blocks"] if b["kind"] == "work"]
-    assert [b["trade"] for b in work] == ["tile", "dobae", "floor"]
+    assert [b["trade"] for b in work] == ["tile", "floor", "dobae"]
     assert work[0]["end"] < work[1]["start"] and work[1]["end"] < work[2]["start"]
