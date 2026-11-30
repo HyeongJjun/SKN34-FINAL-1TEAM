@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import type { JobV3, VendorJobLog } from "@/lib/api/vendor";
 import { dateSeoul, dateShort, listStamp, won } from "@/lib/format";
 import { enc } from "../send";
-import { logText } from "../text";
+import { logShown, logText } from "../text";
 import { Notice } from "@/components/ui/Notice";
 import { Eyebrow, Group, Row, Rows, Small } from "../ui/parts";
 import { occ, siteLine, visitTitle } from "../visit/facts";
@@ -32,6 +32,7 @@ export function JobView({ job, log, now }: { job: JobV3; log: VendorJobLog; now:
   const days = job.work_days.length ? job.work_days : job.proposal?.days ?? [];
   const crew = job.accepted_crew ?? job.proposal?.crew ?? null;
   const items = job.extras.items.filter((x) => !x.superseded);
+  const shown = log.filter((l) => logShown(l.code));
   const okN = items.filter((x) => x.answer === "approved").length;
   const waitN = items.filter((x) => x.answer === "pending").length;
   // 남은 일(fixing)도 공사 중이에요: 끝낸 날은 남아 있지만 추가 금액 · 다시 끝 알리기를 할 수 있어요(서버 EXTRA_OPEN · FINISHABLE)
@@ -90,11 +91,11 @@ export function JobView({ job, log, now }: { job: JobV3; log: VendorJobLog; now:
         {job.status !== "fixing" && (job.done_posted_at || job.work_done_on) ? (
           <Notice tone="info">공사 끝을 알렸어요. 고객이 확인하면 공사가 끝나요{job.auto_done_at ? ` · 확인이 없으면 ${dateShort(job.auto_done_at)}에 저절로 끝나요` : ""}.</Notice>
         ) : null}
-        {log.length ? (
+        {shown.length ? (
           <Group flush>
             <Eyebrow>기록</Eyebrow>
             <Rows label="기록">
-              {log.map((l, i) => <Row key={`${l.at}-${i}`} label={listStamp(l.at)} sub={logText(l.code)} />)}
+              {shown.map((l, i) => <Row key={`${l.at}-${i}`} label={listStamp(l.at)} sub={logText(l.code)} />)}
             </Rows>
           </Group>
         ) : null}
