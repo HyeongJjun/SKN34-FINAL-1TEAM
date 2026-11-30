@@ -7,12 +7,13 @@ Create Date: 2026-11-29
 - 공정 CHECK 9곳에 floor · tile · jangpan을 더해요
 - 공사 공정 줄: 마루는 자재 하나(maru 강마루 · deco 데코타일)를 items에 둬요
 - 공사 공정 줄: 타일은 할 곳 1~3개(entry 현관 바닥 · kitchen_wall 주방 벽 · balcony 베란다 바닥)
-- 장판은 할 곳 없이 공정만(items 비움)
+- 장판은 할 곳 없이 공정만(items 비움). 한 공사에 바닥은 마루 · 장판 중 하나만(부분 고유 인덱스)
 - 업체 단가 묶음: 마루 floor_v1, 타일 tile_v1, 장판 jangpan_v1 묶음만 써요
 """
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0040_floor_trade"
@@ -63,6 +64,13 @@ def upgrade() -> None:
     op.create_check_constraint(
         "item_keys", "project_trades", f"items <@ array[{MOK_KEYS}, {NEW_KEYS}]::varchar[]"
     )
+    op.create_index(
+        "uq_project_trades_one_floor",
+        "project_trades",
+        ["project_id"],
+        unique=True,
+        postgresql_where=sa.text("trade in ('floor', 'jangpan')"),
+    )
 
     op.drop_constraint(op.f("ck_vendor_price_sets_rows_ver"), "vendor_price_sets", type_="check")
     op.create_check_constraint(
@@ -98,6 +106,7 @@ def downgrade() -> None:
     ):
         op.execute(f"delete from {t} where trade in ('floor', 'tile', 'jangpan')")
 
+    op.drop_index("uq_project_trades_one_floor", table_name="project_trades")
     for name in ("rows_ver_jangpan", "rows_ver_tile", "rows_ver_floor", "rows_ver"):
         op.drop_constraint(op.f(f"ck_vendor_price_sets_{name}"), "vendor_price_sets", "check")
     op.create_check_constraint("rows_ver", "vendor_price_sets", f"rows_ver in ({OLD_VERS})")
