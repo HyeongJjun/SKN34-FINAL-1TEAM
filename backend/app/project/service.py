@@ -180,6 +180,8 @@ async def _write_parts(s: AsyncSession, p: Project, data: ProjectCreate) -> None
         await s.flush()
         space_id[sp.key] = row.id
 
+    if data.trades.floor:
+        s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.trades.floor.kind]))
     for trade, t in (("dobae", data.trades.dobae), ("mokgong", data.trades.mokgong)):
         if t is None:
             continue
