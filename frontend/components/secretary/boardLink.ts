@@ -11,8 +11,8 @@ export type BoardAnswer = {
   cards: { title: string; text: string; draft?: { vendors: string[]; recommend?: { vendor: string } | null } | null; table?: { cols: string[]; rows: { cells: string[] }[] } | null }[];
 };
 /** stage: 도배 실측 견적서를 보냈어요(quoted · 비교 칸) · 실측 요청이 진행 중이에요(visit · 실측 칸) */
-/** 공정 키(도배 · 목공 · 마루 · 타일) */
-export type BoardTrade = "dobae" | "mokgong" | "floor" | "tile";
+/** 공정 키(도배 · 목공 · 마루 · 타일 · 장판) */
+export type BoardTrade = "dobae" | "mokgong" | "floor" | "tile" | "jangpan";
 export type BoardVendor = { vendor_id: string; name: string; trade: BoardTrade; stage?: "quoted" | "visit" };
 /** 그 공정 기준(boardStateFor): quoted 견적서가 왔어요 · deal 업체를 확정했어요 · chosen 실측을 이미 보냈어요 */
 export type BoardState = { quoted: boolean; deal: boolean; chosen?: boolean };
@@ -44,8 +44,8 @@ export function boardTarget(question: string, a: BoardAnswer, vendors: BoardVend
   const hit = asked.length ? asked : pick(norm(answerText(a)));
   if (hit.length) {
     const ids = (xs: BoardVendor[]) => [...new Set(xs.map((v) => v.vendor_id))];
-    // 마루 · 타일 업체만 나왔으면 그 공정 업체 칸(공정 탭에서는 그 탭 업체만 맞춰 봐요). 목공처럼 업체 칸까지만 짚어요
-    for (const t of ["floor", "tile"] as const) if (hit.every((v) => v.trade === t)) return { tab: 2, hi: ids(hit), trade: t };
+    // 마루 · 타일 · 장판 업체만 나왔으면 그 공정 업체 칸(공정 탭에서는 그 탭 업체만 맞춰 봐요). 목공처럼 업체 칸까지만 짚어요
+    for (const t of ["floor", "tile", "jangpan"] as const) if (hit.every((v) => v.trade === t)) return { tab: 2, hi: ids(hit), trade: t };
     const of = (t: "dobae" | "mokgong") => hit.filter((v) => v.trade === t);
     // 공종 낱말은 업체 이름을 뺀 글에서 찾아요('결도배' · '한뼘목공'처럼 이름에 공종이 들어 있어요)
     const rest = vendors.reduce((q, v) => q.split(v.name).join(" ").split(v.name.replace(/\s+/g, "")).join(" "), question);
@@ -119,8 +119,8 @@ export function isWaiting(visits: { status: string }[], st: { deal: boolean; quo
   return visits.some((v) => ["requested", "picked", "booked", "visited"].includes(v.status));
 }
 
-/** 보드 이동을 판단할 공정 상태(#234 리뷰): 목공 · 마루 · 타일 탭이면 그 공정의 확정 · 진행 실측만 봐요(도배 견적서 · 확정을 섞지 않아요).
- *  목공 · 마루 · 타일은 비교 · 일정 칸이 아직 없어 보드가 실측 칸(3)까지예요 */
+/** 보드 이동을 판단할 공정 상태(#234 리뷰): 목공 · 장판 · 마루 · 타일 탭이면 그 공정의 확정 · 진행 실측만 봐요(도배 견적서 · 확정을 섞지 않아요).
+ *  목공 · 장판 · 마루 · 타일은 비교 · 일정 칸이 아직 없어 보드가 실측 칸(3)까지예요 */
 export function boardStateFor(mokTab: boolean, dobae: BoardState, mok: { deal: boolean; chosen: boolean }): BoardState & { maxTab: number } {
   return mokTab ? { quoted: false, deal: mok.deal, chosen: mok.chosen, maxTab: 3 } : { ...dobae, maxTab: 7 };
 }
@@ -158,7 +158,7 @@ export function cameFrom(q: Q): {
   const one = (k: string) => { const v = q[k]; return Array.isArray(v) ? v[0] : v; };
   const step = one("step"), open = one("open"), view = one("view"), vendor = one("vendor"), grade = one("grade"), photo = one("photo"), sort = one("sort"), visit = one("visit");
   const t = one("trade");
-  const trade: BoardTrade = t === "mokgong" || t === "floor" || t === "tile" ? t : "dobae";
+  const trade: BoardTrade = t === "mokgong" || t === "floor" || t === "tile" || t === "jangpan" ? t : "dobae";
   return {
     step: step && /^[0-7]$/.test(step) ? Number(step) : null,
     openWin: (WINS as readonly string[]).includes(open ?? "") ? (open as (typeof WINS)[number]) : null,
@@ -183,7 +183,7 @@ export function reviewState(deal: { review_open?: boolean | null; review_id?: st
 }
 /** 업체 창 가견적 상태(옛 업체 화면과 같은 규칙, #237 리뷰).
  *  도배: 고른 벽지를 업체가 안 하면(estimate_v3.paper_ok false) 서버 state가 ok여도 paper_unsupported예요(서버 state는 공사 벽지 기준).
- *  목공 · 마루 · 타일: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만 */
+ *  목공 · 장판 · 마루 · 타일: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만 */
 export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?: boolean | null } | null; estimate?: unknown }, trade: BoardTrade): {
   state: "ok" | "no_estimate" | "paper_unsupported" | "blocked_retry";
   canAdd: boolean;
@@ -266,7 +266,7 @@ export function scheduleState(sch: { trades: unknown[] } | null, failed: boolean
   if (failed) return "failed";
   return sch?.trades.length ? "ok" : "no_deal";
 }
-/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 실측 칸(3, 목공 · 마루 · 타일 비교는 아직 없어요 #206) */
+/** '실측 견적서 보기'가 갈 보드 칸: 옛 /quotes와 같이 도배 비교 칸(4). 도배가 없는 공사면 그 공정 실측 칸(3, 목공 · 장판 · 마루 · 타일 비교는 아직 없어요 #206) */
 export function quotesTarget(trades: BoardTrade[], active: BoardTrade): { trade: BoardTrade; step: number } {
   const trade = trades.includes("dobae") ? "dobae" : active;
   return { trade, step: trade === "dobae" ? 4 : 3 };
