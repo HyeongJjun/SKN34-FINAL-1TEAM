@@ -110,7 +110,7 @@ def standard_v3(h: dobae.HomeV3, crew: int | None = None) -> dobae.StandardV3:
 
 
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
-    """이 집 정보로 고른 공정을 계산한다(목공 → 타일 → 도배 → 마루 순서). 공정표도 이 결과를 쓴다.
+    """이 집 정보로 고른 공정을 계산한다(목공 → 타일 → 도배 → 장판 → 마루 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
     crews = crews or {}
     mp = replace(MOKGONG_2026H2, crew=crews["mokgong"]) if "mokgong" in crews else MOKGONG_2026H2
@@ -185,6 +185,24 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 share_ver=v.share_ver,
                 market_ver=v.market_ver,
                 days=d.days,
+            )
+        )
+    if p.trades.jangpan:
+        jp = replace(FLOOR_2026H2, crew=crews["jangpan"]) if "jangpan" in crews else FLOOR_2026H2
+        j = floor.quote(floor.FloorInput(area, basis, "jangpan", p.occupied), jp)
+        out.append(
+            TradeCalc(
+                "jangpan",
+                None,
+                j.lines,
+                j.subtotal,
+                j.vat,
+                j.total,
+                j.man_days,
+                jp.crew,
+                j.steps,
+                list(j.assumptions),
+                days=j.days,
             )
         )
     if p.trades.floor:
@@ -347,7 +365,7 @@ async def standard_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> St
     """GET /projects/{id}/standard: 만든 사람 · 관리자만(남의 것은 404)."""
     p = await project_service.get_for(s, user, project_id)
     rows = await ensure_standard(s, p)
-    order = [t for t in ("mokgong", "tile", "dobae", "floor") if t in rows]
+    order = [t for t in ("mokgong", "tile", "dobae", "jangpan", "floor") if t in rows]
     lines = await _lines(s, [rows[t].id for t in order])
     trades = [
         StandardTradeOut(

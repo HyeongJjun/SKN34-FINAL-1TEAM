@@ -46,7 +46,7 @@ from app.visit.schemas import InboxSummaryOut, ReselectOut
 
 router = APIRouter(tags=["공정표 · 업체 확정"])
 customer_only = require_role("customer")
-Trade = Literal["dobae", "mokgong", "floor", "tile"]
+Trade = Literal["dobae", "mokgong", "floor", "tile", "jangpan"]
 ICS = {200: {"content": {"text/calendar": {"schema": {"type": "string"}}}}}
 PHOTO = {200: {"content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}}}
 

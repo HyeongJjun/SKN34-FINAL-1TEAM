@@ -94,6 +94,10 @@ class MokgongIn(TradeIn):
     items: list[MokItem] = Field(min_length=1)
 
 
+class JangpanIn(BaseModel):
+    """장판: 공간 · 자재 칸 없이 공정만 (시장 실견적 장판 기준)"""
+
+
 class TileIn(BaseModel):
     """타일: 공간 없이 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥)만"""
 
@@ -111,6 +115,7 @@ class TradesIn(BaseModel):
     mokgong: MokgongIn | None = None
     floor: FloorIn | None = None
     tile: TileIn | None = None
+    jangpan: JangpanIn | None = None
 
     @model_validator(mode="after")
     def _any(self) -> "TradesIn":
@@ -189,6 +194,10 @@ class FloorOut(BaseModel):
     kind: FloorKind
 
 
+class JangpanOut(BaseModel):
+    """장판 공정 (칸 없음)"""
+
+
 class TileOut(BaseModel):
     items: list[TileItem]
 
@@ -198,6 +207,7 @@ class TradesOut(BaseModel):
     mokgong: MokgongOut | None = None
     floor: FloorOut | None = None
     tile: TileOut | None = None
+    jangpan: JangpanOut | None = None
 
 
 class PhotoOut(BaseModel):
@@ -254,6 +264,10 @@ class HomeInfoIn(BaseModel):
         max_length=3,
         description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 비우면 타일 공사 안 함",
     )
+    jangpan: bool = Field(
+        default=False,
+        description="장판도 해요. 마루(floor)와 함께는 못 골라요(방마다 나누기는 준비 중)",
+    )
 
     @field_validator("emd")
     @classmethod
@@ -269,6 +283,8 @@ class HomeInfoIn(BaseModel):
             or len(set(self.tile)) != len(self.tile)
         ):
             raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
+        if self.jangpan and self.floor:
+            raise ValueError("장판과 마루는 함께 고를 수 없어요. 방마다 나누는 건 준비 중이에요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):
             raise ValueError("전체 공사는 공간을 고르지 않고 벽 · 천장을 모두 해요.")
         if self.scope == "partial" and not self.spaces:
@@ -331,6 +347,7 @@ class HomeInfoOut(BaseModel):
     mokgong: list[MokItem] = []
     floor: FloorKind | None = None
     tile: list[TileItem] = []
+    jangpan: bool = False
 
 
 class EmdOut(BaseModel):

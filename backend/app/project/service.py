@@ -35,6 +35,7 @@ from app.project.schemas import (
     FloorOut,
     HomeInfoIn,
     HomeInfoOut,
+    JangpanOut,
     MokgongOut,
     PhotoOut,
     ProjectBrief,
@@ -156,6 +157,8 @@ async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> No
         s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.floor]))
     if data.tile:
         s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.tile)))
+    if data.jangpan:
+        s.add(ProjectTrade(project_id=p.id, trade="jangpan", items=[]))
     await s.flush()
     s.add_all([ProjectTradeSpace(project_id=p.id, trade=data.trade, space_id=i) for i in ids])
 
@@ -172,6 +175,8 @@ async def _write_parts(s: AsyncSession, p: Project, data: ProjectCreate) -> None
         s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.trades.floor.kind]))
     if data.trades.tile:
         s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.trades.tile.items)))
+    if data.trades.jangpan:
+        s.add(ProjectTrade(project_id=p.id, trade="jangpan", items=[]))
     for trade, t in (("dobae", data.trades.dobae), ("mokgong", data.trades.mokgong)):
         if t is None:
             continue
@@ -354,6 +359,7 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
         mokgong=next((list(x.items) for x in trades if x.trade == "mokgong"), []),
         floor=next((x.items[0] for x in trades if x.trade == "floor" and x.items), None),
         tile=next((list(x.items) for x in trades if x.trade == "tile"), []),
+        jangpan=any(x.trade == "jangpan" for x in trades),
     )
 
 
@@ -368,6 +374,8 @@ async def _out(s: AsyncSession, p: Project) -> ProjectOut:
             tr.floor = FloorOut(kind=t.items[0])
         elif t.trade == "tile":
             tr.tile = TileOut(items=list(t.items))
+        elif t.trade == "jangpan":
+            tr.jangpan = JangpanOut()
         else:
             tr.mokgong = MokgongOut(spaces=ids, items=list(t.items))
     return ProjectOut(
