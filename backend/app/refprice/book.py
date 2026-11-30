@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from app.calc.common import won
 from app.calc.dobae import DobaePrices
-from app.calc.floor import FloorPrices
+from app.calc.floor import FloorPrices, MarketFloor
 from app.calc.mokgong import MokgongPrices
 from app.calc.precise_common import SilkPaper
 from app.calc.tile import TilePrices
@@ -106,37 +106,51 @@ MOKGONG_2026H2 = MokgongPrices(
 )
 
 
-# 마루(강마루 · 데코타일): 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임. 재료는 따로
+# 마루: 강마루는 시장 실견적(data/market_quotes/seoul12_2026/floor_lines.csv, 서울12호 2026 · 고른 강마루 152건
+# 중앙값 — evaluation 분석: 평당 120,000원 · 수량 ÷ 평형 0.904 · 품 ÷ 평형 0.049 · 인건비 300,000원/품 ·
+# 식대 15,000원/품 · 운송비 30,000원/대 · 보양은 서비스). 부가세 별도.
+# 데코타일은 모은 견적서에 없어 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임 + 자재 팀 가정값.
 _WAGE_INTERIOR = 258_904  # 내장공 2026 하반기 시중노임단가 (대한건설협회)
 _FLOOR_MD = {  # (내장공, 보통인부) 인/㎡
     "deco": (Decimal("0.05"), Decimal("0.025")),  # 수장-01 PVC계 바닥재(타일) 일반
-    "maru": (Decimal("0.04"), Decimal("0.02")),  # 목공-03 플로어링 마루
 }
-_FLOOR_TOOLS = {"deco": Decimal(0), "maru": Decimal("0.02")}  # 공구손료
 
 
 def _floor_lay(kind: str) -> int:
     a, b = _FLOOR_MD[kind]
-    return won((a * _WAGE_INTERIOR + b * _WAGE_HELPER) * (1 + _FLOOR_TOOLS[kind]))
+    return won(a * _WAGE_INTERIOR + b * _WAGE_HELPER)
 
 
+_SEOUL12 = "시장 실견적 서울12호 2026 · 고른 강마루 152건 중앙값"
 _FLOOR_SRC = "실내건축 표준일위대가 2026 · {} 품 × 2026 하반기 노임 (재료 제외)"
-_FLOOR_MAT_SRC = "팀 가정값 (바닥재 자재는 공공 가격이 없어요) · 소요량 표준일위대가"
+_FLOOR_MAT_SRC = "팀 가정값 (데코타일은 모은 견적서에 없어요) · 소요량 표준일위대가"
 
 FLOOR_2026H2 = FloorPrices(
-    version="2026H2",
+    version="2026H2-m1",
+    market={
+        "maru": MarketFloor(
+            per_py=120_000,
+            qty_per_py=Decimal("0.904"),
+            md_per_py=Decimal("0.049"),
+            labor=300_000,
+            meal=15_000,
+            ship=30_000,
+            quotes=152,
+        )
+    },
     lay={k: _floor_lay(k) for k in _FLOOR_MD},
-    mat={"maru": 35_000, "deco": 14_000},
-    mat_ratio={"maru": Decimal("1.1"), "deco": Decimal("1.05")},
+    mat={"deco": 14_000},
+    mat_ratio={"deco": Decimal("1.05")},
     md={k: v[0] for k, v in _FLOOR_MD.items()},
     supply_per_exclusive=Decimal("1.2"),
     floor_share=Decimal("0.85"),
     crew=2,
     vat_rate=Decimal("0.1"),
     sources={
+        "maru": _SEOUL12,
+        "labor": _SEOUL12,
+        "protect": "시장 실견적 서울12호 2026 · 보양은 업체 서비스가 많아요",
         "deco": _FLOOR_SRC.format("수장-01 PVC계 바닥재(타일)"),
-        "maru": _FLOOR_SRC.format("목공-03 플로어링 마루"),
-        "maru_mat": _FLOOR_MAT_SRC,
         "deco_mat": _FLOOR_MAT_SRC,
         "none": "공공 단가가 없어 업체 견적에서 확인해요",
     },
