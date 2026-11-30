@@ -292,9 +292,10 @@ def test_project_market_quote_is_what_screen_and_ai_show(api):
     assert m is not None and market_facts(m[0]).total == r.json()["total"]
 
     part = create(api, PART).json()
+    pq = api.get(f"/v2/projects/{part['id']}/market-quote").json()
     assert (
-        api.get(f"/v2/projects/{part['id']}/market-quote").json() is None
-    )  # 부분 공사는 기존 표준견적서
+        pq is not None and pq["total"] < r.json()["total"]
+    )  # 부분 공사도 고른 곳 몫만큼 시장 단가
 
     signup(api, "other@mitjip.test")
     assert api.get(f"/v2/projects/{p['id']}/market-quote").status_code == 404
