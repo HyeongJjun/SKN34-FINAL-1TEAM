@@ -9,12 +9,12 @@ import { approvedVendorGate, getMyPriceSet, getMyPricesV3, getMyProfile } from "
 
 export const metadata = { title: "도배 단가" };
 
-// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
+// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 장판 · 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
 export default async function VendorPricesPage({ params }: { params: Promise<{ trade: string }> }) {
   const { trade } = await params;
-  if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor" && trade !== "tile") notFound();
+  if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor" && trade !== "tile" && trade !== "jangpan") notFound();
   const me = await approvedVendorGate(`/vendor/prices/${trade}`);
-  const header = <ProHeader me={me} phone={{ title: trade === "dobae" ? "도배 단가" : trade === "floor" ? "마루 단가" : trade === "tile" ? "타일 단가" : "목공 단가", back: "/vendor/profile" }} />;
+  const header = <ProHeader me={me} phone={{ title: trade === "dobae" ? "도배 단가" : trade === "floor" ? "마루 단가" : trade === "tile" ? "타일 단가" : trade === "jangpan" ? "장판 단가" : "목공 단가", back: "/vendor/profile" }} />;
   if (trade === "mokgong") {
     return (
       <>
@@ -25,9 +25,9 @@ export default async function VendorPricesPage({ params }: { params: Promise<{ t
       </>
     );
   }
-  if (trade === "floor" || trade === "tile") {
+  if (trade === "floor" || trade === "tile" || trade === "jangpan") {
     const set = await getMyPriceSet(trade).catch(() => null);
-    const word = trade === "floor" ? "마루" : "타일";
+    const word = trade === "floor" ? "마루" : trade === "jangpan" ? "장판" : "타일";
     return (
       <>
         {header}

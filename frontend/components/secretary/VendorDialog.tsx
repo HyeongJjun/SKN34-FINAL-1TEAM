@@ -31,8 +31,8 @@ type Detail = Schemas["VendorDetailOut"];
 type Reviews = Schemas["ReviewPageOut"];
 type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
 /** grade: 벽지(도배만, ?grade=) · photo: 처음 크게 볼 시공 사례(1부터, ?photo=). 옛 업체 화면 주소에서 넘어와요(#237 리뷰) */
-export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong" | "floor" | "tile"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
-const TRADE_WORD = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" } as const;
+export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong" | "floor" | "tile" | "jangpan"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
+const TRADE_WORD = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일", jangpan: "장판" } as const;
 
 export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: string; open: VendorOpen; onClose: () => void; busy: string | null; act: Act; pick: PickState }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -89,7 +89,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   // 보드 줄과 같은 규칙(#220 리뷰): 확정 · 실측 요청 · 남은 칸에 따라 담기 · 빼기를 막아요
   const can = open ? pickRule({ vendor_id: open.vendorId, shortlisted: picked }, pick) : { add: false, remove: false };
   const shut = open && pick.live.has(open.vendorId) ? "실측 요청한 업체예요" : pick.locked ? `${TRADE_WORD[t]} 업체를 확정했어요` : !picked && !can.add ? "3곳을 다 담았어요" : null;
-  // 도배는 v3 가견적(보드 · 목록과 같은 값). 서버가 v3를 도배만 세서 목공 · 마루 · 타일은 목록과 같은 기존 가견적(estimate)을 써요
+  // 도배는 v3 가견적(보드 · 목록과 같은 값). 서버가 v3를 도배만 세서 목공 · 장판 · 마루 · 타일은 목록과 같은 기존 가견적(estimate)을 써요
   const est = t === "dobae" ? v?.estimate_v3 ?? null : null;
   const mok = t !== "dobae" ? v?.estimate ?? null : null;
   // 고른 벽지를 업체가 안 하면 금액 · 비교 · 줄을 숨기고 담기를 막아요(옛 업체 화면과 같은 규칙, #237 리뷰)
