@@ -4121,6 +4121,28 @@ export interface components {
             kind: "maru" | "deco";
         };
         /**
+         * FlowLineOut
+         * @description 전체 흐름 한 줄 (판 문구). 날짜가 없으면 '지금' 말이다
+         */
+        FlowLineOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * Trade
+             * @description 이 말이 가리키는 공정 (넘겨주는 말은 뒤 공정)
+             */
+            trade: string | null;
+            /**
+             * Prev
+             * @description 넘겨주는 말 · 순서 말의 앞 공정
+             */
+            prev?: string | null;
+            /** On */
+            on: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
          * GuestLineOut
          * @description 표준견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다.
          */
@@ -5378,6 +5400,12 @@ export interface components {
              * @default []
              */
             vendors: components["schemas"]["VendorStepOut"][];
+            /**
+             * Flow
+             * @description 재재 '전체' 탭: 지난 일(날짜순) + 공정끼리 넘겨주는 말 + 지금 말(맨 뒤)
+             * @default []
+             */
+            flow: components["schemas"]["FlowLineOut"][];
         };
         /** PeriodOut */
         PeriodOut: {
