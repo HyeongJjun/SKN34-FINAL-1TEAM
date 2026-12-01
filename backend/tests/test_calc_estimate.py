@@ -107,8 +107,6 @@ def test_price_rows_match_calc_lines():
     for kind in ("maru", "deco"):
         f = floor.quote(floor.FloorInput(Decimal("105.8"), "supply", kind, True), FLOOR_2026H2)
         lines += [("floor", None, ln) for ln in f.lines]
-    j = floor.quote(floor.FloorInput(Decimal("105.8"), "supply", "jangpan", True), FLOOR_2026H2)
-    lines += [("jangpan", None, ln) for ln in j.lines]
     t = tile.quote(tile.TileInput(Decimal("105.8"), "supply", tile.ITEMS, True), TILE_2026H2)
     lines += [("tile", None, ln) for ln in t.lines]
     # v3 줄(dobae_v3, 1201~1208)은 표준견적서 줄이 아니라 계산 엔진 수량(QtyV3)으로 센다(test_v3_calc_estimate_*)

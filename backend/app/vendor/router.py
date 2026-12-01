@@ -60,7 +60,7 @@ async def vendor_signup(
     biz_no: Annotated[str, Form(description="사업자등록번호 10자리")],
     phone: Annotated[str, Form(description="휴대폰")],
     trades: Annotated[
-        list[str], Form(description="하는 공정 (dobae · mokgong · floor · tile · jangpan, 여러 번)")
+        list[str], Form(description="하는 공정 (dobae · mokgong · floor · tile, 여러 번)")
     ],
     areas: Annotated[list[str], Form(description="활동 지역 'seoul/노원구' (여러 번)")],
     license_file: Annotated[UploadFile, File(description="사업자등록증 (jpg · png · pdf)")],
@@ -236,7 +236,7 @@ async def remove_portfolio(
     return Response(status_code=204)
 
 
-TradeParam = Literal["dobae", "mokgong", "floor", "tile", "jangpan"]
+TradeParam = Literal["dobae", "mokgong", "floor", "tile"]
 
 
 @router.get(

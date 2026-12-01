@@ -137,7 +137,7 @@ class QLine:
 
 @dataclass(frozen=True)
 class QTrade:
-    key: Literal["dobae", "mokgong", "floor", "jangpan"]
+    key: Literal["dobae", "mokgong", "floor"]
     name: str
     material: int
     labor: int

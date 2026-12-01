@@ -107,8 +107,8 @@ MOKGONG_2026H2 = MokgongPrices(
 )
 
 
-# 마루 · 장판: 시장 실견적(서울12호 2026) 중앙값을 floor_book(바닥 참고 금액)에서 그대로 읽어요.
-# 강마루 1101-kang, 장판은 2.7 ~ 3.2T(1101-sheet32). 보양은 서비스. 부가세 별도.
+# 마루: 시장 실견적(서울12호 2026) 중앙값을 floor_book(바닥 참고 금액)에서 그대로 읽어요.
+# 강마루 1101-kang. 보양은 서비스. 부가세 별도.
 # 데코타일은 모은 견적서에 없어 2026 실내건축 표준일위대가(2026-04-09) 품 인/㎡ × 2026 하반기 노임 + 자재 팀 가정값.
 _WAGE_INTERIOR = 258_904  # 내장공 2026 하반기 시중노임단가 (대한건설협회)
 _FLOOR_MD = {  # (내장공, 보통인부) 인/㎡
@@ -122,7 +122,7 @@ def _floor_lay(kind: str) -> int:
 
 
 def _market_floor(item: str, coef: str) -> MarketFloor:
-    """마루 · 장판 시장 단가는 바닥 참고 금액과 같은 floor_book 한 곳에서 읽어요"""
+    """마루 시장 단가는 바닥 참고 금액과 같은 floor_book 한 곳에서 읽어요"""
     it, c = floor_book.ITEMS, floor_book.COEF
     return MarketFloor(
         per_py=it[item]["price"],
@@ -143,7 +143,6 @@ FLOOR_2026H2 = FloorPrices(
     version="2026H2-m1",
     market={
         "maru": _market_floor("1101-kang", "바닥_강마루"),
-        "jangpan": _market_floor("1101-sheet32", "바닥_장판"),
     },
     lay={k: _floor_lay(k) for k in _FLOOR_MD},
     mat={"deco": 14_000},
@@ -155,7 +154,6 @@ FLOOR_2026H2 = FloorPrices(
     vat_rate=Decimal("0.1"),
     sources={
         "maru": _SEOUL12,
-        "jangpan": "시장 실견적 서울12호 2026 · 고른 장판 2.7 ~ 3.2T 30건 중앙값",
         "labor": _SEOUL12,
         "protect": "시장 실견적 서울12호 2026 · 보양은 업체 서비스가 많아요",
         "deco": _FLOOR_SRC.format("수장-01 PVC계 바닥재(타일)"),

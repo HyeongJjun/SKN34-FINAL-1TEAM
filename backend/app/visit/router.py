@@ -50,7 +50,7 @@ from app.visit.schemas import (
 
 router = APIRouter(tags=["업체 고르기 · 실측 요청"])
 customer_only = require_role("customer")
-Trade = Literal["dobae", "mokgong", "floor", "tile", "jangpan"]
+Trade = Literal["dobae", "mokgong", "floor", "tile"]
 Grade = Literal["economy", "basic"]
 ICS = {200: {"content": {"text/calendar": {"schema": {"type": "string"}}}}}
 

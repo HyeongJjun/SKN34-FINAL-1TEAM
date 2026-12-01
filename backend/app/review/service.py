@@ -54,9 +54,7 @@ def context_label(sgg: str, trade: str, grade: str | None) -> str:
     what = (
         GRADE_PAPER.get(grade or "", "도배")
         if trade == "dobae"
-        else {"mokgong": "목공", "floor": "마루", "tile": "타일", "jangpan": "장판"}.get(
-            trade, trade
-        )
+        else {"mokgong": "목공", "floor": "마루", "tile": "타일"}.get(trade, trade)
     )
     return f"{sgg} 아파트 · {what}"[:60]
 

@@ -58,7 +58,7 @@ class PlanStep(Base):
     __table_args__ = (
         CheckConstraint("kind in ('work', 'dry', 'clean')", name="kind"),
         CheckConstraint(
-            "trade is null or trade in ('dobae', 'mokgong', 'floor', 'tile', 'jangpan')",
+            "trade is null or trade in ('dobae', 'mokgong', 'floor', 'tile')",
             name="trade",
         ),
         CheckConstraint("(kind = 'work') = (trade is not null)", name="trade_kind"),
@@ -118,7 +118,7 @@ class Deal(Base):
             unique=True,
             postgresql_where=text("status <> 'reselected'"),
         ),
-        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile', 'jangpan')", name="trade"),
+        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile')", name="trade"),
         CheckConstraint(f"status in {_DEAL_STATUS_SQL}", name="status"),
         CheckConstraint("date_request_count between 0 and 2", name="date_request_count"),
         CheckConstraint(

@@ -168,19 +168,12 @@ class ProjectTrade(Base):
 
     __tablename__ = "project_trades"
     __table_args__ = (
-        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile', 'jangpan')", name="trade"),
+        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile')", name="trade"),
         CheckConstraint(
             "trade in ('mokgong', 'floor', 'tile') or cardinality(items) = 0", name="items"
         ),
         CheckConstraint("trade <> 'floor' or cardinality(items) = 1", name="floor_one"),
         CheckConstraint("trade <> 'tile' or cardinality(items) between 1 and 3", name="tile_items"),
-        # 한 공사에 바닥은 마루 · 장판 중 하나만 (동시 요청도 막는다)
-        Index(
-            "uq_project_trades_one_floor",
-            "project_id",
-            unique=True,
-            postgresql_where=text("trade in ('floor', 'jangpan')"),
-        ),
         CheckConstraint(
             "items <@ array['molding', 'base', 'door', 'flatten', 'maru', 'deco', 'entry', 'kitchen_wall', 'balcony']::varchar[]",
             name="item_keys",

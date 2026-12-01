@@ -1,4 +1,4 @@
-"""마루 표준견적서와 예상 공정표. 자재는 강마루 · 데코타일 중 하나다(장판은 준비 중).
+"""마루 표준견적서와 예상 공정표. 자재는 강마루 · 데코타일 중 하나다.
 
 - 강마루: 시장 실견적(서울12호 2026, 고른 강마루 152건) 중앙값. 평당 단가(자재 · 시공) × 평 + 인건비 · 식대 · 운송비,
   보양은 업체가 서비스로 넣는 경우가 많아 '묶음 포함'. 수량 = 평형 × 비율, 품 = 평형 × 비율.
@@ -24,9 +24,9 @@ from app.calc.common import (
     won,
 )
 
-Kind = Literal["maru", "deco", "jangpan"]
-KINDS: tuple[Kind, ...] = ("maru", "deco", "jangpan")
-KIND_NAME: dict[str, str] = {"maru": "강마루", "deco": "데코타일", "jangpan": "장판"}
+Kind = Literal["maru", "deco"]
+KINDS: tuple[Kind, ...] = ("maru", "deco")
+KIND_NAME: dict[str, str] = {"maru": "강마루", "deco": "데코타일"}
 
 
 @dataclass(frozen=True)

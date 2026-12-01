@@ -19,7 +19,7 @@ import s from "./StandardDialog.module.css";
 export type StdData = { view: StdView; market: Schemas["V2MqOut"] | null; /** 공정마다 따로 계산한 표준견적서(공정 탭) */ parts?: Schemas["V2MqPartsOut"] | null };
 
 /** onPick: '업체 고르기' — 창을 닫고 플랜의 업체 칸으로 옮겨요(폰은 플랜을 펼쳐요) */
-export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdit, onPlan, trade, basis }: { open: boolean; onClose: () => void; onPick: () => void; data: StdData; pid: string; locked: boolean; /** 업체 도배 가견적 %의 기준(도배만 시장 단가, 서버 standard_total) */ basis?: number | null; /** 공정 탭에서 열면 그 공정 표준견적서만 */ trade?: "dobae" | "mokgong" | "floor" | "tile" | "jangpan"; /** 조건 바꾸기 · 예상 공정표를 재재 화면 창으로(옮기지 않아요) */ onEdit: () => void; onPlan: () => void }) {
+export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdit, onPlan, trade, basis }: { open: boolean; onClose: () => void; onPick: () => void; data: StdData; pid: string; locked: boolean; /** 업체 도배 가견적 %의 기준(도배만 시장 단가, 서버 standard_total) */ basis?: number | null; /** 공정 탭에서 열면 그 공정 표준견적서만 */ trade?: "dobae" | "mokgong" | "floor" | "tile"; /** 조건 바꾸기 · 예상 공정표를 재재 화면 창으로(옮기지 않아요) */ onEdit: () => void; onPlan: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const h = useModal(ref, open, onClose);
@@ -30,7 +30,7 @@ export function StandardDialog({ open, onClose, onPick, data, pid, locked, onEdi
   // 공정 탭: 모든 공정의 시장 단가가 왔으면 그 공정 시장 단가, 아니면 기존 표준견적서의 그 공정 줄
   const src = stdSource(data).src;
   const all = src === "parts" ? data.parts ?? null : null;
-  const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t === "floor" ? "마루" : t === "tile" ? "타일" : t === "jangpan" ? "장판" : t);
+  const word = (t: string) => (t === "dobae" ? "도배" : t === "mokgong" ? "목공" : t === "floor" ? "마루" : t === "tile" ? "타일" : t);
   const one = trade && all ? all.parts.find((x) => x.trade === trade) ?? null : null;
   // 공정별 시장 단가가 오지 않은 공사(옛 응답 · 예시 · 타일): 기존 표준견적서의 공정별 줄 · 합계로 그 공정만 보여요(#234 리뷰)
   const sepTrade = trade && src === "public" && parts.length && view.sum ? trade : null;

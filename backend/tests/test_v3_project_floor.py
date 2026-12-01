@@ -66,9 +66,43 @@ def test_guest_matches_member(api):
 
 
 def test_unknown_floor_kind_is_422(api):
-    for bad in ("tile", "jangpan"):  # 장판은 마루 종류가 아니라 따로 공정
+    for bad in ("tile", "jangpan"):
         r = api.post("/guest/standard", json={**HOME, "floor": bad})
         assert r.status_code == 422
+
+
+def test_jangpan_trade_is_gone(api):
+    """장판 공정은 뺐어요: 손님 계산 · 공사 만들기 모두 jangpan 칸이면 422"""
+    signup(api)
+    assert api.post("/guest/standard", json={**HOME, "jangpan": True}).status_code == 422
+    assert create(api, {**HOME, "jangpan": True}).status_code == 422
+
+
+def test_market_parts_include_floor(api):
+    """공정별 시장 단가 표준견적서(market-quotes)에 마루도 들어가요.
+    강마루 금액은 상담 바닥 참고 금액(floor_quotes)과 같은 계산이고, 데코타일은 표준견적서 그대로예요"""
+    from decimal import Decimal
+
+    from app.quote.service import floor_quotes
+
+    signup(api)
+    ref = {k: q.total for k, _, q, _ in floor_quotes(Decimal(str(HOME["area_m2"])), "supply")}
+    p = create(api, {**HOME, "floor": "maru"}).json()
+    parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
+    got = {x["trade"]: x["quote"]["total"] for x in parts["parts"]}
+    assert set(got) == {"dobae", "floor"}
+    assert got["floor"] == ref["kang"] and parts["total"] == sum(got.values())
+    q = next(x["quote"] for x in parts["parts"] if x["trade"] == "floor")
+    assert q["trades"][0]["key"] == "floor"
+    assert [ln["item"] for ln in q["trades"][0]["lines"]][:2] == ["1101-kang", "1109"]
+
+    p = create(api, {**HOME, "floor": "deco"}).json()
+    parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
+    st = api.get(f"/projects/{p['id']}/standard").json()
+    std = next(t for t in st["trades"] if t["trade"] == "floor")
+    assert (
+        next(x["quote"]["total"] for x in parts["parts"] if x["trade"] == "floor") == std["total"]
+    )
 
 
 def test_plan_puts_floor_before_dobae(api):

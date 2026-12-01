@@ -1,5 +1,5 @@
 "use client";
-// 장판 · 마루 · 타일 단가(목공처럼 기존 단가 묶음 길). 서버가 준 표준 행(PRICE_ROWS)마다 그 줄 단위당 단가를 넣어요(부가세 빼고).
+// 마루 · 타일 단가(목공처럼 기존 단가 묶음 길). 서버가 준 표준 행(PRICE_ROWS)마다 그 줄 단위당 단가를 넣어요(부가세 빼고).
 // '저장하기' → PUT /vendor/prices/{trade}(고치는 중 묶음, 고객에게 안 써요) · '확인하고 쓰기' → POST …/confirm(몸통 없음, 고객 가견적에 써요).
 // 아래 예시 금액은 서버 계산 엔진 값(example)만 보여요. 화면에서 곱하거나 부가세를 붙이지 않아요.
 import { useState } from "react";
@@ -27,7 +27,7 @@ function valuesOf(p: Prices): Record<string, string> {
   }));
 }
 
-export function SetPriceForm({ trade, initial }: { trade: "floor" | "tile" | "jangpan"; initial: Prices }) {
+export function SetPriceForm({ trade, initial }: { trade: "floor" | "tile"; initial: Prices }) {
   const toast = useToast();
   const [p, setP] = useState(initial);
   const [vals, setVals] = useState(() => valuesOf(initial));

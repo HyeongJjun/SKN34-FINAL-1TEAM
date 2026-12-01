@@ -79,8 +79,8 @@ export async function getMyPricesV3(trade: "dobae"): Promise<PricesV3 | null> {
   const p = await serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
   return (p?.v3 as PricesV3 | null | undefined) ?? null;
 }
-/** 기존 단가 묶음(장판 · 마루 · 타일): 표준 행 · 고치는 중 · 확인한 묶음. 승인 전 · 안 맡은 공정이면 null */
-export async function getMyPriceSet(trade: "floor" | "tile" | "jangpan"): Promise<S["PricesOut"] | null> {
+/** 기존 단가 묶음(마루 · 타일): 표준 행 · 고치는 중 · 확인한 묶음. 승인 전 · 안 맡은 공정이면 null */
+export async function getMyPriceSet(trade: "floor" | "tile"): Promise<S["PricesOut"] | null> {
   if (MOCK) return null;
   return serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
 }

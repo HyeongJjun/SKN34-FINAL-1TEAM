@@ -3,10 +3,10 @@
 // - 단계 띠: 우리 집 → 원하는 공사 → 표준견적서. 카드 하나씩 [다음]으로 넘기고, 지난 카드는 한 줄 요약 + [고치기].
 // - 칸은 dev 백엔드에 있는 것만: 지역 · 면적(공급 | 전용, ㎡ | 평) · 공사할 때 집 · 벽지 · 도배 범위 · 희망 시기.
 //   방 개수 · 철거 범위는 DB 칸이 없어 두지 않아요. 예산은 고치기에서 저장된 값을 그대로 넘겨요(이 화면에서 묻지 않아요).
-// - 원하는 공사(#193, 2026-11-30 사용자: 탭 대신 필터 칩): 위 '하고 싶은 공사' 체크 칩 한 줄(목공 · 도배 · 장판 · 마루 · 타일 준비 중)에서 여러 개 고르면,
-//   고른 공정의 자세히 칸만 아래에 공사 순서(목공 → 마루 → 도배 → 장판)대로 펼쳐져요. 칩이 '해요 / 안 해요'를 대신해요.
-//   시장 단가(모은 견적서) 자료가 있는 공정만 열어요. 도배(꼭, 처음부터 골라짐) · 목공(할 곳 하나 이상) · 장판(고를 칸 없음) · 마루(강마루만, 데코타일은 준비 중).
-//   장판과 마루는 함께 못 골라요(서버도 422). 한쪽을 고르면 다른 쪽은 꺼지고 칩 줄 아래에 안내가 보여요. 타일은 서버로 보내지 않아요.
+// - 원하는 공사(#193, 2026-11-30 사용자: 탭 대신 필터 칩): 위 '하고 싶은 공사' 체크 칩 한 줄(목공 · 도배 · 마루)에서 여러 개 고르면,
+//   고른 공정의 자세히 칸만 아래에 공사 순서(목공 → 마루 → 도배)대로 펼쳐져요. 칩이 '해요 / 안 해요'를 대신해요.
+//   시장 단가(모은 견적서) 자료가 있는 공정만 열어요. 도배(꼭, 처음부터 골라짐) · 목공(할 곳 하나 이상) · 마루(강마루만, 데코타일은 준비 중).
+//   타일은 서버로 보내지 않아요.
 //   제출할 때 오류가 있으면 위에서부터 첫 오류 칸으로 옮기고 초점을 줘요(workTab.firstErrorId).
 // - 칸 이름 옆 '?'는 백과 용어 사전의 쉬운 말(HelpTip)이에요.
 // - 손님: 답은 이 기기에만(mj_guest_v3) → /start/standard. 로그인한 고객: POST /projects → 재재 화면(/projects/{id}/assistant).
@@ -41,7 +41,7 @@ type Step = "home" | "work";
 const STEPS = ["우리 집", "원하는 공사", "표준견적서"] as const;
 const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces", "floor"] };
 /** '하고 싶은 공사' 칩 이름 */
-const TRADE_NAME: Record<(typeof TRADE_CHIPS)[number], string> = { mokgong: "목공", dobae: "도배", jangpan: "장판", floor: "마루", tile: "타일" };
+const TRADE_NAME: Record<(typeof TRADE_CHIPS)[number], string> = { mokgong: "목공", dobae: "도배", floor: "마루" };
 const errorsIn = (e: InfoErrors, step: Step): InfoErrors => Object.fromEntries(KEYS[step].filter((k) => e[k]).map((k) => [k, e[k]]));
 
 /** 백과 용어 쉬운 말 '?'(용어가 사전에 없으면 note만). '자세히'는 페이지를 옮기지 않고 이 화면 위 용어 칸(웹 오른쪽 · 폰 아래)으로 열어요 */
@@ -192,12 +192,12 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
   const doneLabel = mode === "edit" ? "저장하고 돌아가기" : busy ? "내 공사를 만들고 있어요" : "표준견적서 보기";
   const nWork = Object.keys(eWork).length;
   /** '하고 싶은 공사' 칩에서 고른 값(공정 키) */
-  const picked = [d.mok && "mokgong", dobae && "dobae", d.jang && "jangpan", d.flo && "floor"].filter((x): x is string => !!x);
+  const picked = [d.mok && "mokgong", dobae && "dobae", d.flo && "floor"].filter((x): x is string => !!x);
   function onTrades(v: string[]) {
-    const n = pickTrades({ mok: d.mok, dobae, jang: d.jang, flo: d.flo }, v);
+    const n = pickTrades(v);
     setDobae(n.dobae);
     // 마루를 새로 켜면 고를 수 있는 하나(강마루)를 미리 골라 둬요. 예전에 고른 데코타일은 그대로 두어 다시 고르게 해요
-    set({ mok: n.mok, jang: n.jang, flo: n.flo, ...(n.flo && !d.flo && !d.floor ? { floor: "maru" as const } : {}) });
+    set({ mok: n.mok, flo: n.flo, ...(n.flo && !d.flo && !d.floor ? { floor: "maru" as const } : {}) });
   }
   const nHome = Object.keys(eHome).length;
 
@@ -248,14 +248,13 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
         ) : (
           <section className={s.card} aria-labelledby="sf-work">
             <div className={s.top}><h2 id="sf-work" ref={head} tabIndex={-1}>원하는 공사</h2><span className={s.mute}>아파트</span></div>
-            {/* 하고 싶은 공사(2026-11-30 사용자): 필터 칩 한 줄에서 여러 개 골라요. 칩 순서는 목공 · 도배 · 장판 · 마루 · 타일(준비 중) */}
-            <Row id={ERROR_ID.trades} label="하고 싶은 공사" help={<Tip label="하고 싶은 공사" terms={["걸레받이", "문선"]} note="목공은 몰딩 · 걸레받이 · 문처럼 나무로 마감하는 일이에요. 공사 순서는 목공 → 도배 → 장판 · 마루예요." />}>
+            {/* 하고 싶은 공사(2026-11-30 사용자): 필터 칩 한 줄에서 여러 개 골라요. 칩 순서는 목공 · 도배 · 마루 */}
+            <Row id={ERROR_ID.trades} label="하고 싶은 공사" help={<Tip label="하고 싶은 공사" terms={["걸레받이", "문선"]} note="목공은 몰딩 · 걸레받이 · 문처럼 나무로 마감하는 일이에요. 공사 순서는 목공 → 마루 → 도배예요." />}>
               <ChoiceChips multiple legend="하고 싶은 공사" hideLegend value={picked} onChange={onTrades}
-                options={TRADE_CHIPS.map((k) => ({ value: k, label: TRADE_NAME[k], soon: k === "tile" }))} />
+                options={TRADE_CHIPS.map((k) => ({ value: k, label: TRADE_NAME[k] }))} />
               {!dobae ? <span className={s.fieldErr}><Icon name="error" size={16} />지금은 도배가 꼭 들어가요. &apos;도배&apos;를 다시 골라 주세요.</span> : null}
-              {d.jang || d.flo ? <p className={s.mute}>바닥은 마루와 장판 중 하나만 골라요.</p> : null}
-              {/* 실제 공사 순서(목공 → 마루 → 도배 → 장판). 준비 중인 타일은 빼요 */}
-              {d.mok || d.jang || d.flo ? <p className={s.order} aria-label="공사 순서">공사 순서 {d.mok ? <b>목공</b> : <span>목공</span>} → {d.flo ? <b>마루</b> : <span>마루</span>} → <b>도배</b> → {d.jang ? <b>장판</b> : <span>장판</span>}</p> : null}
+              {/* 실제 공사 순서(목공 → 마루 → 도배) */}
+              {d.mok || d.flo ? <p className={s.order} aria-label="공사 순서">공사 순서 {d.mok ? <b>목공</b> : <span>목공</span>} → {d.flo ? <b>마루</b> : <span>마루</span>} → <b>도배</b></p> : null}
             </Row>
             {/* 고른 공정만 자세히 칸을 공사 순서대로 펼쳐요 */}
             {d.mok ? (
@@ -301,12 +300,6 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                       </div>
                     ) : null}
                   </Row>
-              </section>
-            ) : null}
-            {d.jang ? (
-              <section className={s.detail} aria-labelledby="sf-d-jangpan">
-                <h3 id="sf-d-jangpan">장판</h3>
-                <p className={s.mute}>장판은 모은 견적서의 시장 단가로 계산해요.</p>
               </section>
             ) : null}
             <Row label="희망 시기">

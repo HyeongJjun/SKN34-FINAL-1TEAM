@@ -164,7 +164,6 @@ TRADE_NAME = {
     "mokgong": "목공",
     "floor": "마루",
     "tile": "타일",
-    "jangpan": "장판",
 }
 
 

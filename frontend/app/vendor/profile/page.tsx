@@ -22,16 +22,16 @@ export default async function VendorProfilePage({ searchParams }: { searchParams
   const tab = TABS.find((t) => t === want);
   if (!tab) {
     const [done, reviews, prof] = await Promise.all([getSetupDone(), getVendorReviews("waiting").catch(() => null), getMyProfile().catch(() => null)]);
-    // 장판 · 마루 · 타일을 맡은 업체만 그 단가 줄을 보여요(확인한 묶음이 있으면 마침)
-    const doneOf = async (t: "floor" | "tile" | "jangpan") => (prof?.trades.includes(t) ? !!(await getMyPriceSet(t).catch(() => null))?.confirmed : undefined);
-    const [floorDone, tileDone, jangpanDone] = await Promise.all([doneOf("floor"), doneOf("tile"), doneOf("jangpan")]);
+    // 마루 · 타일을 맡은 업체만 그 단가 줄을 보여요(확인한 묶음이 있으면 마침)
+    const doneOf = async (t: "floor" | "tile") => (prof?.trades.includes(t) ? !!(await getMyPriceSet(t).catch(() => null))?.confirmed : undefined);
+    const [floorDone, tileDone] = await Promise.all([doneOf("floor"), doneOf("tile")]);
     return (
       <>
         <ProHeader me={me} />
         <Main>
           <div className={hs.hub}>
             <h1 className={hs.hubT}>업체 정보</h1>
-            <FirstDay done={done} waiting={reviews?.waiting} floorDone={floorDone} tileDone={tileDone} jangpanDone={jangpanDone} />
+            <FirstDay done={done} waiting={reviews?.waiting} floorDone={floorDone} tileDone={tileDone} />
           </div>
         </Main>
         <ProTabBar />

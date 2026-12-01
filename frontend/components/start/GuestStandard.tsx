@@ -37,13 +37,13 @@ export function GuestStandard({ mock }: { mock: boolean }) {
   const [join, setJoin] = useState(false);
   const [ask, setAsk] = useState(false);
   /** 도배 밖에 고른 공정(공사 순서 띠). 목공은 시장 단가 표준견적서에도 같이 세요(#207) */
-  const [extra, setExtra] = useState<("mokgong" | "jangpan" | "floor")[]>([]);
+  const [extra, setExtra] = useState<("mokgong" | "floor")[]>([]);
 
   const load = useCallback(async () => {
     const g = readGuest();
     const d = g ? draftOf(g) : null;
     if (!d || Object.keys(checkDraft(d)).length) { setSt({ kind: "none" }); return; }
-    setExtra([...(d.mok && d.mokgong.length ? ["mokgong" as const] : []), ...(d.jang ? ["jangpan" as const] : []), ...(d.flo && d.floor ? ["floor" as const] : [])]);
+    setExtra([...(d.mok && d.mokgong.length ? ["mokgong" as const] : []), ...(d.flo && d.floor ? ["floor" as const] : [])]);
     setSt({ kind: "loading" });
     const info = toHomeInfo(d);
     try {

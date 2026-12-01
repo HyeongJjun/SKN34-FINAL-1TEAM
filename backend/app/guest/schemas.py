@@ -29,7 +29,7 @@ class GuestLineOut(BaseModel):
 class GuestPartOut(BaseModel):
     """도배 밖 공정 한 장(목공 · 바닥). 가입 뒤 표준견적서 StandardTradeOut과 같은 계산 엔진 값."""
 
-    trade: Literal["mokgong", "tile", "jangpan", "floor"]
+    trade: Literal["mokgong", "tile", "floor"]
     lines: list[GuestLineOut]
     supply: int
     vat: int

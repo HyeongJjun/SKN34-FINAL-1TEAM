@@ -61,7 +61,6 @@ export function PlanLegend({ plan }: { plan: ApiPlan }) {
     <ul className={s.legend}>
       {has("mokgong") ? <li><span aria-hidden="true" className={s.strong} />목공</li> : null}
       {has("dobae") ? <li><span aria-hidden="true" className={s.pastel} />도배</li> : null}
-      {has("jangpan") ? <li><span aria-hidden="true" className={s.strong} />장판</li> : null}
       {has("floor") ? <li><span aria-hidden="true" className={s.strong} />마루</li> : null}
       {has("tile") ? <li><span aria-hidden="true" className={s.strong} />타일</li> : null}
       <li><span aria-hidden="true" className={s.soft} />건조 · 고객이 하는 일</li>

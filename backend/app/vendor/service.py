@@ -814,9 +814,6 @@ def _example_lines(trade: str) -> list:
         return floor.quote(
             floor.FloorInput(EXAMPLE_M2, "supply", "maru", False), FLOOR_2026H2
         ).lines
-    if trade == "jangpan":
-        inp = floor.FloorInput(EXAMPLE_M2, "supply", "jangpan", False)
-        return floor.quote(inp, FLOOR_2026H2).lines
     if trade == "tile":
         return tile.quote(
             tile.TileInput(EXAMPLE_M2, "supply", tile.ITEMS, False), TILE_2026H2

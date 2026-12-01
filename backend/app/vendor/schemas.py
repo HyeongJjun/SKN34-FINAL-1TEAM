@@ -25,7 +25,7 @@ from app.vendor.models import (
     REVIEW_LINKS_MAX,
 )
 
-Trade = Literal["dobae", "mokgong", "floor", "tile", "jangpan"]
+Trade = Literal["dobae", "mokgong", "floor", "tile"]
 # 전화 · 문자 · 카카오톡 채널 · 홈페이지 상담
 ContactMethod = Literal["phone", "sms", "kakao", "web"]
 FaqKey = Literal["process", "pricing", "extra_cost", "duration", "as_refund"]

@@ -39,9 +39,9 @@ def mok_base(items: list[str] | None) -> dict[str, bool]:
 
 # 시장 단가 견적(235건)으로 셀 수 있는 공정. 새 공정은 시장 단가 자료가 생기면 여기에 더해요
 MARKET_TRADES = ("dobae", "mokgong")
-# 마루(강마루) · 장판: 바닥 참고 금액(floor_book)과 같은 시장 단가 계산. 장판 두께는 2.7 ~ 3.2T(고른 장판 중앙값과 같은 평당 단가)
+# 마루(강마루): 바닥 참고 금액(floor_book)과 같은 시장 단가 계산
 # 데코타일은 시장 실견적이 없어 기존 표준견적서 금액을 써요
-FLOOR_MARKET: dict[str, market_quote.Floor] = {"floor": "kang", "jangpan": "sheet32"}
+FLOOR_MARKET: dict[str, market_quote.Floor] = {"floor": "kang"}
 
 
 def partial_input(
