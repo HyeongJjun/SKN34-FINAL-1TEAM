@@ -139,14 +139,14 @@ def test_one_trade_never_goes_backwards():
 
 
 def test_three_trades_hand_off_in_order():
-    """공정이 셋(목공 → 도배 → 장판)이어도 붙어 있는 두 공정끼리만 넘겨줘요"""
+    """공정이 셋(목공 → 마루 → 도배)이어도 붙어 있는 두 공정끼리만 넘겨줘요"""
     mok = dealt("mokgong", "done", accepted_on=date(2026, 12, 6), start=date(2026, 12, 8),
                 end=date(2026, 12, 9), work_done_on=date(2026, 12, 9))  # fmt: skip
-    dob = dealt("dobae", "scheduled", accepted_on=date(2026, 12, 10), start=date(2026, 12, 14),
+    flo = dealt("floor", "scheduled", accepted_on=date(2026, 12, 10), start=date(2026, 12, 14),
                 end=date(2026, 12, 15))  # fmt: skip
-    out = run(mok, dob, facts("jangpan"), today=date(2026, 12, 11))
+    out = run(mok, flo, facts("dobae"), today=date(2026, 12, 11))
     hand = [(e.kind, e.prev, e.trade) for e in out if e.kind.startswith("handoff")]
-    assert hand == [("handoff_done", "mokgong", "dobae"), ("handoff_dates", "dobae", "jangpan")]
+    assert hand == [("handoff_done", "mokgong", "floor"), ("handoff_dates", "floor", "dobae")]
     assert next(e for e in out if e.kind == "handoff_dates").day == date(2026, 12, 15)
 
 

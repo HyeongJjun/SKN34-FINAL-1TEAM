@@ -1,7 +1,7 @@
 // 재재 '전체' 탭(공정이 둘 이상인 공사): 서버 overview.flow 한 줄 → 대화 말풍선 모양. 글 · 날짜는 서버 값 그대로예요(시험: flowAll.test.mts).
 // - 날짜 없는 줄은 '지금' 말(순서 · 같이 담기)이라 먼저 알려 드려요 말풍선으로 보여요
 // - 공정끼리 넘겨주는 말 · 지금 말에는 그 공정 탭으로 가는 단추를 달아요
-// - 공정 이름은 부르는 쪽이 넘겨요(lib/labels tradeLabel). 장판 · 마루처럼 공정이 늘어도 여기는 그대로예요
+// - 공정 이름은 부르는 쪽이 넘겨요(lib/labels tradeLabel). 마루 · 타일처럼 공정이 늘어도 여기는 그대로예요
 
 export type FlowLine = { kind: string; trade: string | null; prev?: string | null; on: string | null; text: string };
 export type FlowCard = { key: string; on: string | null; text: string; alert: boolean; go: { trade: string; label: string } | null };

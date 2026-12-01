@@ -125,3 +125,83 @@ def test_overview_standard_per_trade_is_compare_basis(api):
         assert api.get(f"/projects/{pid}/quotes?trade={trade}").json()["standard_total"] == won
     assert money["standard_total"] == sum(per.values())
     assert api.get(f"/projects/{pid}/docs").json()["standard_total"] == money["standard_total"]
+
+
+# ---- 바닥(마루) 공정까지: 공정 순서 목공 → 마루 → 도배 ----
+
+
+def floor_home(api, floor: dict):
+    """목공 · 도배 + 마루를 고르고, 세 공정 모두 업체를 확정한 집"""
+    from tests.helpers import signup
+    from tests.test_deal import confirm
+    from tests.test_final_plan import BOTH, visit_of
+    from tests.test_project import body as project_body
+    from tests.test_quote_compare import quote
+    from tests.test_visit_request import SHARE, listed, send
+    from tests.test_visit_vendors import NOWON_32
+
+    m = listed(api, "barum@mitjip.test", "바름집수리", trades=["mokgong"])
+    a = listed(api, "maru@mitjip.test", "마루와벽")
+    (ft,) = floor
+    f = listed(api, "badak@mitjip.test", "바닥장인", trades=[ft])
+    customer = signup(api, "home@mitjip.test")
+    r = api.post("/projects", json=project_body(**{**NOWON_32, "trades": {**BOTH, **floor}}))
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    assert send(api, pid, [a], share_contact_ids=[a], **SHARE).status_code == 201
+    assert send(api, pid, [m], trade="mokgong").status_code == 201
+    r = send(api, pid, [f], trade=ft)
+    assert r.status_code == 201, r.text
+    deals = {}
+    for trade, email, won in (
+        ("mokgong", "barum@mitjip.test", 1_200_000),
+        ("dobae", "maru@mitjip.test", 3_080_000),
+        (ft, "badak@mitjip.test", 2_500_000),
+    ):
+        login(api, email)
+        quote(api, visit_of(pid, trade), won)
+    use(api, customer)
+    for trade in ("mokgong", "dobae", ft):
+        r = confirm(api, pid, visit_of(pid, trade))
+        assert r.status_code == 200, (trade, r.text)
+        deals[trade] = r.json()["deal"]["id"]
+    return customer, pid, deals
+
+
+def test_maru_goes_between_mokgong_and_dobae(api):
+    """마루 공사: 목공 → 마루 → 도배로 넘겨줘요(도배 → 마루가 아니에요)"""
+    customer, pid, deals = floor_home(api, {"floor": {"kind": "maru"}})
+    o = api.get(f"/projects/{pid}/overview").json()
+    assert [t["trade"] for t in o["trades"]] == ["mokgong", "floor", "dobae"]
+    xm = proposal_of(api, "barum@mitjip.test", deals["mokgong"], MOK)
+    use(api, customer)
+    assert accept(api, pid, deals["mokgong"], xm, 0).status_code == 200
+    print("\n[마루 공사: 목공 날짜 수락]")
+    lines = flow(api, pid)
+    hand = [(k, t) for k, t, _ in lines if k.startswith("handoff")]
+    assert hand == [("handoff_dates", "floor")], lines  # 목공 다음은 마루
+    floor_dates = after(MOK[1])
+    xf = proposal_of(api, "badak@mitjip.test", deals["floor"], floor_dates)
+    use(api, customer)
+    assert accept(api, pid, deals["floor"], xf, 1).status_code == 200
+    print("[마루 날짜 수락]")
+    lines = flow(api, pid)
+    hand = [(k, t, x) for k, t, x in lines if k.startswith("handoff")]
+    assert [(k, t) for k, t, _ in hand] == [("handoff_dates", "floor"), ("handoff_dates", "dobae")]
+    assert "마루" in hand[1][2] and "도배 공사 날짜는 그 뒤로" in hand[1][2], hand
+
+
+def test_floor_home_standard_is_one_source(api):
+    """마루(강마루 · 데코타일)가 섞여도 표준견적서는 한 출처: 개요 공정별 값 = 실측 비교 기준, 합계 = 공정별 합"""
+    for floor in ({"floor": {"kind": "maru"}}, {"floor": {"kind": "deco"}}):
+        query("truncate users cascade")
+        _customer, pid, _deals = floor_home(api, floor)
+        money = api.get(f"/projects/{pid}/overview").json()["money"]
+        per = {m["trade"]: m["standard"] for m in money["by_trade"]}
+        assert len(per) == 3 and all(v for v in per.values()), per
+        for trade, won in per.items():
+            cmp = api.get(f"/projects/{pid}/quotes?trade={trade}").json()
+            assert cmp["standard_total"] == won, (trade, cmp["standard_total"], won)
+        assert money["standard_total"] == sum(per.values())
+        docs = api.get(f"/projects/{pid}/docs").json()
+        assert docs["standard_total"] == money["standard_total"]
