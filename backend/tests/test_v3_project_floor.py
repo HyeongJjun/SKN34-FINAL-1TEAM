@@ -1,6 +1,8 @@
 """마루 공정: v3 기본 정보에 마루 자재(floor)를 같이 받으면 공사가 도배 · 바닥 공정으로 만들어진다.
 고치기에서 빼면 마루 공정이 없어지고, 손님 계산도 가입 뒤처럼 마루를 센다. 모르는 자재 · 장판은 422."""
 
+import pytest
+
 from tests.helpers import signup
 from tests.test_v3_project_home import HOME, create
 
@@ -135,3 +137,35 @@ def test_patch_with_old_body_keeps_floor(api):
     r = api.patch(f"/projects/{p['id']}", json=body)
     assert r.status_code == 200, r.text
     assert r.json()["trades"]["floor"] == {"kind": "maru"}
+
+
+@pytest.mark.parametrize(
+    "home",
+    [
+        {**HOME, "floor": "maru"},  # 공급 69.4㎡: 화면 공정별 합계 7,381,000원
+        {**HOME, "mokgong": ["molding", "base"], "floor": "maru"},
+    ],
+)
+def test_ai_standard_total_is_screen_parts_total(api, home):
+    """QA #278-1: AI 표준견적서 사실(chat.tools.parts_facts)이 화면 공정별 시장 견적과 같은 금액 · 같은 공정 줄"""
+    from app.chat.tools import parts_facts
+    from app.quote.schemas import StandardOut
+    from app.quote.service import market_parts_of
+
+    signup(api)
+    p = create(api, home).json()
+    screen = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
+    st = StandardOut.model_validate(api.get(f"/projects/{p['id']}/standard").json())
+    parts = market_parts_of(st, home.get("mokgong") or None)
+    facts = parts_facts([q for _, q, _ in parts])
+    assert facts.total == screen["total"]
+    if "mokgong" not in home:
+        assert screen["total"] == 7_381_000
+    assert {ln.trade for ln in facts.lines} == {x["trade"] for x in screen["parts"]}
+    assert "floor" in {ln.trade for ln in facts.lines}
+    # 공급가 · 부가세는 공정별 값의 합이고 두 번 세지 않아요
+    assert facts.supply == sum(x["quote"]["supply"] for x in screen["parts"])
+    assert facts.vat == sum(x["quote"]["vat"] for x in screen["parts"])
+    assert facts.supply + facts.vat == facts.total
+    assert sum(ln.amount or 0 for ln in facts.lines) == facts.supply
+    assert len({ln.key for ln in facts.lines}) == len(facts.lines)

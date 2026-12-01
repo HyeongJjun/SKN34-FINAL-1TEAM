@@ -32,6 +32,7 @@ from app.agent.v3.schemas import (
 from app.agent.v3.templates import md
 from app.auth.models import User
 from app.calc import market_quote
+from app.calc.common import sum_won
 from app.shared.clock import now_utc
 from app.shared.errors import AppError
 
@@ -126,10 +127,10 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
         st = await quote_service.standard_for(s, user, project_id)
     except AppError:
         return None
-    # 전체 도배는 화면(/projects/{id}/standard)처럼 시장 단가 견적을 쓴다. 같은 함수라 금액이 같다
-    m = await quote_service.market_for(s, user, project_id)  # 고른 목공 할 곳까지 같은 계산
-    if m is not None:
-        return market_facts(m[0])
+    # 화면 공정별 시장 견적(/v2/projects/{id}/market-quotes)과 같은 함수 · 같은 합계(도배 · 목공 · 마루)
+    parts = await quote_service.market_parts_for(s, user, project_id)
+    if parts:
+        return parts_facts([q for _, q, _ in parts])
     lines = [
         StandardLineFact(
             key=ln.key,
@@ -150,7 +151,8 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
 
 
 def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQuoteFact]:
-    """면적을 알면 강마루 · 장판 참고 금액(계산 엔진 값 그대로). 공사에 바닥을 안 골랐어도 상담에 써요."""
+    """면적을 알면 바닥재 참고 금액(계산 엔진 값 그대로). 공사에 바닥을 안 골랐어도 상담에 써요.
+    공사에 마루를 골랐으면 에이전트는 표준견적서의 마루 줄을 먼저 써요(floor.price.estimate)."""
     from app.quote import service as quote_service
 
     if area_m2 is None or area_m2 <= 0:
@@ -179,6 +181,19 @@ def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQu
     ]
 
 
+def parts_facts(quotes: Sequence[market_quote.Quote]) -> StandardFacts:
+    """공정별 시장 단가 견적 → 표준견적서 사실. 공정마다 줄 · 간접비 · 단수 정리를 그 공정에 달고,
+    공급가 · 부가세 · 합계는 공정별 값을 더한다(화면 합계와 같음)."""
+    lines = [ln for q in quotes for ln in market_facts(q).lines]
+    return StandardFacts(
+        total=sum_won(q.total for q in quotes),
+        supply=sum_won(q.supply for q in quotes),
+        vat=sum_won(q.vat for q in quotes),
+        lines=lines,
+        basis="market",
+    )
+
+
 def market_facts(q: market_quote.Quote) -> StandardFacts:
     """시장 단가 견적 → 표준견적서 사실. 공종 줄 + 양식 요율 + 단수 정리 줄(합이 공급가). 금액은 계산 엔진 값 그대로."""
     lines = [
@@ -197,13 +212,15 @@ def market_facts(q: market_quote.Quote) -> StandardFacts:
     ]
     trade = q.trades[0].key if q.trades else "dobae"
     lines += [
-        StandardLineFact(key=o.key, name=o.name, state="included", amount=o.amount, trade=trade)
+        StandardLineFact(
+            key=f"{trade}-{o.key}", name=o.name, state="included", amount=o.amount, trade=trade
+        )
         for o in q.overheads
     ]
     if q.cut:
         lines.append(
             StandardLineFact(
-                key="cut", name="단수 정리", state="included", amount=q.cut, trade=trade
+                key=f"{trade}-cut", name="단수 정리", state="included", amount=q.cut, trade=trade
             )
         )
     return StandardFacts(total=q.total, supply=q.supply, vat=q.vat, lines=lines, basis="market")
