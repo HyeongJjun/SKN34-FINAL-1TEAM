@@ -18,7 +18,7 @@ from app.vendor.schemas import (
 )
 
 Direction = Literal["less", "more", "same"]  # 표준견적서보다 적어요 · 많아요 · 같아요
-Trade = Literal["dobae", "mokgong"]
+Trade = Literal["dobae", "mokgong", "floor", "tile"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 # ---- v3 실측 일정 ----
 Half = Literal["am", "pm"]  # 오전 · 오후

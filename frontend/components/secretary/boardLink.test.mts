@@ -22,6 +22,27 @@ test("답 글 · 표에 나온 업체를 강조하고 업체 칸으로", () => {
   assert.deepEqual(boardTarget("어디가 나아요?", a, V, st), { tab: 2, hi: ["d1", "d2"], trade: "dobae" }); // 띄어쓰기는 달라도 같은 이름
 });
 
+test("마루 업체만 나오면 마루 업체 칸", () => {
+  const F = [{ vendor_id: "f1", name: "한결마루", trade: "floor" as const }];
+  const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["한결마루"] } }] });
+  assert.deepEqual(boardTarget("초안", a, F, st), { tab: 2, hi: ["f1"], trade: "floor" });
+});
+
+test("타일 업체만 나오면 타일 업체 칸", () => {
+  const T = [{ vendor_id: "t1", name: "반듯타일", trade: "tile" as const }];
+  const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["반듯타일"] } }] });
+  assert.deepEqual(boardTarget("초안", a, T, st), { tab: 2, hi: ["t1"], trade: "tile" });
+  assert.equal(cameFrom({ vendor: "00000000-0000-4000-8000-000000000001", trade: "tile" }).openVendor?.trade, "tile");
+  assert.deepEqual(quotesTarget(["mokgong", "tile"], "tile"), { trade: "tile", step: 4 }); // 타일도 그 공정 비교 칸(#206)
+  assert.equal(vendorView({ estimate: { total: 1 } }, "tile").state, "ok"); // 타일은 기존 가견적(estimate)
+});
+
+test("장판은 뺀 공정이라 주소에 와도 도배로 읽어요", () => {
+  assert.equal(cameFrom({ vendor: "00000000-0000-4000-8000-000000000001", trade: "jangpan" }).openVendor?.trade, "dobae");
+  assert.deepEqual(quotesTarget(["dobae", "floor"], "tile"), { trade: "dobae", step: 4 }); // 이 공사에 없는 공정이면 첫 공정
+  assert.equal(vendorView({ estimate: null }, "floor").state, "no_estimate"); // 마루는 기존 가견적(estimate)
+});
+
 test("목공 업체만 나오면 목공 탭", () => {
   const a = A({ cards: [{ title: "", text: "", draft: { vendors: ["나무손"] } }] });
   assert.deepEqual(boardTarget("초안", a, V, st)?.trade, "mokgong");
@@ -187,7 +208,7 @@ test("보드 이동은 고른 공정 탭 상태로(#234 리뷰): 목공 탭은 �
 test("공정이 주소에서 재재 화면까지 이어져요(#234 리뷰: 목공 할 일 링크가 도배 보드로 가지 않게)", () => {
   assert.equal(tradeQuery("mokgong"), "&trade=mokgong");
   assert.equal(tradeQuery(["dobae", "mokgong"]), "&trade=dobae");
-  assert.equal(tradeQuery("floor"), "&trade=floor"); // 새 공정(바닥)도 목록을 고치지 않고 넘겨요
+  assert.equal(tradeQuery("floor"), "&trade=floor"); // 새 공정(마루)도 목록을 고치지 않고 넘겨요
   for (const bad of ["", "Dobae", "a&b=1", "../x", "dobae mokgong"]) assert.equal(tradeQuery(bad), ""); // 공정 키 모양이 아니면 버려요
   assert.equal(tradeQuery(undefined), "");
   assert.equal(withTrade("/projects/p1/visits/v1", "mokgong"), "/projects/p1/visits/v1?trade=mokgong");

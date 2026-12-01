@@ -32,7 +32,7 @@ class StandardQuote(Base):
     __tablename__ = "standard_quotes"
     __table_args__ = (
         UniqueConstraint("project_id", "trade", "version", name="uq_standard_quotes_version"),
-        CheckConstraint("trade in ('dobae', 'mokgong')", name="trade"),
+        CheckConstraint("trade in ('dobae', 'mokgong', 'floor', 'tile')", name="trade"),
         CheckConstraint("version >= 1", name="version"),
         CheckConstraint("supply >= 0 and vat >= 0 and total = supply + vat", name="money"),
         CheckConstraint("scope in ('full', 'partial')", name="scope"),

@@ -20,6 +20,8 @@ from app.shared.regions import is_region
 SizeBand = Literal["10", "20", "30", "40", "50"]
 Budget = Literal["u300", "300-500", "500-700", "700-1000", "o1000", "undecided"]
 MokItem = Literal["molding", "base", "door", "flatten"]
+FloorKind = Literal["maru", "deco"]  # 강마루 · 데코타일
+TileItem = Literal["entry", "kitchen_wall", "balcony"]  # 현관 바닥 · 주방 벽 · 베란다 바닥
 DobaeGrade = Literal["economy", "basic"]  # 저가형 · 기본형 (v3 화면 말: 합지 · 실크)
 # v3 기본 정보
 Scope = Literal["full", "partial"]  # 전체 · 부분 공사
@@ -93,14 +95,30 @@ class MokgongIn(TradeIn):
     items: list[MokItem] = Field(min_length=1)
 
 
+class TileIn(BaseModel):
+    """타일: 공간 없이 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥)만"""
+
+    items: list[TileItem] = Field(min_length=1, max_length=3)
+
+
+class FloorIn(BaseModel):
+    """바닥: 공간 없이 바닥재 하나 (v3에서 만든 공사를 이 몸통으로 고쳐도 바닥이 남게)"""
+
+    kind: FloorKind
+
+
 class TradesIn(BaseModel):
     dobae: DobaeIn | None = None
     mokgong: MokgongIn | None = None
+    floor: FloorIn | None = None
+    tile: TileIn | None = None
 
     @model_validator(mode="after")
     def _any(self) -> "TradesIn":
         if self.dobae is None and self.mokgong is None:
             raise ValueError("공정을 하나 이상 골라 주세요.")
+        if self.tile is not None:  # 시장 단가 자료가 오면 열어요
+            raise ValueError("타일은 준비 중이에요.")
         return self
 
 
@@ -171,9 +189,19 @@ class MokgongOut(BaseModel):
     scope: Scope = "full"  # v3: 부분이면 spaces만 센다(몰딩 · 걸레받이 몫 · 방문 수)
 
 
+class FloorOut(BaseModel):
+    kind: FloorKind
+
+
+class TileOut(BaseModel):
+    items: list[TileItem]
+
+
 class TradesOut(BaseModel):
     dobae: DobaeOut | None = None
     mokgong: MokgongOut | None = None
+    floor: FloorOut | None = None
+    tile: TileOut | None = None
 
 
 class PhotoOut(BaseModel):
@@ -226,6 +254,14 @@ class HomeInfoIn(BaseModel):
     mokgong_spaces: list[SpaceKind] = Field(
         default=[], max_length=8, description="부분 목공일 때 고른 공간 (전체면 비움)"
     )
+    floor: FloorKind | None = Field(
+        default=None, description="마루 자재(강마루 · 데코타일). 비우면 마루 공사 안 함"
+    )
+    tile: list[TileItem] = Field(
+        default=[],
+        max_length=3,
+        description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)",
+    )
 
     @field_validator("emd")
     @classmethod
@@ -239,8 +275,11 @@ class HomeInfoIn(BaseModel):
             or len(set(self.faces)) != len(self.faces)
             or len(set(self.mokgong)) != len(self.mokgong)
             or len(set(self.mokgong_spaces)) != len(self.mokgong_spaces)
+            or len(set(self.tile)) != len(self.tile)
         ):
             raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
+        if self.tile:  # 시장 단가 자료가 오면 열어요
+            raise ValueError("타일은 준비 중이에요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):
             raise ValueError("전체 공사는 공간을 고르지 않고 벽 · 천장을 모두 해요.")
         if self.scope == "partial" and not self.spaces:
@@ -313,6 +352,8 @@ class HomeInfoOut(BaseModel):
     mokgong: list[MokItem] = []
     mokgong_scope: Scope = "full"
     mokgong_spaces: list[SpaceKind] = []
+    floor: FloorKind | None = None
+    tile: list[TileItem] = []
 
 
 class EmdOut(BaseModel):
