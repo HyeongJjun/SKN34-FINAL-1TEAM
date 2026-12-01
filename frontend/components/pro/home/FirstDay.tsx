@@ -12,7 +12,7 @@ export type FirstDone = { prices: boolean; profile: boolean; links: boolean };
 export function FirstDay({ done, waiting, floorDone, tileDone }: { done: FirstDone; /** 답글 기다리는 리뷰 수 */ waiting?: number; /** 마루를 맡은 업체만: 마루 단가를 확인했나 */ floorDone?: boolean; /** 타일을 맡은 업체만: 타일 단가를 확인했나 */ tileDone?: boolean }) {
   const items = [
     { k: "prices", on: done.prices, t: "도배 단가 넣기", d: "견적서 줄마다 단가 · 다른 줄에 포함 · 빼기", href: "/vendor/prices/dobae" },
-    ...(floorDone === undefined ? [] : [{ k: "floor", on: floorDone, t: "마루 단가 넣기", d: "강마루 · 데코타일 ㎡당 단가", href: "/vendor/prices/floor" }]),
+    ...(floorDone === undefined ? [] : [{ k: "floor", on: floorDone, t: "마루 단가 넣기", d: "강마루 평당 · 데코타일 ㎡당 단가", href: "/vendor/prices/floor" }]),
     ...(tileDone === undefined ? [] : [{ k: "tile", on: tileDone, t: "타일 단가 넣기", d: "현관 바닥 · 주방 벽 · 베란다 바닥 ㎡당 단가", href: "/vendor/prices/tile" }]),
     { k: "profile", on: done.profile, t: "업체 정보 · 시공 사례", d: "출장비 · 연락 방법 · 사진", href: "/vendor/profile?tab=basic" },
     { k: "links", on: done.links, t: "외부 리뷰 · 시공 사례 링크", d: "외부 리뷰 링크는 3개까지 · 관리자가 확인해요", href: "/vendor/profile?tab=links" },
