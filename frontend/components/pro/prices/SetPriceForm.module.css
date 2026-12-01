@@ -6,3 +6,6 @@
 .state { margin: 12px 0 0; font-size: var(--mj-type-label); color: var(--mj-text-sub); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .actions > * { flex: 1 1 160px; }
+.h2 { margin: 12px 0 0; font-size: var(--mj-type-label); font-weight: 700; color: var(--mj-text); }
+.files { margin: 12px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.box > :last-child { margin-bottom: 14px; }
