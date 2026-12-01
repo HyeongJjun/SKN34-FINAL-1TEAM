@@ -93,3 +93,15 @@ def test_plan_dries_after_floor_that_follows_dobae():
     assert dry.start > work["floor"].end
     floor_days = [t for t in plan.days if work["floor"].start <= t.day <= work["floor"].end]
     assert all(t.kind in ("work", "off") and t.trade in ("floor", None) for t in floor_days)
+
+
+def test_maru_line_sources_match_raw_counts():
+    """QA #278: 강마루 줄마다 출처 표본 수가 원본 집계(floor_book)와 같아요. 강마루 155건 · 인건비 · 식대 · 운송비 225건"""
+    from app.refprice import floor_book
+
+    src = {ln.key: ln.source for ln in q(kind="maru").lines}
+    want = {"maru": "1101-kang", "labor": "1109", "meal": "1110", "ship": "1111"}
+    for key, item in want.items():
+        assert f"{floor_book.ITEMS[item]['n']}건" in src[key], key
+    assert "155건" in src["maru"] and all("225건" in src[k] for k in ("labor", "meal", "ship"))
+    assert len({src[k] for k in want}) == 4  # 줄마다 따로

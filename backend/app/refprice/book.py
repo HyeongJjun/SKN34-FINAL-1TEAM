@@ -135,7 +135,12 @@ def _market_floor(item: str, coef: str) -> MarketFloor:
     )
 
 
-_SEOUL12 = "시장 실견적 서울12호 2026 · 고른 강마루 155건 중앙값"
+def _seoul12(item: str) -> str:
+    """시장 실견적 줄 출처: 그 줄이 있는 견적서 수(floor_book 원본 집계)를 줄마다 따로 적어요"""
+    it = floor_book.ITEMS[item]
+    return f"시장 실견적 서울12호 2026 · {it['name']} 줄이 있는 견적서 {it['n']}건 중앙값"
+
+
 _FLOOR_SRC = "실내건축 표준일위대가 2026 · {} 품 × 2026 하반기 노임 (재료 제외)"
 _FLOOR_MAT_SRC = "팀 가정값 (데코타일은 모은 견적서에 없어요) · 소요량 표준일위대가"
 
@@ -153,8 +158,10 @@ FLOOR_2026H2 = FloorPrices(
     crew=2,
     vat_rate=Decimal("0.1"),
     sources={
-        "maru": _SEOUL12,
-        "labor": _SEOUL12,
+        "maru": _seoul12("1101-kang"),  # 155건
+        "labor": _seoul12("1109"),  # 바닥 인건비 (보조) 225건
+        "meal": _seoul12("1110"),  # 225건
+        "ship": _seoul12("1111"),  # 225건
         "protect": "시장 실견적 서울12호 2026 · 보양은 업체 서비스가 많아요",
         "deco": _FLOOR_SRC.format("수장-01 PVC계 바닥재(타일)"),
         "deco_mat": _FLOOR_MAT_SRC,

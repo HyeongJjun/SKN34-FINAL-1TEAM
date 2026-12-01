@@ -1,6 +1,6 @@
 """마루 표준견적서와 예상 공정표. 자재는 강마루 · 데코타일 중 하나다.
 
-- 강마루: 시장 실견적(서울12호 2026, 고른 강마루 152건) 중앙값. 평당 단가(자재 · 시공) × 평 + 인건비 · 식대 · 운송비,
+- 강마루: 시장 실견적(서울12호 2026) 중앙값. 평당 단가(자재 · 시공, 강마루 줄 155건) × 평 + 인건비 · 식대 · 운송비(각 225건),
   보양은 업체가 서비스로 넣는 경우가 많아 '묶음 포함'. 수량 = 평형 × 비율, 품 = 평형 × 비율.
 - 데코타일: 시장 자료가 없어 표준일위대가 품(재료 제외) + 자재 팀 가정값.
 
@@ -116,10 +116,10 @@ def _market_lines(k: str, mk: MarketFloor, py: Decimal, src: dict[str, str]):
             "market",
         ),
         Line(
-            "meal", "식대", md, "품", mk.meal, won(md * mk.meal), "included", src["labor"], "market"
+            "meal", "식대", md, "품", mk.meal, won(md * mk.meal), "included", src["meal"], "market"
         ),
         Line(
-            "ship", "운송비", Decimal(1), "대", mk.ship, mk.ship, "included", src["labor"], "market"
+            "ship", "운송비", Decimal(1), "대", mk.ship, mk.ship, "included", src["ship"], "market"
         ),
     ]
     if k == "maru":  # 강마루 보양은 업체가 서비스로 넣는 경우가 많아요
