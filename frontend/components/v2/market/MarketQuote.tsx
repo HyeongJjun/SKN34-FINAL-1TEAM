@@ -19,7 +19,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import type { components } from "@/lib/backend/schema";
 import { errorText } from "@/lib/backend/client";
 import { numText, won, wonFull } from "@/lib/format";
-import { crewLabel, tradeLabel } from "@/lib/labels";
+import { tradeLabel } from "@/lib/labels";
 import { sumLines, tradeLines } from "@/lib/guest/market";
 import { v2Post } from "../api";
 import s from "./MarketQuote.module.css";
@@ -312,17 +312,22 @@ function Options({ q, f, set, toggle }: { q: Out; f: Form; set: (p: Partial<Form
   );
 }
 
-/** 믿어도 될까요 · 용어. 공정별 견적을 받으면 표본 수 · 품삯 · 철거 안내를 공정마다 그 견적 값으로 보여요 */
+/** 믿어도 될까요 · 용어. 공정별 견적을 받으면 표본 수 · 품삯 · 철거 안내를 공정마다 그 견적 값으로 보여요.
+ * 표본 수(quotes)가 0인 견적(데코타일)은 업체 견적 자료가 없어 표준일위대가 · 팀 가정 자재값으로 센 것이에요 */
 const REMOVE: Record<string, string> = { dobae: "기존 벽지", mokgong: "몰딩", floor: "기존 바닥재" };
 const MOK_WORDS = new Set(["걸레받이 / 몰딩", "문선"]);
 
 export function MarketTrust({ qs }: { qs: Out[] }) {
   const keys = qs.flatMap((q) => q.trades.map((t) => t.key));
-  const one = qs.length === 1 ? qs[0] : null;
-  const samples = qs.map((q) => `${q.trades.map((t) => tradeLabel(t.key)).join(" · ")} ${q.quotes}건`).join(" · ");
-  const wages = qs.flatMap((q) => q.trades.flatMap((t) => {
+  const name = (q: Out) => q.trades.map((t) => tradeLabel(t.key)).join(" · ");
+  const sampled = qs.filter((q) => q.quotes > 0);
+  const unsampled = qs.filter((q) => q.quotes === 0);
+  const one = qs.length === 1 && sampled.length === 1 ? sampled[0] : null;
+  const samples = sampled.map((q) => `${name(q)} ${q.quotes}건`).join(" · ");
+  // 품삯은 견적의 인건비 줄 이름 · 단가 그대로(예: '바닥 인건비 (보조)')
+  const wages = sampled.flatMap((q) => q.trades.flatMap((t) => {
     const ln = t.lines.find((x) => x.kind === "labor");
-    return ln ? [`${crewLabel(t.key)} 하루 ${won(ln.unit_price)}`] : [];
+    return ln ? [`${ln.name} 하루 ${won(ln.unit_price)}`] : [];
   })).join(", ");
   const removes = keys.flatMap((k) => (REMOVE[k] ? [REMOVE[k]] : []));
   return (
@@ -330,9 +335,11 @@ export function MarketTrust({ qs }: { qs: Out[] }) {
       <section className={s.group} aria-labelledby="mq-trust">
         <h2 id="mq-trust" className={s.h2}>이 금액을 믿어도 될까요?</h2>
         <ol className={s.checkList}>
-          <li>{one ? `단가는 실제 업체 견적서 ${one.quotes}건에서 가장 흔한 값(중앙값)이에요.` : `단가는 공정마다 실제 업체 견적서에서 가장 흔한 값(중앙값)이에요(${samples}).`}</li>
-          <li>{one ? `수량은 평형 × ${one.quotes}건의 평균 비율로 어림했어요.` : "수량은 평형 × 그 공정 견적서들의 평균 비율로 어림했어요."} 실측하면 집 구조에 따라 달라져요.</li>
-          {wages ? <li>인건비는 &lsquo;사람 수 × 하루 품삯&rsquo;이에요. {wages}이 업체 견적에서 가장 흔했어요.</li> : null}
+          {one ? <li>단가는 실제 업체 견적서 {one.quotes}건에서 가장 흔한 값(중앙값)이에요.</li>
+            : sampled.length ? <li>단가는 공정마다 실제 업체 견적서에서 가장 흔한 값(중앙값)이에요({samples}).</li> : null}
+          {sampled.length ? <li>{one ? `수량은 평형 × ${one.quotes}건의 평균 비율로 어림했어요.` : "수량은 평형 × 그 공정 견적서들의 평균 비율로 어림했어요."} 실측하면 집 구조에 따라 달라져요.</li> : null}
+          {unsampled.length ? <li>{unsampled.map(name).join(" · ")}는 모은 업체 견적서가 없어요. 시공비는 표준일위대가 품 × 노임, 자재값은 팀 가정값으로 셌어요(줄마다 근거를 적었어요).</li> : null}
+          {wages ? <li>인건비는 &lsquo;사람 수 × 하루 품삯&rsquo;이에요. 업체 견적에서 가장 흔한 품삯은 {wages}이에요.</li> : null}
           <li>{removes.length ? `${removes.join(" · ")} 철거, ` : ""}폐기물 처리, 짐 옮기기는 이 견적에 없어요. 업체 견적에 따로 있는지 확인하세요.</li>
           <li>업체 견적이 이보다 크게 높거나 낮으면, 빠지거나 더해진 줄이 있는지 이 표와 줄마다 맞춰 보세요.</li>
         </ol>

@@ -656,13 +656,18 @@ def _floor_quote(
     return replace(q, trades=[tr], quotes=n), note
 
 
-_FLOOR_KIND = {"labor": "labor", "meal": "expense", "ship": "expense"}
+_FLOOR_KIND = {
+    "labor": "labor",
+    "deco": "labor",
+    "meal": "expense",
+    "ship": "expense",
+}  # deco = 깔기 품
 
 
 def _floor_market(pyeong: Decimal, t: StandardTradeOut) -> market_quote.Quote:
-    """마루 표준견적서 줄(합계에 들어가는 줄) → 시장 견적 모양. 금액 · 합계는 저장된 표준견적서 값 그대로"""
-    name, key = FLOOR_MARKET[t.trade]
-    mk = FLOOR_2026H2.market[key]
+    """데코타일 표준견적서 줄(합계에 들어가는 줄) → 시장 견적 모양. 금액 · 합계는 저장된 표준견적서 값 그대로.
+    모은 업체 견적서가 없어 표본 수는 0(화면은 표준일위대가 · 팀 가정값으로 안내)"""
+    name = FLOOR_MARKET[t.trade][0]
     lines = [
         market_quote.QLine(
             item=ln.key,
@@ -674,7 +679,7 @@ def _floor_market(pyeong: Decimal, t: StandardTradeOut) -> market_quote.Quote:
             unit=ln.unit,
             unit_price=ln.unit_price or 0,
             amount=ln.amount or 0,
-            qty_why="공급 평형 × 시장 실견적 비율",
+            qty_why="까는 면적(전용면적 × 바닥 비율) · 표준일위대가 소요량",
             price_why=ln.source,
             note="",
         )
@@ -706,7 +711,7 @@ def _floor_market(pyeong: Decimal, t: StandardTradeOut) -> market_quote.Quote:
         vat=t.vat,
         total=t.total,
         per_pyeong=won(Decimal(t.total) / pyeong) if pyeong else 0,
-        quotes=mk.quotes,
+        quotes=0,  # 데코타일은 모은 업체 견적서가 없어요(표준일위대가 · 팀 가정 자재값)
         version=FLOOR_2026H2.version,
     )
 

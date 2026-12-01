@@ -100,14 +100,20 @@ def test_market_parts_include_floor(api):
     # 신뢰 안내 표본 수: 도배 235건 · 강마루 155건(QA #278-3)
     n = {x["trade"]: x["quote"]["quotes"] for x in parts["parts"]}
     assert n == {"dobae": 235, "floor": 155}
+    labor = [ln for ln in q["trades"][0]["lines"] if ln["kind"] == "labor"]
+    assert [ln["name"] for ln in labor] == ["바닥 인건비 (보조)"]  # 마루 기사가 아니라 보조 품삯
 
     p = create(api, {**HOME, "floor": "deco"}).json()
     parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
     st = api.get(f"/projects/{p['id']}/standard").json()
     std = next(t for t in st["trades"] if t["trade"] == "floor")
-    assert (
-        next(x["quote"]["total"] for x in parts["parts"] if x["trade"] == "floor") == std["total"]
-    )
+    deco = next(x["quote"] for x in parts["parts"] if x["trade"] == "floor")
+    assert deco["total"] == std["total"]
+    # 데코타일은 모은 업체 견적서가 없어요: 강마루 155건을 쓰지 않고, 줄 근거는 표준일위대가 · 팀 가정값(QA #278 추가 P2)
+    assert deco["quotes"] == 0
+    why = {ln["item"]: ln["price_why"] for ln in deco["trades"][0]["lines"]}
+    assert "표준일위대가" in why["deco"] and "팀 가정값" in why["deco_mat"]
+    assert all("시장 실견적" not in ln["qty_why"] for ln in deco["trades"][0]["lines"])
 
 
 def test_plan_puts_floor_before_dobae(api):
