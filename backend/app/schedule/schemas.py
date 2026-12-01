@@ -672,6 +672,10 @@ class TradeMoneyOut(BaseModel):
     trade: str
     total: int = Field(description="부가세 포함")
     source: Literal["deal", "standard"] = Field(description="확정 견적서 · 표준견적서")
+    standard: int | None = Field(
+        default=None,
+        description="그 공정 표준견적서(부가세 포함, 화면 표준견적서와 같은 값). 확정해도 그대로 둔다",
+    )
 
 
 class MoneySumOut(BaseModel):
@@ -680,6 +684,10 @@ class MoneySumOut(BaseModel):
     total: int
     by_trade: list[TradeMoneyOut]
     all_confirmed: bool
+    standard_total: int | None = Field(
+        default=None,
+        description="공정별 표준견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 표준견적서 금액",
+    )
     budget: BudgetOut | None = Field(description="넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다)")
 
 
@@ -716,6 +724,20 @@ class OverviewOut(BaseModel):
     # ---- v3 요약 탭 (C43, 1단계에서 채움) ----
     after_steps: list["AfterStepOut"] = Field(default=[], description="실측 뒤 작은 단계 5칸")
     vendors: list["VendorStepOut"] = Field(default=[], description="업체별 요약 + 기한")
+    flow: list["FlowLineOut"] = Field(
+        default=[],
+        description="재재 '전체' 탭: 지난 일(날짜순) + 공정끼리 넘겨주는 말 + 지금 말(맨 뒤)",
+    )
+
+
+class FlowLineOut(BaseModel):
+    """전체 흐름 한 줄 (판 문구). 날짜가 없으면 '지금' 말이다"""
+
+    kind: str
+    trade: str | None = Field(description="이 말이 가리키는 공정 (넘겨주는 말은 뒤 공정)")
+    prev: str | None = Field(default=None, description="넘겨주는 말 · 순서 말의 앞 공정")
+    on: date | None
+    text: str
 
 
 class VendorStepOut(BaseModel):

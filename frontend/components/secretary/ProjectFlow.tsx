@@ -34,10 +34,11 @@ import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { send } from "@/lib/mock/v3b/client";
 import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
-import { sizeLabel, TRADE_ORDER } from "@/lib/labels";
+import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
+import { flowCards } from "./flowAll";
 import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
 import { PastAnswer } from "./PastAnswer";
@@ -58,6 +59,8 @@ type Half = "am" | "pm";
 const HALF: Record<Half, string> = { am: "오전", pm: "오후" };
 const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong" | "floor" | "tile";
+/** 재재 화면 탭: 공정 탭 + 전체 탭(공정이 둘 이상일 때) */
+type Tab = Trade | "all";
 const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" };
 const MAX_PICK = 3;
 /** 마루 탭 기다림 카드의 백과 용어(용어 사전에 있는 것) */
@@ -153,6 +156,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const multi = tradeKeys.length > 1;
   const want = sp.get("trade");
   const active: Trade = tradeKeys.includes(want as Trade) ? (want as Trade) : tradeKeys.includes("dobae") ? "dobae" : (tradeKeys[0] ?? "dobae");
+  // 전체 탭(2026-11-30 사용자): 공정이 둘 이상이면 공정끼리 흐름을 한 대화로 봐요. 주소 ?trade=all, 공정을 고르지 않고 들어와도 전체예요.
+  // active는 전체 탭에서도 공정 하나(보드 · 창이 쓰는 값)로 두고, 대화 · 보드 자리만 전체 것으로 바꿔요
+  const allOn = multi && !tradeKeys.includes(want as Trade);
+  const tabKey: Tab = allOn ? "all" : active;
   const isMok = active === "mokgong";
   const isFloor = active === "floor";
   const isTile = active === "tile";
@@ -163,7 +170,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 도배 칸 내용(비교 · 확정 · 일정)은 도배 탭에서만. 목공이 아닌 공정을 도배로 보지 않아요
   const isDobae = active === "dobae";
   // 주소만 바꿔요(서버에서 화면 값을 다시 읽지 않아 탭이 바로 바뀌어요). useSearchParams가 따라와요
-  const pickTrade = (t: Trade) => window.history.replaceState(null, "", withQuery(pathname, window.location.search, { trade: t }));
+  const pickTrade = (t: Tab) => window.history.replaceState(null, "", withQuery(pathname, window.location.search, { trade: t }));
   const now = stepOf(data, active);
   // 보드 칸(?step) · 업체 자세히(?vendor)로 넘어오면 폰에서도 플랜을 펼쳐 그 칸을 바로 보여요(#237 리뷰)
   const [open, setOpen] = useState(data.step != null || !!data.openVendor);
@@ -177,8 +184,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   /** AI 답에 나온 업체(보드에서 강조) */
   const [hi, setHi] = useState<string[]>([]);
   // 지금 보는 공정 탭(답이 늦게 와도 그때 탭과 견줘요). 탭을 바꾸면 다른 공정 업체 강조는 지워요(#234 리뷰)
-  const activeRef = useRef(active);
-  useEffect(() => { activeRef.current = active; setHi([]); }, [active]);
+  const activeRef = useRef<Tab>(tabKey);
+  useEffect(() => { activeRef.current = tabKey; setHi([]); }, [tabKey]);
   /** 업체 자세히 창(보드에서 업체 이름을 누르면) */
   const [vOpen, setVOpen] = useState<VendorOpen>(fitVendorOpen(data.openVendor, tradeKeys, active));
   /** 비교 칸에서 확정을 묻고 있는 견적서(visit_id). 옛 업체 확정 화면처럼 한 번 더 보고 눌러요 */
@@ -201,7 +208,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [err, setErr] = useState<string | null>(null);
   /** 보드에서 처리한 결과 한 줄(대화에 붙어요) */
   const [doneAll, setDoneAll] = useState<{ text: string; trade: Trade }[]>([]);
-  const done = doneAll.filter((d) => d.trade === active).map((d) => d.text);
+  const done = allOn ? [] : doneAll.filter((d) => d.trade === active).map((d) => d.text);
   /** 보드에서 처리한 결과 줄은 그 일을 한 공정 탭에만 보여요 */
   const setDone = (fn: (x: string[]) => string[]) => setDoneAll((all) => {
     const mine = all.filter((d) => d.trade === active).map((d) => d.text);
@@ -212,15 +219,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   /** to: 이 답으로 고른 보드 칸(폰에서 '플랜에서 보기' 링크) */
   /** past: 새로고침 전에 나눈 답 글(서버에 저장된 대화를 다시 읽은 것, #225) */
   type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number; past?: string };
-  const [asksBy, setAsksBy] = useState<Partial<Record<Trade, Ask[]>>>({});
-  const asks = asksBy[active] ?? [];
-  const setAsks = (fn: (a: Ask[]) => Ask[]) => setAsksBy((m) => ({ ...m, [active]: fn(m[active] ?? []) }));
-  const [chatIds, setChatIds] = useState<Partial<Record<Trade, string>>>({});
-  const chatId = chatIds[active] ?? null;
+  const [asksBy, setAsksBy] = useState<Partial<Record<Tab, Ask[]>>>({});
+  const asks = asksBy[tabKey] ?? [];
+  const setAsks = (fn: (a: Ask[]) => Ask[]) => setAsksBy((m) => ({ ...m, [tabKey]: fn(m[tabKey] ?? []) }));
+  const [chatIds, setChatIds] = useState<Partial<Record<Tab, string>>>({});
+  const chatId = chatIds[tabKey] ?? null;
   const setChatId = (id: string) => {
-    setChatIds((m) => ({ ...m, [active]: id }));
-    // 이 대화가 어느 공정 탭 것인지 이 기기에 적어 둬요(새로고침 뒤 같은 탭에 다시 보여요)
-    try { window.localStorage.setItem(CHAT_TRADE_KEY(id), active); } catch { /* 못 적으면 도배 탭으로 */ }
+    setChatIds((m) => ({ ...m, [tabKey]: id }));
+    // 이 대화가 어느 탭(공정 · 전체) 것인지 이 기기에 적어 둬요(새로고침 뒤 같은 탭에 다시 보여요)
+    try { window.localStorage.setItem(CHAT_TRADE_KEY(id), tabKey); } catch { /* 못 적으면 도배 탭으로 */ }
   };
   // 새로고침 · 다시 들어와도 재재와 나눈 대화가 남게, 이 공사의 저장된 대화를 읽어 공정 탭마다 가장 최근 것 하나를 이어요(#225).
   // 남의 공사 대화는 서버가 404라 오지 않아요.
@@ -241,15 +248,19 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       }
       if (off) return;
       if (list == null) { setRestoreFail(true); return; }
-      const latest: Partial<Record<Trade, string>> = {};
+      const latest: Partial<Record<Tab, string>> = {};
       for (const c of [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
-        // 공정 표시가 없으면 이 공사 첫 공정(목공만 하는 공사의 대화가 없는 도배 탭으로 숨지 않게, #249 리뷰)
-        let t: Trade = tradeKeys[0] ?? "dobae";
-        try { t = fitTrade(window.localStorage.getItem(CHAT_TRADE_KEY(c.chat_id)), tradeKeys, t); } catch { /* 기본 첫 공정 */ }
+        // 공정 표시가 없으면 이 공사 첫 공정(목공만 하는 공사의 대화가 없는 도배 탭으로 숨지 않게, #249 리뷰). 전체 탭 대화는 전체로
+        const first: Trade = tradeKeys[0] ?? "dobae";
+        let t: Tab = first;
+        try {
+          const raw = window.localStorage.getItem(CHAT_TRADE_KEY(c.chat_id));
+          t = raw === "all" && multi ? "all" : fitTrade(raw, tradeKeys, first);
+        } catch { /* 기본 첫 공정 */ }
         if (!latest[t]) latest[t] = c.chat_id;
       }
       // 공정마다 따로 읽어요(한 공정이 실패해도 다른 공정 대화는 살아요)
-      await Promise.all((Object.entries(latest) as [Trade, string][]).map(async ([t, id]) => {
+      await Promise.all((Object.entries(latest) as [Tab, string][]).map(async ([t, id]) => {
         let past: Ask[] = [];
         try {
           const d = await call<{ chat_id: string; messages: { role: "user" | "assistant"; text: string; turn: number }[] }>("GET", `/ai/threads/${enc(id)}`);
@@ -302,7 +313,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       requestAnimationFrame(() => document.getElementById("jj-board")?.scrollIntoView({ block: "start" }));
     }
     // 한 번만 써요(새로고침 · 뒤로 가기에 다시 열리지 않게). 넘어온 값만 지우고 공정 · 다른 값은 남겨요
-    router.replace(withQuery(`/projects/${pid}/assistant`, window.location.search, { ...Object.fromEntries(CAME_KEYS.map((k) => [k, null])), trade: multi ? active : null }), { scroll: false });
+    router.replace(withQuery(`/projects/${pid}/assistant`, window.location.search, { ...Object.fromEntries(CAME_KEYS.map((k) => [k, null])), trade: multi ? (allOn && data.step == null && !data.openVendor ? "all" : active) : null }), { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 넘어온 값(cameKey)이 바뀔 때만
   }, [cameKey]);
   // 단계가 넘어가면 보드도 지금 단계로 옮겨요. 지금 칸 값이 실제로 바뀔 때만(개발 모드 StrictMode는 effect를 두 번 돌려요).
@@ -318,7 +329,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   /** 대화의 '오른쪽에서 보기': 보드를 그 단계로 바꾸고(폰은 펼쳐) 그 자리로 옮겨요.
    *  trade를 주면 공정 탭도 바꿔요(공정이 바뀌어도 고른 칸을 지켜요) */
   function toBoard(step: number, trade?: Trade) {
-    if (trade && multi && trade !== active) { pinTab.current = step; pickTrade(trade); }
+    // 전체 탭에서는 보드가 없어서 그 공정 탭으로 옮겨요(공정을 안 주면 지금 공정)
+    if (multi && (allOn || (trade && trade !== active))) { pinTab.current = step; pickTrade(trade ?? active); }
     setTab(step);
     setOpen(true);
     requestAnimationFrame(() => document.getElementById("jj-board")?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -399,11 +411,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     if (!t || asking || !restored) return; // 답을 기다리는 동안 · 이전 대화를 읽는 동안 새 질문을 막아요(답이 엇갈리지 않게 · 대화 하나로)
     if (fromInput) setText(""); // 입력칸에서 보낼 때만 비워요(질문 버튼은 글이 같아도 쓰던 글을 남겨요)
     setAsks((a) => [...a, { q: t }]);
-    const from = active; // 물은 공정 탭(답이 올 때 지금 탭과 견줘요)
+    const from = tabKey; // 물은 탭(답이 올 때 지금 탭과 견줘요). 전체 탭 답은 보드를 바꾸지 않아요
     try {
       const out = await askAi({ client_key: newClientKey(), text: t, chat_id: chatId, context: { screen: now <= 2 ? "vendors" : now <= 4 ? "quotes" : "plan", project_id: p.id, ids: [] }, button }); // 선택지의 길(route) · 칸 정보를 그대로 넘겨요
       if (out.chat_id) setChatId(out.chat_id);
-      const to = linkBoard(t, out, activeRef.current === from);
+      const to = linkBoard(t, out, activeRef.current === from && from !== "all");
       setAsks((a) => a.map((x, i) => (i === a.length - 1 ? { ...x, out, to } : x)));
     } catch (e) {
       setAsks((a) => a.map((x, i) => (i === a.length - 1 ? { ...x, err: errorText(e) } : x)));
@@ -429,7 +441,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 공정별 표준견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
   // 표준견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
   const stdSrc = std ? stdSource(std) : null;
-  const tradeStd = multi ? stdSrc?.per?.[active] ?? null : null;
+  // 공정이 둘 이상이면 서버 개요 금액의 공정별 표준견적서(standard_basis 한 출처). 시장 단가 줄이 없는 공정(데코타일)이 섞여도 비교 · 서류와 같은 값
+  const ovStd = ov.money.by_trade.find((m) => m.trade === active)?.standard ?? null;
+  const tradeStd = multi ? ovStd ?? stdSrc?.per?.[active] ?? null : null;
   const mokPicked = listOf(oTrade).filter((v) => v.state === "ok" && v.shortlisted);
   const closed = all.filter((v) => CLOSED.includes(v.status));
   const ready = [...(vendors?.local ?? []), ...(vendors?.nearby ?? [])].filter((v) => v.state === "ok");
@@ -440,7 +454,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const extras = myDeal ? myDeal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
   // 표준견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207 · 부분 공사는 고른 공간 몫). 시장 단가가 오지 않을 때만 기존 표준견적서
   // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
-  const stdTotal = stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
+  const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
   // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
@@ -557,6 +571,29 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   if (multi && ov.money.all_confirmed) {
     cards.push({ key: "final", node: <p><b>최종 견적 합계 <span className="mj-num">{won(ov.money.total)}</span></b> · {ov.money.by_trade.map((m) => `${TRADE_WORD[m.trade as Trade] ?? m.trade} ${won(m.total)}`).join(" + ")}. 공종별 확정 견적서를 합친 금액이에요.</p> });
   }
+
+  // ── 전체 탭 대화: 공정마다 지난 일 · 공정끼리 넘겨주는 말(서버 overview.flow 글 그대로) → 지금 할 일 ──
+  const allCards: typeof cards = [];
+  if (allOn) {
+    allCards.push({ key: "all-home", node: <p>공정끼리 이어지는 흐름을 여기서 한눈에 봐요. 공사 순서는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b>예요. 업체 고르기 · 실측 · 확정은 공정 탭에서 해요.</p> });
+    for (const c of flowCards(ov.flow, tradeKeys, tradeLabel)) {
+      const go = c.go;
+      allCards.push({ key: c.key, alert: c.alert, node: (
+        <>
+          <p>{c.on ? <span className={s.why}>{dateShort(c.on)} · </span> : null}{c.text}</p>
+          {go ? <button type="button" className={s.boardLink} onClick={() => pickTrade(go.trade as Trade)}>{go.label}</button> : null}
+        </>
+      ) });
+    }
+    const top = ov.todo;
+    if (top?.text) {
+      const t = tradeKeys.includes(top.trade as Trade) ? (top.trade as Trade) : null;
+      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => pickTrade(t)}>{TRADE_WORD[t]} 탭에서 하기</button> : null}</> });
+    }
+    const fin = cards.find((c) => c.key === "final");
+    if (fin) allCards.push(fin);
+  }
+  const shown = allOn ? allCards : cards;
 
   // ── 오른쪽 보드: 단계별 고르기 · 단추 ──
   function board(step: number): ReactNode {
@@ -772,22 +809,23 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 
   return (
     <div className={s.page}>
-      <button type="button" className={s.planBar} aria-expanded={open} aria-controls="jj-board" onClick={() => setOpen((v) => !v)}><b>{Math.min(now + 1, 8)}/8 · 내 {TRADE_WORD[active]} 플랜</b><span>{open ? "접기" : "보기"}</span></button>
+      <button type="button" className={s.planBar} aria-expanded={open} aria-controls="jj-board" onClick={() => setOpen((v) => !v)}><b>{allOn ? "공정별 진행" : `${Math.min(now + 1, 8)}/8 · 내 ${TRADE_WORD[active]} 플랜`}</b><span>{open ? "접기" : "보기"}</span></button>
       {/* 폰 · 태블릿: 위 띠가 숨겨져서 공정 탭을 여기 둬요(웹은 위 띠의 탭) */}
       {multi ? (
-        <div className={s.flowTabs} role="tablist" aria-label="공정" onKeyDown={(e) => moveTab(e, tradeKeys, active, pickTrade)}>
+        <div className={s.flowTabs} role="tablist" aria-label="공정" onKeyDown={(e) => moveTab<Tab>(e, ["all", ...tradeKeys], tabKey, pickTrade)}>
+          <button type="button" role="tab" aria-selected={allOn} tabIndex={allOn ? 0 : -1} className={allOn ? `${s.flowTab} ${s.flowTabOn}` : s.flowTab} onClick={() => pickTrade("all")}>전체</button>
           {tradeKeys.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={active === t} tabIndex={active === t ? 0 : -1} className={active === t ? `${s.flowTab} ${s.flowTabOn}` : s.flowTab} onClick={() => pickTrade(t)}>
+            <button key={t} type="button" role="tab" aria-selected={tabKey === t} tabIndex={tabKey === t ? 0 : -1} className={tabKey === t ? `${s.flowTab} ${s.flowTabOn}` : s.flowTab} onClick={() => pickTrade(t)}>
               {TRADE_WORD[t]} <span className="mj-num">{Math.min(stepOf(data, t) + 1, 8)}/8</span>
             </button>
           ))}
         </div>
       ) : null}
       <div className={s.body}>
-        <section className={s.chat} aria-label={multi ? `재재와 대화 · ${TRADE_WORD[active]}` : "재재와 대화"}>
+        <section className={s.chat} aria-label={allOn ? "재재와 대화 · 전체" : multi ? `재재와 대화 · ${TRADE_WORD[active]}` : "재재와 대화"}>
           <AiActionContext.Provider value={onAiAction}>
           <div className={`${s.msgs} ${s.log}`} role="log" aria-live="polite">
-            {cards.map((c) => (
+            {shown.map((c) => (
               <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""}`}>
                 <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
                 <div className={s.bubble}><span className={s.who}>{c.alert ? "재재 · 먼저 알려 드려요" : "재재 · 믿집 비서"}</span>{c.node}</div>
@@ -822,8 +860,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             </form>
           </div>
         </section>
-        <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : isFloor ? FLOOR_TODO : isTile ? TILE_TODO : undefined} now={now} scope={isOther ? `${p.id}_${active}` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
-          extra={<div className={s.row}><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />
+        {allOn ? <FlowSide ov={ov} trades={tradeKeys} open={open} stepOf={(t) => stepOf(data, t)} onTab={pickTrade} /> : <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : isFloor ? FLOOR_TODO : isTile ? TILE_TODO : undefined} now={now} scope={isOther ? `${p.id}_${active}` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
+          extra={<div className={s.row}><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />}
       </div>
       {cancel ? (
         <CancelSheet open onClose={() => setCancel(null)} projectId={p.id} visitId={cancel.id} vendorName={cancel.name} request={cancel.request}
@@ -839,6 +877,61 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         warrantyMonths: cmp?.vendors.find((r) => r.visit_id === myDeal?.deal.visit_id)?.latest?.warranty_months ?? null }}
         onDone={(said) => { setWin(null); setDone((x) => [...x, said]); startRefresh(() => router.refresh()); }} />
     </div>
+  );
+}
+
+/** 전체 탭 오른쪽: 공정마다 지금 단계 · 할 일 · 공사 날짜와 그 탭으로 가는 단추. 금액 · 날짜는 서버 값 그대로 */
+function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades: Trade[]; open: boolean; stepOf: (t: Trade) => number; onTab: (t: Trade) => void }) {
+  // 표준견적서는 서버 개요 금액의 공정별 값 · 합계 그대로(공정 탭 · 비교 · 서류와 같은 한 출처)
+  const std = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null;
+  // 최종견적서는 확정한 공정만(서버 overview.money의 확정 금액). 합계는 모든 공정을 확정했을 때 서버 합계 그대로
+  const final = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t && m.source === "deal")?.total ?? null;
+  return (
+    <aside id="jj-board" className={open ? `${s.plan} ${s.planOpen}` : s.plan} aria-label="공정별 진행">
+      <h2 className={s.planT}>공정별 진행</h2>
+      <div className={s.panel}>
+        {trades.map((t, i) => {
+          const x = ov.trades.find((y) => y.trade === t);
+          const n = stepOf(t);
+          return (
+            <div key={t} className={s.card}>
+              <h4>{i + 1}. {TRADE_WORD[t]} · {n >= 8 ? "완료" : PLAN_STEPS[n]} <Badge tone={n >= 8 ? "ok" : "mute"}>{Math.min(n + 1, 8)}/8</Badge></h4>
+              {x?.todo?.text ? <p>{x.todo.text}</p> : null}
+              {x?.start_date && x.end_date ? <p className={s.note}>공사 {dateShort(x.start_date)} ~ {dateShort(x.end_date)}</p> : null}
+              <Button size="sm" variant="secondary" onClick={() => onTab(t)}>{TRADE_WORD[t]} 탭으로</Button>
+            </div>
+          );
+        })}
+        <div className={s.card}>
+          <h4>공종별 금액</h4>
+          <table className={s.money}>
+            <caption className="mj-sr">공종별 표준견적서와 최종견적서 금액(부가세 포함)</caption>
+            <thead><tr><th scope="col">공종</th><th scope="col">표준견적서</th><th scope="col">최종견적서</th></tr></thead>
+            <tbody>
+              {trades.map((t) => {
+                const f = final(t);
+                const sv = std(t);
+                return (
+                  <tr key={t}>
+                    <th scope="row">{TRADE_WORD[t]}</th>
+                    <td className="mj-num">{sv != null ? won(sv) : "—"}</td>
+                    <td className={f != null ? "mj-num" : s.moneyWait}>{f != null ? won(f) : "확정 전"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">합계</th>
+                <td className="mj-num">{ov.money.standard_total != null ? won(ov.money.standard_total) : "—"}</td>
+                <td className={ov.money.all_confirmed ? "mj-num" : s.moneyWait}>{ov.money.all_confirmed ? won(ov.money.total) : "—"}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className={s.note}>부가세 포함이에요. 표준견적서는 믿집이 계산한 참고 금액이고, 최종견적서는 확정한 업체 견적서예요.{ov.money.all_confirmed ? "" : " 최종 합계는 모든 공종을 확정하면 보여요."}</p>
+        </div>
+      </div>
+    </aside>
   );
 }
 

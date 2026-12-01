@@ -4121,6 +4121,28 @@ export interface components {
             kind: "maru" | "deco";
         };
         /**
+         * FlowLineOut
+         * @description 전체 흐름 한 줄 (판 문구). 날짜가 없으면 '지금' 말이다
+         */
+        FlowLineOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * Trade
+             * @description 이 말이 가리키는 공정 (넘겨주는 말은 뒤 공정)
+             */
+            trade: string | null;
+            /**
+             * Prev
+             * @description 넘겨주는 말 · 순서 말의 앞 공정
+             */
+            prev?: string | null;
+            /** On */
+            on: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
          * GuestLineOut
          * @description 표준견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다.
          */
@@ -5086,6 +5108,11 @@ export interface components {
             by_trade: components["schemas"]["TradeMoneyOut"][];
             /** All Confirmed */
             all_confirmed: boolean;
+            /**
+             * Standard Total
+             * @description 공정별 표준견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 표준견적서 금액
+             */
+            standard_total?: number | null;
             /** @description 넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다) */
             budget: components["schemas"]["BudgetOut"] | null;
         };
@@ -5373,6 +5400,12 @@ export interface components {
              * @default []
              */
             vendors: components["schemas"]["VendorStepOut"][];
+            /**
+             * Flow
+             * @description 재재 '전체' 탭: 지난 일(날짜순) + 공정끼리 넘겨주는 말 + 지금 말(맨 뒤)
+             * @default []
+             */
+            flow: components["schemas"]["FlowLineOut"][];
         };
         /** PeriodOut */
         PeriodOut: {
@@ -8098,6 +8131,11 @@ export interface components {
              * @enum {string}
              */
             source: "deal" | "standard";
+            /**
+             * Standard
+             * @description 그 공정 표준견적서(부가세 포함, 화면 표준견적서와 같은 값). 확정해도 그대로 둔다
+             */
+            standard?: number | null;
         };
         /** TradeProgressOut */
         TradeProgressOut: {
