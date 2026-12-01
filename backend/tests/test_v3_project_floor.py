@@ -97,6 +97,9 @@ def test_market_parts_include_floor(api):
     q = next(x["quote"] for x in parts["parts"] if x["trade"] == "floor")
     assert q["trades"][0]["key"] == "floor"
     assert [ln["item"] for ln in q["trades"][0]["lines"]][:2] == ["1101-kang", "1109"]
+    # 신뢰 안내 표본 수: 도배 235건 · 강마루 155건(QA #278-3)
+    n = {x["trade"]: x["quote"]["quotes"] for x in parts["parts"]}
+    assert n == {"dobae": 235, "floor": 155}
 
     p = create(api, {**HOME, "floor": "deco"}).json()
     parts = api.get(f"/v2/projects/{p['id']}/market-quotes").json()
@@ -162,6 +165,9 @@ def test_ai_standard_total_is_screen_parts_total(api, home):
     if "mokgong" not in home:
         assert screen["total"] == 7_381_000
     assert {ln.trade for ln in facts.lines} == {x["trade"] for x in screen["parts"]}
+    # 공정별 견적은 공사 순서(목공 → 마루 → 도배)로 와요(QA #278-4)
+    want = [t for t in ("mokgong", "floor", "dobae") if t in {x["trade"] for x in screen["parts"]}]
+    assert [x["trade"] for x in screen["parts"]] == want
     assert "floor" in {ln.trade for ln in facts.lines}
     # 공급가 · 부가세는 공정별 값의 합이고 두 번 세지 않아요
     assert facts.supply == sum(x["quote"]["supply"] for x in screen["parts"])

@@ -139,6 +139,9 @@ def mok_doors_share(p: ProjectOut) -> tuple[int, str, Decimal, tuple[str, ...]]:
     return n, f"방문은 목공을 고른 방 수({n}개)로 잡았어요.", Decimal(1), ()
 
 
+TRADE_ORDER = ("mokgong", "tile", "floor", "dobae")  # 공사 순서(화면 lib/labels TRADE_ORDER와 같음)
+
+
 def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[TradeCalc]:
     """이 집 정보로 고른 공정을 계산한다(목공 → 타일 → 마루 → 도배 순서). 공정표도 이 결과를 쓴다.
     crews를 주면 그 공정의 하루 인원을 바꿔 기간을 센다(업체가 적은 인원)."""
@@ -384,7 +387,7 @@ async def standard_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> St
     """GET /projects/{id}/standard: 만든 사람 · 관리자만(남의 것은 404)."""
     p = await project_service.get_for(s, user, project_id)
     rows = await ensure_standard(s, p)
-    order = [t for t in ("mokgong", "tile", "floor", "dobae") if t in rows]
+    order = [t for t in TRADE_ORDER if t in rows]
     lines = await _lines(s, [rows[t].id for t in order])
     trades = [
         StandardTradeOut(
@@ -628,7 +631,7 @@ def market_parts(
     for t in trades:
         if t.trade in FLOOR_MARKET:
             out.append((t.trade, *_floor_quote(area_m2, area_basis, pyeong, t)))
-    return out
+    return sorted(out, key=lambda x: TRADE_ORDER.index(x[0]))
 
 
 FLOOR_MARKET = {"floor": ("마루", "maru")}
@@ -648,7 +651,9 @@ def _floor_quote(
         **market_basis.trade_input(t.trade, None, None),
     )
     tr = replace(q.trades[0], key=t.trade, name=FLOOR_MARKET[t.trade][0])
-    return replace(q, trades=[tr]), note
+    # 표본 수는 235건 전체가 아니라 그 바닥재 줄이 있는 견적서 수(강마루 155건)
+    n = FLOOR_2026H2.market[FLOOR_MARKET[t.trade][1]].quotes
+    return replace(q, trades=[tr], quotes=n), note
 
 
 _FLOOR_KIND = {"labor": "labor", "meal": "expense", "ship": "expense"}

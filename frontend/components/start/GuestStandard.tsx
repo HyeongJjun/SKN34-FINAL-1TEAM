@@ -142,7 +142,7 @@ function MarketParts({ v }: { v: Market }) {
       </section>
       {v.partial ? <p className={s.info}>부분 공사는 집 전체 시장 견적을 고른 공간 몫으로 어림했어요. 실측 때 다시 재요.</p> : null}
       {m.parts.map((x) => <MarketSheet key={x.trade} q={x.quote} title={many ? `${tradeLabel(x.trade)} 표준견적서 줄` : "표준견적서 줄"} />)}
-      <MarketTrust q={m.parts[0].quote} />
+      <MarketTrust qs={m.parts.map((x) => x.quote)} />
     </>
   );
 }
