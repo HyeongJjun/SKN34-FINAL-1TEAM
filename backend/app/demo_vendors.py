@@ -1,9 +1,9 @@
-"""v4 목업 업체 심기. 명세는 demo_assets/mock_vendors.json: 업체 48곳(승인 38 · 승인 뒤 멈춤 2 · 심사 단계 8),
+"""v4 목업 업체 심기. 명세는 demo_assets/mock_vendors.json: 서대문구 업체 12곳(도배 · 목공 · 마루 4곳씩: 비싸고 평점 높음 · 소통 빠름 · 싸고 평점 낮음 · 새 업체),
 업체마다 지난 공사 · 리뷰 · 실측 달력, 다른 구 샘플 고객 5명. 로컬 개발 · 시험(APP_ENV local · test)에서만 돈다.
 
   돌리기:   uv run python -m app.demo_vendors          (DATABASE_URL · FILES_DIR은 그 DB를 쓰는 API와 같게)
   되돌리기: uv run python -m app.demo_vendors --undo   (v4m-*@mitjip.test 계정과 거기 딸린 행 · 파일만 지운다)
-  계정: 업체 v4m-01~48 · 샘플 고객 v4m-c01~c05 · 지난 공사 고객 v4m-h001~h600(기록용) · 관리자가 없을 때만 v4m-admin.
+  계정: 업체 v4m-01~12 · 샘플 고객 v4m-c01~c05 · 지난 공사 고객 v4m-h001~h600(기록용) · 관리자가 없을 때만 v4m-admin.
   비밀번호는 app/demo.py의 demo_password()다. 화면 · 로그에 찍지 않는다.
 
 넣는 법
@@ -11,7 +11,8 @@
   보냄 · 거절 뒤 다시 신청, 관리자 멈춤)를 그 업체가 들어온 날로 옮긴 시계로 부른다(app/demo.py의 _at · _fill_now).
 - 지난 공사(별점 · 끝낸 공사 · 답 시간): 공사 → 실측 요청(업체 확정) · 기간 답 → 견적서 → 업체 확정(끝) → 리뷰 · 답글을
   지난 시각으로 바로 넣는다. 알림 · 기한 일(jobs)을 만들지 않아 worker의 먼저 말 걸기(LLM)가 이 행을 보지 않는다.
-  견적서 공급가 · 부가세는 계산 엔진(calc.common.from_entered), 공사 날은 calc.schedule.workdays다.
+  견적서 낼 금액은 그 공사(면적 · 짐 · 벽지 · 할 곳 · 자재) 그대로 업체 단가로 센 고객 가견적과 같은 계산(_job_total),
+  공급가 · 부가세는 계산 엔진(calc.common.from_entered), 공사 날은 calc.schedule.workdays다.
 - 실측 달력(calendar full · half): 앞으로 6주 반나절에 확정한 실측 칸(visit_holds)을 넣는다. 견적서 기한은 비운다.
 - 샘플 고객: 다른 구 · 다른 집 기본 정보만. 공사 · 표준견적서는 20일 전 시각이다(담기 없음 알림 기간 밖).
 다시 돌리면: 있는 계정은 빠진 단계만 채우고, 지난 공사 · 달력은 모자란 만큼만 더한다(같은 날 다시 돌리면 그대로).
@@ -33,7 +34,7 @@ from sqlalchemy.orm import Session
 from app.auth import repository as auth_repo
 from app.auth import service as auth_service
 from app.auth.models import User
-from app.calc import deadline, estimate
+from app.calc import deadline, dobae, estimate, floor, mokgong, tile
 from app.calc.common import from_entered
 from app.calc.schedule import workdays
 from app.config import settings
@@ -57,6 +58,7 @@ from app.project.models import Project, ProjectTrade
 from app.project.schemas import HomeInfoIn
 from app.quote import service as quote_service
 from app.quote.models import VendorQuote
+from app.refprice.book import FLOOR_2026H2, MOKGONG_2026H2, TILE_2026H2
 from app.refprice.holidays import days_off
 from app.report import service as report_service
 from app.report.models import AdminAction
@@ -94,7 +96,7 @@ MINE = "v4m-%@mitjip.test"  # 이 파일이 만든 계정(되돌리기가 이것
 POOL = 600  # 지난 공사 · 실측 달력 고객 수
 CAL_DAYS = 42  # 실측 달력: 앞으로 6주
 CAL_FULL_DAYS = 28  # 꽉 찬 업체: 4주는 칸을 모두 채우고 그 뒤 2주는 반쯤
-# 지난 공사 집(공급 ㎡): 명세 history.quote_won의 순서와 같다
+# 지난 공사 집(공급 ㎡)
 HOMES = tuple(Decimal(x) for x in ("59.9", "84.9", "105.8", "134.0"))
 HOME_WEIGHTS = (25, 40, 25, 10)
 WORK_DAYS = {
@@ -341,6 +343,15 @@ def _profile_in(v: dict, updated_at) -> ProfileIn:
     )
 
 
+def _known_v3(lines: list) -> list:
+    """dev 단가 줄(calc.estimate.V3_ROWS)에 없는 v4 줄(material_hapji 등)은 빼요"""
+    return [
+        x
+        for x in lines
+        if x[0] in estimate.V3_BY_KEY and (x[1] != "included" or x[2] in estimate.V3_BY_KEY)
+    ]
+
+
 def _v3_line(ln: list) -> PriceLineV3In:
     key, mode, *rest = ln
     return PriceLineV3In(
@@ -380,12 +391,7 @@ async def _profile(s, v: dict, user: User, admin: User, now: datetime) -> bool:
     if v["dobae_prices"]:
         sets = await vendor_repo.price_sets(s, [user.id], "dobae", ("confirmed",))
         if not any(x.rows_ver == vendor_service.V3 for x in sets):
-            # dev 단가 줄(calc.estimate.V3_ROWS)에 없는 v4 줄(material_hapji 등)은 빼고 넣어요
-            known = [
-                x
-                for x in v["dobae_prices"]
-                if x[0] in estimate.V3_BY_KEY and (x[1] != "included" or x[2] in estimate.V3_BY_KEY)
-            ]
+            known = _known_v3(v["dobae_prices"])
             data = ConfirmPricesIn(base_version=0, lines=[_v3_line(x) for x in known])
             with _at(at + timedelta(minutes=30)):
                 await vendor_service.confirm_prices_v3(s, user, "dobae", data)
@@ -498,11 +504,38 @@ def _items(trade: str, rng: random.Random, kind: str | None) -> list[str]:
     return [kind] if trade == "floor" and kind else []
 
 
-def _won_key(trade: str, x: dict) -> str:
-    """명세 history.quote_won 키: 도배는 벽지, 목공은 mokgong, 마루는 floor_자재, 타일은 tile_할곳+할곳"""
-    if trade in ("floor", "tile"):
-        return f"{trade}_{x['kind']}"
-    return "mokgong" if trade == "mokgong" else x["grade"]
+def _job_total(
+    v: dict, trade: str, area: Decimal, occupied: bool, grade: str | None, items: list[str]
+) -> int:
+    """지난 공사 견적서 낼 금액(부가세 포함): 그 공사(면적 · 짐 · 벽지 · 할 곳 · 자재) 그대로 고객 가견적과 같은 계산.
+    도배는 v3 단가 x 표준견적서 수량(vendor.service.estimates_v3_for), 목공 · 마루 · 타일은 그 공사 표준견적서 줄
+    x 업체 단가(quote.service.calc_trades + visit.service 가견적). 이력 공사는 공간 정보가 없어 목공 방문은 1개
+    (quote.service.mok_doors_share의 옛 공사 규칙)"""
+    tax = v["tax_kind"]
+    if trade == "dobae":
+        prices = {
+            ln.key: estimate.PriceV3(ln.mode, ln.unit_price, ln.included_in)
+            for ln in map(_v3_line, _known_v3(v["dobae_prices"]))
+        }
+        std = quote_service.standard_v3(dobae.HomeV3(area, "supply", grade, occupied))
+        e = estimate.estimate_v3(prices, std.qty, grade=grade, exempt=tax in vendor_service.NO_VAT)
+        return e.total
+    if trade == "mokgong":
+        doors = 1 if "door" in items else 0
+        inp = mokgong.MokgongInput(area, "supply", tuple(items), occupied, doors=doors)
+        lines = mokgong.quote(inp, MOKGONG_2026H2).lines
+    elif trade == "floor":
+        lines = floor.quote(
+            floor.FloorInput(area, "supply", items[0], occupied), FLOOR_2026H2
+        ).lines
+    else:
+        lines = tile.quote(
+            tile.TileInput(area, "supply", tuple(items), occupied), TILE_2026H2
+        ).lines
+    prices = {k: estimate.VendorPrice(unit_price=p) for k, _, p in v[f"{trade}_prices"]}
+    out = vendor_service.estimate_out(trade, lines, prices, grade=None, tax_kind=tax, sources={})
+    assert not out.missing and out.lines, (v["biz"], trade, out.missing)
+    return out.total
 
 
 async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, off) -> int:
@@ -537,6 +570,11 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
         sent = _kst(booked + timedelta(days=1), 10, rng.randint(0, 50))
         dealt = _kst(booked + timedelta(days=3), 14, rng.randint(0, 50))
         pid, vid, qid, did = uuid7(), uuid7(), uuid7(), uuid7()
+        # 견적서 금액을 이 공사 그대로 세려고 먼저 뽑아요(뽑는 순서는 그대로: 지은 해 · 짐 · 동 · 할 곳)
+        built_year = rng.randint(1988, 2022)
+        occupied = rng.random() < 0.25
+        emd = rng.choice(spec["emd"][sgg]) if sgg in spec["emd"] else None
+        items = _items(trade, rng, x["kind"])
         rows += [
             Project(
                 id=pid,
@@ -544,24 +582,24 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
                 sido=sido,
                 sgg=sgg,
                 house_type="apt",
-                built_year=rng.randint(1988, 2022),
+                built_year=built_year,
                 area_m2=HOMES[x["home"]],
                 area_basis="supply",
                 balcony_ext=False,
                 start_kind="date",
                 start_date=start,
-                occupied=rng.random() < 0.25,
+                occupied=occupied,
                 code=f"MJ-{p_at:%y%m}-{no:04d}",
                 rev=1,
                 locked_at=asked,
                 created_at=p_at,
-                emd=rng.choice(spec["emd"][sgg]) if sgg in spec["emd"] else None,
+                emd=emd,
                 source="member",
             ),
             ProjectTrade(
                 project_id=pid,
                 trade=trade,
-                items=_items(trade, rng, x["kind"]),
+                items=items,
                 grade=x["grade"],
             ),
             Visit(
@@ -595,7 +633,7 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
                 pick_due_at=answered + timedelta(days=7),
             ),
         ]
-        won = h["quote_won"][_won_key(trade, x)][x["home"]]
+        won = _job_total(v, trade, HOMES[x["home"]], occupied, x["grade"], items)
         mode, money = _money(won, v["tax_kind"])
         rows.append(
             VendorQuote(
