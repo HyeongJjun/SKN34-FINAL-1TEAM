@@ -5,6 +5,8 @@
 - 기준: upstream/dev `73e769cb`, 브랜치 `design-vendor-pick-b`
 - 화면: `full.html`(홈부터 최종견적서까지), `index.html`(업체 고르기 · 폰은 `?m=1`), `schedule.html`(일정 맞추기)
 - 문서: `spec/01_화면설계서.pdf` · `spec/02_유스케이스_명세서.pdf` · `cases/공사-1-2-3개-경우비교.pdf` · `quotes/서대문구-업체4곳-견적서-최종견적서.xlsx`
+- 구현 대조(12/3, #286 PR): `spec/03_구현화면_시안대조.pdf` — 화면설계서 01~08 · 10 · 18 시안과 앱 화면(웹 1440 · 폰 360)
+- 시안 영상: `재재-시연-처음부터-최종견적서.mp4`(3분 23초, 1440×900, `full.html` 홈부터 최종견적서까지)
 - 데이터: `backend/app/demo_assets/mock_vendors.json` 서대문구 업체, 25평(공급 84.9㎡) 가견적 그대로(#280 · PR #285 시드 12곳). 실측 · 최종 금액은 시안용 값
 - 기본 정보 · 시장견적서 · 추천 업체 카드 모양: 성민 `feat-v4-secretary`의 `HomeInfoCard` · `StandardQuoteCard` · `VendorPicksCard`
 
