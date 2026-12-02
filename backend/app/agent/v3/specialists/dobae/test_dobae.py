@@ -452,7 +452,7 @@ def test_search_and_cards_use_the_request_not_the_denied_condition(
                 "mold": (False, "곰팡이도 물자국도 없어요"),
                 "water_mark": (False, "곰팡이도 물자국도 없어요"),
             },
-            "벽지가 들뜬 부분의 바탕 상태를 확인해 주세요",
+            "벽지가 들뜬 부분 및 주변 벽지·바탕을 중심으로",
             "곰팡이",
         ),
         (
@@ -489,7 +489,7 @@ def test_vendor_request_respects_dobae_observations(
 
 
 @pytest.mark.parametrize(
-    ("question", "groups", "expected_checks", "moisture_count"),
+    ("question", "groups", "expected_checks", "absent_claims"),
     [
         (
             "벽지 뒤에 습기가 남아 있어요. 곰팡이는 없고 물자국도 없어요.",
@@ -497,20 +497,20 @@ def test_vendor_request_respects_dobae_observations(
                 (["moisture"], True, "습기가 남아 있어요"),
                 (["mold", "water_mark"], False, "곰팡이는 없고 물자국도 없어요"),
             ],
-            ("습기가 남은 부분의 원인을",),
-            1,
+            ("습기가 확인된 부분", "습기가 남아 있는지", "누수·결로 가능성이 있는지"),
+            ("곰팡이가 보이는 부분", "물자국이 생긴 부분"),
         ),
         (
             "벽지 안쪽이 아직 축축한지는 모르겠어요.",
             [(["moisture"], "uncertain", "아직 축축한지는 모르겠어요")],
             ("습기가 남아 있는지",),
-            1,
+            ("습기가 확인된 부분",),
         ),
         (
             "다시 보니 벽지 뒤에 습기는 없어요.",
             [(["moisture"], False, "습기는 없어요")],
             (),
-            0,
+            ("습기가 확인된 부분",),
         ),
         (
             "벽지가 축축하고 곰팡이와 물자국도 보여요.",
@@ -518,20 +518,65 @@ def test_vendor_request_respects_dobae_observations(
                 (["moisture"], True, "벽지가 축축하고"),
                 (["mold", "water_mark"], True, "곰팡이와 물자국도 보여요"),
             ],
-            ("습기가 남은 범위를", "곰팡이가 보이는 부분의 원인을", "물자국이 생긴 부분의 원인을"),
-            1,
+            (
+                "습기가 확인된 부분",
+                "곰팡이가 보이는 부분",
+                "물자국이 생긴 부분",
+                "습기가 남아 있는지",
+            ),
+            (),
         ),
         (
             "벽지에 곰팡이가 보여요.",
             [(["mold"], True, "곰팡이가 보여요")],
-            ("곰팡이가 보이는 부분의 원인을",),
-            0,
+            (
+                "곰팡이가 보이는 부분",
+                "습기가 남아 있는지",
+                "누수·결로 가능성이 있는지",
+                "벽지 뒤쪽 바탕이 손상됐는지",
+                "벽지가 들뜬 곳이 있는지",
+                "물자국이 있는지",
+            ),
+            (
+                "습기가 확인된 부분",
+                "벽지가 들뜬 부분",
+                "물자국이 생긴 부분",
+                "들뜬 곳이나 물자국 주변",
+            ),
+        ),
+        (
+            "벽지에 물자국이 보여요.",
+            [(["water_mark"], True, "물자국이 보여요")],
+            (
+                "물자국이 생긴 부분",
+                "습기가 남아 있는지",
+                "누수·결로 가능성이 있는지",
+                "벽지 뒤쪽 바탕이 손상됐는지",
+            ),
+            ("곰팡이가 보이는 부분", "벽지가 들뜬 부분", "습기가 확인된 부분"),
+        ),
+        (
+            "벽지가 들떴어요. 곰팡이도 물자국도 없어요.",
+            [
+                (["lifting"], True, "벽지가 들떴어요"),
+                (["mold", "water_mark"], False, "곰팡이도 물자국도 없어요"),
+            ],
+            ("벽지가 들뜬 부분", "벽지 뒤쪽 바탕이 손상됐는지"),
+            ("곰팡이가 보이는 부분", "물자국이 생긴 부분", "습기가 확인된 부분"),
         ),
     ],
-    ids=["observed", "unconfirmed", "absent", "with-other-signs", "mold-only"],
+    ids=[
+        "observed",
+        "unconfirmed",
+        "absent",
+        "with-other-signs",
+        "mold-only",
+        "water-mark-only",
+        "lifting-only",
+    ],
 )
 def test_vendor_request_uses_reported_moisture(
-    monkeypatch, question, groups, expected_checks, moisture_count
+    monkeypatch, question, groups, expected_checks, absent_claims
 ):
     async def structured(role, schema, messages):
         return schema.model_validate(
@@ -547,16 +592,18 @@ def test_vendor_request_uses_reported_moisture(
 
     monkeypatch.setattr(llm, "structured", structured)
     ctx = CTX.model_copy(update={"mode": "llm"})
-    vendor = asyncio.run(run_turn(question, ctx, kb=repo_kb())).answer.vendor
+    answer = asyncio.run(run_turn(question, ctx, kb=repo_kb())).answer
+    vendor = answer.vendor
 
     assert bool(vendor) is bool(expected_checks)
     if expected_checks:
         assert all(check in vendor[0] for check in expected_checks)
         assert vendor[0].count("실측 때") == 1
-    text = " ".join(vendor)
-    assert text.count("습기") == moisture_count
-    for symptom in ("곰팡이", "물자국"):
-        assert (symptom in text) is any(symptom in check for check in expected_checks)
+    plain = answer.plain()
+    assert all(check in plain for check in expected_checks)
+    assert all(claim not in plain and claim not in " ".join(vendor) for claim in absent_claims)
+    if "벽지 뒤쪽 바탕이 손상됐는지" in expected_checks:
+        assert "업체에 확인해 달라고 요청하세요" in plain
 
 
 def test_live_question_failure_skips_rewrite_and_keeps_button_available(monkeypatch):
@@ -581,6 +628,9 @@ def test_live_question_failure_skips_rewrite_and_keeps_button_available(monkeypa
     assert "습기" in followup.answer.plain()
     assert followup.answer.ask is None
     assert calls == ["trade"]
+    for claim in ("곰팡이가 보이는 부분", "물자국이 생긴 부분", "습기가 확인된 부분"):
+        assert claim not in followup.answer.plain()
+        assert claim not in " ".join(followup.answer.vendor)
 
 
 @pytest.mark.parametrize(
@@ -862,6 +912,11 @@ def test_dobae_followup_asks_where_to_inspect(monkeypatch, from_request):
     assert "벽지 가장자리" in result.answer.plain()
     assert "물자국" in result.answer.plain()
     assert result.answer.ask is None
+    plain = result.answer.plain()
+    assert "사진" in plain
+    assert "업체에 확인해 달라고 요청하세요" in plain
+    for instruction in ("벽지를 뜯어 보세요", "벽지를 벗겨 보세요", "벽지를 떼어 보세요"):
+        assert instruction not in plain
 
 
 @pytest.mark.parametrize(
@@ -990,6 +1045,298 @@ def test_grouped_symptoms_keep_prior_facts_and_accept_a_current_correction(monke
     assert "습기" not in " ".join(conditions.vendor_request)
 
 
+def test_followup_correction_reaches_final_answer_and_vendor_request(monkeypatch):
+    context = "벽지가 들떴고 물자국도 보이고 축축해요."
+    question = "다시 보니까 물자국은 없고 습기도 없어요."
+
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        assert context in payload["문맥"]
+        assert question == payload["질문"]
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {
+                        "symptoms": ["lifting", "water_mark", "moisture"],
+                        "value": True,
+                        "quote": context,
+                    },
+                    {
+                        "symptoms": ["water_mark", "moisture"],
+                        "value": False,
+                        "quote": "물자국은 없고 습기도 없어요",
+                    },
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": context}
+    answer = asyncio.run(run_turn(question, ctx, kb=repo_kb(), waiting=waiting)).answer
+
+    assert answer.ask is None
+    assert answer.vendor
+    for text in (answer.plain(), " ".join(answer.vendor)):
+        assert "벽지가 들뜬 부분" in text
+        assert "벽지 뒤쪽 바탕이 손상됐는지" in text
+        assert "물자국" not in text
+        assert "습기" not in text
+
+
+def test_current_fact_overrides_prior_group_and_slot_question_is_not_evidence(monkeypatch):
+    from app.agent.v3.specialists.dobae.question import interpret_question
+
+    previous = "벽지가 들떴고 물자국이 보여요."
+    slot_question = "벽에 곰팡이나 물자국이 있나요?"
+    context = f"{previous}\n확인 중인 질문: {slot_question}"
+    question = "다시 보니 물자국은 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [{"field": "water_mark", "value": False, "quote": "물자국은 없어요"}],
+                "symptom_groups": [
+                    {"symptoms": ["lifting", "water_mark"], "value": True, "quote": previous},
+                    {"symptoms": ["mold", "water_mark"], "value": True, "quote": slot_question},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    conditions = asyncio.run(interpret_question(question, context=context))
+
+    assert conditions.lifting is True
+    assert conditions.water_mark is False
+    assert conditions.mold is None
+    assert conditions.moisture is False
+
+
+def test_mold_correction_asks_about_unconfirmed_water_mark_without_generic_moisture_check(
+    monkeypatch,
+):
+    previous = "벽지에 곰팡이가 보여요."
+    question = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        assert payload["질문"] == question
+        assert payload["문맥"] == previous
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["mold"], "value": True, "quote": previous},
+                    {"symptoms": ["mold"], "value": False, "quote": question},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    answer = asyncio.run(run_turn(question, ctx, kb=repo_kb(), waiting=waiting)).answer
+
+    assert answer.ask is not None
+    assert answer.ask.question == "벽에 물자국이 있나요?"
+    assert answer.vendor == []
+    plain = answer.plain()
+    assert "습기가 남아 있는지" not in plain
+    assert "누수·결로 가능성" not in plain
+    assert "벽지 뒤쪽 바탕 손상 여부" not in plain
+
+
+def test_explicit_mold_denial_does_not_depend_on_model_symptom_extraction(monkeypatch):
+    previous = "벽지에 곰팡이가 보여요."
+    correction = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate({"facts": [], "symptom_groups": [], "request": None})
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    result = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))
+
+    assert result.answer.ask and result.answer.ask.slot == "dobae.water_mark"
+    assert result.answer.vendor == []
+    assert "곰팡이가 보이는 부분" not in result.answer.plain()
+    assert "습기가 남아 있는지" not in result.answer.plain()
+
+
+@pytest.mark.parametrize("use_button", [False, True])
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [("있어요", True), ("없어요", False), ("아직 몰라요", None)],
+)
+def test_water_mark_followup_uses_its_question_slot(monkeypatch, use_button, mode, reply, expected):
+    previous = "벽지에 곰팡이가 보여요."
+    correction = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        assert payload["질문"] == correction
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["mold"], "value": True, "quote": previous},
+                    {"symptoms": ["mold"], "value": False, "quote": correction},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "thread"})
+    original_wait = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=original_wait))
+    assert first.answer.ask and first.answer.ask.question == "벽에 물자국이 있나요?"
+    assert first.answer.ask.slot == "dobae.water_mark"
+    assert first.waiting and first.waiting["q"] == f"{previous}\n{correction}"
+
+    button = (
+        Button(route="trade", trade="dobae", slot="dobae.water_mark", value=reply)
+        if use_button
+        else None
+    )
+    second = asyncio.run(run_turn(reply, ctx, kb=repo_kb(), waiting=first.waiting, button=button))
+    assert second.answer.ask is None
+    assert second.waiting is None
+    answer = second.answer.plain()
+    vendor = " ".join(second.answer.vendor)
+    assert "곰팡이가 보이는 부분" not in answer + vendor
+    if expected is True:
+        assert "물자국이 생긴 부분" in answer + vendor
+        assert second.answer.vendor
+    elif expected is False:
+        assert "물자국이 생긴 부분" not in answer + vendor
+        assert second.answer.vendor == []
+    else:
+        assert "물자국이 있는지" in answer + vendor
+        assert second.answer.vendor
+
+
+def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypatch):
+    previous = "벽지가 들떴고 곰팡이가 보여요."
+    correction = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["lifting", "mold"], "value": True, "quote": previous},
+                    {"symptoms": ["mold"], "value": False, "quote": correction},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))
+    assert first.waiting and first.waiting["slot"] == "dobae.water_mark"
+    second = asyncio.run(run_turn("없어요", ctx, kb=repo_kb(), waiting=first.waiting))
+    assert second.answer.ask is None
+    assert "벽지가 들뜬 부분" in second.answer.plain()
+    assert "곰팡이가 보이는 부분" not in second.answer.plain()
+    assert "물자국이 생긴 부분" not in second.answer.plain()
+    assert second.answer.vendor
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "벽지 뒤쪽이 젖었어요.",
+        "벽지 뒤쪽이 축축해요.",
+        "벽지 뒤쪽에 습기가 남아 있어요.",
+    ],
+)
+def test_free_mode_records_observed_moisture_in_answer_and_vendor(question):
+    from app.agent.v3.specialists.dobae.question import read_conditions
+
+    conditions = read_conditions(question)
+    assert conditions.observed_moisture is True
+    assert conditions.moisture is True
+    answer = asyncio.run(run_turn(question, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" in answer.plain()
+    assert "습기가 확인된 부분" in " ".join(answer.vendor)
+
+
+def test_free_mode_moisture_uncertainty_and_dry_correction():
+    from app.agent.v3.specialists.dobae.question import read_conditions, water_mark_choice
+
+    uncertain = "벽지 뒤쪽에 습기가 있는지 모르겠어요."
+    conditions = read_conditions(uncertain)
+    assert conditions.observed_moisture is None
+    assert "moisture" in conditions.uncertain
+    answer = asyncio.run(run_turn(uncertain, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" not in answer.plain()
+    assert "습기가 남아 있는지" in " ".join(answer.vendor)
+
+    dried = "벽지가 젖었는데 지금은 말랐어요."
+    conditions = read_conditions(dried)
+    assert conditions.observed_moisture is False
+    answer = asyncio.run(run_turn(dried, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" not in answer.plain()
+    assert answer.vendor == []
+
+    prior = "벽지 뒤쪽이 젖었어요. 곰팡이는 없어요."
+    followed = water_mark_choice(prior, "있어요")
+    assert followed and followed.observed_moisture is True
+    assert followed.water_mark is True
+    assert "습기가 확인된 부분" in followed.inspection_area
+
+    after_dry = water_mark_choice(f"{prior} 지금은 말랐어요.", "있어요")
+    assert after_dry and after_dry.observed_moisture is False
+    assert "습기가 확인된 부분" not in after_dry.inspection_area
+    assert read_conditions("곰팡이가 보여요.").observed_moisture is None
+    assert read_conditions("벽지 뒤에 누수 흔적이 있어요.").observed_moisture is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "벽지 뒤쪽이 안 축축해요.",
+        "벽지 뒤쪽에 습기가 남아 있지 않아요.",
+        "벽지 뒤쪽은 젖은 적이 없어요.",
+        "벽지 뒤쪽이 축축했어요. 지금은 안 축축해요.",
+    ],
+)
+def test_free_mode_negated_moisture_does_not_claim_observation(question):
+    from app.agent.v3.specialists.dobae.question import read_conditions
+
+    conditions = read_conditions(question)
+    assert conditions.observed_moisture is False
+    assert conditions.moisture is False
+    answer = asyncio.run(run_turn(question, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" not in answer.plain()
+    assert "습기가 확인된 부분" not in " ".join(answer.vendor)
+    assert answer.vendor == []
+
+
+def test_free_mode_latest_wet_observation_overrides_earlier_denial():
+    from app.agent.v3.specialists.dobae.question import read_conditions
+
+    question = "벽지 뒤쪽이 안 축축했는데 지금은 젖었어요."
+    conditions = read_conditions(question)
+    assert conditions.observed_moisture is True
+    answer = asyncio.run(run_turn(question, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" in answer.plain()
+    assert "습기가 확인된 부분" in " ".join(answer.vendor)
+
+
 @pytest.mark.parametrize("duration_only", [True, False])
 def test_dobae_vendor_request_uses_duration_intent(monkeypatch, duration_only):
     from app.agent.v3.specialists.dobae.question import interpret_question
@@ -1019,4 +1366,4 @@ def test_dobae_vendor_request_uses_duration_intent(monkeypatch, duration_only):
     if duration_only:
         assert conditions.vendor_request == ()
     else:
-        assert "바탕 상태" in conditions.vendor_request[0]
+        assert "벽지 뒤쪽 바탕이 손상됐는지" in conditions.vendor_request[0]
