@@ -663,3 +663,42 @@ def test_no_price_notice_already_said_by_the_llm_is_not_repeated():
     assert agent_loop.missing([long, short, work], said) == []
     check = [Sentence(text="금액은 실측 뒤 업체 견적서에서 확인해 보세요.")]
     assert agent_loop.missing([long, short, work], check) == [long, short, work]
+
+
+# ---- 예산 ----
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("예산은 300만 원이에요. 바닥재 뭐가 나아요?", 3_000_000),
+        ("300만 원으로 바닥 할 수 있어요?", 3_000_000),
+        ("바닥 예산 1,000만원이면 돼요?", 10_000_000),
+        ("300만 원 안에서 장판 되나요?", 3_000_000),
+        # 업체가 부른 값은 예산이 아니에요
+        ("300만 원으로 견적 받았는데 비싼가요?", None),
+        ("강마루 300만 원이라고 하던데 비싼가요?", None),
+        ("바닥 비용 얼마나 들어요?", None),
+    ],
+)
+def test_budget_in_the_customer_words(text, want):
+    assert price.budget_of(text) == want
+
+
+def test_budget_question_compares_instead_of_asking():
+    a = _ask("바닥 예산은 300만 원이에요. 바닥재는 뭘로 할까요?")
+    want = (
+        "우리 집(전용 84.9㎡) 기준으로 예산 300만 원 안에 드는 것은 "
+        "2.2T 장판 268만 4,000원이에요(부가세 포함)."
+    )
+    assert want in _words(a) and a.ask is None
+    assert [c.ref for c in a.calc] == [f"floor.{k}.total" for k in ALL]
+
+
+def test_budget_below_every_price_says_so():
+    words = _words(_ask("바닥 예산은 100만 원이에요. 장판 되나요?"))
+    assert "예산 100만 원 안에 드는 것은 없어요. 가장 적은 것은 2.2T 장판 268만 4,000원" in words
+
+
+def test_budget_head_is_not_added_twice():
+    t = _task("바닥 예산은 300만 원이에요. 뭘로 할까요?")
+    got = price.answer(t, {})
+    assert price.said(t, got, [got.head]) and not price.said(t, got, ["장판이 좋아요."])

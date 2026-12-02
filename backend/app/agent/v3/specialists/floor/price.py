@@ -55,6 +55,12 @@ WORK = re.compile(
     r"철거|걷어|뜯|제거|걸레받이|굽도리|문턱|왁스|광택|청소|코팅|난방|배관|보일러|레벨링|수평|방음|폐기물"
 )
 INSTALL = re.compile(r"깔|시공|새로|교체|바꾸|바꿔")
+# 고객이 말한 예산('예산은 300만 원' · '300만 원 안에서'). 업체가 부른 값(QUOTED)은 예산이 아니에요
+BUDGET = re.compile(r"예산[^\d.?!]{0,10}(\d[\d,]{0,6})\s{0,2}만")
+WITHIN = re.compile(
+    r"(\d[\d,]{0,6})\s{0,2}만(?:\s{0,2}원)?\s{0,2}(?:으로|이면|이내|안에|안쪽|밖에|까지|정도\s{0,2}예산|예산)"
+)
+QUOTED = re.compile(r"견적|받았|불렀|부르|달라|나왔|나온|들었|결제|계약|줬|냈")
 # 금액을 내지 않는 일의 이름. 앞의 넷은 '부분 보수'보다 먼저예요(보일러 수리 · 걸레받이 교체)
 WORK_NAMES = (
     ("매트", re.compile(r"매트")),
@@ -87,6 +93,8 @@ NO_THICK = "{names} 금액은 업체 견적서에서 확인해요. 장판은 2.2
 OTHER_THICK = "말씀하신 두께의 장판"
 NO_WORK = "{names} 금액은 업체 견적서에서 확인해요. 믿집은 바닥을 새로 까는 금액만 계산해요."
 NO_AREA = "기본 정보에 집 면적을 넣어 두면 강마루 · 장판 금액을 계산해 드려요."
+FITS = "{where}예산 {budget} 안에 드는 것은 {names}이에요(부가세 포함)."
+NO_FIT = "{where}예산 {budget} 안에 드는 것은 없어요. 가장 적은 것은 {names}이에요(부가세 포함)."
 ASK_FIRST = "강마루와 장판만 금액을 계산해 드려요. 바닥재부터 골라 주세요."
 
 
@@ -105,12 +113,14 @@ class Pick:
 
 @dataclass(frozen=True)
 class Answer:
-    """head: 금액을 말하는 첫 줄. lines: 그 뒤 글. refs: 계산 상자 번호. ask: 종류부터 물을지."""
+    """head: 금액을 말하는 첫 줄. lines: 그 뒤 글. refs: 계산 상자 번호. ask: 종류부터 물을지.
+    told: 첫 줄에 든 금액(비면 refs의 합계)."""
 
     head: str = ""
     lines: list[str] = field(default_factory=list)
     refs: list[str] = field(default_factory=list)
     ask: bool = False
+    told: tuple[int, ...] = ()
 
 
 def asked_price(task: Task) -> bool:
@@ -185,9 +195,27 @@ def pick(text: str, brief: dict[str, str]) -> Pick:
         return Pick((t,) if t else SHEETS)
     if kind == "데코타일":
         return Pick((), ("데코타일",))
-    if kind == "아직 몰라요":
+    if kind == "아직 몰라요" or budget_of(text):  # 예산을 말했으면 되묻지 않아요
         return Pick((KANG, *SHEETS))
     return Pick(ask=True)
+
+
+def budget_of(text: str) -> int | None:
+    """고객이 말한 예산(원)."""
+    m = BUDGET.search(text) or (None if QUOTED.search(text) else WITHIN.search(text))
+    return int(m[1].replace(",", "")) * 10_000 if m else None
+
+
+def fit_of(
+    quotes: list[FloorQuoteFact], facts: ProjectFacts | None, budget: int
+) -> tuple[str, tuple[int, ...]]:
+    """예산을 말한 질문의 첫 줄과 거기 든 금액. 계산 엔진 합계와 예산을 견주기만 해요."""
+    where = f"우리 집({a}) 기준으로 " if (a := _area(facts)) else ""
+    fits = [q for q in quotes if q.total <= budget]
+    shown = fits or [min(quotes, key=lambda q: q.total)]
+    names = " · ".join(f"{_name(q)} {won(q.total)}" for q in shown)
+    head = (FITS if fits else NO_FIT).format(where=where, budget=won(budget), names=names)
+    return head, tuple(q.total for q in shown)
 
 
 def refs_of(quotes: list[FloorQuoteFact]) -> list[str]:
@@ -246,7 +274,7 @@ def said(task: Task, got: Answer, texts: list[str]) -> bool:
     keys = {r.split(".")[1] for r in got.refs}
     quotes = [q for q in (task.facts.floor if task.facts else []) if q.key in keys]
     text = " ".join(texts[:2])
-    totals = [t for _, each in _shown(quotes) for t in each]
+    totals = got.told or [t for _, each in _shown(quotes) for t in each]
     return all(f"{t:,}" in text or won(t).removesuffix("원").strip() in text for t in totals)
 
 
@@ -274,6 +302,9 @@ def answer(task: Task, brief: dict[str, str]) -> Answer:
     kang = [MARU_KANG] if p.maru else []
     too = [NO_PRICE_TOO.format(names=" · ".join(p.others))] if p.others else []
     lines = [*kang, INTRO, *own, LEFT_OUT, *too, CHECK]
+    if budget := budget_of(f"{task.asked} {task.text}"):
+        head, told = fit_of(quotes, task.facts, budget)
+        return Answer(head, lines, refs_of(quotes), told=told)
     return Answer(head_of(quotes, task.facts), lines, refs_of(quotes))
 
 

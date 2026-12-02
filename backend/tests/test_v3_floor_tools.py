@@ -4,10 +4,12 @@ import json
 import uuid
 from datetime import date
 
+import pytest
 from v3_kb import repo_kb
 
 from app.agent.v3 import agent_desk
 from app.agent.v3.answer import Task
+from app.agent.v3.policy import policy_of
 from app.agent.v3.schemas import (
     PlanBlockFact,
     PlanFacts,
@@ -16,6 +18,7 @@ from app.agent.v3.schemas import (
     StandardLineFact,
     TurnContext,
 )
+from app.agent.v3.specialists.floor import agent as floor_agent
 from app.agent.v3.specialists.floor import desk, retrieval, tools
 
 TODAY = date(2026, 11, 26)
@@ -282,3 +285,21 @@ def test_cards_citing_a_limited_source_are_not_shown(monkeypatch):
     monkeypatch.setattr(retrieval.bm25, "policy_of", lambda text: (["price"], {kind}))
     left = retrieval.find_cards(KB, "강마루 종류", refs, q)
     assert cards[0].id not in {c.id for c in left}
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("마루 깔 때 보일러는 며칠 꺼야 해요?", False),
+        ("장판 깔고 며칠 뒤에 가구 놓아도 돼요?", False),
+        ("본드 냄새는 며칠 가요?", False),
+        ("강마루 공사 기간은 며칠이에요?", True),
+        ("가구가 있는데 장판 까는 데 며칠 걸려요?", True),
+        ("보일러 켜 놓은 집인데 마루 시공은 며칠 걸려요?", True),
+    ],
+)
+def test_waiting_days_are_not_the_work_period(text, kept):
+    task = _task(text)
+    task.policy = policy_of(text)
+    assert "period" in task.policy
+    assert ("period" in floor_agent.own_period(task).policy) is kept
