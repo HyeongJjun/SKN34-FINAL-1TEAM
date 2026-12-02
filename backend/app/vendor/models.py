@@ -40,8 +40,8 @@ TAX_KINDS = ("general", "simplified", "exempt")  # 일반 · 간이(L02: 부가�
 SUSPEND_SCOPES = ("new", "all")  # 새 요청만 막기 · 진행 중인 것도 닫기 (D26)
 VISIT_CAPACITY_MAX = 3  # 반나절 한 칸에 받는 실측 수 1~3, 기본 2 (L03)
 VISIT_CAPACITY_DEFAULT = 2
-# 단가 묶음 줄 판: 옛 도배(㎡ 시공) · v3 도배(1201~1208, 평 · 품 · 대) · 목공
-ROWS_VERS = ("dobae_v2", "dobae_v3", "mokgong_v1", "floor_v1", "tile_v1")
+# 단가 묶음 줄 판: 옛 도배(㎡ 시공) · v3 도배(1201~1208, 평 · 품 · 대) · 목공 · v3 목공(시장 단가 품목, #290)
+ROWS_VERS = ("dobae_v2", "dobae_v3", "mokgong_v1", "floor_v1", "tile_v1", "mokgong_v3")
 ROWS_VER_OF = {
     "dobae": "dobae_v2",
     "mokgong": "mokgong_v1",
@@ -306,10 +306,13 @@ class VendorPriceSet(Base):
         CheckConstraint("status in ('draft', 'confirmed', 'retired')", name="status"),
         CheckConstraint("(status = 'draft') = (confirmed_at is null)", name="confirmed_at"),
         CheckConstraint(
-            "rows_ver in ('dobae_v2', 'dobae_v3', 'mokgong_v1', 'floor_v1', 'tile_v1')",
+            "rows_ver in ('dobae_v2', 'dobae_v3', 'mokgong_v1', 'floor_v1', 'tile_v1', 'mokgong_v3')",
             name="rows_ver",
         ),
-        CheckConstraint("(trade = 'mokgong') = (rows_ver = 'mokgong_v1')", name="rows_ver_trade"),
+        CheckConstraint(
+            "(trade = 'mokgong') = (rows_ver in ('mokgong_v1', 'mokgong_v3'))",
+            name="rows_ver_trade",
+        ),
         CheckConstraint("(trade = 'floor') = (rows_ver = 'floor_v1')", name="rows_ver_floor"),
         CheckConstraint("(trade = 'tile') = (rows_ver = 'tile_v1')", name="rows_ver_tile"),
     )
