@@ -1,5 +1,5 @@
 {
- "about": "v4 목업 업체 명세(app/demo_vendors.py가 읽어요). 상호 · 사람 이름 · 번호 · 주소 · 링크는 모두 지어낸 시험 값이에요. 지난 공사 견적서 금액(history.quote_won)은 그 업체 단가로 지금 계산 엔진이 센 가견적이에요(서대문구 공급 59.9 · 84.9 · 105.8 · 134.0㎡ 빈 집, 도배 전체 · 목공 몰딩 · 걸레받이 · 문 · 마루 자재별). 단가는 84.9㎡ 표준견적서 대비 싼 업체 -15% · 새 업체 -8% · 보통 0% · 비싼 업체 +12%로 맞췄어요.",
+ "about": "v4 목업 업체 명세(app/demo_vendors.py가 읽어요). 상호 · 사람 이름 · 번호 · 주소 · 링크는 모두 지어낸 시험 값이에요. 지난 공사 견적서 금액(history.quote_won)은 그 업체 단가로 지금 계산 엔진이 센 가견적이에요(서대문구 공급 59.9 · 84.9 · 105.8 · 134.0㎡ 빈 집, 도배 전체 · 목공 몰딩 · 걸레받이 · 문 · 마루 자재별). 단가는 dev 화면에서 고를 수 있는 것(평수 · 공급/전용 · 벽지 · 짐 · 부분 공사 · 목공 할 곳 15가지 조합 · 강마루) 전체에서 표준견적서 대비 가운데 값이 싼 업체 -15% · 새 업체 -8% · 보통 0% · 비싼 업체 +12%가 되게 맞췄어요.",
  "version": "v4m-2026.11",
  "customers": [
   {"local": "c01", "name": "한마포", "sido": "seoul", "sgg": "마포구", "area_m2": "105.8", "grade": "basic", "occupied": false},
@@ -82,9 +82,9 @@
     "faqs": {"process": "샘플을 집에 가져가 빛에 비춰 보고 골라요. 수입 벽지는 주문에 1~2주가 걸려요.", "pricing": "수입 벽지는 품번마다 롤값이 달라 견적서에 품번 · 롤 수를 적어 드려요.", "extra_cost": "주문한 뒤 품번을 바꾸시면 반품 비용이 생길 수 있어요.", "duration": "34평 기준 3일이에요. 패브릭 벽은 하루 더 걸려요.", "as_refund": "2년 안에 들뜸 · 이음매는 다시 해 드려요. 주문 전 취소는 받은 돈을 모두 돌려 드려요."},
     "portfolio": [["홍제동 52평 수입 실크", "거실", "171.9", "basic"], ["연희동 34평 안방 실크", "안방", "112.4", "basic"], ["북가좌동 33평 거실", "거실", "109.1", "basic"]],
     "calendar": "half",
-    "dobae_prices": [["putty", "price", 25500], ["paper_hapji", "excluded"], ["paper_silk", "price", 17400], ["material", "price", 11200], ["material_hapji", "excluded"], ["labor", "price", 442000], ["meal", "included", "labor"], ["truck", "price", 81400]],
+    "dobae_prices": [["putty", "price", 24600], ["paper_hapji", "excluded"], ["paper_silk", "price", 16800], ["material", "price", 10800], ["material_hapji", "excluded"], ["labor", "price", 426800], ["meal", "included", "labor"], ["truck", "price", 78600]],
     "mokgong_prices": null,
-    "history": {"done": 70, "stars": [58, 6, 1, 0, 0], "reply_rate": 0.9, "reply_hours": [6, 12], "mok_share": 0.0, "economy_share": 0.0, "quote_won": {"basic": [4049353, 5519943, 6865320, 8427749]}, "lines": ["비싼 만큼 마감이 확실히 달라요.", "수입 벽지 마감이 호텔 같아요.", "일정 잡기는 어려웠지만 기다린 보람이 있어요."]},
+    "history": {"done": 70, "stars": [58, 6, 1, 0, 0], "reply_rate": 0.9, "reply_hours": [6, 12], "mok_share": 0.0, "economy_share": 0.0, "quote_won": {"basic": [3909246, 5328906, 6627720, 8136018]}, "lines": ["비싼 만큼 마감이 확실히 달라요.", "수입 벽지 마감이 호텔 같아요.", "일정 잡기는 어려웠지만 기다린 보람이 있어요."]},
     "review_links": [["블로그 시공기(시연)", "https://example.com/v4m/01/blog"]]
   },
   {
@@ -111,9 +111,9 @@
     "faqs": {"process": "카톡으로 집 사진을 보내 주시면 바로 대략적인 범위를 말씀드려요. 실측 날도 카톡으로 편하게 잡아요.", "pricing": "실측한 면적과 고르신 벽지로 계산해요. 견적서 항목마다 왜 들어가는지 설명해 드려요.", "duration": "빈 집 32평 기준 2일이에요. 공사 중에는 하루 두 번 사진을 보내 드려요.", "as_refund": "1년 안에 들뜸 · 이음매 벌어짐은 다시 해 드려요."},
     "portfolio": [["북가좌동 25평 거실", "거실", "82.6", "economy"], ["연희동 32평 안방", "안방", "105.8", "basic"]],
     "calendar": null,
-    "dobae_prices": [["putty", "price", 22200], ["paper_hapji", "price", 6500], ["paper_silk", "price", 15200], ["material", "price", 9800], ["material_hapji", "price", 4800], ["labor", "price", 387600], ["meal", "price", 14200], ["truck", "price", 71100]],
+    "dobae_prices": [["putty", "price", 20600], ["paper_hapji", "price", 6000], ["paper_silk", "price", 14100], ["material", "price", 9100], ["material_hapji", "price", 4400], ["labor", "price", 358900], ["meal", "price", 13100], ["truck", "price", 65800]],
     "mokgong_prices": null,
-    "history": {"done": 45, "stars": [18, 14, 5, 2, 0], "reply_rate": 0.95, "reply_hours": [0, 1], "mok_share": 0.0, "economy_share": 0.3, "quote_won": {"basic": [3613808, 4923842, 6124580, 7514782], "economy": [3093200, 4185995, 5205860, 6351070]}, "lines": ["답이 정말 빨라요. 밤에 물어봐도 바로 답해 주셨어요.", "공사 중에 사진을 계속 보내 주셔서 안심했어요."]}
+    "history": {"done": 45, "stars": [18, 14, 5, 2, 0], "reply_rate": 0.95, "reply_hours": [0, 1], "mok_share": 0.0, "economy_share": 0.3, "quote_won": {"basic": [3348851, 4563020, 5675780, 6964331], "economy": [2864147, 3876059, 4820420, 5880875]}, "lines": ["답이 정말 빨라요. 밤에 물어봐도 바로 답해 주셨어요.", "공사 중에 사진을 계속 보내 주셔서 안심했어요."]}
   },
   {
     "no": 3,
@@ -139,9 +139,9 @@
     "faqs": {"process": "전화로 날을 잡아요.", "pricing": "실측한 면적과 고르신 벽지로 계산해요. 자재비와 인건비를 나눠 견적서에 적어 드려요.", "duration": "24평 하루예요."},
     "portfolio": [["북가좌동 24평 합지", "거실", "79.3", "economy"]],
     "calendar": null,
-    "dobae_prices": [["putty", "price", 20900], ["paper_hapji", "price", 6100], ["paper_silk", "price", 14400], ["material", "price", 9200], ["material_hapji", "price", 4500], ["labor", "price", 359400], ["meal", "price", 13400], ["truck", "price", 67200]],
+    "dobae_prices": [["putty", "price", 19500], ["paper_hapji", "price", 5700], ["paper_silk", "price", 13500], ["material", "price", 8600], ["material_hapji", "price", 4200], ["labor", "price", 335700], ["meal", "price", 12500], ["truck", "price", 62800]],
     "mokgong_prices": null,
-    "history": {"done": 58, "stars": [12, 10, 9, 8, 5], "reply_rate": 0.15, "reply_hours": [8, 14], "mok_share": 0.0, "economy_share": 0.6, "quote_won": {"basic": [3072970, 4187810, 5208800, 6392490], "economy": [2621450, 3547880, 4412000, 5383210]}, "lines": ["가격은 정말 저렴했어요."]}
+    "history": {"done": 58, "stars": [12, 10, 9, 8, 5], "reply_rate": 0.15, "reply_hours": [8, 14], "mok_share": 0.0, "economy_share": 0.6, "quote_won": {"basic": [2872710, 3915020, 4869500, 5976250], "economy": [2448390, 3313640, 4120700, 5027770]}, "lines": ["가격은 정말 저렴했어요."]}
   },
   {
     "no": 4,
@@ -167,9 +167,9 @@
     "faqs": {"process": "카카오톡으로 사진을 보내 주시면 실측 전에 대략 상태를 먼저 봐 드려요.", "pricing": "실측한 면적과 고르신 벽지로 계산해요. 자재비와 인건비를 나눠 견적서에 적어 드려요.", "duration": "빈 집 32평 2일이에요."},
     "portfolio": [["홍제동 24평 거실", "거실", "79.3", "basic"], ["북가좌동 32평 안방", "안방", "105.8", "basic"]],
     "calendar": null,
-    "dobae_prices": [["putty", "price", 20700], ["paper_hapji", "price", 6000], ["paper_silk", "price", 14200], ["material", "price", 9100], ["material_hapji", "price", 4400], ["labor", "price", 352200], ["meal", "price", 13200], ["truck", "price", 66000]],
+    "dobae_prices": [["putty", "price", 19200], ["paper_hapji", "price", 5600], ["paper_silk", "price", 13200], ["material", "price", 8500], ["material_hapji", "price", 4100], ["labor", "price", 327300], ["meal", "price", 12300], ["truck", "price", 61300]],
     "mokgong_prices": null,
-    "history": {"done": 8, "stars": [5, 2, 0, 0, 0], "reply_rate": 0.7, "reply_hours": [2, 4], "mok_share": 0.0, "economy_share": 0.3, "quote_won": {"basic": [3324376, 4530988, 5635630, 6917042], "economy": [2833688, 3835546, 4769710, 5820210]}, "lines": ["새 업체라 걱정했는데 꼼꼼하게 해 주셨어요.", "값도 적당하고 마감도 깔끔해요."]}
+    "history": {"done": 8, "stars": [5, 2, 0, 0, 0], "reply_rate": 0.7, "reply_hours": [2, 4], "mok_share": 0.0, "economy_share": 0.3, "quote_won": {"basic": [3089845, 4211361, 5238090, 6429137], "economy": [2635061, 3566805, 4435530, 5412561]}, "lines": ["새 업체라 걱정했는데 꼼꼼하게 해 주셨어요.", "값도 적당하고 마감도 깔끔해요."]}
   },
   {
     "no": 5,
@@ -196,8 +196,8 @@
     "portfolio": [["홍제동 48평 문 교체", "복도", "158.7", null], ["연희동 34평 무몰딩", "거실", "112.4", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 42500], ["board", "price", 28400], ["ceiling_mat", "price", 21300], ["door", "price", 212700], ["casing", "price", 10500], ["door_mat", "price", 425500], ["molding", "price", 8400], ["molding_mat", "price", 5800], ["base", "price", 7100], ["base_mat", "price", 4700]],
-    "history": {"done": 50, "stars": [41, 3, 1, 0, 0], "reply_rate": 0.85, "reply_hours": [5, 10], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [4416731, 5709880, 6107431, 7463225]}, "lines": ["마감이 정말 고급스러워요.", "비싸지만 문 틈 하나 없이 딱 맞아요."]},
+    "mokgong_prices": [["frame", "price", 27000], ["board", "price", 18100], ["ceiling_mat", "price", 13500], ["door", "price", 232200], ["casing", "price", 11500], ["door_mat", "price", 464600], ["molding", "price", 8900], ["molding_mat", "price", 6200], ["base", "price", 12100], ["base_mat", "price", 8000]],
+    "history": {"done": 50, "stars": [41, 3, 1, 0, 0], "reply_rate": 0.85, "reply_hours": [5, 10], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [5066809, 6580332, 7099488, 8694917]}, "lines": ["마감이 정말 고급스러워요.", "비싸지만 문 틈 하나 없이 딱 맞아요."]},
     "review_links": [["블로그 시공기(시연)", "https://example.com/v4m/05/blog"]]
   },
   {
@@ -225,8 +225,8 @@
     "portfolio": [["북가좌동 32평 무몰딩", "거실", "105.8", null], ["연희동 25평 걸레받이", "거실", "82.6", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 38000], ["board", "price", 25300], ["ceiling_mat", "price", 19000], ["door", "price", 189900], ["casing", "price", 9500], ["door_mat", "price", 379700], ["molding", "price", 7400], ["molding_mat", "price", 5300], ["base", "price", 6300], ["base_mat", "price", 4200]],
-    "history": {"done": 38, "stars": [14, 12, 5, 2, 0], "reply_rate": 0.95, "reply_hours": [0, 1], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [3948483, 5104374, 5459443, 6671280]}, "lines": ["물어볼 때마다 바로 답해 주셨어요.", "공사 전후 사진을 꼼꼼히 보내 주셨어요."]}
+    "mokgong_prices": [["frame", "price", 24200], ["board", "price", 16100], ["ceiling_mat", "price", 12100], ["door", "price", 207000], ["casing", "price", 10400], ["door_mat", "price", 413800], ["molding", "price", 7800], ["molding_mat", "price", 5600], ["base", "price", 10800], ["base_mat", "price", 7200]],
+    "history": {"done": 38, "stars": [14, 12, 5, 2, 0], "reply_rate": 0.95, "reply_hours": [0, 1], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [4522342, 5873032, 6336000, 7759730]}, "lines": ["물어볼 때마다 바로 답해 주셨어요.", "공사 전후 사진을 꼼꼼히 보내 주셨어요."]}
   },
   {
     "no": 7,
@@ -253,8 +253,8 @@
     "portfolio": [["북가좌동 24평 걸레받이", "거실", "79.3", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 35600], ["board", "price", 23700], ["ceiling_mat", "price", 17800], ["door", "price", 177900], ["casing", "price", 8800], ["door_mat", "price", 355800], ["molding", "price", 7000], ["molding_mat", "price", 4800], ["base", "price", 5900], ["base_mat", "price", 4000]],
-    "history": {"done": 40, "stars": [7, 9, 8, 6, 4], "reply_rate": 0.1, "reply_hours": [18, 30], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [3356200, 4338520, 4639940, 5669760]}, "lines": ["값은 확실히 쌌어요."]}
+    "mokgong_prices": [["frame", "price", 22600], ["board", "price", 15000], ["ceiling_mat", "price", 11300], ["door", "price", 193800], ["casing", "price", 9600], ["door_mat", "price", 387700], ["molding", "price", 7500], ["molding_mat", "price", 5100], ["base", "price", 10000], ["base_mat", "price", 6800]],
+    "history": {"done": 40, "stars": [7, 9, 8, 6, 4], "reply_rate": 0.1, "reply_hours": [18, 30], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [3844740, 4993280, 5387370, 6598090]}, "lines": ["값은 확실히 쌌어요."]}
   },
   {
     "no": 8,
@@ -281,8 +281,8 @@
     "portfolio": [["연희동 32평 몰딩 · 걸레받이", "거실", "105.8", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 35000], ["board", "price", 23300], ["ceiling_mat", "price", 17600], ["door", "price", 174800], ["casing", "price", 8800], ["door_mat", "price", 349600], ["molding", "price", 6700], ["molding_mat", "price", 4900], ["base", "price", 5700], ["base_mat", "price", 3900]],
-    "history": {"done": 7, "stars": [5, 1, 0, 0, 0], "reply_rate": 0.7, "reply_hours": [2, 4], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [3630913, 4692908, 5017474, 6130608]}, "lines": ["새 업체인데 마감이 깔끔해요.", "값이 적당해서 맡겼는데 만족해요."]}
+    "mokgong_prices": [["frame", "price", 22200], ["board", "price", 14800], ["ceiling_mat", "price", 11200], ["door", "price", 190300], ["casing", "price", 9600], ["door_mat", "price", 380500], ["molding", "price", 7100], ["molding_mat", "price", 5200], ["base", "price", 9800], ["base_mat", "price", 6700]],
+    "history": {"done": 7, "stars": [5, 1, 0, 0, 0], "reply_rate": 0.7, "reply_hours": [2, 4], "mok_share": 1.0, "economy_share": 0.3, "quote_won": {"mokgong": [4157362, 5398668, 5823499, 7131828]}, "lines": ["새 업체인데 마감이 깔끔해요.", "값이 적당해서 맡겼는데 만족해요."]}
   },
   {
     "no": 9,
