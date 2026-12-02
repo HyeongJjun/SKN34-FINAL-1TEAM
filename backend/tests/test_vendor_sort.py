@@ -92,3 +92,42 @@ def test_vendors_api_other_customer_is_404(api):
         ).status_code
         == 404
     )
+
+
+def test_reply_waits_many_matches_single_and_trims_in_db(api):
+    import asyncio
+
+    from app.db import SessionLocal
+    from app.visit import repository as repo
+    from tests.helpers import use
+    from tests.test_v3_visit_kit import WISH, add, answer, customer, d, vendor, visit_of
+    from tests.test_visit_inbox import login
+
+    a = vendor(api, "maru@mitjip.test", "마루와벽")
+    b = vendor(api, "solo@mitjip.test", "솔로도배")
+    for n in range(2):  # 고객 두 명이 a에게 요청 · a가 둘 다 답함
+        token, pid = customer(api, f"home{n}@mitjip.test")
+        assert add(api, pid, a).status_code == 201
+        item = {
+            "trade": "dobae",
+            "vendor_ids": [a],
+            "wish_start": d(WISH[0]),
+            "wish_end": d(WISH[1]),
+        }
+        assert api.post(f"/projects/{pid}/visits", json=item).status_code == 201
+        login(api, "maru@mitjip.test")
+        assert answer(api, visit_of(pid, a)).status_code == 200
+        use(api, token)
+
+    async def run():
+        async with SessionLocal() as s:
+            ids = [uuid.UUID(a), uuid.UUID(b)]
+            return (
+                await repo.reply_waits_many(s, ids, limit=1),
+                await repo.reply_waits(s, uuid.UUID(a), limit=1),
+                await repo.reply_waits_many(s, ids),
+            )
+
+    one, single, all_ = asyncio.run(run())
+    assert one[uuid.UUID(a)] == single and len(single) == 1
+    assert len(all_[uuid.UUID(a)]) == 2 and all_[uuid.UUID(b)] == []

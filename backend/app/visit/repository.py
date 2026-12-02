@@ -634,15 +634,23 @@ async def reply_waits_many(
     """업체마다 최근 limit건의 (답한 때 − 요청한 때). reply_waits를 여러 업체에 한 번에"""
     if not vendor_ids:
         return {}
-    q = (
-        select(Visit.vendor_id, VisitWindow.answered_at, Visit.created_at)
+    n = (
+        func.row_number()
+        .over(partition_by=Visit.vendor_id, order_by=VisitWindow.answered_at.desc())
+        .label("n")
+    )
+    ranked = (
+        select(Visit.vendor_id, VisitWindow.answered_at, Visit.created_at, n)
         .join(Visit, Visit.id == VisitWindow.visit_id)
         .where(Visit.vendor_id.in_(vendor_ids))
-        .order_by(Visit.vendor_id, VisitWindow.answered_at.desc())
+        .subquery()
+    )
+    q = select(ranked.c.vendor_id, ranked.c.answered_at, ranked.c.created_at).where(
+        ranked.c.n <= limit
     )
     out: dict[uuid.UUID, list[timedelta]] = {v: [] for v in vendor_ids}
     for vid, a, c in (await s.execute(q)).all():
-        if a >= c and len(out[vid]) < limit:
+        if a >= c:  # reply_waits와 같게: 최근 limit건을 자른 뒤 거꾸로 된 시각만 뺀다
             out[vid].append(a - c)
     return out
 
