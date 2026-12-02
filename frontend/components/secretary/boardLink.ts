@@ -239,6 +239,12 @@ export function sendable<T extends { vendor_id: string }>(draft: T[] | null | un
   const no = new Set(stuck.map((v) => v.vendor_id));
   return (draft ?? []).filter((v) => !no.has(v.vendor_id));
 }
+/** 실측 칸 요청 단추(#292): 지금 요청할 수 있는 업체가 없으면 단추 대신 안내(날짜 고르는 칸도 없어서),
+ *  있으면 반나절을 고른 수에 맞는 글. 도배 · 목공 · 마루 · 타일 같은 규칙 */
+export function requestButton(open: number, picked: number, word: string): { show: false; note: string } | { show: true; label: string } {
+  if (open === 0) return { show: false, note: "지금 실측을 요청할 수 있는 업체가 없어요. 업체 칸에서 빼거나 다른 업체를 담아 주세요." };
+  return { show: true, label: picked ? `${word} ${picked}곳에 실측 요청 보내기` : "반나절을 골라 주세요" };
+}
 /** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.
  *  다른 벽지를 미리 보면 %는 그 벽지 기준이라 금액을 숨겨요(#237 리뷰). 공사 벽지를 모르면 숨겨요 */
 export function compareBasis(shown: "basic" | "economy" | null, base: "basic" | "economy" | null, standardTotal: number | null): number | null {
