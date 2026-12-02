@@ -497,6 +497,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
   const reqItems = Object.values(reqSel).filter((x): x is ReqBody => !!x);
+  const offered = toPick.filter((v) => v.status === "offered");
   const dayItems = toPick.flatMap((v) => (v.status === "offered" && daySel[v.id] ? [{ visit_id: v.id, ...daySel[v.id]! }] : []));
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
   // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
@@ -721,13 +722,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             {reqItems.map((x) => TRADE_WORD[x.trade]).join(" · ")} {reqItems.reduce((n, x) => n + x.picks.length, 0)}곳에 한 번에 실측 요청 보내기
           </Button>
         ) : null}
-        {toPick.map((v) => (
+        {/* 업체 × 날짜 표(12/2 1A): 날짜를 낸 업체가 둘 넘으면 한 표로 고르고, 다른 날 제안은 카드로 */}
+        {offered.length > 1 ? <PickTable pid={pid} rows={offered.map((v) => ({ id: v.id, name: v.vendor_name }))} value={daySel} onSel={(id, x) => setDaySel((d) => ({ ...d, [id]: x }))} /> : null}
+        {toPick.filter((v) => offered.length < 2 || v.status !== "offered").map((v) => (
           <div key={v.id} data-hi={v.vendor_id && hi.includes(v.vendor_id) ? "1" : undefined}>
             {v.vendor_id && hi.includes(v.vendor_id) ? <span className={s.hiTag}>재재가 말한 업체</span> : null}
             <PickCard pid={pid} visitId={v.id} name={v.vendor_name} proposal={v.status === "proposed"} busy={busy} act={act} onSel={v.status === "offered" ? (x) => setDaySel((d) => ({ ...d, [v.id]: x })) : undefined} />
           </div>
         ))}
-        {dayItems.length > 1 ? (
+        {dayItems.length > 1 || (offered.length > 1 && dayItems.length) ? (
           <Button size="lg" block busy={busy === "pick-all"} onClick={() => act("pick-all", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: dayItems }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: toPick.find((v) => v.id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>
             고른 {dayItems.length}곳 실측 날짜 한 번에 보내기
           </Button>
@@ -1115,6 +1118,52 @@ function PickCard({ pid, visitId, name, proposal, busy, act, onSel }: { pid: str
       <Button size="sm" disabled={!sel} busy={busy === `p${visitId}`} onClick={() => sel && act(`p${visitId}`, () => call("POST", `/projects/${pid}/visits/${enc(visitId)}/${proposal ? "proposal/pick" : "pick"}`, sel), `${name}에 ${dateShort(sel.day)} ${HALF[sel.half]}을 보냈어요`)}>
         {sel ? `${dateShort(sel.day)} ${euro(HALF[sel.half])} 보내기` : "반나절을 골라 주세요"}
       </Button>
+    </div>
+  );
+}
+
+/** 실측 날짜 표(12/2 1A): 날짜를 낸 업체가 둘 넘으면 업체 줄 × 날짜 칸으로 한눈에 봐요. 칸마다 열린 반나절 단추,
+ *  같은 반나절을 두 곳이 고르면 '겹침', 날짜 머리에 그날 고른 곳 수. 날짜 · 반나절은 서버 값(GET …/visits/{id}) 그대로 */
+function PickTable({ pid, rows, value, onSel }: { pid: string; rows: { id: string; name: string }[]; value: Record<string, { day: string; half: Half } | null>; onSel: (id: string, x: { day: string; half: Half } | null) => void }) {
+  const [got, setGot] = useState<Record<string, Pick | null> | null>(null);
+  const key = rows.map((r) => r.id).join(",");
+  useEffect(() => {
+    let live = true;
+    void Promise.all(key.split(",").map((id) => call<Pick>("GET", `/projects/${pid}/visits/${enc(id)}`).then((x) => [id, x] as const, () => [id, null] as const)))
+      .then((xs) => { if (live) setGot(Object.fromEntries(xs)); });
+    return () => { live = false; };
+  }, [pid, key]);
+  if (!got) return <p className={s.note} role="status">업체가 보낸 날짜를 불러오는 중이에요</p>;
+  const open = (id: string, day: string, h: Half) => !!got[id]?.days.find((d) => d.day === day)?.[h];
+  const days = [...new Set(rows.flatMap((r) => (got[r.id]?.days ?? []).filter((d) => d.am || d.pm).map((d) => d.day)))].sort();
+  const picked = (day: string) => rows.filter((r) => value[r.id]?.day === day).length;
+  const clash = (id: string, day: string, h: Half) => rows.some((r) => r.id !== id && value[r.id]?.day === day && value[r.id]?.half === h);
+  return (
+    <div className={s.card}>
+      <h4>업체 × 날짜로 실측 날짜 고르기</h4>
+      <p className={s.note}>업체마다 반나절 하나를 골라요. 같은 반나절을 두 곳이 고르면 겹침으로 보여요.</p>
+      <div className={s.dayWrap}>
+        <table className={s.dayTable}>
+          <caption className="mj-sr">업체가 낸 실측 날짜(업체 줄 · 날짜 칸)</caption>
+          <thead><tr><th scope="col">업체</th>{days.map((d) => <th key={d} scope="col">{dateShort(d)}{picked(d) ? <small className={s.dayN}>{picked(d)}곳</small> : null}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <th scope="row">{r.name}{got[r.id] === null ? <small className={s.dayN}>못 불러옴</small> : null}</th>
+                {days.map((d) => (
+                  <td key={d}>
+                    {(["am", "pm"] as Half[]).filter((h) => open(r.id, d, h)).map((h) => {
+                      const on = value[r.id]?.day === d && value[r.id]?.half === h;
+                      const bad = on && clash(r.id, d, h);
+                      return <button key={h} type="button" aria-pressed={on} aria-label={`${r.name} ${dateShort(d)} ${HALF[h]}${bad ? " · 겹침" : ""}`} className={[s.dayBtn, on ? s.dayOn : "", bad ? s.dayBad : ""].join(" ")} onClick={() => onSel(r.id, on ? null : { day: d, half: h })}>{HALF[h]}{bad ? " 겹침" : ""}</button>;
+                    })}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

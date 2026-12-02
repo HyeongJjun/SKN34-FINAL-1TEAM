@@ -193,3 +193,13 @@
 .past .bubble > :not(:first-child):not(.pastOpen) { display: none; }
 .past .bubble > :first-child { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mj-text-mute); }
 .pastOpen { flex: none; min-height: 40px; padding: 0 10px; border: 0; background: none; color: var(--mj-link); font: inherit; font-size: var(--mj-type-caption); cursor: pointer; }
+/* 업체 × 날짜 표(12/2 1A): 표만 옆으로 밀어요(화면은 가로 스크롤 없음) */
+.dayWrap { overflow-x: auto; max-width: 100%; }
+.dayTable { border-collapse: collapse; font-size: var(--mj-type-caption); }
+.dayTable th, .dayTable td { padding: 4px; border-bottom: 1px solid var(--mj-line); text-align: left; vertical-align: top; white-space: nowrap; }
+.dayTable thead th { font-weight: var(--mj-weight-semibold); }
+.dayTable td { min-width: 64px; }
+.dayN { display: block; color: var(--mj-link); font-size: var(--mj-type-caption); }
+.dayBtn { display: block; width: 100%; min-height: 40px; margin: 2px 0; padding: 0 8px; border: 1px solid var(--mj-line); border-radius: 8px; background: var(--mj-surface); color: var(--mj-text); font: inherit; cursor: pointer; }
+.dayOn { border-color: var(--mj-primary); background: var(--mj-primary); color: var(--mj-on-primary); }
+.dayBad { border-color: var(--mj-badge-bad-fg); background: var(--mj-badge-bad-bg); color: var(--mj-badge-bad-fg); }
