@@ -629,7 +629,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const oneDayCard = oneDay?.day ? { key: "one-day", alert: true, node: (
     <>
       <p><b>{dateShort(oneDay.day)}</b>에 {oneDay.picks.map((x) => `${multi ? `${TRADE_WORD[x.trade as Trade] ?? ""} ` : ""}${x.vendor_name} ${HALF[x.half]}`).join(" · ")}로 몰면 실측을 하루에 끝내요. 사는 집이면 그날 하루만 비우면 돼요.</p>
-      {oneDay.left.length ? <p className={s.why}>그날이 안 되는 곳: {oneDay.left.join(" · ")}. 따로 골라 주세요.</p> : null}
+      {oneDay.left.length ? <p className={s.why}>그날 함께 못 오는 곳: {oneDay.left.join(" · ")}. 한 집에 반나절마다 한 업체만 와요. 따로 골라 주세요.</p> : null}
       <div className={s.row}>
         <Button size="sm" busy={busy === "one-day"} onClick={() => act("one-day", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: oneDay.picks.map((x) => ({ visit_id: x.visit_id, day: oneDay.day!, half: x.half })) }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: oneDay.picks.find((x) => x.visit_id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>이대로 한 번에 보내기</Button>
         <button type="button" className={s.boardLink} onClick={() => toBoard(3)}>따로 고를래요</button>

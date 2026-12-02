@@ -1418,14 +1418,18 @@ async def one_day(s: AsyncSession, user: User, project_id: uuid.UUID, now: datet
     calc.slots.one_day로 하루를 고른다. 사는 집이면 실측 날을 하루로 모으는 게 부담이 적어요(제안만)."""
     p = await project_service.get_for(s, user, project_id)
     today = svc.today_of(now)
-    offered = [v for v in await repo.of_project(s, p.id, None) if v.status == "offered"]
+    rows = await repo.of_project(s, p.id, None)
+    offered = [v for v in rows if v.status == "offered"]
+    # 이 집에서 이미 잡힌 반나절은 빼요(_no_same_half와 같은 규칙: 한 집에 같은 반나절은 한 업체만)
+    held = await repo.holds_of_visits(s, [v.id for v in rows])
+    taken = {(h.day, h.half) for h in held.values()}
     offers = {}
     for v in offered:
         view = await svc.pick_view(s, user, p.id, v.id, now)
         offers[v.id] = [
             (d.day, h) for d in view.days if d.day > today for h in slots.HALVES if getattr(d, h)
         ]
-    got = slots.one_day(offers)
+    got = slots.one_day(offers, taken)
     if got is None:
         return OneDayOut(day=None, picks=[], left=[])
     day, halves = got

@@ -130,25 +130,24 @@ def recommend(work_start: date | None, days: Sequence[DayOpen]) -> Pick | None:
 
 def one_day[K](
     offers: Mapping[K, Sequence[tuple[date, Half]]],
+    taken: Collection[tuple[date, Half]] = (),
 ) -> tuple[date, dict[K, Half]] | None:
-    """하루에 몰기(12/2 7A): 업체마다 고를 수 있는 반나절 → 가장 많은 업체가 올 수 있는 날(같으면 이른 날)과
-    업체마다 반나절. 한쪽만 되는 업체부터 넣고, 둘 다 되면 덜 찬 쪽(같으면 오전). 두 곳 넘게 올 날이 없으면 None.
-    제안만 한다(고르는 것은 사람)."""
+    """하루에 몰기(12/2 7A): 업체마다 고를 수 있는 반나절 → 오전 한 곳 · 오후 한 곳이 올 수 있는 가장 이른 날과
+    업체마다 반나절. 한 집에 같은 반나절은 한 업체만이라 하루에 많아야 두 곳이고, 이미 잡힌 반나절(taken)은 빼요.
+    두 곳이 올 날이 없으면 None. 제안만 한다(고르는 것은 사람)."""
     keys = list(offers)
     on: dict[date, dict[K, set[Half]]] = {}
     for k in keys:
         for d, h in offers[k]:
-            on.setdefault(d, {}).setdefault(k, set()).add(h)
-    if not on:
-        return None
-    day = min(on, key=lambda d: (-len(on[d]), d))
-    who = on[day]
-    if len(who) < 2:
-        return None
-    used: Counter[Half] = Counter()
-    out: dict[K, Half] = {}
-    for k in sorted(who, key=lambda k: (len(who[k]), keys.index(k))):
-        h = min(who[k], key=lambda x: (used[x], HALVES.index(x)))
-        out[k] = h
-        used[h] += 1
-    return day, {k: out[k] for k in keys if k in out}
+            if (d, h) not in taken:
+                on.setdefault(d, {}).setdefault(k, set()).add(h)
+    for day in sorted(on):
+        who = on[day]
+        # 한쪽 반나절만 되는 업체부터(둘 다 되는 업체는 남은 쪽으로)
+        order = sorted(who, key=lambda k: (len(who[k]), keys.index(k)))
+        for a in (k for k in order if "am" in who[k]):
+            b = next((k for k in order if k != a and "pm" in who[k]), None)
+            if b is not None:
+                pair: dict[K, Half] = {a: "am", b: "pm"}
+                return day, {k: pair[k] for k in keys if k in pair}
+    return None
