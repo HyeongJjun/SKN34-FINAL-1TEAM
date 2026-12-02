@@ -1331,7 +1331,8 @@ async def estimates_v3_for(
 
 def _mok_basis_v3(p: "ProjectOut") -> int | None:
     """목공 가견적 v3 '표준견적서보다 몇 %' 기준: 화면 표준견적서와 같은 시장 단가 견적
-    (quote.service.standard_basis 규칙: 도배가 있는 공사만 시장 단가). 도배 없는 옛 공사는 % 없음"""
+    (quote.service.standard_basis와 같은 조건 market_basis.screen_market). 화면 표준견적서가 시장 단가가
+    아니면(공공 기준) 목공 v3 줄과 견줄 수 없어 % 없음"""
     trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
     if not market_basis.screen_market(trades):
         return None
