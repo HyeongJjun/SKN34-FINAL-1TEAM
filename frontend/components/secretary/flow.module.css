@@ -206,3 +206,12 @@
 /* 공정별 체크리스트(12/2 3C) */
 .cklWhy { display: block; margin-top: 2px; }
 .vckN3 { color: var(--mj-text); }
+
+/* 대화의 업체 카드(12/2 시안 10): 이름 · ★ 리뷰 · 체크 · 가견적 · 자세히 › · 담기 */
+.cv { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.cvc { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; border: 1.5px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); min-width: 0; }
+.cvcOn { border-color: var(--mj-primary); box-shadow: 0 0 0 1.5px var(--mj-primary); }
+.cvn { font-size: var(--mj-type-body); }
+.star { color: var(--mj-star); }
+.cvp { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.cvi { min-height: var(--mj-hit-min); padding: 0; border: 0; background: none; color: var(--mj-link); font: inherit; font-size: var(--mj-type-label); white-space: nowrap; cursor: pointer; }
