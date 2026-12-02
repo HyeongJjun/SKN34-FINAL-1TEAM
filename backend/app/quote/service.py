@@ -808,6 +808,9 @@ def _quote_out(q: VendorQuote, files: list[tuple[VendorQuoteFile, File]]) -> Ven
         incl_waste=q.incl_waste,
         paper_spec=q.paper_spec,
         warranty_months=q.warranty_months,
+        incl_moving=q.incl_moving,
+        incl_baseboard=q.incl_baseboard,
+        customer_ack_at=q.customer_ack_at,
         files=[
             QuoteFileOut(
                 file_id=f.id,
@@ -894,6 +897,8 @@ async def save_draft(
     # v3 '포함됐나요?' 칩 (D21)
     draft.incl_removal = data.incl_removal
     draft.incl_waste = data.incl_waste
+    draft.incl_moving = data.incl_moving
+    draft.incl_baseboard = data.incl_baseboard
     draft.paper_spec = data.paper_spec
     draft.warranty_months = data.warranty_months
     draft.updated_at = now_utc()
@@ -1030,6 +1035,25 @@ async def quote_file(
         q = q.where(VendorQuote.id == quote_id)
     row = (await s.execute(q.limit(1))).first()
     return (row[0], row[1]) if row else None
+
+
+async def get_quote(s: AsyncSession, quote_id: uuid.UUID) -> VendorQuote | None:
+    return await s.get(VendorQuote, quote_id)
+
+
+async def ack(s: AsyncSession, quote_id: uuid.UUID, now: datetime) -> bool:
+    """고객 확인(= 실측 완료, 12/2 #286): 보낸 버전에 한 번만. 조건부 UPDATE라 동시에 두 번이면 한쪽만 True"""
+    q = (
+        update(VendorQuote)
+        .where(
+            VendorQuote.id == quote_id,
+            VendorQuote.sent_at.is_not(None),
+            VendorQuote.customer_ack_at.is_(None),
+        )
+        .values(customer_ack_at=now)
+        .returning(VendorQuote.id)
+    )
+    return (await s.execute(q)).first() is not None
 
 
 async def has_draft(s: AsyncSession, visit_id: uuid.UUID) -> bool:

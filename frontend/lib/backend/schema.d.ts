@@ -2287,6 +2287,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/quotes/{quote_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 받은 실측 견적서 확인 = 실측 완료 (그 요청 고객 · 보낸 버전 · 한 번, 12/2 #286) */
+        post: operations["ack_quote_projects__project_id__quotes__quote_id__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/quotes/{quote_id}/files/{file_id}": {
         parameters: {
             query?: never;
@@ -6599,6 +6616,27 @@ export interface components {
             updated_at: string | null;
         };
         /**
+         * QuoteAckOut
+         * @description 견적서 확인 = 실측 완료(12/2 #286)
+         */
+        QuoteAckOut: {
+            /**
+             * Quote Id
+             * Format: uuid
+             */
+            quote_id: string;
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /**
+             * Acked At
+             * Format: date-time
+             */
+            acked_at: string;
+        };
+        /**
          * QuoteBoardOut
          * @description 업체 실측 견적서 올리기 화면: 임시 저장본 · 보낸 버전 · 칸 한도
          */
@@ -6720,6 +6758,16 @@ export interface components {
              * @description 폐기물 처리 포함
              */
             incl_waste?: boolean | null;
+            /**
+             * Incl Moving
+             * @description 짐 옮기기 포함
+             */
+            incl_moving?: boolean | null;
+            /**
+             * Incl Baseboard
+             * @description 걸레받이 포함
+             */
+            incl_baseboard?: boolean | null;
             /**
              * Paper Spec
              * @description 벽지 제조사 · 규격 (LX 베스띠 · 폭 106cm)
@@ -11033,6 +11081,15 @@ export interface components {
             paper_spec?: string | null;
             /** Warranty Months */
             warranty_months?: number | null;
+            /** Incl Moving */
+            incl_moving?: boolean | null;
+            /** Incl Baseboard */
+            incl_baseboard?: boolean | null;
+            /**
+             * Customer Ack At
+             * @description 고객이 이 버전을 확인한 때 (= 실측 완료)
+             */
+            customer_ack_at?: string | null;
         };
         /** VendorReviewRowOut */
         VendorReviewRowOut: {
@@ -16771,6 +16828,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteBoardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ack_quote_projects__project_id__quotes__quote_id__ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteAckOut"];
                 };
             };
             /** @description Validation Error */

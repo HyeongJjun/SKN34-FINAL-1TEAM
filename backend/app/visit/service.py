@@ -80,6 +80,7 @@ from app.visit.schemas import (
     InboxSummaryOut,
     MyVisitOut,
     OtherWindowOut,
+    QuoteAckOut,
     QuoteBoardOut,
     QuoteVersionBrief,
     RecentOut,
@@ -1383,6 +1384,29 @@ async def customer_quote_file(
     ):
         raise AppError(404, "not_found", "파일을 찾을 수 없어요.")
     return await files_service.respond(got[1])
+
+
+async def ack_quote(
+    s: AsyncSession, user: User, project_id: uuid.UUID, quote_id: uuid.UUID, now: datetime
+) -> QuoteAckOut:
+    """견적서 확인 = 실측 완료(12/2 #286): 그 요청 고객만 · 보낸 버전에 한 번. 남의 집 · 없는 견적서 404,
+    안 보낸 것 · 두 번은 409. 같은 트랜잭션에 이력 행(상태 그대로 · code quote_ack)."""
+    p = await project_service.get_for(s, user, project_id)
+    q = await quote_service.get_quote(s, quote_id)
+    v = await repo.get(s, q.visit_id) if q else None
+    if q is None or v is None or v.project_id != p.id:
+        raise AppError(404, "not_found", "견적서를 찾을 수 없어요.")
+    if q.sent_at is None:
+        raise app_error("stale", "아직 보내지 않은 견적서예요.")
+    if not await quote_service.ack(s, q.id, now):
+        raise app_error("already", "이미 확인한 견적서예요.")
+    s.add(
+        VisitEvent(
+            visit_id=v.id, from_status=v.status, to_status=v.status, by_id=user.id, code="quote_ack"
+        )
+    )
+    await s.commit()
+    return QuoteAckOut(quote_id=q.id, visit_id=v.id, acked_at=now)
 
 
 async def vendor_quote_file(

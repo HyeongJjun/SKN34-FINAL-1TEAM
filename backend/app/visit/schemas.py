@@ -637,6 +637,14 @@ class PickBatchOut(BaseModel):
     rows: list[PickBatchRowOut]
 
 
+class QuoteAckOut(BaseModel):
+    """견적서 확인 = 실측 완료(12/2 #286)"""
+
+    quote_id: uuid.UUID
+    visit_id: uuid.UUID
+    acked_at: datetime
+
+
 class ReselectIn(BaseModel):
     """견적 비교에서 다시 고르기 (확정 전): 이 공정의 요청을 모두 닫는다"""
 

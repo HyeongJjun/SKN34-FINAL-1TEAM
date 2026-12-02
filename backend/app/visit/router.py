@@ -25,6 +25,7 @@ from app.visit.schemas import (
     PickBatchOut,
     PickOut,
     ProposeIn,
+    QuoteAckOut,
     QuoteBoardOut,
     ReselectIn,
     ReselectOut,
@@ -333,6 +334,20 @@ async def send_quote(
     s: AsyncSession = Session,
 ) -> QuoteBoardOut:
     return await service.send_quote(s, vendor, visit_id, today_seoul())
+
+
+@router.post(
+    "/projects/{project_id}/quotes/{quote_id}/ack",
+    response_model=QuoteAckOut,
+    summary="받은 실측 견적서 확인 = 실측 완료 (그 요청 고객 · 보낸 버전 · 한 번, 12/2 #286)",
+)
+async def ack_quote(
+    project_id: uuid.UUID,
+    quote_id: uuid.UUID,
+    user: User = Depends(customer_only),
+    s: AsyncSession = Session,
+) -> QuoteAckOut:
+    return await service.ack_quote(s, user, project_id, quote_id, now_utc())
 
 
 @router.get(
