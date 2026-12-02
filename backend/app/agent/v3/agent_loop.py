@@ -193,6 +193,10 @@ def card_text(c: Any) -> str:
     return " ".join(xs)
 
 
+# 직접 손대지 말라는 문장은 범위 검사에서 빼지 않아요
+WARN = re.compile(r"(?:뜯|깨|갈|자르|만지|건드리|부수|떼)[가-힣]{0,3}지\s*(?:말|마|않)")
+
+
 def _have(refs: list[str], kb: KB, cards: dict[str, Any] | None = None) -> set[str]:
     out: set[str] = set()
     for r in refs:
@@ -246,7 +250,7 @@ def ground(
                 out.append(Sentence(text=fixed))
             dropped.append("범위 밖 말을 정해 둔 글로 바꿈")
             continue
-        if fixed:
+        if fixed and not WARN.search(x.text):
             dropped.append("묻지 않은 범위 밖 말")
             removed.append(x.text)
             continue

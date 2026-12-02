@@ -17,6 +17,7 @@ from app.agent.v3 import (
     agent_verify,
     check,
     context,
+    hazard,
     house,
     llm_mode,
     orchestrator,
@@ -254,6 +255,7 @@ async def run_turn(
     history: list[Turn] | None = None,
 ) -> TurnResult:
     masked = check.mask(text or "").strip()[:TEXT_MAX]
+    customer = masked  # 문맥 해석이 풀어 쓰기 전의 고객 말
     ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
@@ -495,6 +497,12 @@ async def run_turn(
                 )
         prompts = [llm_mode.VERSION[r] for r in routes]
         leak = "\n".join(llm_mode.prompt(r) for r in routes)
+    warn = hazard.notices(
+        f"{customer} {masked}", " ".join(x.text for s in part.sections for x in s.sentences)
+    )
+    if warn:
+        part.sections.insert(0, templates.section(warn, route=part.route, trade=part.trade))
+        part.unknown = [u for u in part.unknown if u != templates.UNKNOWN]
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],
