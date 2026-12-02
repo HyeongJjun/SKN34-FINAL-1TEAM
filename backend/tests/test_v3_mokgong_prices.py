@@ -108,6 +108,32 @@ def test_estimate_uses_only_rows_with_quantity_and_tax():
     assert (free.vat, free.total) == (0, supply)  # 간이 · 면세(L02)
 
 
+def test_included_in_work_not_chosen_is_not_an_estimate():
+    """포함 대상이 고르지 않은 일이면 그 값이 어디에도 안 들어가 0원 가견적이 된다(#291 리뷰) → included_ok False"""
+    prices = {
+        **_prices(),
+        "molding": estimate.PriceV3("included", included_in="door"),
+    }
+    only = market_basis.mok_quantities(Decimal("84.9"), "supply", ["molding"])
+    e = estimate.estimate_v3(prices, only, grade=None, rows=estimate.MOK_V3_ROWS)
+    assert e.included_ok is False and e.paper_ok is True
+    both = market_basis.mok_quantities(Decimal("84.9"), "supply", ["molding", "door"])
+    ok = estimate.estimate_v3(prices, both, grade=None, rows=estimate.MOK_V3_ROWS)
+    assert ok.included_ok is True  # 문도 고르면 문 값에 들어가요
+    assert estimate.estimate_v3(_prices(), only, grade=None, rows=estimate.MOK_V3_ROWS).included_ok
+
+
+def test_dobae_paper_included_in_the_other_paper_is_not_an_estimate():
+    """도배도 같은 원인: 실크 값을 합지 줄에 포함으로 두면 실크 집에는 벽지 값이 없다"""
+    q = estimate.QtyV3(Decimal("21.0"), Decimal("63.0"), Decimal("5.0"))
+    prices = {r.key: estimate.PriceV3("price", vendor_base(r.code).base) for r in estimate.V3_ROWS}
+    prices["paper_silk"] = estimate.PriceV3("included", included_in="paper_hapji")
+    assert estimate.estimate_v3(prices, q, grade="basic").included_ok is False
+    assert estimate.estimate_v3(prices, q, grade="economy").included_ok is True
+    prices["meal"] = estimate.PriceV3("included", included_in="labor")  # 늘 있는 줄에 포함은 그대로
+    assert estimate.estimate_v3(prices, q, grade="economy").included_ok is True
+
+
 def test_percent_is_steady_for_every_choice():
     """예전 목공 가견적은 할 곳 조합에 따라 표준 대비 -66% ~ +74%로 흔들렸다(#290).
     모든 줄을 시장 중앙값으로 넣으면 표준견적서의 이윤 · 공과잡비 · 보험료 몫만큼만 낮다"""
@@ -252,3 +278,45 @@ def test_work_the_vendor_does_not_do_is_unsupported(api):
         "code": "paper_unsupported",
         "message": "이 업체는 고른 목공 일을 하지 않아요.",
     }
+
+
+def test_included_in_work_not_chosen_blocks_pick_and_request(api):
+    """#291 리뷰 재현: 몰딩을 문 값에 포함 · 문 20만 원 · 나머지 빼기, 고객은 몰딩만 → 0원 가견적 대신
+    '가견적 준비 중'(no_estimate). 담기 · 실측 요청 409, 이미 담은 업체도 요청이 막힌다"""
+    from tests.test_v3_visit_kit import ask
+    from tests.test_visit_inbox import login
+
+    email = "namu@mitjip.test"
+    vid = mok_vendor(api, email)
+    assert confirm(api, MOK).status_code == 200
+    pid = _project(api, ["molding"])
+    add = {"trade": "mokgong", "vendor_id": str(vid)}
+    assert (
+        api.post(f"/projects/{pid}/shortlist", json=add).status_code == 201
+    )  # 정상 단가일 때 담음
+
+    login(api, email)
+    keep = {"molding": {"key": "molding", "mode": "included", "included_in": "door"}}
+    odd = [
+        keep.get(x["key"])
+        or (
+            {"key": "door", "mode": "price", "unit_price": 200_000}
+            if x["key"] == "door"
+            else {"key": x["key"], "mode": "excluded"}
+        )
+        for x in MOK
+    ]
+    assert confirm(api, odd, base=1).status_code == 200
+    assert _estimate(vid, pid) is None
+
+    login(api, "home@mitjip.test")
+    cards = api.get(f"/projects/{pid}/vendors", params={"trade": "mokgong"}).json()["local"]
+    card = next(x for x in cards if x["vendor_id"] == str(vid))
+    assert (card["state"], card["estimate_total"]) == ("no_estimate", None)
+    r = ask(api, str(pid), [str(vid)], trade="mokgong")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_estimate", r.text
+    assert query("select count(*) n from visits")[0]["n"] == 0
+
+    other = _project(api, ["molding"], "other@mitjip.test")
+    r = api.post(f"/projects/{other}/shortlist", json=add)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_estimate"

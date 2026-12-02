@@ -265,6 +265,7 @@ class EstimateV3:
     compare_total: int  # 표준견적서에 있는 줄만 더한 금액(같은 부가세 방식). 비교 %에 쓴다
     vs_standard_pct: Decimal | None  # 표준견적서 대비 % (표준이 없으면 비움)
     paper_ok: bool  # 고른 벽지 줄 · 고른 목공 일의 대표 줄이 '빼기'가 아님 (빼기면 '이 벽지 · 일은 안 해요')
+    included_ok: bool = True  # '다른 줄에 포함' 줄의 대상이 이 집 가견적에서 값을 받는 줄임 (아니면 가견적을 못 만든다)
 
 
 QtyOf = QtyV3 | Mapping[str, Decimal]  # 도배: 공급 평 · 벽지 평 · 품, 목공: 품목 코드별 수량
@@ -299,7 +300,8 @@ def estimate_v3(
     """업체 v3 단가 × 계산 엔진 수량. 도배지는 고른 벽지 줄만, 단가가 없는 줄은 '빼기'로 본다.
     exempt면(간이 · 면세, L02) 부가세 0. 비교 %는 표준견적서에 없는 줄을 빼고 센다.
     whole이면(기준이 시장 단가 견적, 2026-11-26) 그 견적도 퍼티 · 식대 · 운송비를 넣고 세서 가견적 전체로 견줘요.
-    목공(rows=MOK_V3_ROWS)은 qty가 품목 코드별 수량이고, 수량이 없는 줄(고르지 않은 할 곳)은 뺀다."""
+    목공(rows=MOK_V3_ROWS)은 qty가 품목 코드별 수량이고, 수량이 없는 줄(고르지 않은 할 곳)은 뺀다.
+    '다른 줄에 포함' 줄의 대상이 이 집에서 값을 받지 않으면(고르지 않은 벽지 · 일) included_ok False."""
     out: list[EstimateV3Line] = []
     for row in rows:
         if row.grade is not None and row.grade != grade:
@@ -315,6 +317,9 @@ def estimate_v3(
     compare = money.total if whole else same if exempt else with_vat(same).total
     pct = percent_vs(compare, standard_total) if standard_total else None
     paper_ok = all(x.mode != "excluded" for x in out if x.row.grade is not None or x.row.must)
+    # 포함 대상이 고르지 않은 벽지 · 목공 일이라 이 집 줄에 없거나 수량이 0이면 그 값이 어디에도 안 들어가요
+    priced = {x.row.key for x in out if x.mode == "price" and x.qty > 0}
+    included_ok = all(x.included_in in priced for x in out if x.mode == "included" and x.qty > 0)
     return EstimateV3(
-        grade, tuple(out), money.supply, money.vat, money.total, compare, pct, paper_ok
+        grade, tuple(out), money.supply, money.vat, money.total, compare, pct, paper_ok, included_ok
     )

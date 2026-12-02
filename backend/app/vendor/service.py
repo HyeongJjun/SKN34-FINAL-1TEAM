@@ -1292,6 +1292,7 @@ async def estimates_v3_for(
 ) -> dict[uuid.UUID, EstimateV3Out]:
     """고객 가견적 v3 여러 업체 (C10 · D06 목록): 승인된 업체가 확인한 v3 단가 × 이 집 계산 엔진 수량.
     확인한 v3 묶음이 없는 업체는 빠진다('가견적 준비 중', D06 A). 고른 벽지 줄이 '빼기'면 paper_ok False.
+    '다른 줄에 포함' 대상이 이 집에서 값을 받지 않는 업체(고르지 않은 벽지 · 일에 포함)도 빠진다.
     grade를 주면 그 벽지로 센다(비교 %의 표준견적서도 그 벽지)."""
     if trade not in V3_OF or not vendor_ids:
         return {}
@@ -1325,6 +1326,10 @@ async def estimates_v3_for(
             whole=market,
             rows=estimate.V3_ROWS_OF[trade],
         )
+        if (
+            not e.included_ok
+        ):  # 포함 대상이 이 집에 없어 값이 빠진 가견적은 내지 않는다(담기 · 실측 409 no_estimate)
+            continue
         out[x.vendor_id] = _estimate_v3_out(e, x, tax, trade)
     return out
 
