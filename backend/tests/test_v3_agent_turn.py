@@ -21,6 +21,7 @@ from app.agent.v3.schemas import (
     Sentence,
     StandardFacts,
     StandardLineFact,
+    TradeTotalFact,
     TurnContext,
     VendorRangeFact,
     VisitDraftFacts,
@@ -913,3 +914,110 @@ def test_check_period_basis_half_and_frequency():
     assert dropped("도배는 2일 반 걸려요.", "공사 기간 2일")
     assert not dropped("도배는 2일 걸려요.", "공사 기간 2일")
     assert not dropped("한 달에 한 번 점검하고 공사를 완료합니다.", "공사 기간 2일")
+
+
+# 도배 · 마루 시장 단가 견적(공종별 합계의 합이 전체 합계)
+MULTI = FACTS.model_copy(
+    update={
+        "trades": ["dobae", "floor"],
+        "standard": StandardFacts(
+            total=8_822_000, supply=8_020_000, vat=802_000, basis="market",
+            lines=[
+                StandardLineFact(key="dobae-wall-0", name="실크 벽지", state="included",
+                                 qty=30, unit="평", unit_price=100_000, amount=3_000_000),
+                StandardLineFact(key="floor-1101-kang-0", name="강마루 (자재 + 시공)",
+                                 state="included", qty=23, unit="평", unit_price=120_000,
+                                 amount=2_760_000, trade="floor"),
+            ],
+            trades=[
+                TradeTotalFact(trade="dobae", name="도배", supply=4_480_000, vat=448_000,
+                               total=4_928_000),
+                TradeTotalFact(trade="floor", name="마루", supply=3_540_000, vat=354_000,
+                               total=3_894_000),
+            ],
+        ),
+    }
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("q", "code", "head"),
+    [
+        ("도배 비용 얼마예요?", "dobae", "우리 집 표준견적서의 도배 합계는 492만 8,000원이에요(부가세 포함)."),
+        ("마루 합계 얼마예요?", "floor", "우리 집 표준견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
+        ("바닥 총액은?", "floor", "우리 집 표준견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
+    ],
+)  # fmt: skip
+def test_trade_price_in_a_multi_trade_estimate_shows_that_trade_total(q, code, head):
+    a = turn(q, facts=MULTI).answer
+    assert head in words(a).split("\n")[:3]
+    box = next(c for c in a.calc if c.ref == f"standard.trades.{code}")
+    assert box.amount == next(t.total for t in MULTI.standard.trades if t.trade == code)
+    # 전체 합계(8,822,000원)는 말하지 않음
+    assert "882만" not in words(a)
+
+
+def test_single_trade_estimate_keeps_the_standard_total():
+    a = turn("도배 비용 얼마예요?", facts=FACTS).answer
+    assert any(c.ref == "standard.total" for c in a.calc)
+    assert not any(c.ref.startswith("standard.trades.") for c in a.calc)
+
+
+def test_total_words_are_asking_a_total_not_what_is_included():
+    from app.agent.v3.answer import TOTAL_Q
+
+    for q in ("마루 합계만 알려줘", "바닥 총액은?", "도배 총 비용 얼마예요?", "다 해서 얼마예요?",
+              "목공 합계는요?"):  # fmt: skip
+        assert TOTAL_Q.search(q), q
+    for q in ("걸레받이도 합계에 들어가요?", "합계에서 빠진 게 있어요?", "총괄 반장은 누가 와요?"):
+        assert not TOTAL_Q.search(q), q
+
+
+SINGLE = FACTS.model_copy(
+    update={
+        "standard": FACTS.standard.model_copy(
+            update={"trades": [TradeTotalFact(trade="dobae", name="도배", supply=1794608,
+                                              vat=179461, total=1974069)]}
+        )
+    }
+)  # fmt: skip
+
+
+def test_total_of_the_only_trade_is_the_standard_total_not_a_line():
+    a = turn("도배 합계 알려줘", facts=SINGLE).answer
+    assert [c.ref for c in a.calc][:1] == ["standard.total"]
+    assert "줄은 합계에" not in words(a)
+
+
+def test_total_of_a_trade_not_in_the_estimate_says_it_is_not_there():
+    a = turn("마루 합계 얼마예요?", facts=SINGLE).answer
+    assert "우리 집 표준견적서에는 바닥 공사가 없어요." in words(a)
+    assert not any(c.ref.startswith("standard.") for c in a.calc)
+
+
+def test_price_of_one_line_does_not_lead_with_the_trade_total():
+    a = turn("실크 벽지 얼마예요?", facts=MULTI).answer
+    assert "도배 합계는" not in words(a)
+    assert any(c.ref == "standard.trades.dobae" for c in a.calc)
+
+
+def test_sum_of_every_trade_adds_the_standard_total_but_not_a_partial_sum():
+    from app.agent.v3.answer import Part, with_whole_total
+    from app.agent.v3.schemas import CalcBox
+
+    def part():
+        p = Part(route="multi")
+        p.calc = [CalcBox(label=f"{t.name} 합계", ref=f"standard.trades.{t.trade}", amount=t.total)
+                  for t in MULTI.standard.trades]  # fmt: skip
+        return p
+
+    got = with_whole_total(part(), "도배랑 마루 다 해서 얼마예요?", MULTI)
+    assert got.calc[0].ref == "standard.total" and got.calc[0].amount == 8_822_000
+    assert got.sections[0].sentences[0].text == (
+        "공종을 모두 더한 우리 집 표준견적서 합계는 882만 2,000원이에요(부가세 포함)."
+    )
+    # 공종 일부의 합은 계산 엔진 값이 없어 더하지 않음
+    some = part()
+    some.calc = some.calc[:1]
+    assert with_whole_total(some, "도배만 다 해서 얼마예요?", MULTI).calc == some.calc
+    assert not with_whole_total(part(), "도배랑 마루 각각 얼마예요?", MULTI).sections

@@ -409,6 +409,18 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
             if ln.key == key:
                 return line_box(ln)
         return None
+    if ref.startswith("standard.trades.") and facts.standard:
+        t = trade_total(facts, ref.rsplit(".", 1)[1])
+        if t is None:
+            return None
+        return CalcBox(
+            label=label or f"{trade_name(t)} 합계",
+            ref=ref,
+            amount=t.total,
+            note="부가세 포함 · 시장 단가 기준"
+            if facts.standard.basis == "market"
+            else "부가세 포함",
+        )
     if ref.startswith("floor."):
         return floor_box(ref, facts)
     if ref == "plan.range" and facts.plan:
@@ -432,6 +444,58 @@ def floor_box(ref: str, facts: ProjectFacts) -> CalcBox | None:
         return CalcBox(label=label, ref=ref, amount=q.total, in_total=False)
     ln = next((x for x in q.lines if x.key == what), None)
     return None if ln is None else line_box(ln).model_copy(update={"ref": ref})
+
+
+# 합계를 묻는 말('마루 합계만 알려줘'). '합계에 들어가요'는 아니다
+TOTAL_Q = re.compile(
+    r"(?:합계|총액|총\s?(?:금액|비용)|전체\s?(?:금액|비용)|다\s?해서)\s*(?:[은는이가만도]\s*)?"
+    r"(?:얼마|알려|보여|궁금|요|[?？]|$)"
+)
+
+
+# 모든 공종을 더한 값을 묻는 말('다 해서 얼마예요?')
+WHOLE_Q = re.compile(
+    r"다\s?해서|(?:전부|모두|다)\s?(?:합쳐|합치|더해|더하)|합치면|합쳐서|(?:총|전체)\s?(?:얼마|금액|비용)"
+)
+
+
+def with_whole_total(part: Part, text: str, facts: ProjectFacts | None) -> Part:
+    """모든 공종을 더한 값을 물으면 표준견적서 전체 합계를 맨 앞에 더한다.
+    공종 일부의 합은 계산 엔진 값이 없어 더하지 않는다."""
+    shown = {c.ref.rsplit(".", 1)[1] for c in part.calc if c.ref.startswith("standard.trades.")}
+    every = {t.trade for t in (facts.standard.trades if facts and facts.standard else [])}
+    if len(shown) < 2 or shown != every or not WHOLE_Q.search(text):
+        return part
+    if any(c.ref == "standard.total" for c in part.calc):
+        return part
+    box = calc_box("standard.total", facts)
+    if box is None or facts is None or facts.standard is None:
+        return part
+    line = templates.STANDARD_TOTAL.format(total=templates.won(facts.standard.total))
+    n = len(part.sections)
+    part.add(templates.section([line], route=part.route), f"{line}\n{templates.ALLOWED}")
+    if len(part.sections) > n:
+        part.sections.insert(0, part.sections.pop())
+        part.calc.insert(0, box)
+    return part
+
+
+def trade_total(facts: ProjectFacts | None, code: str):
+    """표준견적서 공종 합계. 없으면 None."""
+    st = facts.standard if facts else None
+    return next((t for t in (st.trades if st else []) if t.trade == code), None)
+
+
+def trade_name(t, short: bool = False) -> str:
+    """공종 합계 이름(화면 공정별 견적 이름, 없으면 공종 이름). short: 괄호 설명을 뗀 이름."""
+    name = t.name or (BY_CODE[t.trade].ko if t.trade in BY_CODE else t.trade)
+    return name.split(" (")[0] if short else name
+
+
+def own_total(facts: ProjectFacts | None, code: str):
+    """여러 공종 견적에서 이 공종 합계. 공종이 하나뿐이면 전체 합계와 같아 None."""
+    st = facts.standard if facts else None
+    return trade_total(facts, code) if st and len(st.trades) >= 2 else None
 
 
 def line_box(ln) -> CalcBox:

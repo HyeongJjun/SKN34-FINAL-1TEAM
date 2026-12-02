@@ -2,7 +2,7 @@
 
 - 강마루 · 장판(두께 셋)만 금액이 있어요. 강화 · 원목 · 합판마루 · 데코타일은 업체 견적에서 확인해요.
 - 종류를 모르면 금액보다 먼저 마루인지 장판인지 물어요. 그래도 모르면 네 값을 나란히 보여요.
-- 이 집 표준견적서에 든 바닥재는 그 견적서 줄로, 견적서에 없는 바닥재 · 예산 질문은 참고 금액으로 답해요.
+- 이 집 표준견적서에 든 바닥재는 그 공종 합계와 견적서 줄로, 견적서에 없는 바닥재 · 예산 질문은 참고 금액으로 답해요.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from app.agent.v3.policy import policy_of
+from app.agent.v3.templates import TRADE_TOTAL, won
 
 if TYPE_CHECKING:
     from app.agent.v3.answer import Part, Task
@@ -99,6 +100,8 @@ NO_FIT = "{where}예산 {budget} 안에 드는 것은 없어요. 가장 적은 �
 ASK_FIRST = "강마루와 장판만 금액을 계산해 드려요. 바닥재부터 골라 주세요."
 ESTIMATE = "우리 집 표준견적서에 든 {name} 줄이에요."
 ESTIMATE_VAT = "줄 금액은 부가세 별도이고, 부가세는 표준견적서 합계 칸에서 더해요."
+ESTIMATE_TOTAL = TRADE_TOTAL
+ESTIMATE_LINES = "{name} 줄 금액은 부가세 별도이고, 합계는 부가세를 더한 금액이에요."
 DECO = re.compile(r"(?:^|-)deco(?:-|$)")  # 표준견적서 데코타일 줄 키(deco · floor-deco-0)
 ESTIMATE_NAME = {KANG: "강마루", "deco": "데코타일"}
 
@@ -130,11 +133,17 @@ class Answer:
 
 
 def asked_price(task: Task) -> bool:
+    from app.agent.v3.answer import TOTAL_Q
+
     text = f"{task.asked} {task.text}"
     if WHY.search(text):
         return False
     asked = "price" in policy_of(text) or COST.search(text)
-    return bool(QUOTE.search(text) or (asked and PRICE.search(NOT_PRICE.sub("", text))))
+    return bool(
+        QUOTE.search(text)
+        or TOTAL_Q.search(text)
+        or (asked and PRICE.search(NOT_PRICE.sub("", text)))
+    )
 
 
 def _thickness(text: str) -> tuple[str, ...] | None:
@@ -232,14 +241,6 @@ def refs_of(quotes: list[FloorQuoteFact]) -> list[str]:
     return [f"floor.{q.key}.total" for q in quotes]
 
 
-def won(n: int) -> str:
-    """문장 속 금액 표기(화면의 won과 같은 꼴). 값은 바꾸지 않고 모양만: 4609000 → '460만 9,000원'."""
-    man, rest = divmod(n, 10_000)
-    if not man:
-        return f"{rest:,}원"
-    return f"{man:,}만 {rest:,}원" if rest else f"{man:,}만 원"
-
-
 def _area(f: ProjectFacts | None) -> str:
     """'전용 84.9㎡'. 면적을 모르면 빈 글."""
     if f is None or f.area_m2 is None:
@@ -300,7 +301,9 @@ def in_estimate(f: ProjectFacts | None) -> tuple[str, list[StandardLineFact]]:
 
 
 def _own(p: Pick, f: ProjectFacts | None, text: str) -> Answer | None:
-    """물은 바닥재가 이 집 표준견적서에 있으면 그 견적서 줄, 없으면 None."""
+    """물은 바닥재가 이 집 표준견적서에 있으면 마루 합계와 그 견적서 줄, 없으면 None."""
+    from app.agent.v3.answer import trade_name, trade_total
+
     kind, lines = in_estimate(f)
     deco = kind == "deco" and "데코타일" in p.others and not p.keys
     if not kind or not (p.ask or deco or (kind == KANG and p.keys == (KANG,))):
@@ -309,8 +312,14 @@ def _own(p: Pick, f: ProjectFacts | None, text: str) -> Answer | None:
     own = [OWN_AREA] if PYEONG.search(text) else []
     too = [NO_PRICE_TOO.format(names=" · ".join(others))] if others else []
     refs = [f"standard.lines.{ln.key}" for ln in lines]
-    head = ESTIMATE.format(name=ESTIMATE_NAME[kind])
-    return Answer(head, [ESTIMATE_VAT, *own, *too, CHECK], refs, own=True)
+    name = ESTIMATE_NAME[kind]
+    t = trade_total(f, "floor")
+    if t is None:
+        return Answer(ESTIMATE.format(name=name), [ESTIMATE_VAT, *own, *too, CHECK], refs, own=True)
+    head = ESTIMATE_TOTAL.format(trade=trade_name(t, short=True), total=won(t.total))
+    lines = [ESTIMATE_LINES.format(name=name), *own, *too, CHECK]
+    refs.append(f"standard.trades.{t.trade}")
+    return Answer(head, lines, refs, told=(t.total,), own=True)
 
 
 def answer(task: Task, brief: dict[str, str]) -> Answer:

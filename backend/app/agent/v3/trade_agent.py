@@ -10,17 +10,29 @@
 from app.agent.v3 import templates
 from app.agent.v3.answer import (
     KB,
+    TOTAL_Q,
     Part,
     Task,
     calc_box,
     drop_promise,
     knowledge,
     next_card,
+    own_total,
+    trade_name,
     use_card,
 )
 from app.agent.v3.schemas import AskSlot, Choice, UiCard
 from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE
+
+
+def _names_line(text: str, facts, code: str) -> bool:
+    """질문이 이 공종의 표준견적서 줄 하나를 가리키는지(house.shape가 줄 카드를 붙이는 것과 같은 고르기)."""
+    from app.agent.v3.house import TRADE_WORD
+    from app.agent.v3.quote_explain import match_line
+
+    lines = [ln for ln in facts.standard.lines if ln.trade == code]
+    return match_line(TRADE_WORD.sub(" ", text), lines) is not None
 
 
 def primary(task: Task) -> str:
@@ -43,10 +55,16 @@ def _run_common(task: Task, kb: KB) -> Part:
     lines: list[str] = []
     ko = spec.ko
 
-    if "price" in flags:
+    if "price" in flags or (spec.calc and TOTAL_Q.search(task.text)):
         if spec.calc and facts and facts.standard:
+            # 여러 공종 견적이면 전체 합계 대신 이 공종 합계를 먼저 말한다
+            # 줄 하나를 물으면 그 줄 카드가 보이니 합계 글을 첫 줄로 두지 않는다
+            own = own_total(facts, code)
+            if own is not None and not _names_line(task.text, facts, code):
+                total = templates.won(own.total)
+                lines.append(templates.TRADE_TOTAL.format(trade=trade_name(own, True), total=total))
             lines.append(templates.PRICE_DEEP[facts.standard.basis])
-            box = calc_box("standard.total", facts)
+            box = calc_box(f"standard.trades.{code}" if own else "standard.total", facts)
             if box:
                 part.calc.append(box)
         elif spec.calc:

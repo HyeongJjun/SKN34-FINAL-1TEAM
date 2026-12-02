@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from app.agent.v3.agent_loop import Toolbox, card_text
-from app.agent.v3.answer import slot_known
+from app.agent.v3.answer import slot_known, trade_name, trade_total
 from app.agent.v3.check import mask
 from app.agent.v3.schemas import AskSlot
 from app.agent.v3.trades import BY_CODE
@@ -247,7 +247,14 @@ def floor_estimate(args: dict, task: Task, kb: KB, st: State) -> Out:
         or NO_CALC,
         "plan": plan,
     }
-    for r in out["lines"] if isinstance(out["lines"], list) else []:
+    rows = out["lines"] if isinstance(out["lines"], list) else []
+    if rows and (t := trade_total(f, st.desk.code)) is not None:
+        # 공종 합계는 부가세 포함, 줄 금액은 부가세 별도
+        ref = f"standard.trades.{t.trade}"
+        out["total"] = {"ref": ref, "name": f"{trade_name(t)} 합계", "total": t.total}
+        out["note"] = "줄 금액은 부가세 별도, 합계는 부가세 포함"
+        rows = [*rows, {"ref": ref}]
+    for r in rows:
         if r["ref"] not in st.calc_refs:  # 두 번 불러도 계산 상자는 한 번
             st.calc_refs.append(r["ref"])
     return Out(_json(out))

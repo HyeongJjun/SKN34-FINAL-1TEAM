@@ -99,7 +99,7 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
             part.ask = free.ask
         first = part.sections[0]
         said = [x.text for x in first.sentences]
-        if got.head and not got.own and not price.said(task, got, said):
+        if got.head and not price.said(task, got, said):
             first.sentences.insert(0, Sentence(text=got.head))
     return part
 

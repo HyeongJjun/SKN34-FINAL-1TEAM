@@ -27,7 +27,7 @@ from app.agent.v3 import (
     templates,
 )
 from app.agent.v3 import gate as gate_mod
-from app.agent.v3.answer import KB, T_HIGH, Part, Task, next_card
+from app.agent.v3.answer import KB, T_HIGH, Part, Task, next_card, with_whole_total
 from app.agent.v3.schemas import (
     TEXT_MAX,
     AgentAnswer,
@@ -504,6 +504,7 @@ async def run_turn(
             part, names, failed_parts, looped = done.part, done.names, done.failed, done.looped
         else:
             part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
+        part = with_whole_total(part, masked, facts)
     else:
         runner = orchestrator.AGENTS[g.route]
         if ctx.mode == "llm" and g.route == "trade" and "mokgong" in task.trades:

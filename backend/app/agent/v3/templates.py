@@ -29,6 +29,14 @@ def md(d: date) -> str:
     return f"{d.month}.{d.day}({WEEK[d.weekday()]})"
 
 
+def won(n: int) -> str:
+    """문장 속 금액 표기(화면의 won과 같은 꼴). 값은 바꾸지 않고 모양만: 4609000 → '460만 9,000원'."""
+    man, rest = divmod(n, 10_000)
+    if not man:
+        return f"{rest:,}원"
+    return f"{man:,}만 {rest:,}원" if rest else f"{man:,}만 원"
+
+
 def section(lines: list[str], *, title: str = "", route="guide", trade=None, source="template"):
     return Section(
         title=title, sentences=[s(x) for x in lines], source=source, route=route, trade=trade
@@ -127,6 +135,9 @@ QUOTE_COMPARE = (
     "실측 견적서는 업체 양식 파일이라 줄끼리 견주지 않아요. "
     "무엇이 들어갔는지는 파일을 열거나 채팅으로 물어보세요."
 )
+TRADE_TOTAL = "우리 집 표준견적서의 {trade} 합계는 {total}이에요(부가세 포함)."
+STANDARD_TOTAL = "공종을 모두 더한 우리 집 표준견적서 합계는 {total}이에요(부가세 포함)."
+NOT_IN_ESTIMATE = "우리 집 표준견적서에는 {ko} 공사가 없어요."
 NO_STANDARD = "아직 표준견적서가 없어요. 기본 정보를 넣으면 바로 계산해요."
 
 # ---- 일정 ----

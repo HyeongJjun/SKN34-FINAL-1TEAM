@@ -7,8 +7,20 @@
 import re
 
 from app.agent.v3 import templates
-from app.agent.v3.answer import KB, Part, Task, calc_box, knowledge, line_box, use_card
+from app.agent.v3.answer import (
+    KB,
+    TOTAL_Q,
+    Part,
+    Task,
+    calc_box,
+    knowledge,
+    line_box,
+    own_total,
+    trade_name,
+    use_card,
+)
 from app.agent.v3.schemas import CalcBox, Choice, StandardLineFact, UiCard
+from app.agent.v3.trades import BY_CODE, trades_in
 from app.knowledge import bm25
 from app.knowledge.suggest import COMMON
 
@@ -57,6 +69,24 @@ def match_line(q: str, lines: list[StandardLineFact]) -> StandardLineFact | None
         if s > 0 and (best is None or s > best[0]):
             best = (s, ln)
     return best[1] if best and best[0] >= 0.3 else None
+
+
+# 바꾸거나 뺀 뒤의 합계를 묻는 말은 공종 합계 하나로 답하지 않는다
+CHANGE_Q = re.compile(r"바꾸|바꿔|빼면|빼고|줄어|늘어|차이|대신")
+
+
+def _trade_totals(task: Task, q: str) -> tuple[list, list[str], bool]:
+    """질문에 든 공종의 표준견적서 합계 · 견적서에 없는 공종 · 전체 합계로 답할지.
+    공종이 하나뿐인 견적서면 전체 합계로 답한다."""
+    st = task.facts.standard if task.facts else None
+    if st is None or not st.trades or not TOTAL_Q.search(q) or CHANGE_Q.search(q):
+        return [], [], False
+    have = {t.trade for t in st.trades}
+    named = [c for c in trades_in(q) if c in BY_CODE]
+    missing = [c for c in named if c not in have]
+    if len(st.trades) < 2:
+        return [], missing, any(c in have for c in named)
+    return [t for c in named if (t := own_total(task.facts, c)) is not None], missing, False
 
 
 def run(task: Task, kb: KB) -> Part:
@@ -131,11 +161,23 @@ def run(task: Task, kb: KB) -> Part:
         wants_total = (
             target == "standard_total" if target is not None else STANDARD_TOTAL_Q.search(q)
         )
-        ln = None if wants_total else match_line(q, st.lines)
+        totals, missing, whole = (
+            _trade_totals(task, q) if target in (None, "standard_total") else ([], [], False)
+        )
+        wants_total = wants_total or whole
+        ln = None if wants_total or totals or missing else match_line(q, st.lines)
         if target == "standard_line" and ln is None:
             part.unknown.append("견적서의 어떤 항목인지 이름을 조금 더 알려 주세요.")
             return part
-        if ln is not None:
+        if totals:
+            for t in totals:
+                total = templates.won(t.total)
+                name = trade_name(t, short=True)
+                lines.append(templates.TRADE_TOTAL.format(trade=name, total=total))
+                if box := calc_box(f"standard.trades.{t.trade}", f):
+                    part.calc.append(box)
+            trade = trade or totals[0].trade
+        elif ln is not None:
             key = (ln.key, ln.state)
             text = templates.LINE_STATE_SPECIAL.get(key) or templates.LINE_STATE[ln.state].format(
                 name=ln.name, name_eun=templates.josa(ln.name, "은", "는")
@@ -144,11 +186,12 @@ def run(task: Task, kb: KB) -> Part:
             part.calc.append(line_box(ln))
             trade = trade or ln.trade
             allowed.append(ln.name)
-        else:
+        elif wants_total or not missing:
             lines.append(templates.STANDARD_IS[st.basis])
             box = calc_box("standard.total", f)
             if box:
                 part.calc.append(box)
+        lines += [templates.NOT_IN_ESTIMATE.format(ko=BY_CODE[c].ko) for c in missing]
         if VAT_Q.search(q):
             part.calc.append(CalcBox(label="공급가", ref="standard.supply", amount=st.supply))
             part.calc.append(CalcBox(label="부가세", ref="standard.vat", amount=st.vat))

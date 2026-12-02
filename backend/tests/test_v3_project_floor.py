@@ -181,3 +181,7 @@ def test_ai_standard_total_is_screen_parts_total(api, home):
     assert facts.supply + facts.vat == facts.total
     assert sum(ln.amount or 0 for ln in facts.lines) == facts.supply
     assert len({ln.key for ln in facts.lines}) == len(facts.lines)
+    # 공종별 합계는 화면 공정별 견적 합계와 같다
+    got = {t.trade: (t.name, t.total) for t in facts.trades}
+    assert got == {x["trade"]: (got[x["trade"]][0], x["quote"]["total"]) for x in screen["parts"]}
+    assert got["floor"][0] == "마루" and sum(t.total for t in facts.trades) == facts.total
