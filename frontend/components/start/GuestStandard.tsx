@@ -124,6 +124,9 @@ export function GuestStandard({ mock }: { mock: boolean }) {
   );
 }
 
+/** 가입 전에 공정마다 열어 두는 줄 수(12/2 결정 2B: 합계 + 앞 1~2줄, 나머지는 흐리게) */
+const GUEST_PEEK = 2;
+
 /** 공정별 시장 단가 표준견적서(가입 뒤 표준견적서 창 공정별 모양과 같아요). 큰 금액은 서버 합계(market.total) 그대로예요 */
 function MarketParts({ v }: { v: Market }) {
   const { m } = v;
@@ -142,7 +145,7 @@ function MarketParts({ v }: { v: Market }) {
         {many ? <p className={s.sheetSub}>전체 표준견적서 <b className="mj-num">{won(m.total)}</b>은 공종별 금액을 합친 금액이에요({words}).</p> : null}
       </section>
       {v.partial ? <p className={s.info}>부분 공사는 집 전체 시장 견적을 고른 공간 몫으로 어림했어요. 실측 때 다시 재요.</p> : null}
-      {m.parts.map((x) => <MarketSheet key={x.trade} q={x.quote} title={many ? `${tradeLabel(x.trade)} 표준견적서 줄` : "표준견적서 줄"} />)}
+      {m.parts.map((x) => <MarketSheet key={x.trade} q={x.quote} peek={GUEST_PEEK} title={many ? `${tradeLabel(x.trade)} 표준견적서 줄` : "표준견적서 줄"} />)}
       <MarketTrust qs={m.parts.map((x) => x.quote)} />
     </>
   );

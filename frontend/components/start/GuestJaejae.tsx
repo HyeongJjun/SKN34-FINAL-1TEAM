@@ -11,7 +11,7 @@ export function GuestJaejae({ onJoin, ready }: { onJoin: () => void; ready: bool
     <section className={s.chat} aria-label="재재와 대화">
       <div className={f.msgs} role="log" aria-live="polite">
         <div className={f.bot}><div className={f.face}><Jaejae mouth="smile" /></div><div className={f.bubble}>
-          <p>{ready ? "표준견적서가 나왔어요. 오른쪽에서 줄마다 수량 · 금액을 볼 수 있어요." : "넣은 기본 정보로 표준견적서를 계산하고 있어요."}</p>
+          <p>{ready ? "표준견적서가 나왔어요. 오른쪽에서 합계와 공정마다 앞 줄 2개를 볼 수 있어요. 가입하면 줄마다 다 보여요." : "넣은 기본 정보로 표준견적서를 계산하고 있어요."}</p>
           <p>표준견적서는 믿집이 계산한 <b>참고 금액</b>이에요. 업체 견적이 아니에요.</p>
         </div></div>
         <div className={f.bot}><div className={f.face}><Jaejae mouth="open" /></div><div className={f.bubble}>
