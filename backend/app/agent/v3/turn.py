@@ -27,7 +27,7 @@ from app.agent.v3 import (
     templates,
 )
 from app.agent.v3 import gate as gate_mod
-from app.agent.v3.answer import KB, T_HIGH, Part, Task, next_card, with_whole_total
+from app.agent.v3.answer import KB, T_HIGH, Part, Task, calc_box, next_card, with_whole_total
 from app.agent.v3.schemas import (
     TEXT_MAX,
     AgentAnswer,
@@ -74,6 +74,8 @@ DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
 REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
 WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
 FLOOR_ASK = {"강마루": re.compile(r"마루"), "장판": re.compile(r"장판")}
+# 새로 적은 사정 줄을 보여 주는 사람 말
+MEMO_SHOW = ("greet", "thanks", "ok", "note")
 # 문맥 해석이 없을 때 관문이 되묻기 · 범위 밖으로 정한 짧은 사람 말은 정해 둔 글로 받는다(관문 분류는 그대로)
 SOCIAL_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("thanks", re.compile(r"^\s*(?:고마워|고맙|감사|땡큐)")),
@@ -102,6 +104,7 @@ class TurnResult:
     label: str | None  # 분류기 라벨(대화 표 intent_label 기록용)
     confidence: float
     source: str
+    brief: tuple[str, ...] = ()  # 고객 사정 메모(chat.service가 대화에 남김)
 
 
 def _echo(text: str, kinds: tuple[str, ...] | None = None) -> list[str]:
@@ -165,11 +168,34 @@ def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
     return part
 
 
-def _social(kind: str, route: Route, facts: ProjectFacts | None) -> Part:
-    """인사 · 불만 · 대신해 달라는 말: 정해 둔 글과 다음 할 일 단추. LLM으로 다시 쓰지 않는다."""
+def _social(
+    kind: str,
+    route: Route,
+    facts: ProjectFacts | None,
+    brief: tuple[str, ...] = (),
+    memo: tuple[str, ...] = (),
+) -> Part:
+    """인사 · 불만 · 대신해 달라는 말: 정해 둔 글과 다음 할 일 단추. LLM으로 다시 쓰지 않는다.
+
+    메모 줄은 기억하냐고 물으면 모두, 인사 · 사정 말하기에는 새로 적은 줄만 보인다. 예산 줄이면 표준견적서 합계 상자도 붙인다.
+    """
     part = Part(route=route)
-    line = templates.SOCIAL[kind]
-    part.add(templates.section([line], route=route), f"{line}\n{templates.ALLOWED}")
+    lines = [templates.SOCIAL[kind]]
+    shown: list[str] = []
+    if kind == "recall" and brief:
+        shown = list(brief)
+        lines = [templates.RECALL, *shown]
+    elif kind in MEMO_SHOW and (shown := [x for x in brief if x not in memo]):
+        head = [] if kind == "note" else lines  # 사정만 말했으면 '기억해 둘게요'부터
+        lines = [*head, templates.MEMO_KEEP, *shown]
+    budget = any(x.startswith(f"{context.NOTE_KO['budget']}:") for x in shown)
+    if budget and kind in context.MEMO_SOCIAL and facts and facts.standard:
+        lines.append(templates.BUDGET_COMPARE)
+        if box := calc_box("standard.total", facts):
+            part.calc.append(box)
+    if kind == "note" and shown:
+        lines.append(templates.NOTE_AFTER)
+    part.add(templates.section(lines, route=route), "\n".join([*lines, templates.ALLOWED]))
     nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
     part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
     return part
@@ -235,7 +261,7 @@ def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) 
             out.append(
                 Task(
                     text=text, route=a.route, trades=[code] if code else list(a.trades),
-                    policy=flags, ctx=task.ctx, facts=task.facts,
+                    policy=flags, ctx=task.ctx, facts=task.facts, brief=task.brief,
                 )
             )  # fmt: skip
     seen: set[tuple] = set()
@@ -321,6 +347,8 @@ async def _interpret(
                 continue
         question = masked if task.slot else task.text
         context = task.asked if task.slot else masked if masked != question else ""
+        if task.brief:  # 고객 사정 메모도 공종 해석의 앞 맥락으로
+            context = "\n".join([context, "고객 사정: " + " · ".join(task.brief)]).strip()
         if task.slot in ("dobae.mold", "dobae.water_mark"):
             slot = next(slot for slot in BY_CODE[code].slots if slot.key == task.slot)
             context = f"{context}\n확인 중인 질문: {slot.question}"
@@ -378,6 +406,7 @@ async def run_turn(
     button: Button | None = None,
     load_vectors: VectorLookup | None = None,
     history: list[Turn] | None = None,
+    memo: tuple[str, ...] = (),
 ) -> TurnResult:
     until = asyncio.get_running_loop().time() + TURN_SECONDS
     masked = check.mask(text or "").strip()[:TEXT_MAX]
@@ -388,8 +417,10 @@ async def run_turn(
     read = None  # 문맥 해석. 못 하면 관문이 정한다
     if settings.agent_context and ctx.mode == "llm" and button is None and masked:
         read = await context.read(
-            masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project
-        )
+            masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
+            memo=memo,
+        )  # fmt: skip
+    brief = read.brief if read is not None else memo
     social = read.social if read is not None else ""
     if read is not None:
         masked, g = read.text, read.gate
@@ -536,7 +567,7 @@ async def run_turn(
         if waiting.get("trade"):
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
-                slot=slot, value=value, asked=asked)  # fmt: skip
+                slot=slot, value=value, asked=asked, brief=brief)  # fmt: skip
     if ctx.mode == "free" and task.route == "trade" and task.trades == ["dobae"]:
         from app.agent.v3.specialists.dobae.question import read_conditions
 
@@ -589,7 +620,7 @@ async def run_turn(
     looped: list[str] = []
     failed_parts = 0
     if social:
-        part = _social(social, g.route, facts)
+        part = _social(social, g.route, facts, brief, memo)
     elif g.route == "out_of_scope" or (
         # 관문이 되묻기로 정해도 공사와 상관없는 말이 분명하면 메뉴 대신 범위 밖 답
         g.route == "ask_back"
@@ -696,4 +727,4 @@ async def run_turn(
             "slot": ans.ask.slot,
             "q": question_context,
         }
-    return TurnResult(ans, new_wait, g.label, g.confidence, g.source)
+    return TurnResult(ans, new_wait, g.label, g.confidence, g.source, brief)

@@ -13,7 +13,7 @@ from v3_kb import repo_kb
 from app.agent import llm
 from app.agent.schemas import Turn
 from app.agent.v3 import context, templates, turn
-from app.agent.v3.schemas import Button, TurnContext
+from app.agent.v3.schemas import Button, ProjectFacts, StandardFacts, TurnContext
 from app.config import settings
 
 KB = repo_kb()
@@ -30,6 +30,7 @@ def out(
     said="아이 키우는 집에는 강마루가 나아요 강화마루가 나아요?",
     *asks,
     social="none",
+    brief=(),
 ):
     asks = asks or (("trade", ["floor"]),)
     return context.Reading(
@@ -37,6 +38,7 @@ def out(
         social=social,
         standalone=said,
         asks=[context.Ask(text=said, route=r, trades=t) for r, t in asks],
+        brief=[context.Note(kind=k, text=t, quote=q) for k, t, q in brief],
     )
 
 
@@ -110,7 +112,7 @@ def test_new_question_while_waiting_is_not_taken_as_the_answer(reads):
         TimeoutError(),
         out("social", "고마워요", ("guide", [])),
         out("new", "이거 어때요", ("ask_back", [])),
-        context.Reading(kind="new", social="none", standalone="", asks=[]),
+        context.Reading(kind="new", social="none", standalone="", asks=[], brief=[]),
     ],
 )
 def test_gate_decides_when_the_reading_cannot(reads, got):
@@ -155,6 +157,7 @@ def test_ask_with_numbers_never_said_uses_the_whole_question(reads):
             context.Ask(text="30평 강마루 금액은요?", route="trade", trades=["floor"]),
             context.Ask(text="도배는 언제 해요?", route="trade", trades=["dobae"]),
         ],
+        brief=[],
     )  # fmt: skip
     r = reads(got)
     assert [a.text for a in r.asks] == ["아이 키우는 집 강마루와 도배는요?", "도배는 언제 해요?"]
@@ -167,6 +170,7 @@ def test_new_question_asks_keep_the_customer_words(reads):
             context.Ask(text="강마루 시공 비용은 얼마인가요?", route="trade", trades=["floor"]),
             context.Ask(text="도배 공사는 언제 하나요?", route="schedule", trades=["dobae"]),
         ],
+        brief=[],
     )  # fmt: skip
     r = reads(got, text="강마루 얼마예요? 그리고 도배는 언제 해요?")
     assert [a.text for a in r.asks] == ["강마루 얼마예요?", "도배는 언제 해요?"] and r.own
@@ -177,6 +181,7 @@ def test_new_question_asks_keep_the_customer_words(reads):
                         trades=["dobae"]),
             context.Ask(text="실측은 언제 가능한가요?", route="schedule", trades=[]),
         ],
+        brief=[],
     )  # fmt: skip
     said = "실크랑 합지 차이 알려 주고 실측은 언제 돼요?"
     assert [a.text for a in reads(one, text=said).asks] == [said, said]  # 마디가 하나면 전체
@@ -221,7 +226,7 @@ def test_cache_cuts_sit_where_the_next_turn_starts_the_same(reads):
     lines[2] = Turn(role="user", text="010-1234-5678로 연락 주세요")
     prev, cut_counts = "", []
     for n in range(0, len(lines) + 1, 2):
-        reads(out(), history=lines[:n], view="quotes" if n % 4 else None)
+        reads(out(), history=lines[:n], memo=(f"집: 상태 {n}",), view="quotes" if n % 4 else None)
         pieces = reads.raw[-1][1][1]
         text = "".join(t for t, _ in pieces)
         body = json.loads(text[len("<자료>") : text.rindex("</자료>")])
@@ -233,6 +238,46 @@ def test_cache_cuts_sit_where_the_next_turn_starts_the_same(reads):
     # 답이 셋이 되는 턴부터는 가장 오래된 긴 답 앞까지만 끊는다(다음 턴에 그 답이 짧아짐)
     assert cut_counts == [0, 2, 4, 1, 3, 5, 7, 9, 11]
     assert len(reads.raw[-1][1][1]) == 16 + 2 and isinstance(reads.raw[-1][0][1], str)
+
+
+def test_memo_goes_after_the_past_in_the_shape_of_a_note(reads):
+    memo = ("반려동물: 고양이 두 마리", "고른 것: 강마루")
+    reads(out(), memo=memo)
+    user = reads.sent[-1][1][1]
+    body = json.loads(user[user.index("{") : user.rindex("}") + 1])
+    assert list(body)[:2] == ["지난 대화", "고객 사정 메모"] and list(body)[-1] == "이번 말"
+    assert body["고객 사정 메모"] == [
+        {"kind": "pet", "text": "고양이 두 마리"},
+        {"kind": "choice", "text": "강마루"},
+    ]
+
+
+def test_memo_lines_outlive_the_words_they_came_from(reads):
+    memo = ("반려동물: 고양이 두 마리", "예산: 예산 300만 원", "고른 것: 강마루")
+    got = out(
+        brief=(
+            ("pet", "고양이 두 마리", ""),  # 메모를 그대로 옮김(인용 없음)
+            ("budget", "예산 500만 원", "500까지 쓸 수 있어요"),  # 고쳐 말함
+            ("family", "아이 둘", "아이가 둘이에요"),  # 고객이 한 적 없는 말
+        )
+    )
+    r = reads(got, text="500까지 쓸 수 있어요", memo=memo)
+    # 모델이 안 낸 갈래(고른 것)는 잊지 않고 둔다
+    assert r.brief == ("반려동물: 고양이 두 마리", "예산: 예산 500만 원", "고른 것: 강마루")
+
+
+def test_memo_is_capped_and_kept_for_fixed_texts(reads):
+    many = tuple(f"집: 상태 {i}" for i in range(12))
+    r = reads(out(brief=tuple(("home", f"상태 {i}", "") for i in range(12))), memo=many)
+    assert r.brief == many[: context.NOTES]
+    r = reads(out("social", "고마워요", social="thanks"), text="고마워요", memo=many[:2])
+    assert r.social == "thanks" and r.brief == many[:2]
+    pet = (("pet", "고양이 두 마리", "고양이 두 마리 키워요"),)
+    r = reads(
+        out("social", "안녕하세요", social="greet", brief=pet),
+        text="안녕하세요. 고양이 두 마리 키워요",
+    )
+    assert r.social == "greet" and r.brief == ("반려동물: 고양이 두 마리",)
 
 
 def test_customer_words_from_far_back_are_still_sent(reads):
@@ -292,6 +337,14 @@ def test_turn_falls_back_to_the_gate(no_llm, monkeypatch):
     monkeypatch.setattr(settings, "agent_context", False)
     off = run("강마루 청소는 어떻게 해요?")
     assert on.answer == off.answer
+
+
+def test_memo_reaches_the_desk_even_when_the_reading_fails(no_llm, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    seen = _read_as(monkeypatch, None)
+    memo = ("반려동물: 고양이 두 마리",)
+    r = asyncio.run(turn.run_turn("강마루 청소는 어떻게 해요?", CTX, kb=KB, memo=memo))
+    assert seen[0][2]["memo"] == memo and r.brief == memo
 
 
 def test_typed_option_fills_the_asked_slot(no_llm, monkeypatch):
@@ -369,3 +422,94 @@ def test_turn_answers_social_words_without_more_calls(no_llm, monkeypatch, kind)
     assert said == [templates.SOCIAL[kind]] and not r.answer.failed
     assert r.answer.trace.prompts == [] and r.waiting is None and r.answer.calc == []
     assert r.answer.cards[0].kind == "next_step" and not r.answer.unknown
+
+
+MEMO_FACTS = ProjectFacts(
+    stage="standard", standard=StandardFacts(total=15367000, supply=13970000, vat=1397000, lines=[])
+)
+BUDGET = "예산: 1,500만 원 정도"
+
+
+def test_saying_ones_situation_is_noted_even_with_money_words(reads):
+    note = (("budget", "1,500만 원 정도", "예산은 1500만 원 정도"),)  # '1,500'과 '1500'은 같은 숫자
+    said = "예산은 1500만 원 정도 생각해요"
+    r = reads(out("social", said, social="note", brief=note), text=said)
+    assert (r.social, r.gate.route, r.brief) == ("note", "guide", (BUDGET,))
+    assert reads(out("social", "말", social="recall"), text="처음에 말한 예산 기억해요?").social
+    # 위험한 말은 사정 말하기로 넘기지 않아요(담당이 답해요)
+    assert reads(out("social", "말", social="note"), text="가스 냄새가 나요") is None
+
+
+def _social_turn(monkeypatch, kind, brief, memo=(), facts=None):
+    monkeypatch.setattr(settings, "agent_context", True)
+    from app.agent.v3.schemas import GateResult
+
+    g = GateResult(route="guide", confidence=1.0, source="model")
+    _read_as(monkeypatch, context.Read("말", g, kind, brief=brief))
+    r = asyncio.run(turn.run_turn("말", CTX, kb=KB, facts=facts, memo=memo))
+    return r, [x.text for s in r.answer.sections for x in s.sentences]
+
+
+def test_noted_lines_are_shown_and_a_budget_brings_the_standard_total(no_llm, monkeypatch):
+    r, said = _social_turn(monkeypatch, "note", (BUDGET,), facts=MEMO_FACTS)
+    assert said == [templates.MEMO_KEEP, BUDGET, templates.BUDGET_COMPARE, templates.NOTE_AFTER]
+    assert [c.ref for c in r.answer.calc] == ["standard.total"] and r.brief == (BUDGET,)
+    # 인사와 함께 한 말은 새로 적은 줄만 보인다
+    pet = "반려동물: 고양이 두 마리"
+    r, said = _social_turn(monkeypatch, "greet", (BUDGET, pet), memo=(BUDGET,), facts=MEMO_FACTS)
+    assert said == [templates.SOCIAL["greet"], templates.MEMO_KEEP, pet] and r.answer.calc == []
+    _, said = _social_turn(monkeypatch, "note", (BUDGET,), memo=(BUDGET,))
+    assert said == [templates.SOCIAL["note"]]  # 새로 적은 게 없으면 기억해 두겠다고 하지 않아요
+
+
+def test_asking_to_recall_reads_back_the_memo(no_llm, monkeypatch):
+    memo = ("반려동물: 고양이 두 마리", BUDGET)
+    r, said = _social_turn(monkeypatch, "recall", memo, memo=memo, facts=MEMO_FACTS)
+    assert said == [templates.RECALL, *memo, templates.BUDGET_COMPARE]
+    assert [c.ref for c in r.answer.calc] == ["standard.total"]
+    _, said = _social_turn(monkeypatch, "recall", ())
+    assert said == [templates.SOCIAL["recall"]]
+
+
+def test_budget_question_shows_the_noted_budget_next_to_the_standard_total():
+    from dataclasses import replace
+
+    from app.agent.v3 import guide
+    from app.agent.v3.answer import Task
+
+    task = Task(
+        text="예산 안에서 다 할 수 있을까요?", route="guide", trades=[], policy=["price"],
+        ctx=CTX, facts=MEMO_FACTS, brief=(BUDGET, "반려동물: 고양이 두 마리"),
+    )  # fmt: skip
+    part = guide.run(task, KB)
+    said = [x.text for s in part.sections for x in s.sentences]
+    assert said[:2] == [BUDGET, templates.BUDGET_COMPARE] and "반려동물" not in " ".join(said)
+    assert [c.ref for c in part.calc] == ["standard.total"]
+    part = guide.run(replace(task, text="표준견적서 금액 얼마예요?"), KB)
+    said = [x.text for s in part.sections for x in s.sentences]
+    assert BUDGET not in said and said[0] == templates.PRICE_DEEP["public"]
+
+
+def test_brief_keeps_only_what_the_customer_said(reads):
+    past = [*PAST, Turn(role="user", text="고양이 두 마리 키우고 예산은 천이백 정도예요")]
+    got = out(
+        brief=(
+            ("pet", "고양이 두 마리", "고양이 두 마리 키우고"),
+            ("budget", "예산 1,200만 원", "예산은 천이백 정도"),
+            ("family", "아이 둘", "아이가 둘이에요"),  # 고객이 한 적 없는 말
+            ("home", "강마루", "강마루는 바닥에 붙이고"),  # 앱이 한 말
+        )
+    )
+    r = reads(got, history=past)
+    assert r.brief == ("반려동물: 고양이 두 마리", "예산: 예산은 천이백 정도")
+
+
+def test_brief_is_kept_for_an_answer_to_the_asked_slot(reads):
+    past = [*PAST, Turn(role="user", text="강아지가 있어요")]
+    r = reads(
+        out("answer", "장판", brief=(("pet", "강아지", "강아지가 있어요"),)),
+        text="장판이요",
+        history=past,
+        waiting=WAIT,
+    )
+    assert r.text == "장판" and r.brief == ("반려동물: 강아지",)

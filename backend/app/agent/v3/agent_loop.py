@@ -165,6 +165,13 @@ def user_message(task: Task, notes: list[str] | None = None) -> str:
     if task.slot and task.value:
         out += [f"앞에서 물은 것: {said(task.asked)}", f"고객이 고른 답: {said(task.value)}"]
     out.append("</고객>")
+    if task.brief:  # 메모도 고객 글이라 칸 표시를 떼요
+        out += [
+            "<고객 사정>",
+            "물음과 관련 있을 때만 답에 반영해:",
+            *(f"- {said(b)}" for b in task.brief),
+            "</고객 사정>",
+        ]
     if notes:
         out += ["<고지>", "첫 문장은 질문의 답으로 두고, 이 뜻을 답 안에 자연스럽게 넣어:"]
         out += [*(f"- {n}" for n in notes), "</고지>"]
@@ -367,6 +374,7 @@ def build(
             task.text,
             task.asked,
             task.value or "",
+            *task.brief,
             calc_text,
             *(n for x in sents for n in EMERGENCY.findall(x.text)),
         ]

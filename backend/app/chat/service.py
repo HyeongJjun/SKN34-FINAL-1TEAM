@@ -208,6 +208,7 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
     vector_versions: list[uuid.UUID] = []
     facts = None
     history: list[Turn] = []
+    memo: tuple[str, ...] = ()
     async with SessionLocal() as s:  # 짧게 열고 닫는다. 답을 만드는 동안 세션을 쥐지 않는다
         if body.chat_id is not None:
             chat = await get_for(s, user.id, body.chat_id)
@@ -218,6 +219,7 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
             if settings.agent_context and ai_mode == "llm":
                 # 저장마다 rev가 1 오르고 줄이 둘 쌓인다
                 history = await recent(s, chat, context.window(2 * (chat.rev - 1)))
+                memo = tuple(chat.memo or ())
         if body.context.project_id is not None:
             facts = await tools.project_facts(
                 s, user, body.context.project_id, today, body.context.ids
@@ -254,6 +256,7 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
     res = await run_turn(
         body.text, ctx, kb=kb, facts=facts, waiting=waiting, button=body.button,
         load_vectors=load_vectors if vector_versions and ix.items else None, history=history,
+        memo=memo,
     )  # fmt: skip
     ans = res.answer
     chat_id, new_rev = body.chat_id, None
@@ -277,6 +280,8 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
                 await s.rollback()
                 raise AppError(409, "conflict", CONFLICT)
             repository.add_turn(s, chat_id, rev, mask(body.text), ans.plain(), intent)
+            if res.brief != memo:
+                await repository.set_memo(s, user.id, chat_id, list(res.brief))
             await s.commit()
         new_rev = rev + 1
         await _set_json(_key("wait", str(chat_id)), res.waiting, WAIT_TTL)

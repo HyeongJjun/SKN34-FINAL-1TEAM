@@ -6,7 +6,7 @@
 
 import re
 
-from app.agent.v3 import templates
+from app.agent.v3 import context, templates
 from app.agent.v3.answer import (
     AFTER,
     DATE_ONLY,
@@ -26,6 +26,7 @@ GENERAL_PRICE = (
 )
 # 서비스 흐름을 묻는 말. 못 찾았으면 관리사무소 · 1372 대신 지금 할 일을 알린다
 FLOW = re.compile(r"실측|일정|날짜|공정표|견적|업체")
+BUDGET = re.compile(r"예산")
 
 
 def run(task: Task, kb: KB) -> Part:
@@ -33,8 +34,17 @@ def run(task: Task, kb: KB) -> Part:
     f = task.facts
     flags = set(task.policy)
     lines: list[str] = []
+    # 예산을 물으면 메모의 예산 줄을 먼저 보이고 표준견적서와 견준다
+    head = f"{context.NOTE_KO['budget']}:"
+    budget = [x for x in task.brief if x.startswith(head)] if BUDGET.search(task.text) else []
     if "price" in flags:
-        if f and f.standard:
+        lines += budget
+        if f and f.standard and budget:
+            lines.append(templates.BUDGET_COMPARE)
+            box = calc_box("standard.total", f)
+            if box:
+                part.calc.append(box)
+        elif f and f.standard:
             lines.append(templates.PRICE_DEEP[f.standard.basis])
             box = calc_box("standard.total", f)
             if box:

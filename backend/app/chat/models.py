@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    ARRAY,
     CheckConstraint,
     DateTime,
     Float,
@@ -29,6 +30,7 @@ class Chat(Base):
     __tablename__ = "chats"
     __table_args__ = (
         CheckConstraint("rev >= 1", name="rev"),
+        CheckConstraint("cardinality(memo) <= 8", name="memo"),
         CheckConstraint(
             "waiting is null or waiting in ('orchestrator', 'trade', 'quote_explanation', 'schedule')",
             name="waiting",
@@ -47,6 +49,8 @@ class Chat(Base):
     )
     rev: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     waiting: Mapped[str | None] = mapped_column(String(30))  # 고객 답을 기다리는 담당
+    # v3 (0045): 고객 말로 확인한 사정 메모. 지난 대화가 잘려도 남는다
+    memo: Mapped[list[str]] = mapped_column(ARRAY(String(80)), default=list, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

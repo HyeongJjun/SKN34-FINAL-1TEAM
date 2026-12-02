@@ -374,6 +374,30 @@ def test_past_of_this_chat_only_goes_to_the_reading(api, monkeypatch, on, mode, 
         assert seen[0][2].text == "도배 곰팡이는 왜 생겨요?"
 
 
+def test_memo_stays_with_the_chat_and_goes_to_the_next_turn(api, monkeypatch):
+    from app.agent.v3 import turn as turn_mod
+    from app.chat import service
+    from app.config import settings
+
+    use(api, signup(api))
+    real, seen = turn_mod.run_turn, []
+    memo = ("반려동물: 고양이 두 마리",)
+
+    async def spy(text, ctx, *, memo=(), **k):
+        seen.append(memo)
+        res = await real(text, ctx.model_copy(update={"mode": "free"}), **k)
+        return replace(res, brief=("반려동물: 고양이 두 마리",))
+
+    monkeypatch.setattr(turn_mod, "run_turn", spy)
+    monkeypatch.setattr(service, "mode", lambda: "llm")
+    monkeypatch.setattr(settings, "agent_context", True)
+    cid = done(ask(api, text="고양이 두 마리 키워요. " + Q))["chat_id"]
+    done(ask(api, text="그건 왜요?", chat_id=cid))
+    assert seen == [(), memo]
+    row = query("select memo, rev from chats where id = $1", uuid.UUID(cid))[0]
+    assert row["memo"] == list(memo) and row["rev"] == 3
+
+
 def test_opted_in_trade_reads_only_active_vectors(api, monkeypatch):
     from helpers import knowledge_chunk, knowledge_version
 

@@ -63,6 +63,7 @@ class Task:
     asked: str = ""  # 되물은 담당이 남긴 원래 질문(칸 답일 때)
     source_question: str | None = None  # 목공 배정 요청의 원문(없으면 기존 Task.text)
     source_spans: tuple[tuple[int, int, str], ...] | None = None  # 원문에서 검증된 구간만
+    brief: tuple[str, ...] = ()  # 고객 사정 메모(고객 말로 확인한 줄)
 
     @property
     def search_text(self) -> str:

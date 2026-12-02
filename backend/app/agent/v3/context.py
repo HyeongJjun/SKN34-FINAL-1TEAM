@@ -25,7 +25,7 @@ from app.agent.v3.schemas import TEXT_MAX, GateResult, PolicyFlag, Route, View
 from app.agent.v3.trades import BY_CODE, TRADE_CODES
 from app.knowledge import bm25
 
-VERSION = "context_v2"
+VERSION = "context_v4"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_SECONDS = 8  # 작은 모델이 느리면 3~6초. 넘으면 관문이 정한다
 # 지난 줄 상한. 고객 말은 모두, 답은 마지막 ANSWERS개만 ANSWER_TEXT자 · 그 앞은 ANSWER_HEAD자
@@ -34,7 +34,11 @@ HISTORY = 100
 STEP = 20
 ANSWERS, ANSWER_TEXT, ANSWER_HEAD = 3, 300, 100
 NUMBER = re.compile(r"\d+")
-Social = Literal["none", "greet", "thanks", "ok", "about", "human", "complaint", "upset"]
+THOUSANDS = re.compile(r"(?<=\d),(?=\d{3})")
+Social = Literal[
+    "none", "greet", "thanks", "ok", "about", "human", "complaint", "upset", "note", "recall"
+]  # fmt: skip
+MEMO_SOCIAL = ("note", "recall")  # 금액 낱말이 있어도 메모로 답하는 사람 말
 
 
 class Ask(BaseModel):
@@ -45,11 +49,27 @@ class Ask(BaseModel):
     trades: list[Literal[tuple(TRADE_CODES)]]  # type: ignore[valid-type]
 
 
+NoteKind = Literal["family", "pet", "budget", "home", "choice", "neighbor"]
+NOTE_KO: dict[str, str] = {
+    "family": "식구", "pet": "반려동물", "budget": "예산", "home": "집",
+    "choice": "고른 것", "neighbor": "이웃",
+}  # fmt: skip
+NOTES, NOTE_TEXT = 8, 60  # 메모 줄 수(chats CHECK와 같음) · 한 줄 글자 수
+KO_NOTE = {v: k for k, v in NOTE_KO.items()}
+
+
+class Note(BaseModel):
+    kind: NoteKind
+    text: str
+    quote: str  # 고객 말 그대로(코드가 고객 말에 있는지 본다)
+
+
 class Reading(BaseModel):
     kind: Literal["new", "followup", "answer", "correction", "social"]
     social: Social
     standalone: str
     asks: list[Ask]
+    brief: list[Note]
 
 
 @dataclass(frozen=True)
@@ -58,6 +78,7 @@ class Read:
     gate: GateResult
     social: str = ""  # templates.SOCIAL 이름. 빈 글이면 담당이 답한다
     asks: tuple[Ask, ...] = ()  # multi일 때 나눠 답할 물음. 다시 나누지 않는다
+    brief: tuple[str, ...] = ()  # 고객 사정 메모(고객 말로 확인한 줄만)
     own: bool = False  # asks가 고객 말 그대로인지(새 질문)
 
 
@@ -82,6 +103,16 @@ def option_of(waiting: dict, text: str) -> str:
 def window(n: int) -> int:
     """지난 줄이 n개일 때 읽어 올 줄 수."""
     return n if n <= HISTORY else n - -(-(n - HISTORY) // STEP) * STEP
+
+
+def _memo_in(memo: tuple[str, ...]) -> list[dict[str, str]]:
+    """메모 줄을 모델이 그대로 옮길 수 있게 brief 모양으로."""
+    out = []
+    for line in memo:
+        ko, _, text = line.partition(": ")
+        if ko in KO_NOTE and text:
+            out.append({"kind": KO_NOTE[ko], "text": text})
+    return out
 
 
 def _past(history: list[Turn]) -> tuple[list[dict[str, str]], int]:
@@ -146,6 +177,8 @@ def _routed(
 
 def _fixed(out: Reading, flags: list[PolicyFlag]) -> str:
     """정해 둔 글로 답할 말이면 그 이름. 물은 것이 있거나(정책 표시) 위험한 일이면 담당이 답하게 빈 글."""
+    if out.kind == "social" and out.social in MEMO_SOCIAL:
+        return "" if "safety" in flags else out.social
     if out.kind == "social":
         return "" if out.social == "none" or flags else out.social
     if out.asks and all(a.route == "do_for_me" for a in out.asks) and "safety" not in flags:
@@ -160,15 +193,17 @@ async def read(
     waiting: dict | None = None,
     view: View | None = None,
     has_project: bool = False,
+    memo: tuple[str, ...] = (),
 ) -> Read | None:
-    """text는 가린 뒤의 고객 글, history는 지난 줄(오래된 것부터).
+    """text는 가린 뒤의 고객 글, history는 지난 줄(오래된 것부터), memo는 앞 턴까지의 고객 사정.
 
-    자료 순서(지난 대화 → 이번 말)를 바꾸면 캐시가 안 맞는다.
+    자료 순서(지난 대화 → 메모 → 이번 말)를 바꾸면 캐시가 안 맞는다.
     """
     slot = _slot(waiting)
     past, same = _past(history)
     data = {
         "지난 대화": past,
+        "고객 사정 메모": _memo_in(memo),
         "앱이 되물은 것": {"물음": slot.question, "보기": list(slot.options)} if slot else None,
         "보던 화면": view,
         "이번 말": data_text(text),
@@ -180,16 +215,18 @@ async def read(
     except (llm.LLMError, TimeoutError):
         return None
     flags = policy.policy_of(text)
+    # 인사와 함께 한 사정도 메모에 남긴다
+    brief = _brief(out.brief, [text, *(t.text for t in history if t.role == "user")], memo)
     if fixed := _fixed(out, flags):
         route: Route = "out_of_scope" if fixed == "do_for_me" else "guide"
         g = GateResult(route=route, policy=flags, confidence=1.0, source="model")
-        return Read(text, g, fixed)
+        return Read(text, g, fixed, brief=brief)
     if out.kind == "answer" and slot and waiting:
         g = GateResult(
             route="trade", trades=[waiting["trade"]], policy=flags,
             confidence=1.0, source="waiting",
         )  # fmt: skip
-        return Read(option_of(waiting, text), g)
+        return Read(option_of(waiting, text), g, brief=brief)
     got = _routed(out, has_project, flags)
     if got is None:
         return None
@@ -204,12 +241,49 @@ async def read(
         asks = tuple(a.model_copy(update={"text": _ask_text(a.text, said, known)}) for a in got[2])
     flags = list(dict.fromkeys([*flags, *policy.policy_of(said)]))
     g = GateResult(route=got[0], trades=got[1], policy=flags, confidence=1.0, source="model")
-    return Read(said, g, asks=asks, own=own and bool(asks))
+    return Read(said, g, asks=asks, brief=brief, own=own and bool(asks))
+
+
+def _squash(x: str) -> str:
+    return re.sub(r"\s+", "", x or "")
+
+
+def _line(kind: str, text: str) -> str:
+    return f"{NOTE_KO[kind]}: {data_text(text)[:NOTE_TEXT]}"
+
+
+def _brief(notes: list[Note], said: list[str], memo: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """고객 사정 메모. 인용이 고객 말이나 앞 메모 줄에 그대로 있는 것만 쓰고, 고객 말에 없는 숫자는 인용 글로 바꾼다.
+
+    모델이 어떤 갈래를 내지 않으면 앞 메모의 그 갈래 줄을 그대로 둔다.
+    """
+    customer = check.mask(" ".join(said))
+    whole = _squash(customer)
+    out: list[str] = []
+    for n in notes[:NOTES]:
+        text = check.mask(n.text or "").strip()
+        if text and (line := _line(n.kind, text)) in memo:  # 처음 적을 때 고객 말로 확인한 줄
+            pass
+        else:
+            quote = check.mask(n.quote or "").strip()
+            if not quote or _squash(quote) not in whole:
+                continue
+            text = text or quote
+            line = _line(n.kind, quote if _made_up(text, customer) else text)
+        if line not in out:
+            out.append(line)
+    kinds = {x.partition(":")[0] for x in out}
+    out += [x for x in memo if x.partition(":")[0] not in kinds and x not in out]
+    return tuple(out[:NOTES])
+
+
+def _numbers(text: str) -> set[str]:
+    return set(NUMBER.findall(THOUSANDS.sub("", text)))  # '1,500'과 '1500'은 같은 숫자
 
 
 def _made_up(said: str, known: str) -> bool:
     """고객 말 · 지난 대화에 없는 숫자가 있으면 지어낸 것으로 본다."""
-    return bool(set(NUMBER.findall(said)) - set(NUMBER.findall(known)))
+    return bool(_numbers(said) - _numbers(known))
 
 
 def _ask_text(text: str, said: str, known: str) -> str:
