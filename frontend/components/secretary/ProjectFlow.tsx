@@ -57,6 +57,14 @@ import s from "./flow.module.css";
 type Pick = Schemas["VisitPickOut"];
 const CLOSED = CLOSED_VISITS;
 type Half = "am" | "pm";
+type ReqBody = { trade: Trade; vendor_ids: string[]; picks: { vendor_id: string; day: string; half: Half }[] };
+
+/** 묶음 보내기 결과 한 줄: 된 곳 수와 안 된 줄 까닭(서버 문구 그대로) */
+function batchSaid(rows: { name: string; n: number; error?: string | null }[], what: string): string {
+  const ok = rows.reduce((n, r) => n + r.n, 0);
+  const bad = rows.filter((r) => r.error).map((r) => `${r.name}: ${r.error}`);
+  return `${what} ${ok}곳 보냈어요${bad.length ? ` · 안 된 곳 ${bad.join(" / ")}` : ""}`;
+}
 const HALF: Record<Half, string> = { am: "오전", pm: "오후" };
 const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong" | "floor" | "tile";
@@ -213,6 +221,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   });
   /** 실측 요청 · 실측 취소 창(UC-VND-06) */
   const [cancel, setCancel] = useState<{ id: string; name: string; request: boolean } | null>(null);
+  // 묶음 보내기(12/2 #286): 공정 카드 · 날짜 카드에서 고른 값을 모아 한 번에 보내요. 안 된 줄만 따로 알려요
+  const [reqSel, setReqSel] = useState<Record<string, ReqBody | null>>({});
+  const [daySel, setDaySel] = useState<Record<string, { day: string; half: Half } | null>>({});
   const [busyKey, setBusy] = useState<string | null>(null);
   const [refreshing, startRefresh] = useTransition();
   // 새 화면 값이 올 때까지 단추를 막아요(같은 요청을 두 번 보내 409가 나지 않게)
@@ -488,6 +499,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
   const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
+  const reqItems = Object.values(reqSel).filter((x): x is ReqBody => !!x);
+  const dayItems = toPick.flatMap((v) => (v.status === "offered" && daySel[v.id] ? [{ visit_id: v.id, ...daySel[v.id]! }] : []));
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
   // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
   const waiting = isWaiting(both, { deal: !!myDeal, quoted: quoted.length, toPick: toPick.length });
@@ -695,23 +708,33 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         {showDobae && !deal && draft?.vendors.length ? (
           <>
             {vs.length && dSend.length ? <p className={s.note}>아직 요청하지 않은 도배 업체 {dSend.length}곳에도 보낼 수 있어요.</p> : null}
-            <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} />
+            <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} onPicks={(b) => setReqSel((x) => ({ ...x, dobae: b }))} />
           </>
         ) : null}
         {showDobae && !vs.length && !deal && !draft?.vendors.length ? <p className={s.note}>먼저 업체 칸에서 도배 업체를 담아 주세요. <button type="button" className={s.boardLink} onClick={() => { setTrade("dobae"); setTab(2); }}>업체 칸으로</button></p> : null}
         {showMok && otherVendors && otherDraft?.vendors.length ? (
           <>
             {mvs.length && oSend.length ? <p className={s.note}>아직 요청하지 않은 {TRADE_WORD[oTrade]} 업체 {oSend.length}곳에도 보낼 수 있어요.</p> : null}
-            <BoardVisitRequest pid={pid} trade={oTrade} draft={otherDraft} stuck={mokPick.stuck} today={today} busy={busy} act={act} />
+            <BoardVisitRequest pid={pid} trade={oTrade} draft={otherDraft} stuck={mokPick.stuck} today={today} busy={busy} act={act} onPicks={(b) => setReqSel((x) => ({ ...x, [oTrade]: b }))} />
           </>
         ) : null}
         {showMok && otherVendors && !mvs.length && !otherDraft?.vendors.length ? <p className={s.note}>{TRADE_WORD[oTrade]} 업체를 담으면 여기서 {TRADE_WORD[oTrade]} 실측 날짜도 골라요. <button type="button" className={s.boardLink} onClick={() => { setTrade(oTrade); setTab(2); }}>{TRADE_WORD[oTrade]} 업체 칸으로</button></p> : null}
+        {reqItems.length > 1 ? (
+          <Button size="lg" block busy={busy === "visit-req-all"} onClick={() => act("visit-req-all", () => send<Schemas["VisitBatchOut"]>("POST", `/projects/${pid}/visits/batch`, { items: reqItems }), (out) => batchSaid((out as Schemas["VisitBatchOut"]).rows.map((r) => ({ name: TRADE_WORD[r.trade as Trade] ?? r.trade, n: r.created.length, error: r.error?.message })), "실측 요청"))}>
+            {reqItems.map((x) => TRADE_WORD[x.trade]).join(" · ")} {reqItems.reduce((n, x) => n + x.picks.length, 0)}곳에 한 번에 실측 요청 보내기
+          </Button>
+        ) : null}
         {toPick.map((v) => (
           <div key={v.id} data-hi={v.vendor_id && hi.includes(v.vendor_id) ? "1" : undefined}>
             {v.vendor_id && hi.includes(v.vendor_id) ? <span className={s.hiTag}>재재가 말한 업체</span> : null}
-            <PickCard pid={pid} visitId={v.id} name={v.vendor_name} proposal={v.status === "proposed"} busy={busy} act={act} />
+            <PickCard pid={pid} visitId={v.id} name={v.vendor_name} proposal={v.status === "proposed"} busy={busy} act={act} onSel={v.status === "offered" ? (x) => setDaySel((d) => ({ ...d, [v.id]: x })) : undefined} />
           </div>
         ))}
+        {dayItems.length > 1 ? (
+          <Button size="lg" block busy={busy === "pick-all"} onClick={() => act("pick-all", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: dayItems }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: toPick.find((v) => v.id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>
+            고른 {dayItems.length}곳 실측 날짜 한 번에 보내기
+          </Button>
+        ) : null}
         {/* 업체마다 카드 하나: 상태 · 큰 채팅 단추 · 취소(정석 피드백 10: 채팅 단추가 작아 찾기 어려움) */}
         {both.map((v) => {
           const on = !!v.vendor_id && hi.includes(v.vendor_id);
@@ -1090,7 +1113,7 @@ function FinalQuotes({ pid, out }: { pid: string; out: ApiFinalQuotes }) {
   );
 }
 
-function PickCard({ pid, visitId, name, proposal, busy, act }: { pid: string; visitId: string; name: string; proposal: boolean; busy: string | null; act: Act }) {
+function PickCard({ pid, visitId, name, proposal, busy, act, onSel }: { pid: string; visitId: string; name: string; proposal: boolean; busy: string | null; act: Act; onSel?: (x: { day: string; half: Half } | null) => void }) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [failed, setFailed] = useState(false);
   const [sel, setSel] = useState<{ day: string; half: Half } | null>(null);
@@ -1106,7 +1129,7 @@ function PickCard({ pid, visitId, name, proposal, busy, act }: { pid: string; vi
       <h4>{name} · {offer ? "업체가 제안한 실측 날짜 고르기" : "실측 날짜 고르기"}</h4>
       {offer && pick?.proposal?.note ? <p className={s.why}>업체 말: {pick.proposal.note}</p> : null}
       <div className={s.vlist}>
-        {days.length ? <HalfCalendar days={days} value={sel} onChange={setSel} label={`${name} 실측 고를 수 있는 날`} /> : null}
+        {days.length ? <HalfCalendar days={days} value={sel} onChange={(x) => { setSel(x); onSel?.(x); }} label={`${name} 실측 고를 수 있는 날`} /> : null}
         {failed ? <p className={s.note}>고를 수 있는 날을 불러오지 못했어요. 새로고침하거나 업체 채팅으로 물어봐 주세요.</p> : null}
         {pick && !days.length ? <p className={s.note}>고를 수 있는 반나절이 없어요. 업체 채팅으로 다른 날을 물어봐 주세요.</p> : null}
       </div>
