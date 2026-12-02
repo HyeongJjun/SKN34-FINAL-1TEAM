@@ -90,6 +90,9 @@ export function JobView({ job, log, now, embedded = false, base }: { job: JobV3;
             <Small>고객이 체크한 그대로예요. 안 된 것은 채팅으로 물어봐 주세요.</Small>
           </Group>
         ) : null}
+        {job.done_posted_at || job.work_done_on || job.status === "done" ? (
+          <Button size="lg" variant="secondary" href={`${href}?step=final`}>최종견적서 올리기</Button>
+        ) : null}
         {job.status !== "fixing" && (job.done_posted_at || job.work_done_on) ? (
           <Notice tone="info">공사 끝을 알렸어요. 고객이 확인하면 공사가 끝나요{job.auto_done_at ? ` · 확인이 없으면 ${dateShort(job.auto_done_at)}에 저절로 끝나요` : ""}.</Notice>
         ) : null}

@@ -858,6 +858,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             </div>
           </div>
         ) : null}
+        {deal ? <FinalQuotes pid={pid} /> : null}
         {deal?.deal.status === "done" && deal.deal.review_open ? <Button size="sm" onClick={() => setWin({ kind: "review" })}>리뷰 남기기</Button> : null}
         {deal ? <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "schedule", view: "done" })}>공사 끝 확인 보기</Button> : null}
       </>
@@ -1063,6 +1064,28 @@ function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { 
       {pick.locked ? <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정해서 더 담거나 뺄 수 없어요. 업체 정보는 볼 수 있어요.</p> : null}
       {shown.length > 8 ? <button type="button" className={s.boardLink} onClick={() => setAll((x) => !x)}>{all ? "접기" : `업체 ${shown.length - 8}곳 더 보기`}</button> : null}
       {full ? <p className={s.note}>{TRADE_WORD[trade]}는 {MAX_PICK}곳을 다 담았어요. 바꾸려면 하나를 빼 주세요.</p> : null}
+    </div>
+  );
+}
+
+/** 최종견적서(12/2 #286): 공정별 확정 · 최종 · 변경 · 합계(모두 서버 계산 엔진 값). 아직 안 온 공정은 '기다리는 중' */
+function FinalQuotes({ pid }: { pid: string }) {
+  const [out, setOut] = useState<Schemas["FinalQuotesOut"] | null>(null);
+  useEffect(() => { void call<Schemas["FinalQuotesOut"]>("GET", `/projects/${pid}/final-quotes`).then(setOut).catch(() => setOut(null)); }, [pid]);
+  if (!out || !out.rows.length) return null;
+  const sign = (n: number) => (n === 0 ? "0원" : `${n > 0 ? "+" : "−"}${won(Math.abs(n))}`);
+  return (
+    <div className={s.card} aria-label="최종견적서">
+      <h4>최종견적서 <span className={s.note}>부가세 포함 · 믿집 계산</span></h4>
+      {out.rows.map((r) => (
+        <div key={r.deal_id} className={s.vrow}>
+          <div className={s.vcol}><b>{TRADE_WORD[r.trade as Trade] ?? r.trade} · {r.vendor_name}</b><span className={s.note}>{r.final ? `확정 ${r.confirmed_total != null ? won(r.confirmed_total) : "—"} · 변경 ${r.change != null ? sign(r.change) : "—"}` : "최종견적서를 기다리는 중"}</span>
+            {r.final?.files.map((f) => <FileRow key={f.file_id} name={f.filename} type={f.content_type} size={f.size} href={`/api/projects/${enc(pid)}/final-quotes/${enc(r.final!.id)}/files/${enc(f.file_id)}`} />)}</div>
+          <b className="mj-num">{r.final ? won(r.final.total) : "—"}</b>
+        </div>
+      ))}
+      {out.final_total != null ? <p className={s.note}>합계 <b className="mj-num">{won(out.final_total)}</b> · 확정 합계 {won(out.confirmed_total)}</p> : null}
+      <p className={s.why}>추가 금액 · 하자는 업체와 직접 이야기해요. 믿집은 최종견적서만 모아 둬요.</p>
     </div>
   );
 }
