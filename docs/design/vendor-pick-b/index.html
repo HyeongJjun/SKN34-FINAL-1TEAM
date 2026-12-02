@@ -331,10 +331,10 @@ async function run(){
  drawPlan();
  cap("B안","업체를 공정별로 먼저 다 고르고, 일정은 한 번에 맞추기 · 순서 목공 → 마루 → 도배","공종 단계 · 오른쪽 플랜 · 업체 정보 패널");
  await sleep(1600);
- cap("① 기본 정보","우리 집 · 표준견적서 카드는 성민 v4 비서 모양","v4 비서 브랜치 참고");
+ cap("① 기본 정보","우리 집 · 시장견적서 카드는 성민 v4 비서 모양","v4 비서 브랜치 참고");
  time("12월 1일 (화) 오후 2:10");
- await say(`홍제 푸른숲 25평 정보와 표준견적서예요. 이 금액을 기준으로 업체를 볼게요.`,{think:900,card:`<div class="two"><div class="card"><div class="ctop"><h3>우리 집</h3></div><ul class="facts"><li>서대문구 홍제동</li><li>홍제 푸른숲</li><li>방 3 · 욕실 2</li><li>사는 중</li></ul><div class="area"><span>이 집 면적</span><b>공급 84.9㎡</b><span>25평</span><span class="src" style="margin-left:auto">믿집 계산</span></div></div>
- <div class="card"><div class="ctop"><h3>표준견적서</h3><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배 · 실크</span><b>3,941,919원</b><small>부가세 포함 · 마루는 실측 후 확정</small></div><ul class="lines"><li><span>도배</span><b>2,591,919원</b></li><li><span>목공</span><b>1,350,000원</b></li></ul></div></div>`});
+ await say(`홍제 푸른숲 25평 정보와 시장견적서예요. 이 금액을 기준으로 업체를 볼게요.`,{think:900,card:`<div class="two"><div class="card"><div class="ctop"><h3>우리 집</h3></div><ul class="facts"><li>서대문구 홍제동</li><li>홍제 푸른숲</li><li>방 3 · 욕실 2</li><li>사는 중</li></ul><div class="area"><span>이 집 면적</span><b>공급 84.9㎡</b><span>25평</span><span class="src" style="margin-left:auto">믿집 계산</span></div></div>
+ <div class="card"><div class="ctop"><h3>시장견적서</h3><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배 · 실크</span><b>3,941,919원</b><small>부가세 포함 · 마루는 실측 후 확정</small></div><ul class="lines"><li><span>도배</span><b>2,591,919원</b></li><li><span>목공</span><b>1,350,000원</b></li></ul></div></div>`});
  await sleep(1500);await mark("B01");
 
  cap("② 한 장짜리 공종 카드","공사 순서대로 목공 → 마루 → 도배 · 카드 전체를 누르면 골라짐 · 올리면 테두리 · 고르면 파란 테두리 + ✓","선택은 카드 테두리로");
@@ -347,7 +347,7 @@ async function run(){
  cap("③ 업체 정보는 버튼 하나","카드 안 '업체 정보' → 오른쪽에 정보 · 리뷰만(고르기 버튼 없음) · 고른 건 표시만","자세히 하나로 · 사이드는 보기만");
  await info("m3","rv");await sleep(1600);await mark("B03");await tab("faq");await sleep(1200);
  await me("품격은 왜 이렇게 비싸? 새솜은 왜 후기가 적어?");
- await say(`품격목공은 평점이 4.89로 제일 높고 면허 · 보험이 있어서 단가가 높아요(가견적 1,755,000원, 표준견적서보다 405,000원 높아요). 일정이 빠듯해 답이 5~10시간 걸려요.<br>새솜목공은 올해 문을 연 <b>새 업체</b>라 후기가 6개예요. 평점은 4.83이에요.`,{think:900});
+ await say(`품격목공은 평점이 4.89로 제일 높고 면허 · 보험이 있어서 단가가 높아요(가견적 1,755,000원, 시장견적서보다 405,000원 높아요). 일정이 빠듯해 답이 5~10시간 걸려요.<br>새솜목공은 올해 문을 연 <b>새 업체</b>라 후기가 6개예요. 평점은 4.83이에요.`,{think:900});
  await toggle("m3");await sleep(400);
  await clickEl(document.getElementById("dback"));closeDetail();
 

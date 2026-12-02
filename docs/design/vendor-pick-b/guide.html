@@ -1,0 +1,22 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>믿집 백과</title><style>*{box-sizing:border-box}body{margin:0;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:#1f1f1d;background:#fff}
+.h{height:60px;display:flex;align-items:center;gap:22px;padding:0 40px;border-bottom:1px solid #efefec;font-size:14.5px}.h b{font-size:20px}.h a{color:#5e5d59;text-decoration:none}.h a.on{color:#1b66d8;font-weight:700}
+.w{max-width:1080px;margin:0 auto;padding:28px 24px;display:grid;grid-template-columns:220px 1fr;gap:32px}
+.nav input{width:100%;height:44px;border:1px solid #cfcfca;border-radius:12px;padding:0 12px;font-size:14px;margin-bottom:14px}.nav h4{font-size:12px;color:#8f8e89;margin:14px 0 4px}.nav a{display:block;padding:7px 10px;border-radius:9px;color:#5e5d59;text-decoration:none;font-size:14px}.nav a.on{background:#ebf2fe;color:#1856b4;font-weight:700}
+.tg{font-size:12px;font-weight:800;color:#1856b4;background:#ebf2fe;border-radius:999px;padding:3px 10px}h1{font-size:32px;margin:10px 0 6px}.e{font-size:18px;font-weight:600;margin:0 0 18px}
+.ims{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ims img{width:100%;border-radius:14px;border:1px solid #efefec}.ims figure{margin:0}.ims figcaption{font-size:12px;color:#8f8e89;text-align:center;margin-top:4px}
+h3{font-size:16px;margin:24px 0 6px}p{margin:0;font-size:15px;line-height:1.7;color:#3d3c38}.note{margin-top:28px;font-size:13px;color:#8f8e89;background:#f7f7f5;border-radius:10px;padding:10px 12px}
+@media(max-width:700px){.w{grid-template-columns:1fr}.ims{grid-template-columns:1fr}}</style></head><body><div class="h"><b>믿집</b><a>시장견적서 받기</a><a class="on">백과</a><a>자주 묻는 질문</a></div><div class="w"><div class="nav" id="nav"></div><div id="body"></div></div><script>
+ const TERM={
+  "공급면적":{k:"공통",e:"'34평'처럼 분양 평형으로 부르는 면적",t:"분양 평형 면적이에요. '평당' 견적이면 공급인지 전용인지 확인해요.",d:"시장에서는 34평을 전용 84㎡ 타입으로 부르는 식이에요. 공급과 전용이 섞이면 '평당' 견적 비교가 틀어져요.",im:[]},
+  "전용면적":{k:"공통",e:"세대가 실제로 쓰는 면적",t:"실제로 쓰는 면적이에요. 견적 비교는 이 면적으로 맞추는 게 좋아요.",d:"관리비 고지서 · 등기부에 적힌 ㎡ 면적이에요. 1㎡는 0.3025평이에요.",im:[]},
+  "천장 몰딩":{k:"목공",e:"벽과 천장이 만나는 선을 덮는 띠 마감재",t:"천장 둘레를 마감하는 목공이에요. 보통 평몰딩을 많이 고르고, 깔끔한 선을 원하면 마이너스 · 무몰딩을 골라요.",d:"벽 · 천장의 미세한 오차와 벽지 끝선을 가려 줘요. 견적에서는 천장 몰딩을 '상단', 걸레받이를 '하단'으로 나눠 부르기도 해요.",im:[["crown_molding_b","입체 그림"],["crown_molding_c","단면 그림"]]},
+  "걸레받이":{k:"목공",e:"벽 아래쪽과 바닥이 만나는 곳을 덮는 마감재",t:"벽 아래를 마감하는 목공이에요. 보통 MDF 래핑 제품을 쓰고, 마루를 바꾸면 바닥 공사 뒤에 붙여요.",d:"청소기 · 발이 닿는 벽지 하단을 보호해요. 마루를 깔면 바닥 공사 뒤에 붙이는 경우가 많아요.",im:[["baseboard_b","입체 그림"],["baseboard_c","단면 그림"]]},
+  "실크 벽지":{k:"도배",e:"종이 위에 PVC를 코팅한 벽지(실크 성분은 없어요)",t:"코팅 벽지예요. 오래 살고 물걸레 청소가 중요하면 보통 실크를 골라요.",d:"맞댐 시공이라 이음이 거의 안 보이고 물걸레 청소가 돼요. 합지보다 공정이 길어요.",im:[["paper_vs_silk_c","단면 그림"],["paper_vs_silk_a","예시 그림"]]},
+  "합지":{k:"도배",e:"종이 두 겹을 붙여 만든 저렴한 벽지",t:"종이 벽지예요. 비용을 줄이거나 짧게 살 집이면 보통 합지를 골라요.",d:"겹침 시공이라 이음 줄이 보일 수 있고 물걸레 청소에 약해요.",im:[["paper_vs_silk_c","단면 그림"],["paper_vs_silk_a","예시 그림"]]}};
+
+const q=new URLSearchParams(location.search).get("t")||"걸레받이";const t=TERM[q]||TERM["걸레받이"];
+const groups={};for(const [n,v] of Object.entries(TERM))(groups[v.k]=groups[v.k]||[]).push(n);
+document.getElementById("nav").innerHTML=`<input placeholder="용어 찾기 · 예: 퍼티">`+Object.entries(groups).map(([k,l])=>`<h4>${k}</h4>`+l.map(n=>`<a class="${n===q?"on":""}" href="?t=${encodeURIComponent(n)}">${n}</a>`).join("")).join("");
+document.title=q+" · 믿집 백과";
+document.getElementById("body").innerHTML=`<span class="tg">${t.k}</span><h1>${q}</h1><p class="e">${t.e}</p>${t.im.length?`<div class="ims">${t.im.map(([f,c])=>`<figure><img src="img/terms/${f}.webp"><figcaption>${c}</figcaption></figure>`).join("")}</div>`:""}<h3>고를 때</h3><p>${t.t}</p><h3>더 알기</h3><p>${t.d}</p><div class="note">새 탭으로 열렸어요 · 이 탭을 닫으면 하던 화면으로 돌아가요(적던 내용은 그대로)</div>`;
+</script></body></html>

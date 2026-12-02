@@ -6,11 +6,11 @@
 - 화면: `full.html`(홈부터 최종견적서까지), `index.html`(업체 고르기 · 폰은 `?m=1`), `schedule.html`(일정 맞추기)
 - 문서: `spec/01_화면설계서.pdf` · `spec/02_유스케이스_명세서.pdf` · `cases/공사-1-2-3개-경우비교.pdf` · `quotes/서대문구-업체4곳-견적서-최종견적서.xlsx`
 - 데이터: `backend/app/demo_assets/mock_vendors.json` 서대문구 업체, 25평(공급 84.9㎡) 가견적 그대로(#280 · PR #285 시드 12곳). 실측 · 최종 금액은 시안용 값
-- 기본 정보 · 표준견적서 · 추천 업체 카드 모양: 성민 `feat-v4-secretary`의 `HomeInfoCard` · `StandardQuoteCard` · `VendorPicksCard`
+- 기본 정보 · 시장견적서 · 추천 업체 카드 모양: 성민 `feat-v4-secretary`의 `HomeInfoCard` · `StandardQuoteCard` · `VendorPicksCard`
 
 ## 흐름
 
-1. 우리 집 · 표준견적서 카드(v4)
+1. 우리 집 · 시장견적서 카드(v4)
 2. **한 장짜리 공종 카드** 하나가 대화 맨 아래에 붙어 있음. 공종 1/3 → 2/3 → 3/3 → 확인이 이 카드 안에서 옆으로 넘어감(새 메시지 없음)
 3. 업체 고르기: 카드 전체를 누름. 마우스를 올리면 옅은 파란 테두리, 고르면 진한 파란 테두리 + ✓
 4. 업체 정보: 카드 안 버튼 하나 '업체 정보 ›' → 오른쪽 칸에 소개 · 리뷰 · 시공 사례 · 자주 묻는 것. 오른쪽엔 고르기 버튼 없음, 고른 업체면 '✓ 목공에 고름' 표시만
