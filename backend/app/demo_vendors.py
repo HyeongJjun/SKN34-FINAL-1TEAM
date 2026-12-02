@@ -1,9 +1,9 @@
-"""v4 목업 업체 심기. 명세는 demo_assets/mock_vendors.json: 업체 48곳(승인 38 · 승인 뒤 멈춤 2 · 심사 단계 8),
+"""v4 목업 업체 심기. 명세는 demo_assets/mock_vendors.json: 서대문구 업체 12곳(도배 · 목공 · 마루 4곳씩: 비싸고 평점 높음 · 소통 빠름 · 싸고 평점 낮음 · 새 업체),
 업체마다 지난 공사 · 리뷰 · 실측 달력, 다른 구 샘플 고객 5명. 로컬 개발 · 시험(APP_ENV local · test)에서만 돈다.
 
   돌리기:   uv run python -m app.demo_vendors          (DATABASE_URL · FILES_DIR은 그 DB를 쓰는 API와 같게)
   되돌리기: uv run python -m app.demo_vendors --undo   (v4m-*@mitjip.test 계정과 거기 딸린 행 · 파일만 지운다)
-  계정: 업체 v4m-01~48 · 샘플 고객 v4m-c01~c05 · 지난 공사 고객 v4m-h001~h600(기록용) · 관리자가 없을 때만 v4m-admin.
+  계정: 업체 v4m-01~12 · 샘플 고객 v4m-c01~c05 · 지난 공사 고객 v4m-h001~h600(기록용) · 관리자가 없을 때만 v4m-admin.
   비밀번호는 app/demo.py의 demo_password()다. 화면 · 로그에 찍지 않는다.
 
 넣는 법
