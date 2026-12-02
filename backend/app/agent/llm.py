@@ -113,16 +113,28 @@ async def jev_choice(text: str, instructions: str, criteria: dict[str, str]) -> 
     return choice, min(max(confidence, 0.0), 1.0)
 
 
+Content = str | list[tuple[str, bool]]  # 글 하나, 또는 (조각, 여기까지 캐시) 조각들
+
+
+def _content(c: Content) -> str | list[dict]:
+    """조각 글은 글 조각으로 보내고 True인 조각 끝에 캐시 끊는 자리를 둔다. 모델이 보는 글은 이은 글과 같다."""
+    if isinstance(c, str):
+        return c
+    cut = {"prompt_cache_breakpoint": {"mode": "explicit"}}
+    return [{"type": "text", "text": t, **(cut if end else {})} for t, end in c if t]
+
+
 async def structured[T: BaseModel](
     role: Role,
     schema: type[T],
-    messages: list[tuple[str, str]],
+    messages: list[tuple[str, Content]],
     *,
     timeout: float = 30,
 ) -> T:
-    """messages(("system" | "user", 글))를 보내고 schema 모양으로 받는다."""
+    """messages(("system" | "user", 글 | 조각들))를 보내고 schema 모양으로 받는다."""
     if not settings.llm_live:
         return _stub(role, schema)
+    sent = [(r, _content(c)) for r, c in messages]
     # 실호출일 때만 SDK를 불러온다 (CI · 로컬 스텁에서는 import도 하지 않음)
     from langchain_openai import ChatOpenAI
 
@@ -136,7 +148,7 @@ async def structured[T: BaseModel](
         max_retries=1,
     ).with_structured_output(schema, method="json_schema", strict=True)
     try:  # 공급자 오류 · 시간 초과 · 모양 틀림을 한곳에서 LLMError로. 입력값은 남기지 않음
-        return schema.model_validate(await model.ainvoke(messages))
+        return schema.model_validate(await model.ainvoke(sent))
     except Exception as e:
         raise LLMError(f"{role} 호출 실패") from e
 

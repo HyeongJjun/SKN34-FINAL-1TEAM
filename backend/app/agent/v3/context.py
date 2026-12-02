@@ -30,6 +30,8 @@ PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_SECONDS = 8  # 작은 모델이 느리면 3~6초. 넘으면 관문이 정한다
 # 지난 줄 상한. 고객 말은 모두, 답은 마지막 ANSWERS개만 ANSWER_TEXT자 · 그 앞은 ANSWER_HEAD자
 HISTORY = 100
+# 한 줄씩 밀면 턴마다 앞부분이 바뀌어 캐시가 안 맞아서 STEP줄씩 묶어 뺀다
+STEP = 20
 ANSWERS, ANSWER_TEXT, ANSWER_HEAD = 3, 300, 100
 NUMBER = re.compile(r"\d+")
 Social = Literal["none", "greet", "thanks", "ok", "about", "human", "complaint", "upset"]
@@ -77,7 +79,13 @@ def option_of(waiting: dict, text: str) -> str:
     return max(hits, key=len) if hits else text
 
 
-def _past(history: list[Turn]) -> list[dict[str, str]]:
+def window(n: int) -> int:
+    """지난 줄이 n개일 때 읽어 올 줄 수."""
+    return n if n <= HISTORY else n - -(-(n - HISTORY) // STEP) * STEP
+
+
+def _past(history: list[Turn]) -> tuple[list[dict[str, str]], int]:
+    """(보낼 지난 줄, 다음 턴에도 똑같을 앞 줄 수)."""
     keep = [i for i, t in enumerate(history) if t.role == "assistant"][-ANSWERS:]
     out = []
     for i, t in enumerate(history):
@@ -86,7 +94,22 @@ def _past(history: list[Turn]) -> list[dict[str, str]]:
             out.append({"고객": said})
         else:  # 오래된 답도 첫머리는 보낸다('처음에 추천해 준 거'를 알아듣게)
             out.append({"앱": said[: ANSWER_TEXT if i in keep else ANSWER_HEAD]})
-    return out
+    return out, keep[0] if len(keep) == ANSWERS else len(out)
+
+
+def _pieces(data: dict, same: int) -> list[tuple[str, bool]]:
+    """자료 글을 조각으로 나눈다(이으면 '<자료>{json}</자료>\\n이번 말을 해석해.'와 같다).
+
+    앞 same줄 끝마다 캐시 끊는 자리를 둔다. 프롬프트 캐시는 앞부분이 글자 하나까지 같아야 맞는다.
+    """
+    rest = json.dumps({k: v for k, v in data.items() if k != "지난 대화"}, ensure_ascii=False)
+    pieces = [('<자료>{"지난 대화": [', False)]
+    pieces += [
+        ((", " if i else "") + json.dumps(x, ensure_ascii=False), i < same)
+        for i, x in enumerate(data["지난 대화"])
+    ]
+    pieces.append(("], " + rest[1:] + "</자료>\n이번 말을 해석해.", False))
+    return pieces
 
 
 def _route_of(ask: Ask, has_project: bool) -> Route:
@@ -138,15 +161,19 @@ async def read(
     view: View | None = None,
     has_project: bool = False,
 ) -> Read | None:
-    """text는 가린 뒤의 고객 글, history는 지난 줄(오래된 것부터)."""
+    """text는 가린 뒤의 고객 글, history는 지난 줄(오래된 것부터).
+
+    자료 순서(지난 대화 → 이번 말)를 바꾸면 캐시가 안 맞는다.
+    """
     slot = _slot(waiting)
+    past, same = _past(history)
     data = {
-        "지난 대화": _past(history),
+        "지난 대화": past,
         "앱이 되물은 것": {"물음": slot.question, "보기": list(slot.options)} if slot else None,
         "보던 화면": view,
         "이번 말": data_text(text),
     }
-    user = f"<자료>{json.dumps(data, ensure_ascii=False)}</자료>\n이번 말을 해석해."
+    user = _pieces(data, same)
     try:
         async with asyncio.timeout(MAX_SECONDS):
             out = await llm.structured("trade", Reading, [("system", prompt()), ("user", user)])

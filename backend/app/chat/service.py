@@ -216,7 +216,8 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
             if body.context.project_id and chat.project_id not in (None, body.context.project_id):
                 raise AppError(404, "not_found", NOT_FOUND)
             if settings.agent_context and ai_mode == "llm":
-                history = await recent(s, chat, context.HISTORY)
+                # 저장마다 rev가 1 오르고 줄이 둘 쌓인다
+                history = await recent(s, chat, context.window(2 * (chat.rev - 1)))
         if body.context.project_id is not None:
             facts = await tools.project_facts(
                 s, user, body.context.project_id, today, body.context.ids

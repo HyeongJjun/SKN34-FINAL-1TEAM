@@ -1,6 +1,7 @@
 """문맥 해석(AGENT_CONTEXT). LLM 호출 없음."""
 
 import asyncio
+import itertools
 import json
 import uuid
 from datetime import date
@@ -43,11 +44,15 @@ def out(
 def reads(monkeypatch):
     """작은 모델이 돌려줄 해석을 정하고 보낸 글을 적어 둔다."""
     sent: list = []
+    raw: list = []
     box: dict = {}
 
     async def structured(role, schema, messages):
         assert schema is context.Reading
-        sent.append(messages)
+        raw.append(messages)
+        sent.append(
+            [(r, c if isinstance(c, str) else "".join(t for t, _ in c)) for r, c in messages]
+        )
         got = box["out"]
         if isinstance(got, Exception):
             raise got
@@ -60,6 +65,7 @@ def reads(monkeypatch):
         return asyncio.run(context.read(text, history, **{"has_project": True, **k}))
 
     go.sent = sent
+    go.raw = raw
     return go
 
 
@@ -197,6 +203,36 @@ def test_past_is_sent_as_masked_data_with_every_answer_head(reads):
     assert [x[:10] for x in said] == [f"assistant{i}" for i in range(5)]
     assert [len(x) for x in said] == [context.ANSWER_HEAD] * 2 + [context.ANSWER_TEXT] * 3
     assert body["앱이 되물은 것"]["보기"] and body["보던 화면"] == "quotes"
+
+
+def test_long_chats_drop_old_lines_in_blocks():
+    assert [context.window(n) for n in (0, 2, 100, 102, 120, 122)] == [0, 2, 100, 82, 100, 82]
+    start = [n - context.window(n) for n in range(0, 400, 2)]
+    assert all(context.window(n) <= context.HISTORY for n in range(400))
+    assert all(s % context.STEP == 0 for s in start)
+    moved = sum(a != b for a, b in itertools.pairwise(start))
+    assert moved == len(range(102, 400, context.STEP))
+
+
+def test_cache_cuts_sit_where_the_next_turn_starts_the_same(reads):
+    lines = [
+        Turn(role=r, text=f"{r}{i} " + "가" * 400) for i in range(8) for r in ("user", "assistant")
+    ]
+    lines[2] = Turn(role="user", text="010-1234-5678로 연락 주세요")
+    prev, cut_counts = "", []
+    for n in range(0, len(lines) + 1, 2):
+        reads(out(), history=lines[:n], view="quotes" if n % 4 else None)
+        pieces = reads.raw[-1][1][1]
+        text = "".join(t for t, _ in pieces)
+        body = json.loads(text[len("<자료>") : text.rindex("</자료>")])
+        assert text == f"<자료>{json.dumps(body, ensure_ascii=False)}</자료>\n이번 말을 해석해."
+        assert text.startswith(prev) and "010-1234-5678" not in text
+        cuts = [i for i, (_, cut) in enumerate(pieces) if cut]
+        cut_counts.append(len(cuts))
+        prev = "".join(t for t, _ in pieces[: cuts[-1] + 1]) if cuts else ""
+    # 답이 셋이 되는 턴부터는 가장 오래된 긴 답 앞까지만 끊는다(다음 턴에 그 답이 짧아짐)
+    assert cut_counts == [0, 2, 4, 1, 3, 5, 7, 9, 11]
+    assert len(reads.raw[-1][1][1]) == 16 + 2 and isinstance(reads.raw[-1][0][1], str)
 
 
 def test_customer_words_from_far_back_are_still_sent(reads):
