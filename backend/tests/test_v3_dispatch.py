@@ -224,3 +224,25 @@ def test_handoff_to_a_desk_that_runs_its_own_llm_uses_its_rule_answer(monkeypatc
 
     out = asyncio.run(go())
     assert out.ok and json.loads(out.content)["data"] == ["목공 규칙 흐름 답이에요."]
+
+
+def test_same_words_in_two_pieces_are_said_once():
+    a = _part("floor", "실측 때 업체에 바닥 상태를 확인해 달라고 하세요.")
+    b = _part("dobae", "실측 때 업체에 바닥 상태를 확인해 달라고 하세요.")
+    b.add(templates.section(["도배는 바탕이 마른 뒤에 해요."], route="trade", trade="dobae"), "x")
+    b.unknown = ["확인하지 못했어요"]
+    a.unknown = ["확인하지 못했어요"]
+    merged = dispatch._tidy(orchestrator.merge([a, b], KB))
+    said = [x.text for s in merged.sections for x in s.sentences]
+    assert said.count("실측 때 업체에 바닥 상태를 확인해 달라고 하세요.") == 1
+    assert (
+        "도배는 바탕이 마른 뒤에 해요." in said and merged.unknown.count("확인하지 못했어요") <= 1
+    )
+
+
+def test_short_sentences_that_differ_in_one_word_are_both_kept():
+    a = _part("floor", "강마루는 습기에 약해요.")
+    b = _part("dobae", "합지는 습기에 약해요.")
+    merged = dispatch._tidy(orchestrator.merge([a, b], KB))
+    said = [x.text for s in merged.sections for x in s.sentences]
+    assert "강마루는 습기에 약해요." in said and "합지는 습기에 약해요." in said

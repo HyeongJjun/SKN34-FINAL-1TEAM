@@ -7,11 +7,16 @@
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass, field
 
 from app.agent.v3 import agent_loop, orchestrator
 from app.agent.v3.answer import KB, Part, Task
 from app.agent.v3.specialists import registered
+from app.knowledge import bm25
+
+# 짧은 문장은 낱말 하나만 달라도 겹침이 커서, 둘 다 LONG자를 넘을 때만 SAME 겹침으로 같은 말로 본다
+SAME, LONG = 0.9, 20
 
 log = logging.getLogger(__name__)
 
@@ -72,4 +77,35 @@ async def run(task: Task, kb: KB, tasks: list[Task], *, until: float | None = No
         parts.append(p)
     failed = sum(1 for p in parts if not p.sections and not p.calc)
     names = [f"{t.route}:{t.trades[0] if t.trades else '-'}" for t in tasks]
-    return Done(orchestrator.merge(parts, kb, asked=task.text), names, failed, looped)
+    return Done(_tidy(orchestrator.merge(parts, kb, asked=task.text)), names, failed, looped)
+
+
+def _same(a: str, b: str) -> bool:
+    sa, sb = re.sub(r"[\s.,!?·]", "", a), re.sub(r"[\s.,!?·]", "", b)
+    if sa == sb:
+        return True
+    if min(len(sa), len(sb)) < LONG:
+        return False
+    ga, gb = set(bm25.grams(a)), set(bm25.grams(b))
+    both = len(ga & gb)
+    return bool(ga and gb) and both / len(ga) >= SAME and both / len(gb) >= SAME
+
+
+def _tidy(part: Part) -> Part:
+    """합친 답의 겹침만 정리한다: 앞 조각과 같은 말인 문장 · 같은 '확인 못 함' 줄을 뺀다. 문장은 고쳐 쓰지 않는다."""
+    seen: list[str] = []
+    sections = []
+    for sec in part.sections:
+        kept = [x for x in sec.sentences if not any(_same(p, x.text) for p in seen)]
+        seen += [x.text for x in kept]
+        if kept:
+            sections.append(
+                sec
+                if len(kept) == len(sec.sentences)
+                else sec.model_copy(update={"sentences": kept})
+            )
+        if len(kept) < len(sec.sentences):
+            part.dropped.append("앞 조각과 같은 말")
+    part.sections = sections
+    part.unknown = list(dict.fromkeys(part.unknown))
+    return part
