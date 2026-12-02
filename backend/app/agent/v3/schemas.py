@@ -101,6 +101,7 @@ class PlanBlockFact(BaseModel):
     ko: str
     start: date
     end: date
+    days: int | None = None  # 일하는 날 수
 
 
 class PlanFacts(BaseModel):

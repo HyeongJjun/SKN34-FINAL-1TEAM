@@ -429,7 +429,57 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
             label=label or "예상 공정표", ref=ref, qty=p.work_days, unit="일",
             note=f"{templates.md(p.start)} ~ {templates.md(p.end)}",
         )  # fmt: skip
+    if ref.startswith("plan.blocks."):
+        blocks = plan_blocks(facts, ref.rsplit(".", 1)[1])
+        return plan_box(blocks[0]) if blocks else None
     return None
+
+
+# 날짜 · 일수만 묻는 말. 공정표로 답했으면 자료 검색 글을 붙이지 않는다
+DATE_ONLY = re.compile(
+    r"(?:며칠|얼마나|몇\s*일)\s*(?:정도\s*)?걸|(?:기간|일정)[은는이가]?\s*(?:얼마|어떻게|며칠|언제)"
+    r"|언제\s*(?:쯤\s*)?(?:해|하|시작|깔|붙|들어가|끝)"
+    r"|(?:일정|날짜|공정표)\s*(?:좀\s*)?(?:알려|보여)"
+)
+# 공사가 끝난 뒤를 묻는 말(말리기 · 입주 · 가구)은 자료가 답해요
+AFTER = re.compile(r"뒤|후에|지나|말리|마르|마를|건조|입주|가구|보일러|난방|환기|냄새|굳")
+
+
+def plan_range(facts: ProjectFacts | None) -> list[str]:
+    """공정표 전체 기간 글. 공정표가 없으면 빈 목록."""
+    p = facts.plan if facts else None
+    if p is None:
+        return []
+    plan = "확정 공정표" if p.kind == "final" else "예상 공정표"
+    when = f"{templates.md(p.start)}~{templates.md(p.end)}"
+    return [templates.PERIOD_PLAN.format(plan=plan, when=when, days=p.work_days)]
+
+
+def plan_blocks(facts: ProjectFacts | None, code: str) -> list:
+    """공정표에서 이 공종이 일하는 칸. 없으면 빈 목록."""
+    p = facts.plan if facts else None
+    return [b for b in (p.blocks if p else []) if b.trade == code]
+
+
+def plan_box(b) -> CalcBox:
+    return CalcBox(
+        label=b.ko, ref=f"plan.blocks.{b.trade}", qty=b.days, unit="일" if b.days else "",
+        note=f"{templates.md(b.start)} ~ {templates.md(b.end)}",
+    )  # fmt: skip
+
+
+def plan_lines(facts: ProjectFacts | None, code: str, *, days: bool = False) -> list[str]:
+    """공정표에 든 공종 날짜 글. days: 일하는 날도 말할지(칸이 하나일 때만)."""
+    blocks = plan_blocks(facts, code)
+    if not blocks or facts is None or facts.plan is None:
+        return []
+    when = " · ".join(f"{templates.md(b.start)}~{templates.md(b.end)}" for b in blocks)
+    plan = "확정 공정표" if facts.plan.kind == "final" else "예상 공정표"
+    ko = templates.josa(blocks[0].ko.split(" (")[0], "은", "는")
+    out = [templates.PLAN_TRADE.format(ko_eun=ko, plan=plan, when=when)]
+    if days and len(blocks) == 1 and blocks[0].days:
+        out.append(templates.PLAN_TRADE_DAYS.format(days=blocks[0].days))
+    return out
 
 
 def floor_box(ref: str, facts: ProjectFacts) -> CalcBox | None:

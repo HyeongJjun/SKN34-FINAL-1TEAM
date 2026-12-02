@@ -8,8 +8,21 @@
 import re
 
 from app.agent.v3 import templates
-from app.agent.v3.answer import KB, Part, Task, calc_box, knowledge
+from app.agent.v3.answer import (
+    AFTER,
+    DATE_ONLY,
+    KB,
+    Part,
+    Task,
+    calc_box,
+    knowledge,
+    plan_blocks,
+    plan_box,
+    plan_lines,
+    plan_range,
+)
 from app.agent.v3.schemas import CalcBox, Choice, DraftCard, UiCard
+from app.agent.v3.trades import BY_CODE
 
 VISIT_Q = re.compile(r"실측|방문\s*(?:날|일정)|희망\s*기간|반나절|언제\s*와|요청\s*(?:보내|초안)")
 CHANGE_Q = re.compile(r"연기|미루|미뤄|바꾸|바꿔|변경|늦춰|당겨|당길")
@@ -85,18 +98,19 @@ def _plan(part: Part, task: Task) -> list[str]:
     if f is None or f.plan is None:
         part.cards.append(UiCard(kind="next_step", choices=list(templates.NO_PROJECT_NEXT)))
         return [templates.PLAN_NONE]
+    # 공종을 물었으면 그 공종 날짜와 칸을 먼저 보인다
+    asked = [c for c in task.trades if c in BY_CODE and c != "common"]
+    out = [x for c in asked for x in plan_lines(f, c, days=True)]
+    out += [
+        templates.PLAN_NO_TRADE.format(ko=BY_CODE[c].ko) for c in asked if not plan_blocks(f, c)
+    ]
+    first = [b for c in asked for b in plan_blocks(f, c)]
     box = calc_box("plan.range", f)
     if box:
         part.calc.append(box)
-    for b in f.plan.blocks[:8]:
-        part.calc.append(
-            CalcBox(
-                label=b.ko,
-                ref=f"plan.blocks.{b.trade}",
-                note=f"{templates.md(b.start)} ~ {templates.md(b.end)}",
-            )
-        )
-    out = [templates.PLAN_READ]
+    blocks = first + [b for b in f.plan.blocks if b not in first]
+    part.calc += [plan_box(b) for b in blocks[:8]]
+    out = out or plan_range(f) or [templates.PLAN_READ]
     if CHANGE_Q.search(task.text):
         out.append(PLAN_CHANGE)
     part.cards.append(UiCard(kind="next_step", choices=[Choice(text="공정표 보기", action="plan")]))
@@ -114,6 +128,8 @@ def run(task: Task, kb: KB) -> Part:
         calc_text=filled,
     )
     # 순서 · 준비 질문이면 공통 카드를 덧붙인다(숫자 없음). 모름 문장은 붙이지 않는다
+    if not visit and DATE_ONLY.search(task.text) and not AFTER.search(task.text):
+        return part
     how = knowledge(part, kb, task.text, trade=task.trades[0] if task.trades else None, route="schedule",
                     facts=task.facts, allow_extract=False)  # fmt: skip
     if how == "unknown":

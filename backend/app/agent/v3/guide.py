@@ -5,7 +5,17 @@
 """
 
 from app.agent.v3 import templates
-from app.agent.v3.answer import KB, Part, Task, calc_box, drop_promise, knowledge
+from app.agent.v3.answer import (
+    AFTER,
+    DATE_ONLY,
+    KB,
+    Part,
+    Task,
+    calc_box,
+    drop_promise,
+    knowledge,
+    plan_range,
+)
 from app.agent.v3.schemas import UiCard
 
 GENERAL_PRICE = (
@@ -26,14 +36,16 @@ def run(task: Task, kb: KB) -> Part:
                 part.calc.append(box)
         else:
             lines.append(GENERAL_PRICE)
+    when: list[str] = []  # 공정표 날짜 글(공정표가 없으면 기본 정보 안내)
     if "period" in flags:
         if f and f.plan:
-            lines.append(templates.PERIOD_PLAN)
+            when = plan_range(f)
             box = calc_box("plan.range", f)
             if box:
                 part.calc.append(box)
         else:
-            lines.append(templates.PERIOD_NO_PROJECT)
+            when = [templates.PERIOD_NO_PROJECT]
+        lines += when
     if "vendor_reco" in flags:
         lines.append(templates.VENDOR_RECO)
     if "brand_reco" in flags:
@@ -46,7 +58,17 @@ def run(task: Task, kb: KB) -> Part:
         lines.append(templates.MY_HOUSE)
     if lines:
         part.add(templates.section(lines, route="guide"), "\n".join([*lines, templates.ALLOWED]))
-    how = knowledge(part, kb, task.text, trade="common", route="guide", facts=f, policy=task.policy)
+    if (
+        when
+        and len(lines) == len(when)
+        and DATE_ONLY.search(task.text)
+        and not AFTER.search(task.text)
+    ):
+        how = "plan"  # 하자담보 '기간' 같은 자료 검색 글은 붙이지 않는다
+    else:
+        how = knowledge(
+            part, kb, task.text, trade="common", route="guide", facts=f, policy=task.policy
+        )
     if how == "unknown" and lines:
         part.unknown = [u for u in part.unknown if u != templates.UNKNOWN]
         drop_promise(part)

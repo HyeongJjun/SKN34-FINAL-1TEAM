@@ -254,7 +254,7 @@ async def _plan(
     except AppError:
         return None
     blocks = [
-        PlanBlockFact(trade=b.trade, ko=b.label, start=b.start, end=b.end)  # type: ignore[arg-type]
+        PlanBlockFact(trade=b.trade, ko=b.label, start=b.start, end=b.end, days=b.days)  # type: ignore[arg-type]
         for b in p.blocks
         if b.trade in TRADES
     ]

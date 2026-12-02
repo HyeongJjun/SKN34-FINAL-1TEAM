@@ -10,11 +10,12 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import check, llm_mode, orchestrator
+from app.agent.v3 import check, llm_mode, orchestrator, templates
 from app.agent.v3 import gate as gate_mod
 from app.agent.v3.schemas import (
     AgentAnswer,
     Button,
+    PlanBlockFact,
     PlanFacts,
     ProjectFacts,
     Section,
@@ -1021,3 +1022,79 @@ def test_sum_of_every_trade_adds_the_standard_total_but_not_a_partial_sum():
     some.calc = some.calc[:1]
     assert with_whole_total(some, "도배만 다 해서 얼마예요?", MULTI).calc == some.calc
     assert not with_whole_total(part(), "도배랑 마루 각각 얼마예요?", MULTI).sections
+
+
+PLANNED = MULTI.model_copy(
+    update={
+        "plan": PlanFacts(
+            start=date(2027, 1, 18), end=date(2027, 1, 31), work_days=9,
+            blocks=[
+                PlanBlockFact(trade="floor", ko="마루", start=date(2027, 1, 22),
+                              end=date(2027, 1, 26), days=3),
+                PlanBlockFact(trade="dobae", ko="도배", start=date(2027, 1, 27),
+                              end=date(2027, 1, 28), days=2),
+            ],
+        )
+    }
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("q", "code", "head", "days"),
+    [
+        ("마루 까는 데 며칠 걸려요?", "floor", "마루는 예상 공정표에서 1.22(금)~1.26(화)에 해요.", 3),
+        ("도배 언제 해요?", "dobae", "도배는 예상 공정표에서 1.27(수)~1.28(목)에 해요.", 2),
+    ],
+)  # fmt: skip
+def test_trade_period_is_told_from_its_plan_block(q, code, head, days):
+    a = turn(q, facts=PLANNED).answer
+    said = words(a).split("\n")
+    assert head in said[:2] and f"일하는 날로 {days}일이에요." in said
+    box = next(c for c in a.calc if c.ref == f"plan.blocks.{code}")
+    assert box.qty == days and box.note == head.split("에서 ")[1].split("에 해요")[0].replace(
+        "~", " ~ "
+    )
+    # 자료 검색 글을 붙이지 않음
+    assert all(s.source == "template" for s in a.sections)
+
+
+def test_whole_period_is_told_from_the_plan_range():
+    a = turn("공사 기간이 얼마나 걸려요?", facts=PLANNED).answer
+    assert "공사는 예상 공정표에서 1.18(월)~1.31(일), 일하는 날로 9일이에요." in words(a)
+    assert any(c.ref == "plan.range" for c in a.calc)
+
+
+def test_trade_without_a_plan_block_does_not_get_dates():
+    a = turn("마루 까는 데 며칠 걸려요?", facts=FACTS).answer  # 도배만 있는 공사
+    assert "예상 공정표에서" not in words(a)
+    assert not any(c.ref.startswith("plan.blocks.") for c in a.calc)
+
+
+@pytest.mark.parametrize("q", ["목공 언제 해요?", "타일 언제 해요?", "목공 며칠 걸려요?"])
+def test_trade_missing_from_the_plan_is_told_so(q):
+    a = turn(q, facts=PLANNED).answer
+    code, ko = ("mokgong", "목공") if "목공" in q else ("tile", "타일")
+    assert templates.PLAN_NO_TRADE.format(ko=ko) in words(a)
+    assert "예상 공정표에서" not in words(a)
+    assert not any(c.ref == f"plan.blocks.{code}" for c in a.calc)
+    assert all(s.source == "template" for s in a.sections) and not a.unknown
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "마루 까는 데 며칠 걸려요?",
+        "타일 언제 해요?",
+        "도배 며칠 걸려요?",
+        "공사 기간 얼마나 걸려요?",
+    ],
+)
+def test_guest_period_points_to_basic_info_without_extra_lines(q):
+    a = turn(q).answer
+    said = [x.text for s in a.sections for x in s.sentences]
+    assert said == [templates.PERIOD_NO_PROJECT] and not a.unknown
+
+
+def test_knowledge_trade_price_does_not_repeat_where_to_ask():
+    a = turn("욕실 공사 얼마예요?").answer
+    assert templates.PRICE_KNOWLEDGE.format(ko="욕실") in words(a) and not a.unknown
