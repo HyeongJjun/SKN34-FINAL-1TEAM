@@ -28,7 +28,7 @@ import { donePhotoHref } from "@/components/schedule/v3text";
 import { Button } from "@/components/ui/Button";
 import { gwaWa, iGa as iga } from "@/components/vendors/text";
 import { askAi, newClientKey, type AiButton, type AiTurnOut } from "@/lib/api/chat";
-import type { ApiCompare, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
+import type { ApiCompare, ApiFinalQuotes, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
 import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/lib/api/visit";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { send } from "@/lib/mock/v3b/client";
@@ -88,6 +88,8 @@ export type FlowData = {
   /** 마루 · 타일 실측 견적서 비교(그 공정을 고른 공사만, 아니면 null). 목공과 같은 칸이에요 */
   floorCompare?: ApiCompare | null;
   tileCompare?: ApiCompare | null;
+  /** 최종견적서(12/2 #286, 서버가 읽어 넘겨요). 못 읽으면 null */
+  finalQuotes?: ApiFinalQuotes | null;
   schedule: ApiSchedule | null;
   /** 공사 일정 조회가 실패했나(null인 schedule과 나눠요, #237 리뷰) */
   scheduleFailed?: boolean;
@@ -858,7 +860,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             </div>
           </div>
         ) : null}
-        {deal ? <FinalQuotes pid={pid} /> : null}
+        {deal && data.finalQuotes ? <FinalQuotes pid={pid} out={data.finalQuotes} /> : null}
         {deal?.deal.status === "done" && deal.deal.review_open ? <Button size="sm" onClick={() => setWin({ kind: "review" })}>리뷰 남기기</Button> : null}
         {deal ? <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "schedule", view: "done" })}>공사 끝 확인 보기</Button> : null}
       </>
@@ -1069,10 +1071,8 @@ function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { 
 }
 
 /** 최종견적서(12/2 #286): 공정별 확정 · 최종 · 변경 · 합계(모두 서버 계산 엔진 값). 아직 안 온 공정은 '기다리는 중' */
-function FinalQuotes({ pid }: { pid: string }) {
-  const [out, setOut] = useState<Schemas["FinalQuotesOut"] | null>(null);
-  useEffect(() => { void call<Schemas["FinalQuotesOut"]>("GET", `/projects/${pid}/final-quotes`).then(setOut).catch(() => setOut(null)); }, [pid]);
-  if (!out || !out.rows.length) return null;
+function FinalQuotes({ pid, out }: { pid: string; out: ApiFinalQuotes }) {
+  if (!out.rows.length) return null;
   const sign = (n: number) => (n === 0 ? "0원" : `${n > 0 ? "+" : "−"}${won(Math.abs(n))}`);
   return (
     <div className={s.card} aria-label="최종견적서">
