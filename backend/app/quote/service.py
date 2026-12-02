@@ -589,11 +589,12 @@ def market_of(
 ) -> tuple[market_quote.Quote, str] | None:
     """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
-    도배 · 목공이 없는 공사(마루 · 장판만)는 None(공정별 시장 단가 market_parts_of를 써요)."""
+    마루만 하는 공사는 공정별 시장 단가(market_parts_of)와 같은 마루 견적이에요(공종 7가지 조합 모두 시장 단가)."""
     d = next((t for t in st.trades if t.trade == "dobae"), None)
     mok = any(t.trade == "mokgong" for t in st.trades)
     if d is None and not mok:
-        return None
+        f = next((t for t in st.trades if t.trade in FLOOR_MARKET), None)
+        return _floor_quote(st.area_m2, st.area_basis, st.pyeong, f) if f else None
     if d is None:
         part = {k: v for k, v in (part or {}).items() if k.startswith("mok_")}
     options = market_basis.mok_options(mok_items) if mok else None

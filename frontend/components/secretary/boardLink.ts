@@ -272,18 +272,20 @@ export function withQuery(path: string, search: string, set: Record<string, stri
  *  지금(2026-11-30)은 서버가 부분 공사 · 마루도 시장 단가를 줘요(부분은 고른 공간 몫). 공공 기준은 시장 단가가 오지 않을 때(옛 응답 · 예시)만이에요 */
 export type StdSource = { src: "parts" | "market" | "public"; total: number; per: Record<string, number> | null };
 export function stdSource(d: {
-  view: { total: number; sum?: { total: number }; parts?: { trade: string; total: number }[] };
+  view: { trade?: string; total: number; sum?: { total: number }; parts?: { trade: string; total: number }[] };
   market: { total: number } | null;
   parts?: { total: number; parts: { trade: string; quote: { total: number } }[] } | null;
 }): StdSource {
   const others = d.view.parts ?? [];
+  // 본표 공정: 도배를 안 고른 공사(목공 · 마루 등)는 첫 공정이에요(공종 7가지 조합)
+  const main = d.view.trade ?? "dobae";
   if (others.length) {
-    const want = ["dobae", ...others.map((x) => x.trade)];
+    const want = [main, ...others.map((x) => x.trade)];
     const got = d.parts?.parts ?? [];
     if (d.parts && want.every((t) => got.some((x) => x.trade === t))) {
       return { src: "parts", total: d.parts.total, per: Object.fromEntries(got.map((x) => [x.trade, x.quote.total])) };
     }
-    return { src: "public", total: d.view.sum?.total ?? d.view.total, per: { dobae: d.view.total, ...Object.fromEntries(others.map((x) => [x.trade, x.total])) } };
+    return { src: "public", total: d.view.sum?.total ?? d.view.total, per: { [main]: d.view.total, ...Object.fromEntries(others.map((x) => [x.trade, x.total])) } };
   }
   return d.market ? { src: "market", total: d.market.total, per: null } : { src: "public", total: d.view.sum?.total ?? d.view.total, per: null };
 }
