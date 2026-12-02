@@ -25,7 +25,6 @@ export function HomeAsk() {
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
       <div className={s.askRow}>
-        {/* 12/1 시안: '예시 문장 넣기' 숨김 <Button variant="text" size="sm" type="button" onClick={() => setText(EXAMPLE)}>예시 문장 넣기</Button> */}
         <Button size="lg" type="submit">인테리어 받기</Button>
       </div>
     </form>

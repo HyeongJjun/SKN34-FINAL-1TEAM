@@ -35,9 +35,7 @@ import { send } from "@/lib/mock/v3b/client";
 import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
-import { moveTab } from "@/components/ui/tabKeys";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
-import { quickChips } from "./chips";
 import { FILTERS, SORTS, checks, passes, viewCards, type FilterKey, type SortKey } from "./vendorView";
 import { flowCards } from "./flowAll";
 import { Jaejae } from "./Jaejae";
@@ -70,9 +68,6 @@ const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong" | "floor" | "tile";
 /** 재재 화면 탭: 공정 탭 + 전체 탭(공정이 둘 이상일 때) */
 type Tab = Trade | "all";
-/** 12/1 시안: 공정 탭 줄 · 입력칸 위 질문 칩은 숨겨 둬요(되살리려면 true) */
-const SHOW_TRADE_TABS = false;
-const SHOW_QUICK = false;
 /** 대화 시간 줄 글(서울 시각, 예: 12월 1일 오후 2:10) */
 function clockNow(): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date());
@@ -892,25 +887,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 
   // 재재가 챙긴 일은 고른 공정 탭 상태로(목공 · 마루 · 타일 탭은 그 공정 실측 · 확정, #234 리뷰)
   const auto = autoDone({ asked: both.length > 0, quoted: quoted.length > 0, deal: !!myDeal, maxTab: 7 });
-  // 입력칸 위 질문 버튼(#180): 마지막 답의 추천 질문, 없으면 지금 칸의 시작 질문. 물은 건 빼요
-  const lastOut = [...asks].reverse().find((a) => a.out)?.out ?? null;
-  const quick = quickChips(now, asks.filter((a) => !a.err).map((a) => a.q), lastOut?.answer.suggest ?? null, active); // 오류로 끝난 질문은 다시 누를 수 있게 남겨요
-
   return (
     <div className={s.page}>
       <button type="button" className={s.planBar} aria-expanded={open} aria-controls="jj-board" onClick={() => setOpen((v) => !v)}><b>{allOn ? "공정별 진행" : `${Math.min(now + 1, 8)}/8 · 내 ${TRADE_WORD[active]} 플랜`}</b><span>{open ? "접기" : "보기"}</span></button>
-      {/* 폰 · 태블릿: 위 띠가 숨겨져서 공정 탭을 여기 둬요(웹은 위 띠의 탭) */}
-      {/* 12/1 시안: 공정 탭 줄은 숨겨요(전체 하나) */}
-      {multi && SHOW_TRADE_TABS ? (
-        <div className={s.flowTabs} role="tablist" aria-label="공정" onKeyDown={(e) => moveTab<Tab>(e, ["all", ...tradeKeys], tabKey, pickTrade)}>
-          <button type="button" role="tab" aria-selected={allOn} tabIndex={allOn ? 0 : -1} className={allOn ? `${s.flowTab} ${s.flowTabOn}` : s.flowTab} onClick={() => pickTrade("all")}>전체</button>
-          {tradeKeys.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tabKey === t} tabIndex={tabKey === t ? 0 : -1} className={tabKey === t ? `${s.flowTab} ${s.flowTabOn}` : s.flowTab} onClick={() => pickTrade(t)}>
-              {TRADE_WORD[t]} <span className="mj-num">{Math.min(stepOf(data, t) + 1, 8)}/8</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
       <div className={s.body}>
         <section className={s.chat} aria-label={allOn ? "재재와 대화 · 전체" : multi ? `재재와 대화 · ${TRADE_WORD[active]}` : "재재와 대화"}>
           <AiActionContext.Provider value={onAiAction}>
@@ -919,7 +898,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             {shown.map((c) => (
               <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""}`}>
                 <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
-                <div className={s.bubble}>{/* 12/1 시안: 이름표 숨김 <span className={s.who}>{c.alert ? "재재 · 먼저 알려 드려요" : "재재 · 믿집 비서"}</span> */}{c.node}</div>
+                <div className={s.bubble}>{c.node}</div>
               </div>
             ))}
             {done.map((t, i) => <p key={`d${i}`} className={s.done} role="status">✓ {t}</p>)}
@@ -938,12 +917,6 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </div>
           </AiActionContext.Provider>
           <div className={s.dock}>
-            {/* 12/1 시안: 입력칸 위 예시 질문 칩 숨김 */}
-            {SHOW_QUICK && quick.length ? (
-              <div className={s.quick} role="group" aria-label="이런 걸 물어보세요">
-                {quick.map((q) => <button key={q} type="button" className={s.chip} disabled={asking || !restored} onClick={() => void ask(q)}>{q}</button>)}
-              </div>
-            ) : null}
             {restoreFail ? <p className="mj-error" role="alert">이전 대화를 불러오지 못했어요. <Button size="sm" variant="secondary" onClick={() => { setRestoreFail(false); setRestoreTry((n) => n + 1); }}>다시 불러오기</Button></p> : null}
             <form className={s.input} onSubmit={(e) => { e.preventDefault(); void ask(text, null, true); }}>
               <label className="mj-sr" htmlFor="pflow-in">재재에게 물을 말</label>

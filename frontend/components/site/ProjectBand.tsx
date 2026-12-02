@@ -5,16 +5,13 @@
 // 할 일 · 기다림이 둘 이상이면 상자 전체가 '지금 할 일 n · 기다림 n ▾' 펼침 단추가 돼요(업체별 할 일 · 기다림, 작은 메뉴 모양).
 // 하나면 상자 전체가 그 할 일로 가는 링크예요. 누를 곳은 모두 40px 이상(단계 칸 · 작은 단계 알약 · 할 일 상자).
 // 머리(AppHeader) 바로 아래, 다른 칸으로 감싸지 않게 둬요(붙는 띠라서). 단계 이름 · 할 일 글은 부르는 쪽이 9판 말로 넘겨요.
-import { withQuery, withTrade } from "@/components/secretary/boardLink";
+import { withTrade } from "@/components/secretary/boardLink";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { PROJECT_STEPS, type StepItem } from "@/components/ui/Steps";
-import { moveTab } from "@/components/ui/tabKeys";
 import s from "./band.module.css";
-
-const SHOW_TABS = false;
 
 export type BandTask = {
   /** '마루와벽 날짜 고르기' · '결도배 답 기다림' */
@@ -80,7 +77,6 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
   const subNow = sub ? sub.steps[sub.current]?.label : null;
   const multi = tracks.length > 1;
   // 공정 탭: 고른 공정은 주소(?trade=)에 둬요. 재재 화면이 같은 값으로 대화 · 보드 · 표준견적서를 바꿔요
-  const pathname = usePathname();
   const want = useSearchParams().get("trade");
   const picked = tracks.find((t) => t.trade === want) ?? tracks.find((t) => t.trade === "dobae") ?? tracks[0];
   // 재재 화면은 맨 앞에 전체 탭(공정끼리 흐름, 2026-11-30). 공정을 고르지 않고 들어오면 전체예요. 다른 화면은 공정 탭만
@@ -95,11 +91,6 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
   const many = todo.length + waiting.length > 1;
   const first = todo[0] ?? waiting[0];
   /** 다른 공정 탭에 내가 할 일이 있나(탭에 점) */
-  const hasTodo = (t: BandTrack) => allTodo.some((x) => x.trade === t.trade) || (!!t.todo && !t.todo.passive && !allWaiting.some((x) => x.trade === t.trade));
-  const pick = (t: BandTrack) => { if (t.trade) window.history.replaceState(null, "", withQuery(pathname, window.location.search, { trade: t.trade })); };
-  const ALL: BandTrack = { trade: "all", label: "전체", current: 0 };
-  const tabs = allTab ? [ALL, ...tracks] : tracks;
-  const on = allOn ? ALL : picked;
   const shortText = multi
     ? tracks.map((t) => `${t.label} ${steps[t.current]?.label ?? ""}`).join(" · ")
     : `${subNow ?? nowLabel}`;
@@ -111,16 +102,6 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
         <div className={s.tabRow}>
           <div className={s.tabRowIn}>
             <Link className={s.tabPj} href={allOn ? href : withTrade(href, picked.trade)}>{shortName ?? name}</Link>
-            {/* 12/1 시안: 공정 탭은 숨겨요(전체 하나, 공정은 재재 화면 오른쪽 카드로 골라요) */}
-            {SHOW_TABS ? <div className={s.tabs} role="tablist" aria-label="공정" onKeyDown={(e) => on && moveTab(e, tabs, on, pick)}>
-              {tabs.map((t) => t === ALL ? (
-                <button key="all" type="button" role="tab" aria-selected={allOn} tabIndex={allOn ? 0 : -1} className={allOn ? `${s.tab} ${s.tabOn}` : s.tab} onClick={() => pick(t)}><b>전체</b></button>
-              ) : (
-                <button key={t.label} type="button" role="tab" aria-selected={t === on} tabIndex={t === on ? 0 : -1} className={t === on ? `${s.tab} ${s.tabOn}` : s.tab} onClick={() => pick(t)}>
-                  <span className={s.tabNo} aria-hidden="true">{tracks.indexOf(t) + 1}</span><b>{t.label}</b> <span className={s.tabNow}>{steps[t.current]?.label}</span>{t !== on && hasTodo(t) ? <span className={s.tabDot}><span className="mj-sr"> 할 일 있음</span></span> : null}
-                </button>
-              ))}
-            </div> : null}
             {/* 고른 공정 탭 그대로 재재 화면으로(#234 리뷰: 다른 화면에서 넘어가면 도배 탭으로 바뀌지 않게) */}
             {onChat ? null : <Link className={s.chat} href={withTrade(href, picked.trade)}>재재와 대화 ›</Link>}
           </div>
