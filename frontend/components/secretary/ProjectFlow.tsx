@@ -220,6 +220,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [reqSel, setReqSel] = useState<Record<string, ReqBody | null>>({});
   const [daySel, setDaySel] = useState<Record<string, { day: string; half: Half } | null>>({});
   const [busyKey, setBusy] = useState<string | null>(null);
+  /** 지난 카드 중 펼친 것(12/2 10B: 지난 카드는 한 줄로 접어요) */
+  const [openPast, setOpenPast] = useState<string[]>([]);
   const [refreshing, startRefresh] = useTransition();
   // 새 화면 값이 올 때까지 단추를 막아요(같은 요청을 두 번 보내 409가 나지 않게)
   const busy = busyKey ?? (refreshing ? "refresh" : null);
@@ -895,12 +897,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           <AiActionContext.Provider value={onAiAction}>
           <div ref={logRef} className={`${s.msgs} ${s.log}`} role="log" aria-live="polite">
             {openedAt ? <p className={s.timeLine}>{openedAt}</p> : null}
-            {shown.map((c) => (
-              <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""}`}>
-                <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
-                <div className={s.bubble}>{c.node}</div>
-              </div>
-            ))}
+            {shown.map((c, i) => {
+              // 지난 카드는 한 줄로 접어요(12/2 10B): 알림이 아니고 마지막 두 장보다 앞이면. 누르면 펼쳐요
+              const fold = !c.alert && i < shown.length - 2 && !openPast.includes(c.key);
+              return (
+                <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""} ${fold ? s.past : ""}`}>
+                  <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
+                  <div className={s.bubble}>{c.node}{fold ? <button type="button" className={s.pastOpen} onClick={() => setOpenPast((x) => [...x, c.key])}>펼치기</button> : null}</div>
+                </div>
+              );
+            })}
             {done.map((t, i) => <p key={`d${i}`} className={s.done} role="status">✓ {t}</p>)}
             {err ? <p className="mj-error" role="alert">{err}</p> : null}
             {asks.map((a, i) => (

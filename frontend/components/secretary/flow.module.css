@@ -188,3 +188,8 @@
 .nowb small { font-size: var(--mj-type-caption); opacity: .8; }
 .nowb b { font-size: var(--mj-type-label); }
 .nowb span { font-size: var(--mj-type-caption); opacity: .85; }
+/* 지난 카드 한 줄로 접기(12/2 10B) */
+.past .bubble { display: flex; align-items: center; gap: 8px; }
+.past .bubble > :not(:first-child):not(.pastOpen) { display: none; }
+.past .bubble > :first-child { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mj-text-mute); }
+.pastOpen { flex: none; min-height: 40px; padding: 0 10px; border: 0; background: none; color: var(--mj-link); font: inherit; font-size: var(--mj-type-caption); cursor: pointer; }
