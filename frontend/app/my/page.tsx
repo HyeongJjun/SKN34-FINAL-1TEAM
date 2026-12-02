@@ -48,7 +48,7 @@ export default async function MyPage() {
             {cards.length ? (
               <ProjectCards items={cards} />
             ) : (
-              <EmptyState icon="home" title="아직 만든 공사가 없어요" action={<Button href="/start">표준견적서 받기</Button>}>
+              <EmptyState icon="home" title="아직 만든 공사가 없어요" action={<Button href="/start">인테리어 받기</Button>}>
                 집 정보와 공정을 넣으면 표준견적서와 예상 공정표를 받아요
               </EmptyState>
             )}

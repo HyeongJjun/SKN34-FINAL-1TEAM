@@ -39,6 +39,7 @@ import s from "./StepForm.module.css";
 export type StepMode = "guest" | "member" | "edit";
 type Step = "home" | "work";
 const STEPS = ["우리 집", "원하는 공사", "표준견적서"] as const;
+/** 12/1 시안: 공사는 목공 · 도배 · 마루 세 개만 칩으로 보여요(장판 · 타일 칩은 숨겨요) */
 const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces", "floor"] };
 /** '하고 싶은 공사' 칩 이름 */
 const TRADE_NAME: Record<(typeof TRADE_CHIPS)[number], string> = { mokgong: "목공", dobae: "도배", floor: "마루" };
@@ -51,7 +52,7 @@ function Tip({ label, terms, note }: { label: string; terms: string[]; note?: st
   if (!list.length && !note) return null;
   return (
     <>
-      <HelpTip label={`${label} 설명`}>
+      <HelpTip label={`${label} 설명`} push>
         {list.map((t) => (
           <span key={t.id} className={s.tip}><b>{t.term}</b> {t.easy} <button type="button" className={s.tipMore} onClick={() => setMore(t)}>자세히</button></span>
         ))}
@@ -182,7 +183,8 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
       const p = await call<Schemas["ProjectOut"]>("POST", "/projects", toHomeInfo(d), { "Idempotency-Key": g.key });
       clearGuest();
       // 기본 정보를 받은 뒤부터 재재와 대화해요(2026-11-25 회의). 표준견적서는 그 화면에서 바로 열려요
-      router.push(`/projects/${encodeURIComponent(p.id)}/assistant?open=standard`);
+      // 12/1 시안: 처음 들어갈 때 창(표준견적서)을 자동으로 열지 않고 재재 첫 말부터 보여요
+      router.push(`/projects/${encodeURIComponent(p.id)}/assistant`);
     } catch (er) {
       setFormErr(errorText(er));
       setBusy(false);
@@ -203,7 +205,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
 
   const body = (
     <>
-        <ol className={s.steps} aria-label="표준견적서 받기 단계">
+        <ol className={s.steps} aria-label="인테리어 받기 단계">
           {STEPS.map((label, i) => {
             const now = step === "home" ? 0 : 1;
             return <li key={label} className={i < now ? s.done : i === now ? s.now : s.later} aria-current={i === now ? "step" : undefined}>{label}</li>;
@@ -249,8 +251,9 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
           <section className={s.card} aria-labelledby="sf-work">
             <div className={s.top}><h2 id="sf-work" ref={head} tabIndex={-1}>원하는 공사</h2><span className={s.mute}>아파트</span></div>
             {/* 하고 싶은 공사(2026-11-30 사용자): 필터 칩 한 줄에서 여러 개 골라요. 칩 순서는 목공 · 도배 · 마루 */}
-            <Row id={ERROR_ID.trades} label="하고 싶은 공사" help={<Tip label="하고 싶은 공사" terms={["걸레받이", "문선"]} note="목공은 몰딩 · 걸레받이 · 문처럼 나무로 마감하는 일이에요. 공사 순서는 목공 → 마루 → 도배예요." />}>
-              <ChoiceChips multiple legend="하고 싶은 공사" hideLegend value={picked} onChange={onTrades}
+            {/* 12/1 시안: 공정 이름 옆 '!'는 빼고, 용어가 있는 칸(목공 할 곳 · 마루 종류 · 벽지) 옆에만 둬요. 칩의 체크 표시도 빼요 */}
+            <Row id={ERROR_ID.trades} label="하고 싶은 공사">
+              <ChoiceChips multiple plain legend="하고 싶은 공사" hideLegend value={picked} onChange={onTrades}
                 options={TRADE_CHIPS.map((k) => ({ value: k, label: TRADE_NAME[k] }))} />
               {!picked.length && tried.work ? <span className={s.fieldErr}><Icon name="error" size={16} />하고 싶은 공사를 하나 이상 골라 주세요.</span> : null}
               {d.mok || d.flo || dobae ? <p className={s.order} aria-label="공사 순서">공사 순서 {d.mok ? <b>목공</b> : <span>목공</span>} → {d.flo ? <b>마루</b> : <span>마루</span>} → {dobae ? <b>도배</b> : <span>도배</span>}</p> : null}
@@ -259,7 +262,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
             {d.mok ? (
               <section className={s.detail} aria-labelledby="sf-d-mokgong">
                 <h3 id="sf-d-mokgong">목공</h3>
-                <Row id={ERROR_ID.mokgong} label="목공 할 곳" error={eWork.mokgong}>
+                <Row id={ERROR_ID.mokgong} label="목공 할 곳" help={<Tip label="목공 할 곳" terms={["천장 몰딩", "걸레받이", "문선", "문틀"]} />} error={eWork.mokgong}>
                   <ChoiceChips multiple legend="목공 할 곳" hideLegend value={d.mokgong} onChange={(v) => set({ mokgong: v as MokItem[] })} options={MOK_ITEMS.map((x) => ({ value: x.key, label: x.label }))} />
                 </Row>
                 {/* 11/29: 목공도 도배처럼 전체 · 부분(방 개수 + 그 밖의 곳). 부분이면 몰딩 · 걸레받이는 고른 곳만, 방문은 고른 방 수로 세요 */}
@@ -274,7 +277,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
               <section className={s.detail} aria-labelledby="sf-d-floor">
                 <h3 id="sf-d-floor">마루</h3>
                 {/* 데코타일은 시장 자료가 없어 '준비 중'(눌리지 않아요). 예전에 고른 데코타일은 다시 고르게 해요(checkDraft) */}
-                <Row id={ERROR_ID.floor} label="마루 종류" error={eWork.floor}>
+                <Row id={ERROR_ID.floor} label="마루 종류" help={<Tip label="마루 종류" terms={["마루"]} note="강마루는 합판 위에 얇은 원목 무늬판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요." />} error={eWork.floor}>
                   <ChoiceChips legend="마루 종류" hideLegend value={d.floor} onChange={(v) => set({ floor: v as FloorKind })} options={[...FLOOR_KINDS.map((x) => ({ value: x.key, label: x.label })), { value: "deco", label: "데코타일", soon: true }]} />
                 </Row>
               </section>
@@ -323,7 +326,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
     <>
       {bare ? <div className={s.bare}>{body}</div> : (
       <Main narrow>
-        <PageHead title={mode === "edit" ? "기본 정보 고치기" : "표준견적서 받기"} crumbs={crumbs} />
+        <PageHead title={mode === "edit" ? "기본 정보 고치기" : "인테리어 받기"} crumbs={crumbs} />
         {body}
       </Main>
       )}
