@@ -14,6 +14,8 @@ import { PROJECT_STEPS, type StepItem } from "@/components/ui/Steps";
 import { moveTab } from "@/components/ui/tabKeys";
 import s from "./band.module.css";
 
+const SHOW_TABS = false;
+
 export type BandTask = {
   /** '마루와벽 날짜 고르기' · '결도배 답 기다림' */
   label: string;
@@ -109,7 +111,8 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
         <div className={s.tabRow}>
           <div className={s.tabRowIn}>
             <Link className={s.tabPj} href={allOn ? href : withTrade(href, picked.trade)}>{shortName ?? name}</Link>
-            <div className={s.tabs} role="tablist" aria-label="공정" onKeyDown={(e) => on && moveTab(e, tabs, on, pick)}>
+            {/* 12/1 시안: 공정 탭은 숨겨요(전체 하나, 공정은 재재 화면 오른쪽 카드로 골라요) */}
+            {SHOW_TABS ? <div className={s.tabs} role="tablist" aria-label="공정" onKeyDown={(e) => on && moveTab(e, tabs, on, pick)}>
               {tabs.map((t) => t === ALL ? (
                 <button key="all" type="button" role="tab" aria-selected={allOn} tabIndex={allOn ? 0 : -1} className={allOn ? `${s.tab} ${s.tabOn}` : s.tab} onClick={() => pick(t)}><b>전체</b></button>
               ) : (
@@ -117,7 +120,7 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
                   <span className={s.tabNo} aria-hidden="true">{tracks.indexOf(t) + 1}</span><b>{t.label}</b> <span className={s.tabNow}>{steps[t.current]?.label}</span>{t !== on && hasTodo(t) ? <span className={s.tabDot}><span className="mj-sr"> 할 일 있음</span></span> : null}
                 </button>
               ))}
-            </div>
+            </div> : null}
             {/* 고른 공정 탭 그대로 재재 화면으로(#234 리뷰: 다른 화면에서 넘어가면 도배 탭으로 바뀌지 않게) */}
             {onChat ? null : <Link className={s.chat} href={withTrade(href, picked.trade)}>재재와 대화 ›</Link>}
           </div>
