@@ -44,7 +44,7 @@ export type Ongoing = { id: string; name: string; step: string; href?: string };
 export async function myOngoing(): Promise<Ongoing[]> {
   try {
     const list = await call<Schemas["MyProjectOut"][]>("GET", "/projects");
-    return list.filter((p) => p.phase !== "done").map((p) => ({ id: p.id, name: projectName(p.emd, p.region, p.trades), step: stepName(p.current) }));
+    return list.filter((p) => p.phase !== "done").map((p) => ({ id: p.id, name: projectName(p.emd, p.region, p.trades, p.title), step: stepName(p.current) }));
   } catch {
     return [];
   }

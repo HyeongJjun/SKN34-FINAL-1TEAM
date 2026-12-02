@@ -57,6 +57,8 @@ export type InfoDraft = {
   /** 목공 범위(전체 · 부분)와 부분일 때 고른 공간. 옛 기기 답에는 없어서 비면 전체 */
   mokScope?: "full" | "partial";
   mokSpaces?: SpaceKind[];
+  /** 공사 이름(12/2 시안). 비우면 '내 집 공사'처럼 화면이 지어요 */
+  title?: string;
 };
 
 export const EMPTY_DRAFT: InfoDraft = {
@@ -185,6 +187,7 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
     tile: [], // 타일은 준비 중이라 보내지 않아요
     mokgong_scope: mokPartial ? "partial" : "full",
     mokgong_spaces: mokPartial ? d.mokSpaces ?? [] : [],
+    title: d.title?.trim() || null,
   };
 }
 
@@ -210,6 +213,7 @@ export function fromSaved(h: HomeInfoSaved): InfoDraft {
     floor: h.floor ?? null,
     mokScope: h.mokgong_scope ?? "full",
     mokSpaces: h.mokgong_spaces ?? [],
+    title: h.title ?? "",
   };
 }
 
@@ -264,8 +268,9 @@ export const stepIndex = (current: number | null | undefined): number => Math.ma
 /** API 단계 번호 → 단계 이름 '업체 담기' */
 export const stepName = (current: number | null | undefined): string => STEP_NAMES[stepIndex(current)];
 
-/** 공사 이름 '상계동 아파트 도배'(동이 없으면 구) */
-export function projectName(emd: string | null | undefined, region: string, trades: string[]): string {
+/** 공사 이름: 고객이 지은 이름(12/2 시안)이 있으면 그것, 없으면 '상계동 아파트 도배'(동이 없으면 구) */
+export function projectName(emd: string | null | undefined, region: string, trades: string[], title?: string | null): string {
+  if (title?.trim()) return title.trim();
   const place = emd || region.split(" ").at(-1) || region;
   const t = trades.length ? trades.map((k) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "마루" : k === "tile" ? "타일" : k)).join(" · ") : "도배";
   return `${place} 아파트 ${t}`;

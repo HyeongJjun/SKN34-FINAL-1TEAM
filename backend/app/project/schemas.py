@@ -251,6 +251,11 @@ class HomeInfoIn(BaseModel):
         description="예산(원, 만 원 단위). 비우면 '아직 몰라요'",
     )
     start_date: date | None = Field(default=None, description="공사 시작 희망일 (모르면 비움)")
+    title: str | None = Field(
+        default=None,
+        max_length=20,
+        description="공사 이름(예: 내 집 공사). 비우면 동 · 공정으로 지어요",
+    )
     mokgong: list[MokItem] = Field(
         default=[],
         max_length=4,
@@ -269,7 +274,7 @@ class HomeInfoIn(BaseModel):
         description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)",
     )
 
-    @field_validator("emd")
+    @field_validator("emd", "title")
     @classmethod
     def _emd(cls, v: str | None) -> str | None:
         return (v or "").strip() or None
@@ -367,6 +372,7 @@ class HomeInfoOut(BaseModel):
     mokgong_spaces: list[SpaceKind] = []
     floor: FloorKind | None = None
     tile: list[TileItem] = []
+    title: str | None = None
 
 
 class EmdOut(BaseModel):
@@ -412,6 +418,7 @@ class ProjectListItem(BaseModel):
     size: SizeIn
     trades: list[str]
     created_at: datetime
+    title: str | None = Field(default=None, description="공사 이름 (비면 화면이 지어요)")
 
 
 class ProjectBrief(BaseModel):

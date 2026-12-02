@@ -128,6 +128,7 @@ def _fill_home(p: Project, data: HomeInfoIn) -> None:
     p.occupied = data.occupied
     p.budget = None
     p.budget_won = data.budget_won
+    p.title = data.title
 
 
 async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> None:
@@ -378,6 +379,7 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
         mokgong_spaces=[sp.kind for sp in spaces if sp.kind and sp.id in mok_linked],
         floor=next((x.items[0] for x in trades if x.trade == "floor" and x.items), None),
         tile=next((list(x.items) for x in trades if x.trade == "tile"), []),
+        title=p.title,
     )
 
 
@@ -457,6 +459,7 @@ async def list_mine(s: AsyncSession, user: User) -> list[ProjectListItem]:
             size=_size(p),
             trades=sorted(trades[p.id]),
             created_at=p.created_at,
+            title=p.title,
         )
         for p in rows
     ]

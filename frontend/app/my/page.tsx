@@ -21,7 +21,7 @@ export const metadata = { title: "내 공사" };
 export default async function MyPage() {
   await requireRole("customer", "/my");
   const [mine, notes] = await Promise.all([listMyProjectsV3(), listNotifications().catch(() => null)]);
-  const names = new Map(mine.map((p) => [p.id, projectName(p.emd, p.region, p.trades)]));
+  const names = new Map(mine.map((p) => [p.id, projectName(p.emd, p.region, p.trades, p.title)]));
   const feed: FeedItem[] = (notes?.items ?? []).slice(0, 5).map((n) => ({
     id: n.id, body: n.body, link: n.link, at: n.created_at, read: n.read,
     sub: n.project_id ? names.get(n.project_id) : undefined,
@@ -30,7 +30,7 @@ export default async function MyPage() {
     mine.map(async (p) => {
       // 공정 없이 불러 이 공사 모든 공정의 업체 상태를 받아요(#234 리뷰: 도배 + 목공 공사에서 한 공정 업체가 빠짐)
       const board = p.vendors.length ? await getVisitBoard(p.id).catch(() => null) : null;
-      return { p, name: names.get(p.id) ?? projectName(p.emd, p.region, p.trades), rows: board?.board ?? null };
+      return { p, name: names.get(p.id) ?? projectName(p.emd, p.region, p.trades, p.title), rows: board?.board ?? null };
     }),
   );
 
