@@ -341,8 +341,11 @@ test("업체 창 가견적 상태는 옛 업체 화면과 같은 규칙(#237 리
   // 가견적이 없으면 벽지 칸도 숨겨요
   assert.deepEqual(vendorView({ state: "no_estimate", estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
   assert.deepEqual(vendorView({ state: null, estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
-  // 목공은 기존 가견적(estimate)만 보고 벽지 칸이 없어요
-  assert.deepEqual(vendorView({ state: "paper_unsupported", estimate_v3: v3(false), estimate: {} }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
+  // 목공 v3(#290): 고른 일을 업체가 안 하면(paper_ok false) 담기 막음, 벽지 칸은 없어요
+  assert.deepEqual(vendorView({ state: "paper_unsupported", estimate_v3: v3(false), estimate: null }, "mokgong"), { state: "paper_unsupported", canAdd: false, showGrade: false });
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: v3(true), estimate: null }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
+  // v3 단가가 없는 목공 업체는 기존 가견적(estimate)만 봐요
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: null, estimate: {} }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
   assert.deepEqual(vendorView({ state: "ok", estimate: null }, "mokgong"), { state: "no_estimate", canAdd: false, showGrade: false });
 });
 

@@ -200,7 +200,8 @@ export function reviewState(deal: { review_open?: boolean | null; review_id?: st
 }
 /** 업체 창 가견적 상태(옛 업체 화면과 같은 규칙, #237 리뷰).
  *  도배: 고른 벽지를 업체가 안 하면(estimate_v3.paper_ok false) 서버 state가 ok여도 paper_unsupported예요(서버 state는 공사 벽지 기준).
- *  목공 · 마루 · 타일: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만.
+ *  목공: v3 가견적(estimate_v3, #290)이 있으면 도배와 같은 규칙(고른 일의 대표 줄을 업체가 '빼기'면 paper_ok false → 담기 막음).
+ *  마루 · 타일 · v3 단가가 없는 목공: 기존 가견적(estimate)이 있으면 ok. 벽지 칸은 도배이고 가견적이 있을 때만.
  *  서버가 blocked_retry(두 번 답이 없음)를 주면 공정 · 가견적과 상관없이 담기를 막아요(#247) */
 export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?: boolean | null } | null; estimate?: unknown }, trade: BoardTrade): {
   state: "ok" | "no_estimate" | "paper_unsupported" | "blocked_retry";
@@ -208,11 +209,11 @@ export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?
   showGrade: boolean;
 } {
   if (d.state === "blocked_retry") return { state: "blocked_retry", canAdd: false, showGrade: trade === "dobae" };
-  if (trade !== "dobae") { const ok = d.estimate != null; return { state: ok ? "ok" : "no_estimate", canAdd: ok, showGrade: false }; }
   const v3 = d.estimate_v3 ?? null;
+  if (trade !== "dobae" && !(trade === "mokgong" && v3)) { const ok = d.estimate != null; return { state: ok ? "ok" : "no_estimate", canAdd: ok, showGrade: false }; }
   const known = ["ok", "no_estimate", "paper_unsupported", "blocked_retry"] as const;
   const state = v3 && v3.paper_ok === false ? "paper_unsupported" : known.find((k) => k === d.state) ?? (v3 ? "ok" : "no_estimate");
-  return { state, canAdd: state === "ok", showGrade: state !== "no_estimate" };
+  return { state, canAdd: state === "ok", showGrade: trade === "dobae" && state !== "no_estimate" };
 }
 /** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.
  *  다른 벽지를 미리 보면 %는 그 벽지 기준이라 금액을 숨겨요(#237 리뷰). 공사 벽지를 모르면 숨겨요 */
