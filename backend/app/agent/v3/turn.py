@@ -31,6 +31,7 @@ from app.agent.v3.schemas import (
     Button,
     GateResult,
     ProjectFacts,
+    Route,
     Trace,
     TradeCode,
     TurnContext,
@@ -64,6 +65,16 @@ def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
     else:
         line = templates.OUT["service"]
     part.add(templates.section([line], route="out_of_scope"), f"{line}\n{templates.ALLOWED}")
+    nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
+    part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
+    return part
+
+
+def _social(kind: str, route: Route, facts: ProjectFacts | None) -> Part:
+    """인사 · 불만 · 대신해 달라는 말: 정해 둔 글과 다음 할 일 단추. LLM으로 다시 쓰지 않는다."""
+    part = Part(route=route)
+    line = templates.SOCIAL[kind]
+    part.add(templates.section([line], route=route), f"{line}\n{templates.ALLOWED}")
     nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
     part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
     return part
@@ -251,8 +262,10 @@ async def run_turn(
         read = await context.read(
             masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project
         )
+    social = read.social if read is not None else ""
     if read is not None:
         masked, g = read.text, read.gate
+        waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
     else:
         g = gate_mod.gate(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
@@ -432,7 +445,9 @@ async def run_turn(
             kb = await _prepare_search(tasks, kb, load_vectors)
     names: list[str] = []
     failed_parts = 0
-    if g.route == "out_of_scope":
+    if social:
+        part = _social(social, g.route, facts)
+    elif g.route == "out_of_scope":
         part = _out(masked, g.policy, facts)
     elif g.route == "ask_back":
         part = Part(route="ask_back")
@@ -467,7 +482,7 @@ async def run_turn(
             part = new
             prompts = [agent_loop.VERSION, agent_verify.VERSION]
             leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
-    elif ctx.mode == "llm" and g.route in ("guide", "trade", "multi"):
+    elif ctx.mode == "llm" and not social and g.route in ("guide", "trade", "multi"):
         part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
         for (code, _), result in kb.interpretations.items():
             if result is None:

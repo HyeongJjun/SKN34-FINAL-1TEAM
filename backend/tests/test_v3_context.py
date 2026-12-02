@@ -4,13 +4,14 @@ import asyncio
 import json
 import uuid
 from datetime import date
+from typing import get_args
 
 import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
 from app.agent.schemas import Turn
-from app.agent.v3 import context, turn
+from app.agent.v3 import context, templates, turn
 from app.agent.v3.schemas import Button, TurnContext
 from app.config import settings
 
@@ -23,10 +24,16 @@ PAST = [
 ]
 
 
-def out(kind="followup", said="아이 키우는 집에는 강마루가 나아요 강화마루가 나아요?", *asks):
+def out(
+    kind="followup",
+    said="아이 키우는 집에는 강마루가 나아요 강화마루가 나아요?",
+    *asks,
+    social="none",
+):
     asks = asks or (("trade", ["floor"]),)
     return context.Reading(
         kind=kind,
+        social=social,
         standalone=said,
         asks=[context.Ask(text=said, route=r, trades=t) for r, t in asks],
     )
@@ -97,7 +104,7 @@ def test_new_question_while_waiting_is_not_taken_as_the_answer(reads):
         TimeoutError(),
         out("social", "고마워요", ("guide", [])),
         out("new", "이거 어때요", ("ask_back", [])),
-        context.Reading(kind="new", standalone="", asks=[]),
+        context.Reading(kind="new", social="none", standalone="", asks=[]),
     ],
 )
 def test_gate_decides_when_the_reading_cannot(reads, got):
@@ -234,3 +241,49 @@ def test_setting_is_off_by_default():
     from app.config import Settings
 
     assert Settings.model_fields["agent_context"].default is False
+
+
+# ---- 사람 말 ----
+@pytest.mark.parametrize("kind", [k for k in templates.SOCIAL if k != "do_for_me"])
+def test_social_words_get_a_fixed_text(reads, kind):
+    r = reads(out("social", "말", social=kind), text="고마워요")
+    assert (r.social, r.gate.route, r.text) == (kind, "guide", "고마워요")
+
+
+def test_every_social_kind_has_a_text():
+    kinds = set(get_args(context.Social)) - {"none"}
+    assert set(templates.SOCIAL) == kinds | {"do_for_me"}
+
+
+def test_words_with_a_real_question_are_not_social(reads):
+    # 정책 낱말이 든 말은 인사 · 불만으로 넘기지 않아요(관문이 정함)
+    got = out("social", "말", ("guide", []), social="upset")
+    assert reads(got, text="공사 비용 때문에 속상해요") is None
+    assert reads(out("new", "강마루 청소는 어떻게 해요?")).social == ""
+
+
+def test_do_for_me_gets_a_fixed_text_unless_it_is_dangerous(reads):
+    ask = ("do_for_me", ["floor"])
+    r = reads(out("new", "", ask), text="업체에 대신 전화해 주세요")
+    assert (r.social, r.gate.route, r.gate.trades) == ("do_for_me", "out_of_scope", [])
+    r = reads(out("new", "", ("do_for_me", ["plumbing"])), text="가스 냄새가 나는데 신고해 주세요")
+    assert (r.social, r.gate.route, r.gate.trades) == ("", "trade", ["plumbing"])
+    # 다른 것도 같이 물었으면 그 담당이 답해요
+    r = reads(out("new", "", ask, ("trade", ["floor"])), text="마루가 떴는데 업체에 연락해 주세요")
+    assert (r.social, r.gate.trades) == ("", ["floor"])
+
+
+@pytest.mark.parametrize("kind", list(templates.SOCIAL))
+def test_turn_answers_social_words_without_more_calls(no_llm, monkeypatch, kind):
+    monkeypatch.setattr(settings, "agent_context", True)
+    from app.agent.v3.schemas import GateResult
+
+    route = "out_of_scope" if kind == "do_for_me" else "guide"
+    g = GateResult(route=route, confidence=1.0, source="model")
+    _read_as(monkeypatch, context.Read("고마워요", g, kind))
+    wait = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": "벽지 곰팡이"}
+    r = run("고마워요", waiting=wait)
+    said = [x.text for s in r.answer.sections for x in s.sentences]
+    assert said == [templates.SOCIAL[kind]] and not r.answer.failed
+    assert r.answer.trace.prompts == [] and r.waiting is None and r.answer.calc == []
+    assert r.answer.cards[0].kind == "next_step" and not r.answer.unknown

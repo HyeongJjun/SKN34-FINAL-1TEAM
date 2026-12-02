@@ -1,6 +1,6 @@
 """문맥 해석(설정 AGENT_CONTEXT, LLM 사용일 때만). 지난 대화를 보고 이번 말을 홀로 읽히는 질문으로 풀고 담당을 고른다.
 
-- 작은 모델을 한 번 부른다. 실패 · 시간 초과 · 사람 말 · 알 수 없는 말이면 None이고 turn은 관문을 쓴다.
+- 작은 모델을 한 번 부른다. 실패 · 시간 초과 · 알 수 없는 말이면 None이고 turn은 관문을 쓴다.
 - 풀어 쓴 글에 고객 말 · 지난 대화에 없는 숫자가 있으면 쓰지 않는다.
 """
 
@@ -21,27 +21,31 @@ from app.agent.schemas import Turn
 from app.agent.v3 import check, policy
 from app.agent.v3.gate import NEED_PROJECT
 from app.agent.v3.llm_mode import _data as data_text
-from app.agent.v3.schemas import TEXT_MAX, GateResult, Route, View
+from app.agent.v3.schemas import TEXT_MAX, GateResult, PolicyFlag, Route, View
 from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, TRADE_CODES
 
-VERSION = "context_v1"
+VERSION = "context_v2"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
-MAX_SECONDS = 5
+MAX_SECONDS = 8  # 작은 모델이 느리면 3~6초. 넘으면 관문이 정한다
 # 지난 줄 상한. 고객 말은 모두, 답은 마지막 ANSWERS개만 ANSWER_TEXT자 · 그 앞은 ANSWER_HEAD자
 HISTORY = 100
 ANSWERS, ANSWER_TEXT, ANSWER_HEAD = 3, 300, 100
 NUMBER = re.compile(r"\d+")
+Social = Literal["none", "greet", "thanks", "ok", "about", "human", "complaint", "upset"]
 
 
 class Ask(BaseModel):
     text: str
-    route: Literal["trade", "guide", "quote_explanation", "schedule", "out_of_scope", "ask_back"]
+    route: Literal[
+        "trade", "guide", "quote_explanation", "schedule", "do_for_me", "out_of_scope", "ask_back"
+    ]
     trades: list[Literal[tuple(TRADE_CODES)]]  # type: ignore[valid-type]
 
 
 class Reading(BaseModel):
     kind: Literal["new", "followup", "answer", "correction", "social"]
+    social: Social
     standalone: str
     asks: list[Ask]
 
@@ -50,6 +54,7 @@ class Reading(BaseModel):
 class Read:
     text: str  # 담당에게 넘길 말(이어진 말이면 풀어 쓴 글, 되물은 칸의 답이면 보기 이름)
     gate: GateResult
+    social: str = ""  # templates.SOCIAL 이름. 빈 글이면 담당이 답한다
 
 
 @cache
@@ -82,9 +87,14 @@ def _past(history: list[Turn]) -> list[dict[str, str]]:
     return out
 
 
-def _routed(out: Reading, has_project: bool) -> tuple[Route, list[str]] | None:
+def _routed(
+    out: Reading, has_project: bool, flags: list[PolicyFlag]
+) -> tuple[Route, list[str]] | None:
     """(길, 공종). 사람 말이거나 알 수 없으면 None(관문이 정한다)."""
-    asks = [a for a in out.asks if a.route != "ask_back"]
+    asks = [a for a in out.asks if a.route not in ("ask_back", "do_for_me")]
+    # '가스가 새는데 대신 신고해 주세요'는 공종 담당이 할 일부터 말해요
+    if not asks and "safety" in flags:
+        asks = [a.model_copy(update={"route": "trade"}) for a in out.asks if a.route == "do_for_me"]
     asks = [a for a in asks if a.route != "out_of_scope"] or asks[:1]
     if out.kind == "social" or not asks:
         return None
@@ -101,6 +111,15 @@ def _routed(out: Reading, has_project: bool) -> tuple[Route, list[str]] | None:
     if route in ("guide", "trade"):
         route = "trade" if trades else "guide"  # 관문과 같게: 공종이 분명하면 그 공종 담당
     return route, [] if route == "out_of_scope" else trades
+
+
+def _fixed(out: Reading, flags: list[PolicyFlag]) -> str:
+    """정해 둔 글로 답할 말이면 그 이름. 물은 것이 있거나(정책 표시) 위험한 일이면 담당이 답하게 빈 글."""
+    if out.kind == "social":
+        return "" if out.social == "none" or flags else out.social
+    if out.asks and all(a.route == "do_for_me" for a in out.asks) and "safety" not in flags:
+        return "do_for_me"
+    return ""
 
 
 async def read(
@@ -125,19 +144,24 @@ async def read(
             out = await llm.structured("trade", Reading, [("system", prompt()), ("user", user)])
     except (llm.LLMError, TimeoutError):
         return None
+    flags = policy.policy_of(text)
+    if fixed := _fixed(out, flags):
+        route: Route = "out_of_scope" if fixed == "do_for_me" else "guide"
+        g = GateResult(route=route, policy=flags, confidence=1.0, source="model")
+        return Read(text, g, fixed)
     if out.kind == "answer" and slot and waiting:
         g = GateResult(
-            route="trade", trades=[waiting["trade"]], policy=policy.policy_of(text),
+            route="trade", trades=[waiting["trade"]], policy=flags,
             confidence=1.0, source="waiting",
         )  # fmt: skip
         return Read(option_of(waiting, text), g)
-    got = _routed(out, has_project)
+    got = _routed(out, has_project, flags)
     if got is None:
         return None
     said = text if out.kind == "new" else check.mask(out.standalone).strip()[:TEXT_MAX]
     known = " ".join([text, *(t.text for t in history)])
     if not said or set(NUMBER.findall(said)) - set(NUMBER.findall(known)):
         said = text
-    flags = list(dict.fromkeys([*policy.policy_of(text), *policy.policy_of(said)]))
+    flags = list(dict.fromkeys([*flags, *policy.policy_of(said)]))
     g = GateResult(route=got[0], trades=got[1], policy=flags, confidence=1.0, source="model")
     return Read(said, g)
