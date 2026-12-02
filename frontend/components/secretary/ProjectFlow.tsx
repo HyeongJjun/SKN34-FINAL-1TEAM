@@ -220,6 +220,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [reqSel, setReqSel] = useState<Record<string, ReqBody | null>>({});
   const [daySel, setDaySel] = useState<Record<string, { day: string; half: Half } | null>>({});
   const [busyKey, setBusy] = useState<string | null>(null);
+  // 하루에 몰기 제안(12/2 7A): 날짜를 낸 업체가 둘 넘으면 서버 계산(calc.slots.one_day)으로 하루를 물어요. 보내기는 사람이 눌러요
+  const [oneDay, setOneDay] = useState<Schemas["OneDayOut"] | null>(null);
+  const offeredKey = (visits?.visits ?? []).filter((v) => v.status === "offered").map((v) => v.id).sort().join(",");
+  useEffect(() => {
+    if (data.mock || offeredKey.split(",").length < 2) { setOneDay(null); return; }
+    let live = true;
+    call<Schemas["OneDayOut"]>("GET", `/projects/${pid}/visits/one-day`).then((x) => live && setOneDay(x.day ? x : null)).catch(() => live && setOneDay(null));
+    return () => { live = false; };
+  }, [pid, offeredKey, data.mock]);
   /** 지난 카드 중 펼친 것(12/2 10B: 지난 카드는 한 줄로 접어요) */
   const [openPast, setOpenPast] = useState<string[]>([]);
   const [refreshing, startRefresh] = useTransition();
@@ -585,6 +594,17 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       : <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 벽 크기와 상태를 재고 견적서를 보내요.</p><p className={s.why}>실측 전날: 가구 앞 벽이 보이게 비워 두고, 벽지 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>}</> });
     else if (v.status === "visited") cards.push({ key: v.id, node: <p><b>{v.vendor_name}</b> 실측을 마쳤어요. 실측 견적서를 기다리고 있어요.</p> });
   }
+  const oneDayCard = oneDay?.day ? { key: "one-day", alert: true, node: (
+    <>
+      <p><b>{dateShort(oneDay.day)}</b>에 {oneDay.picks.map((x) => `${multi ? `${TRADE_WORD[x.trade as Trade] ?? ""} ` : ""}${x.vendor_name} ${HALF[x.half]}`).join(" · ")}로 몰면 실측을 하루에 끝내요. 사는 집이면 그날 하루만 비우면 돼요.</p>
+      {oneDay.left.length ? <p className={s.why}>그날이 안 되는 곳: {oneDay.left.join(" · ")}. 따로 골라 주세요.</p> : null}
+      <div className={s.row}>
+        <Button size="sm" busy={busy === "one-day"} onClick={() => act("one-day", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: oneDay.picks.map((x) => ({ visit_id: x.visit_id, day: oneDay.day!, half: x.half })) }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: oneDay.picks.find((x) => x.visit_id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>이대로 한 번에 보내기</Button>
+        <button type="button" className={s.boardLink} onClick={() => toBoard(3)}>따로 고를래요</button>
+      </div>
+    </>
+  ) } : null;
+  if (oneDayCard) cards.push(oneDayCard);
   if (waiting) {
     cards.push({ key: "wait", node: (
       <>
@@ -665,6 +685,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         </>
       ) });
     }
+    if (oneDayCard) allCards.push(oneDayCard);
     const top = ov.todo;
     if (top?.text) {
       const t = tradeKeys.includes(top.trade as Trade) ? (top.trade as Trade) : null;

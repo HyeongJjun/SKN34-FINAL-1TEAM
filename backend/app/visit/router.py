@@ -21,6 +21,7 @@ from app.visit.schemas import (
     CancelIn,
     ChangeOut,
     DeclineIn,
+    OneDayOut,
     PickBatchIn,
     PickBatchOut,
     PickOut,
@@ -198,6 +199,19 @@ async def pick_visits_batch(
     s: AsyncSession = Session,
 ) -> PickBatchOut:
     return await flow.pick_batch(s, user, project_id, data, now_utc())
+
+
+@router.get(
+    "/projects/{project_id}/visits/one-day",
+    response_model=OneDayOut,
+    summary="하루에 몰기 제안: 날짜를 낸 업체 중 가장 많이 올 수 있는 하루와 업체마다 반나절(제안만, 12/2 7A)",
+)
+async def visits_one_day(
+    project_id: uuid.UUID,
+    user: User = Depends(customer_only),
+    s: AsyncSession = Session,
+) -> OneDayOut:
+    return await flow.one_day(s, user, project_id, now_utc())
 
 
 @router.post(

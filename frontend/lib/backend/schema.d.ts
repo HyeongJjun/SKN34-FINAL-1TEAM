@@ -2202,6 +2202,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/visits/one-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 하루에 몰기 제안: 날짜를 낸 업체 중 가장 많이 올 수 있는 하루와 업체마다 반나절(제안만, 12/2 7A) */
+        get: operations["visits_one_day_projects__project_id__visits_one_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/visits/{visit_id}/cancel": {
         parameters: {
             query?: never;
@@ -5506,6 +5523,39 @@ export interface components {
             items: components["schemas"]["NotificationOut"][];
             /** Unread */
             unread: number;
+        };
+        /**
+         * OneDayOut
+         * @description 하루에 몰기 제안(12/2 7A): 날짜를 낸 업체 중 가장 많이 올 수 있는 하루(calc.slots.one_day).
+         *     제안만 하고 보내기는 고객이 pick-batch로. 두 곳 넘게 올 날이 없으면 day는 None
+         */
+        OneDayOut: {
+            /** Day */
+            day: string | null;
+            /** Picks */
+            picks: components["schemas"]["OneDayPickOut"][];
+            /**
+             * Left
+             * @description 그날 못 오는 업체 이름
+             */
+            left: string[];
+        };
+        /** OneDayPickOut */
+        OneDayPickOut: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            /** Trade */
+            trade: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /**
+             * Half
+             * @enum {string}
+             */
+            half: "am" | "pm";
         };
         /**
          * OpenDaysIn
@@ -16815,6 +16865,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickBatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visits_one_day_projects__project_id__visits_one_day_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneDayOut"];
                 };
             };
             /** @description Validation Error */

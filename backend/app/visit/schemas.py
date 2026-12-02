@@ -637,6 +637,22 @@ class PickBatchOut(BaseModel):
     rows: list[PickBatchRowOut]
 
 
+class OneDayPickOut(BaseModel):
+    visit_id: uuid.UUID
+    trade: str
+    vendor_name: str
+    half: Half
+
+
+class OneDayOut(BaseModel):
+    """하루에 몰기 제안(12/2 7A): 날짜를 낸 업체 중 가장 많이 올 수 있는 하루(calc.slots.one_day).
+    제안만 하고 보내기는 고객이 pick-batch로. 두 곳 넘게 올 날이 없으면 day는 None"""
+
+    day: date | None
+    picks: list[OneDayPickOut]
+    left: list[str] = Field(description="그날 못 오는 업체 이름")
+
+
 class QuoteAckOut(BaseModel):
     """견적서 확인 = 실측 완료(12/2 #286)"""
 

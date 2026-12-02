@@ -50,6 +50,8 @@ from app.visit.schemas import (
     BookedOut,
     ChangeOut,
     FailedOut,
+    OneDayOut,
+    OneDayPickOut,
     PickBatchIn,
     PickBatchOut,
     PickBatchRowOut,
@@ -1409,3 +1411,30 @@ async def pick_batch(
                 raise
             rows.append(PickBatchRowOut(visit_id=item.visit_id, error=_row_error(e)))
     return PickBatchOut(rows=rows)
+
+
+async def one_day(s: AsyncSession, user: User, project_id: uuid.UUID, now: datetime) -> OneDayOut:
+    """하루에 몰기 제안(12/2 7A): 업체가 되는 날을 보낸 요청(offered)마다 고를 수 있는 반나절을 모아
+    calc.slots.one_day로 하루를 고른다. 사는 집이면 실측 날을 하루로 모으는 게 부담이 적어요(제안만)."""
+    p = await project_service.get_for(s, user, project_id)
+    today = svc.today_of(now)
+    offered = [v for v in await repo.of_project(s, p.id, None) if v.status == "offered"]
+    offers = {}
+    for v in offered:
+        view = await svc.pick_view(s, user, p.id, v.id, now)
+        offers[v.id] = [
+            (d.day, h) for d in view.days if d.day > today for h in slots.HALVES if getattr(d, h)
+        ]
+    got = slots.one_day(offers)
+    if got is None:
+        return OneDayOut(day=None, picks=[], left=[])
+    day, halves = got
+    by = {v.id: v for v in offered}
+    return OneDayOut(
+        day=day,
+        picks=[
+            OneDayPickOut(visit_id=k, trade=by[k].trade, vendor_name=by[k].vendor_name, half=h)
+            for k, h in halves.items()
+        ],
+        left=[v.vendor_name for v in offered if v.id not in halves],
+    )

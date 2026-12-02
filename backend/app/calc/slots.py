@@ -126,3 +126,29 @@ def recommend(work_start: date | None, days: Sequence[DayOpen]) -> Pick | None:
     target = work_start - timedelta(days=RECOMMEND_BEFORE_DAYS)
     d, h = min(choices, key=lambda c: (abs((c[0] - target).days), c[0], HALVES.index(c[1])))
     return Pick(d, h, target, "start_minus_20")
+
+
+def one_day[K](
+    offers: Mapping[K, Sequence[tuple[date, Half]]],
+) -> tuple[date, dict[K, Half]] | None:
+    """하루에 몰기(12/2 7A): 업체마다 고를 수 있는 반나절 → 가장 많은 업체가 올 수 있는 날(같으면 이른 날)과
+    업체마다 반나절. 한쪽만 되는 업체부터 넣고, 둘 다 되면 덜 찬 쪽(같으면 오전). 두 곳 넘게 올 날이 없으면 None.
+    제안만 한다(고르는 것은 사람)."""
+    keys = list(offers)
+    on: dict[date, dict[K, set[Half]]] = {}
+    for k in keys:
+        for d, h in offers[k]:
+            on.setdefault(d, {}).setdefault(k, set()).add(h)
+    if not on:
+        return None
+    day = min(on, key=lambda d: (-len(on[d]), d))
+    who = on[day]
+    if len(who) < 2:
+        return None
+    used: Counter[Half] = Counter()
+    out: dict[K, Half] = {}
+    for k in sorted(who, key=lambda k: (len(who[k]), keys.index(k))):
+        h = min(who[k], key=lambda x: (used[x], HALVES.index(x)))
+        out[k] = h
+        used[h] += 1
+    return day, {k: out[k] for k in keys if k in out}
