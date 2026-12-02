@@ -89,9 +89,9 @@ def screen_market(
     trades: set[str], dobae_scope: str | None = None, mokgong_scope: str | None = None
 ) -> bool:
     """화면 표준견적서가 시장 단가 견적인지(quote.service market_of · market_parts_of와 같은 조건).
-    도배가 있으면 시장 단가예요. 부분 공사도 공간 몫으로 세서 시장 단가(2026-11-30, #252 규칙을 바꿈).
-    화면 · 가견적 · 견적서 '표준견적서보다 몇 %'는 여전히 같은 금액을 봐요"""
-    return "dobae" in trades
+    시장 단가가 있는 공정이 하나라도 있으면 시장 단가예요(2026-12-01, 목공 · 마루만 하는 공사도).
+    부분 공사도 공간 몫으로 세서 시장 단가(2026-11-30). 화면 · 가견적 · 견적서 '표준견적서보다 몇 %'는 같은 금액을 봐요"""
+    return any(t in MARKET_TRADES or t in FLOOR_MARKET for t in trades)
 
 
 def basis_total(

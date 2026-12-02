@@ -4319,6 +4319,12 @@ export interface components {
              */
             trade: "dobae";
             /**
+             * Dobae
+             * @description 도배도 해요(12/1: 고객이 고르게). False면 도배 칸(범위 · 면 · 벽지)은 쓰지 않아요
+             * @default true
+             */
+            dobae: boolean;
+            /**
              * Scope
              * @default full
              * @enum {string}
@@ -4372,10 +4378,9 @@ export interface components {
             occupied: boolean;
             /**
              * Grade
-             * @description 합지(economy) · 실크(basic)
-             * @enum {string}
+             * @description 합지(economy) · 실크(basic). 도배를 하면 꼭 골라요
              */
-            grade: "economy" | "basic";
+            grade?: ("economy" | "basic") | null;
             /**
              * Budget Won
              * @description 예산(원, 만 원 단위). 비우면 '아직 몰라요'
@@ -4424,6 +4429,12 @@ export interface components {
         HomeInfoOut: {
             /** Trade */
             trade: string;
+            /**
+             * Dobae
+             * @description 도배도 하는 공사 (False면 범위 · 면 · 벽지는 기본값)
+             * @default true
+             */
+            dobae: boolean;
             /**
              * Scope
              * @enum {string}

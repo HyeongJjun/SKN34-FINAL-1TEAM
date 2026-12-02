@@ -33,7 +33,7 @@ import { DateSheet } from "./DateSheet";
 import { RoomPick } from "./RoomPick";
 import { RegionSheet } from "./RegionSheet";
 import { START_SAY_KEY, readLine } from "./StartChat";
-import { canSubmit, firstErrorId, pickTrades, ERROR_ID, TRADE_CHIPS } from "./workTab";
+import { firstErrorId, pickTrades, ERROR_ID, TRADE_CHIPS } from "./workTab";
 import s from "./StepForm.module.css";
 
 export type StepMode = "guest" | "member" | "edit";
@@ -123,7 +123,8 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
   const m2 = Number(d.area);
   const pyText = d.area.trim() && Number.isFinite(m2) && m2 > 0 ? (Math.round((m2 / 3.3058) * 10) / 10).toFixed(1) : null;
   // 도배 칩도 눌러서 끌 수 있어요(정석 피드백 7). 지금은 도배가 꼭 들어가서, 끄면 안내만 보이고 다음으로 못 가요
-  const [dobae, setDobae] = useState(true);
+  // 12/1 시안: 도배도 처음엔 안 골라져 있어요(고객이 직접 골라요). 도배 없이도 공사를 만들 수 있어요
+  const dobae = !!d.dobae;
   // 비었을 때 공용 글은 '평으로 넣기' 단추를 말해서, 이 화면의 ㎡ | 평 칸에 맞춰 바꿔요
   const areaErr = !eHome.area ? undefined
     : unit === "py" && !areaM2 ? "평을 숫자로 넣어 주세요. 예: 32"
@@ -152,9 +153,9 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
     setTried((x) => ({ ...x, work: true }));
     const workErr = Object.keys(errorsIn(checkDraft(d), "work"));
     // 첫 오류 칸으로 옮기고 초점을 줘요(#234: 아래 칸 오류가 안 보이지 않게)
-    const to = firstErrorId(workErr, dobae);
+    const to = firstErrorId(workErr, picked.length > 0);
     if (to) requestAnimationFrame(() => { const el = document.getElementById(to); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); });
-    if (busy || !canSubmit(workErr, dobae)) return;
+    if (busy || workErr.length || !picked.length) return;
     if (Object.keys(errorsIn(checkDraft(d), "home")).length) { setTried({ home: true, work: true }); setStep("home"); return; }
     if (mode === "guest") {
       writeGuest(d);
@@ -195,9 +196,8 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
   const picked = [d.mok && "mokgong", dobae && "dobae", d.flo && "floor"].filter((x): x is string => !!x);
   function onTrades(v: string[]) {
     const n = pickTrades(v);
-    setDobae(n.dobae);
     // 마루를 새로 켜면 고를 수 있는 하나(강마루)를 미리 골라 둬요. 예전에 고른 데코타일은 그대로 두어 다시 고르게 해요
-    set({ mok: n.mok, flo: n.flo, ...(n.flo && !d.flo && !d.floor ? { floor: "maru" as const } : {}) });
+    set({ dobae: n.dobae, mok: n.mok, flo: n.flo, ...(n.flo && !d.flo && !d.floor ? { floor: "maru" as const } : {}) });
   }
   const nHome = Object.keys(eHome).length;
 
@@ -252,9 +252,8 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
             <Row id={ERROR_ID.trades} label="하고 싶은 공사" help={<Tip label="하고 싶은 공사" terms={["걸레받이", "문선"]} note="목공은 몰딩 · 걸레받이 · 문처럼 나무로 마감하는 일이에요. 공사 순서는 목공 → 마루 → 도배예요." />}>
               <ChoiceChips multiple legend="하고 싶은 공사" hideLegend value={picked} onChange={onTrades}
                 options={TRADE_CHIPS.map((k) => ({ value: k, label: TRADE_NAME[k] }))} />
-              {!dobae ? <span className={s.fieldErr}><Icon name="error" size={16} />지금은 도배가 꼭 들어가요. &apos;도배&apos;를 다시 골라 주세요.</span> : null}
-              {/* 실제 공사 순서(목공 → 마루 → 도배) */}
-              {d.mok || d.flo ? <p className={s.order} aria-label="공사 순서">공사 순서 {d.mok ? <b>목공</b> : <span>목공</span>} → {d.flo ? <b>마루</b> : <span>마루</span>} → <b>도배</b></p> : null}
+              {!picked.length && tried.work ? <span className={s.fieldErr}><Icon name="error" size={16} />하고 싶은 공사를 하나 이상 골라 주세요.</span> : null}
+              {d.mok || d.flo || dobae ? <p className={s.order} aria-label="공사 순서">공사 순서 {d.mok ? <b>목공</b> : <span>목공</span>} → {d.flo ? <b>마루</b> : <span>마루</span>} → {dobae ? <b>도배</b> : <span>도배</span>}</p> : null}
             </Row>
             {/* 고른 공정만 자세히 칸을 공사 순서대로 펼쳐요 */}
             {d.mok ? (
@@ -313,7 +312,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
             <div className={s.actions}>
               <Button size="lg" variant="secondary" disabled={busy} onClick={() => setStep("home")}>이전</Button>
               {/* 벽지를 고르기 전에는 꺼 둬요(정석 피드백 7) */}
-              <Button size="lg" busy={busy} disabled={!d.grade || !dobae} onClick={() => { void finish(); }}>{doneLabel}</Button>
+              <Button size="lg" busy={busy} disabled={!picked.length || (dobae && !d.grade)} onClick={() => { void finish(); }}>{doneLabel}</Button>
             </div>
           </section>
         )}

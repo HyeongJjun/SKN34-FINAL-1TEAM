@@ -37,6 +37,7 @@ def test_v3_body_creates_a_member_project_with_home(api):
     assert (p["source"], p["emd"], p["budget_won"]) == ("member", "상계동", 3_000_000)
     assert p["home"] == {
         "trade": "dobae",
+        "dobae": True,
         "scope": "full",
         "spaces": [],
         "faces": ["wall", "ceiling"],

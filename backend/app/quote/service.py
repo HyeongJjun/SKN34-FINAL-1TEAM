@@ -273,7 +273,7 @@ def standard_basis(std: StandardQuote, p: ProjectOut) -> int:
     화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정 #207), 아니면 공공 기준 표준견적서(#252 리뷰:
     목공만 하는 공사). 부분 공사도 고른 공간 몫으로 센 시장 단가(2026-11-30). 목공은 고른 목공 할 곳만,
     마루가 데코타일이면 공공 기준. 개요 금액 · 서류 · 업체 비교가 모두 이 값 하나를 쓴다."""
-    trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
+    trades = {std.trade} | {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
     h = p.home
     dobae_scope = h.scope if h else (std.scope if std.trade == "dobae" else None)
     mok_scope = h.mokgong_scope if h else (p.trades.mokgong.scope if p.trades.mokgong else None)
@@ -589,21 +589,22 @@ def market_of(
 ) -> tuple[market_quote.Quote, str] | None:
     """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
-    부분 공사(도배 · 목공 어느 쪽이든) · 도배 없는 공사는 None(기존 표준견적서)."""
-    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
-        return None
+    도배 · 목공이 없는 공사(마루 · 장판만)는 None(공정별 시장 단가 market_parts_of를 써요)."""
     d = next((t for t in st.trades if t.trade == "dobae"), None)
-    if d is None:
-        return None
     mok = any(t.trade == "mokgong" for t in st.trades)
+    if d is None and not mok:
+        return None
+    if d is None:
+        part = {k: v for k, v in (part or {}).items() if k.startswith("mok_")}
     options = market_basis.mok_options(mok_items) if mok else None
     base = market_basis.mok_base(mok_items) if mok else {}
     return market_calc(
         pyeong=None,
         area_m2=st.area_m2,
         area_basis="exclusive" if st.area_basis == "exclusive" else "supply",
+        dobae=d is not None,
         mokgong=mok,
-        wallpaper="hapji" if d.grade == "economy" else "silk",
+        wallpaper="hapji" if d and d.grade == "economy" else "silk",
         options=options,
         **base,
         **(part or {}),
