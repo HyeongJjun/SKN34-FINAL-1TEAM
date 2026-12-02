@@ -1,7 +1,7 @@
 """한 턴 (무료 · LLM 모드 공통). agents.md 2.1 · 10.1절.
 
 가림 · 길이 → 입구 관문 → (범위 밖 · 되묻기 · 담당 하나 · 오케스트레이터) → [LLM 모드면 글 다시 쓰기] → 출력 검사.
-LLM 모드의 복합 요청은 dispatch가 조각을 함께 돌린다.
+LLM 모드의 복합 요청은 dispatch가 조각을 함께 돌린다. 한 턴은 TURN_SECONDS까지.
 DB · HTTP를 모른다: 프로젝트 사실(ProjectFacts)과 지식(KB)은 chat.service가 짧은 DB 세션으로 읽어 넘긴다.
 돌려주는 waiting은 되물은 담당의 칸(다음 턴의 짧은 답을 그 담당이 받게). 저장은 chat.service가 한다.
 """
@@ -44,6 +44,7 @@ from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, TRADE_CODES, trades_in
 from app.config import settings
 
+TURN_SECONDS = 45  # 한 턴 마감(chat.service 잠금은 두 배)
 CHITCHAT = re.compile(r"로또|주식|코인|집값|영화|점심|저녁\s*뭐|강아지|번역|날씨|심심|노래|게임")
 
 
@@ -287,6 +288,7 @@ async def run_turn(
     load_vectors: VectorLookup | None = None,
     history: list[Turn] | None = None,
 ) -> TurnResult:
+    until = asyncio.get_running_loop().time() + TURN_SECONDS
     masked = check.mask(text or "").strip()[:TEXT_MAX]
     customer = masked  # 문맥 해석이 풀어 쓰기 전의 고객 말
     ignored = gate_mod.ignore_words(facts)
@@ -498,7 +500,7 @@ async def run_turn(
             part.cards.append(UiCard(kind="choices", title="궁금한 것", choices=g.candidates))
     elif g.route == "multi":
         if ctx.mode == "llm":
-            done = await dispatch.run(task, kb, tasks)
+            done = await dispatch.run(task, kb, tasks, until=until)
             part, names, failed_parts, looped = done.part, done.names, done.failed, done.looped
         else:
             part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
@@ -515,13 +517,21 @@ async def run_turn(
     loop = sp is not None and sp.run_llm is not None and (sp.takes is None or sp.takes(task))
     if ctx.mode == "llm" and loop:
         # 공종 판단 루프(agent_loop). 실패하면 규칙 흐름 답 그대로(다시 쓰기 안 함)
-        new = await sp.run_llm(task, kb, part)
+        token = agent_loop.UNTIL.set(until)
+        try:
+            new = await sp.run_llm(task, kb, part)
+        finally:
+            agent_loop.UNTIL.reset(token)
         if new is not None:
             part = new
             prompts = [agent_loop.VERSION, agent_verify.VERSION]
             leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
     elif ctx.mode == "llm" and not social and g.route in ("guide", "trade", "multi"):
-        part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
+        try:
+            async with asyncio.timeout_at(until):
+                part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
+        except TimeoutError:
+            routes = []  # 마감이 지나면 다시 쓰지 않은 답 그대로
         for (code, _), result in kb.interpretations.items():
             if result is None:
                 line = f"{FAILED_TEXT}."

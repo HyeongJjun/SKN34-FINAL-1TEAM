@@ -1,6 +1,7 @@
-"""여러 조각 함께 부르기(dispatch). LLM 호출 없음."""
+"""여러 조각 함께 부르기(dispatch) · 한 턴 마감. LLM 호출 없음."""
 
 import asyncio
+import json
 import time
 import uuid
 from dataclasses import replace
@@ -10,10 +11,11 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import agent_loop, context, dispatch, orchestrator, templates, turn
+from app.agent.v3 import agent_desk, agent_loop, context, dispatch, orchestrator, templates, turn
 from app.agent.v3.answer import Part, Task
 from app.agent.v3.schemas import GateResult, TurnContext
 from app.agent.v3.specialists import Specialist
+from app.agent.v3.specialists.floor import desk
 from app.config import settings
 
 KB = repo_kb()
@@ -182,3 +184,43 @@ def test_turn_gives_the_loop_the_customer_words_of_a_new_question(no_llm, monkey
     _read_as(monkeypatch, context.Read(said, g, asks=asks, own=True))
     asyncio.run(turn.run_turn(said, CTX, kb=KB))
     assert seen == ["장판 얼마고 기간은 며칠이에요?"]
+
+
+def test_loop_stops_at_the_turn_deadline(monkeypatch):
+    async def slow(*a, **k):
+        await asyncio.sleep(2)
+        return {"text": "", "tool_calls": []}
+
+    monkeypatch.setattr(llm, "chat_tools", slow)
+    from app.agent.v3.specialists.floor import agent as floor_agent
+
+    async def go():
+        agent_loop.UNTIL.set(asyncio.get_running_loop().time() + 0.1)
+        task = _task("강마루 두께는요?")
+        free = _part("floor", "규칙 흐름 답이에요.")
+        return await floor_agent.run_llm(task, KB, free), time.perf_counter()
+
+    start = time.perf_counter()
+    new, end = asyncio.run(go())
+    assert end - start < 1.5
+    assert new is None  # 마감이 지나면 부르는 쪽이 규칙 흐름 답을 써요
+
+
+def test_handoff_to_a_desk_that_runs_its_own_llm_uses_its_rule_answer(monkeypatch):
+    from app.agent.v3 import trade_agent
+
+    def run(task, kb):
+        if task.ctx.mode == "llm":
+            raise RuntimeError("시험: 이벤트 루프 안")
+        return _part(task.trades[0], "목공 규칙 흐름 답이에요.")
+
+    monkeypatch.setattr(trade_agent, "run", run)
+
+    async def go():
+        st = agent_desk.State(desk.FLOOR)
+        return agent_desk.call(
+            "handoff", {"trade": "mokgong"}, _task("마루 깔고 몰딩은요?"), KB, st
+        )
+
+    out = asyncio.run(go())
+    assert out.ok and json.loads(out.content)["data"] == ["목공 규칙 흐름 답이에요."]

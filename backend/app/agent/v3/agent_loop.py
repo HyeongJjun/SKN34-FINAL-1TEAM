@@ -2,7 +2,7 @@
 
 - LLM은 도구를 고르고 칸만 채워요. 실행 · 결과 · 검사는 코드가 해요. DB에 쓰지 않아요.
 - 상한: 도구 차례 4번 · 글 쓰는 LLM 호출 6번(v2/ask.py와 같음)과 뜻 검사 호출 2번(작은 모델). 도구 차례를 다 쓰면 도구 없이 답만 받아요.
-  한 턴은 45초까지예요(MAX_SECONDS).
+  루프는 45초까지예요(MAX_SECONDS). 부르는 쪽이 한 턴 마감(UNTIL)을 걸면 그보다 일찍 끝나요.
 - 답 꼴: {"sentences": [{"text", "cites"}]}. 꼴이 틀리면 한 번만 다시 쓰라고 해요.
 - LLM 실패 · 상한 초과 · 검사 뒤 남은 문장 없음 → part=None(부르는 쪽이 규칙 흐름 답을 그대로 씀).
 - 근거 검사: 작은 모델이 문장마다 근거 글(조각 · 카드)과 뜻을 견줘 판정해요(agent_verify). 근거에 있는 문장과 사실을
@@ -23,6 +23,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,8 @@ MAX_TOOL_ROUNDS = 4
 MAX_CALLS = 6
 MAX_CALLS_PER_ROUND = 3
 MAX_SECONDS = 45  # 한 턴 전체(잰 값은 평균 10초 · 최대 19초). 넘으면 앞 답이나 규칙 흐름 답
+# 한 턴 마감(이벤트 루프 시각). 없으면 루프 시작부터 MAX_SECONDS
+UNTIL: ContextVar[float | None] = ContextVar("agent_loop_until", default=None)
 MAX_SENTENCES = 5
 SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
@@ -444,6 +447,8 @@ async def run(task: Task, kb: KB, free: Part, box: Toolbox) -> Result:
     retried = False
     before: tuple[Part | None, list[str], list[str]] | None = None  # 고쳐 쓰기 전 답
     deadline = asyncio.get_running_loop().time() + MAX_SECONDS
+    if (until := UNTIL.get()) is not None:
+        deadline = min(deadline, until)
     while res.calls < MAX_CALLS:
         offer = box.defs if res.rounds < MAX_TOOL_ROUNDS and before is None else []
         try:

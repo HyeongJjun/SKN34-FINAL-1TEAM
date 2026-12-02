@@ -9,7 +9,7 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 
-from app.agent.v3 import orchestrator
+from app.agent.v3 import agent_loop, orchestrator
 from app.agent.v3.answer import KB, Part, Task
 from app.agent.v3.specialists import registered
 
@@ -48,8 +48,15 @@ async def _one(task: Task, kb: KB) -> tuple[Part, bool]:
     return (new, True) if new is not None else (free, False)
 
 
-async def run(task: Task, kb: KB, tasks: list[Task]) -> Done:
-    got = await asyncio.gather(*(_one(t, kb) for t in tasks))
+async def run(task: Task, kb: KB, tasks: list[Task], *, until: float | None = None) -> Done:
+    """until: 한 턴 마감(이벤트 루프 시각)."""
+
+    async def one(t: Task) -> tuple[Part, bool]:
+        if until is not None:
+            agent_loop.UNTIL.set(until)  # gather가 조각마다 문맥을 복사해 이 조각에만 걸린다
+        return await _one(t, kb)
+
+    got = await asyncio.gather(*(one(t) for t in tasks))
     owners = {t.trades[0] for t in tasks if t.route == "trade" and t.trades}
     parts: list[Part] = []
     looped: list[str] = []

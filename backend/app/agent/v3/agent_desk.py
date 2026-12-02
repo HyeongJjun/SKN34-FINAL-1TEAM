@@ -282,7 +282,12 @@ def handoff(args: dict, task: Task, kb: KB, st: State) -> Out:
 
     from app.agent.v3 import trade_agent  # trade_agent가 공종 폴더를 읽어서 늦게 불러요
 
-    part = trade_agent.run(replace(task, trades=[code], slot=None, value=None, asked=""), kb)
+    sub = replace(task, trades=[code], slot=None, value=None, asked="")
+    try:
+        part = trade_agent.run(sub, kb)
+    except RuntimeError:
+        # 목공처럼 안에서 따로 LLM을 부르는 공종은 루프 안에서 규칙 흐름 답을 받는다
+        part = trade_agent.run(replace(sub, ctx=sub.ctx.model_copy(update={"mode": "free"})), kb)
     st.handed, st.handoff = code, part
     text = [s.text for sec in part.sections for s in sec.sentences] + list(part.unknown)
     return Out(
