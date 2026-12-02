@@ -72,7 +72,7 @@ export function vsText(vs: string | null | undefined, dir: string | null | undef
 /** 실측 요청 상태 이름 */
 export const VISIT_LABEL: Record<string, string> = {
   requested: "요청함 · 견적서 기다림",
-  quoted: "실측 완료 · 견적서 옴",
+  quoted: "견적서 옴",
   chosen: "업체 확정",
   cancelled: "요청 취소함",
   declined: "못 받음",

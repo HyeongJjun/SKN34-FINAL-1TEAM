@@ -2894,7 +2894,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
         )
     if e.kind == "quoted":
         return (
-            f"{label} 실측 완료 · 견적서 {e.count}곳이 왔어요. 표준견적서와 견줘 보고 확정해 주세요"
+            f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 표준견적서와 견줘 보고 확정해 주세요"
         )
     if e.kind == "deal":
         return (

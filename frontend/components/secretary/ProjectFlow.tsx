@@ -586,7 +586,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     ) });
   }
   if (quoted.length && !myDeal) {
-    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 실측 완료 · 견적서가 {quoted.length}곳에서 왔어요.</b> 표준견적서와 먼저 비교해 뒀어요. {plan}에서 보고 확정해요.</p>{go(4)}</> });
+    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 견적서가 {quoted.length}곳에서 왔어요.</b> {plan}에서 확인하면 실측 완료예요. 표준견적서와 비교해 보고 확정해요.</p>{go(4)}</> });
   }
   if (myDeal) {
     const deal = myDeal;
@@ -1031,7 +1031,7 @@ function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades
 }
 
 type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
-const VISIT_WORD: Record<string, string> = { requested: "날짜 묻는 중", picked: "고른 날 보냄 · 업체 수락 기다림", booked: "실측 예정", visited: "다녀감 · 견적서 기다림", quoted: "실측 완료 · 견적서 옴" };
+const VISIT_WORD: Record<string, string> = { requested: "날짜 묻는 중", picked: "고른 날 보냄 · 업체 수락 기다림", booked: "실측 예정", visited: "다녀감 · 견적서 기다림", quoted: "견적서 옴" };
 
 type Card = ProjectVendors["local"][number];
 /** 보드 업체 줄(#197): 찾기 낱말로 거르고, AI 답에 나온 업체는 위로 올려 강조해요. 공정마다 3곳까지 담아요 */

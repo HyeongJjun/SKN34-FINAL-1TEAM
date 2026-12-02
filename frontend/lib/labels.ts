@@ -144,7 +144,7 @@ export const VISIT_STATE_CUSTOMER: Record<VisitStatus, StateText> = {
   proposed: { label: "다른 날 제안 옴", tone: "todo" },
   booked: { label: "실측 예정", tone: "ok" },
   visited: { label: "견적서 기다림", tone: "wait" },
-  quoted: { label: "실측 완료 · 견적서 확인", tone: "todo" },
+  quoted: { label: "실측 견적서 받음", tone: "ok" },
   chosen: { label: "업체 확정", tone: "ok" },
   declined: { label: "못 받음", tone: "done" },
   expired: { label: "답 없음", tone: "late" },
