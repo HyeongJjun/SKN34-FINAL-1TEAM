@@ -870,3 +870,51 @@ class DocsOut(BaseModel):
 
 DocsOut.model_rebuild()
 OverviewOut.model_rebuild()
+
+
+# ---- 최종견적서(12/2 #286) ----
+
+
+class FinalQuoteIn(BaseModel):
+    """업체가 올리는 최종견적서: 자기 양식 파일 + 낼 금액 · 부가세 방식 · 끝난 날(공급가 · 합계는 믿집 계산)"""
+
+    file_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    entered_amount: int = Field(
+        ge=0, le=1_000_000_000, description="최종견적서에 적은 낼 금액 그대로"
+    )
+    vat_mode: Literal["included", "excluded", "exempt"]
+    done_on: date = Field(description="공사 끝난 날")
+    note: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+        | None
+    ) = None
+
+
+class FinalQuoteOut(BaseModel):
+    id: uuid.UUID
+    deal_id: uuid.UUID
+    version: int
+    entered_amount: int
+    vat_mode: str
+    supply: int
+    vat: int
+    total: int = Field(description="고객이 낼 최종 금액 (부가세 포함, 믿집 계산)")
+    done_on: date
+    note: str | None
+    sent_at: datetime
+    files: list[QuoteFileOut]
+
+
+class FinalQuoteRowOut(BaseModel):
+    deal_id: uuid.UUID
+    trade: str
+    vendor_name: str
+    confirmed_total: int | None = Field(description="확정한 실측 견적서 합계 (부가세 포함)")
+    final: FinalQuoteOut | None = Field(description="가장 최근 최종견적서 (아직이면 비움)")
+    change: int | None = Field(description="최종 − 확정 (믿집 계산, 늘면 +)")
+
+
+class FinalQuotesOut(BaseModel):
+    rows: list[FinalQuoteRowOut]
+    confirmed_total: int = Field(description="확정한 실측 견적서 합계의 합")
+    final_total: int | None = Field(description="모든 공정에 최종견적서가 왔을 때 최종 합계의 합")

@@ -27,7 +27,7 @@ from app.calc.progress import (
     progress,
     project_phase,
 )
-from app.calc.quote_diff import budget_gap
+from app.calc.quote_diff import budget_gap, final_change
 from app.calc.schedule import (
     JOB_MAX_DAYS,
     WEEKEND,
@@ -56,7 +56,7 @@ from app.project.models import Project
 from app.project.schemas import ProjectOut
 from app.quote import service as quote_service
 from app.quote.models import VendorQuote
-from app.quote.schemas import BudgetOut
+from app.quote.schemas import BudgetOut, QuoteFileOut
 from app.realtime import service as realtime
 from app.refprice.holidays import HOLIDAYS, days_off
 from app.review.models import Review
@@ -74,6 +74,8 @@ from app.schedule.models import (
     DealProgressFile,
     ExtraCharge,
     ExtraChargeFile,
+    FinalQuote,
+    FinalQuoteFile,
     Plan,
     PlanDay,
     PlanStep,
@@ -97,6 +99,10 @@ from app.schedule.schemas import (
     ExtraOut,
     ExtraPhotoOut,
     ExtraPreviewOut,
+    FinalQuoteIn,
+    FinalQuoteOut,
+    FinalQuoteRowOut,
+    FinalQuotesOut,
     FitOut,
     FlowLineOut,
     HolidayOut,
@@ -3402,3 +3408,153 @@ async def docs_for(s: AsyncSession, user: User, project_id: uuid.UUID, today: da
         quotes=quotes,
         extras=list((await _extras(s, live)).values()),
     )
+
+
+# ---- 최종견적서(12/2 #286): 공사 끝 = 최종견적서. 금액은 계산 엔진, 보낸 버전은 바꾸지 않음 ----
+
+FINAL_OK = ("scheduled", "checking", "fixing", "done")
+
+
+async def _final_quote_out(s: AsyncSession, q: FinalQuote) -> FinalQuoteOut:
+    rows = (
+        await s.execute(
+            select(FinalQuoteFile.sort, File)
+            .join(File, File.id == FinalQuoteFile.file_id)
+            .where(FinalQuoteFile.final_quote_id == q.id)
+            .order_by(FinalQuoteFile.sort)
+        )
+    ).all()
+    files = [
+        QuoteFileOut(
+            file_id=f.id, filename=f.filename, content_type=f.content_type, size=f.size, sort=n
+        )
+        for n, f in rows
+    ]
+    return FinalQuoteOut(
+        id=q.id,
+        deal_id=q.deal_id,
+        version=q.version,
+        entered_amount=q.entered_amount,
+        vat_mode=q.vat_mode,
+        supply=q.supply,
+        vat=q.vat,
+        total=q.total,
+        done_on=q.done_on,
+        note=q.note,
+        sent_at=q.sent_at,
+        files=files,
+    )
+
+
+async def send_final_quote(
+    s: AsyncSession, vendor: User, deal_id: uuid.UUID, data: FinalQuoteIn, today: date
+) -> FinalQuoteOut:
+    """업체가 최종견적서를 올린다(내 확정 건 · 공사 날짜가 정해진 뒤). 버전은 하나씩 쌓이고, 같은 번호가
+    동시에 들어오면 한쪽만 들어간다(UNIQUE → 409). 같은 트랜잭션에 확정 이력 행(code final_quote)."""
+    d = await _vendor_deal(s, vendor, deal_id)
+    if d.status not in FINAL_OK:
+        raise AppError(409, "not_scheduled", "공사 날짜가 정해진 뒤에 최종견적서를 올려요.")
+    if data.done_on > today:
+        raise AppError(422, "done_on", "끝난 날은 오늘까지만 고를 수 있어요.")
+    if d.start_date and data.done_on < d.start_date:
+        raise AppError(422, "done_on", "끝난 날은 공사 시작일 뒤로 골라 주세요.")
+    files = await files_service.owned(s, vendor.id, data.file_ids, lock=True)
+    if any(i not in files or files[i].kind != "quote_doc" for i in data.file_ids):
+        raise AppError(422, "file", "올린 최종견적서 파일을 다시 확인해 주세요.")
+    m = from_entered(data.entered_amount, data.vat_mode)
+    last = await s.scalar(select(func.max(FinalQuote.version)).where(FinalQuote.deal_id == d.id))
+    q = FinalQuote(
+        deal_id=d.id,
+        version=(last or 0) + 1,
+        entered_amount=data.entered_amount,
+        vat_mode=data.vat_mode,
+        supply=m.supply,
+        vat=m.vat,
+        total=m.total,
+        done_on=data.done_on,
+        note=data.note,
+        by_id=vendor.id,
+    )
+    s.add(q)
+    try:
+        await s.flush()
+        for n, i in enumerate(data.file_ids):
+            s.add(FinalQuoteFile(final_quote_id=q.id, file_id=i, sort=n))
+        s.add(
+            DealEvent(
+                deal_id=d.id,
+                from_status=d.status,
+                to_status=d.status,
+                by_id=vendor.id,
+                code="final_quote",
+            )
+        )
+        await s.commit()
+    except IntegrityError as exc:
+        await s.rollback()
+        raise app_error("stale") from exc
+    await s.refresh(q)
+    return await _final_quote_out(s, q)
+
+
+async def vendor_final_quotes(
+    s: AsyncSession, vendor: User, deal_id: uuid.UUID
+) -> list[FinalQuoteOut]:
+    """업체 본인: 그 확정 건에 올린 최종견적서 버전들(최근 먼저). 남의 것은 404"""
+    d = await _vendor_deal(s, vendor, deal_id)
+    q = select(FinalQuote).where(FinalQuote.deal_id == d.id).order_by(FinalQuote.version.desc())
+    return [await _final_quote_out(s, x) for x in (await s.scalars(q)).all()]
+
+
+async def final_quotes_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> FinalQuotesOut:
+    """고객: 공정별 확정 금액 · 최신 최종견적서 · 변경 금액 · 합계(모두 계산 엔진 값). 남의 집 404"""
+    p = await project_service.get_for(s, user, project_id)
+    deals = (
+        await s.scalars(select(Deal).where(Deal.project_id == p.id, Deal.status != "reselected"))
+    ).all()
+    rank = {t: i for i, t in enumerate(ORDER)}
+    rows: list[FinalQuoteRowOut] = []
+    for d in sorted(deals, key=lambda x: rank.get(x.trade, 99)):
+        base = await s.get(VendorQuote, d.quote_id)
+        latest = await s.scalar(
+            select(FinalQuote)
+            .where(FinalQuote.deal_id == d.id)
+            .order_by(FinalQuote.version.desc())
+            .limit(1)
+        )
+        confirmed = base.total if base else None
+        change = final_change(latest.total, confirmed) if latest and confirmed is not None else None
+        rows.append(
+            FinalQuoteRowOut(
+                deal_id=d.id,
+                trade=d.trade,
+                vendor_name=d.vendor_name,
+                confirmed_total=confirmed,
+                final=await _final_quote_out(s, latest) if latest else None,
+                change=change,
+            )
+        )
+    done = bool(rows) and all(r.final for r in rows)
+    return FinalQuotesOut(
+        rows=rows,
+        confirmed_total=sum_won(r.confirmed_total or 0 for r in rows),
+        final_total=sum_won(r.final.total for r in rows if r.final) if done else None,
+    )
+
+
+async def final_quote_file(
+    s: AsyncSession, user: User, project_id: uuid.UUID, final_id: uuid.UUID, file_id: uuid.UUID
+) -> Response:
+    """고객: 그 집 최종견적서에 붙은 파일만. 다른 집 · 다른 버전 파일은 404"""
+    p = await project_service.get_for(s, user, project_id)
+    q = (
+        select(File)
+        .join(FinalQuoteFile, FinalQuoteFile.file_id == File.id)
+        .join(FinalQuote, FinalQuote.id == FinalQuoteFile.final_quote_id)
+        .join(Deal, Deal.id == FinalQuote.deal_id)
+        .where(FinalQuote.id == final_id, File.id == file_id, Deal.project_id == p.id)
+    )
+    row = (await s.execute(q)).scalar_one_or_none()
+    if row is None:
+        raise AppError(404, "not_found", "파일을 찾을 수 없어요.")
+    return await files_service.respond(row)

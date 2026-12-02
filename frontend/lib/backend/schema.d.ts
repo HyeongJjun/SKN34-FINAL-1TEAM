@@ -1226,6 +1226,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vendor/deals/{deal_id}/final-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 올린 최종견적서 버전들 (최근 먼저) */
+        get: operations["vendor_final_quotes_vendor_deals__deal_id__final_quotes_get"];
+        put?: never;
+        /** 최종견적서 올리기: 파일 + 낼 금액 · 부가세 방식 · 끝난 날 (공사 날짜가 정해진 내 확정 건) */
+        post: operations["send_final_quote_vendor_deals__deal_id__final_quotes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/final-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 공정별 최종견적서 · 확정 금액 대비 변경 · 합계 (믿집 계산, 내 공사만) */
+        get: operations["final_quotes_projects__project_id__final_quotes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/final-quotes/{final_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 받은 최종견적서 파일 보기 (그 집 고객만) */
+        get: operations["final_quote_file_projects__project_id__final_quotes__final_id__files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/threads": {
         parameters: {
             query?: never;
@@ -4137,6 +4189,113 @@ export interface components {
             content_type: string;
             /** Size */
             size: number;
+        };
+        /**
+         * FinalQuoteIn
+         * @description 업체가 올리는 최종견적서: 자기 양식 파일 + 낼 금액 · 부가세 방식 · 끝난 날(공급가 · 합계는 믿집 계산)
+         */
+        FinalQuoteIn: {
+            /** File Ids */
+            file_ids: string[];
+            /**
+             * Entered Amount
+             * @description 최종견적서에 적은 낼 금액 그대로
+             */
+            entered_amount: number;
+            /**
+             * Vat Mode
+             * @enum {string}
+             */
+            vat_mode: "included" | "excluded" | "exempt";
+            /**
+             * Done On
+             * Format: date
+             * @description 공사 끝난 날
+             */
+            done_on: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** FinalQuoteOut */
+        FinalQuoteOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Deal Id
+             * Format: uuid
+             */
+            deal_id: string;
+            /** Version */
+            version: number;
+            /** Entered Amount */
+            entered_amount: number;
+            /** Vat Mode */
+            vat_mode: string;
+            /** Supply */
+            supply: number;
+            /** Vat */
+            vat: number;
+            /**
+             * Total
+             * @description 고객이 낼 최종 금액 (부가세 포함, 믿집 계산)
+             */
+            total: number;
+            /**
+             * Done On
+             * Format: date
+             */
+            done_on: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Files */
+            files: components["schemas"]["QuoteFileOut"][];
+        };
+        /** FinalQuoteRowOut */
+        FinalQuoteRowOut: {
+            /**
+             * Deal Id
+             * Format: uuid
+             */
+            deal_id: string;
+            /** Trade */
+            trade: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /**
+             * Confirmed Total
+             * @description 확정한 실측 견적서 합계 (부가세 포함)
+             */
+            confirmed_total: number | null;
+            /** @description 가장 최근 최종견적서 (아직이면 비움) */
+            final: components["schemas"]["FinalQuoteOut"] | null;
+            /**
+             * Change
+             * @description 최종 − 확정 (믿집 계산, 늘면 +)
+             */
+            change: number | null;
+        };
+        /** FinalQuotesOut */
+        FinalQuotesOut: {
+            /** Rows */
+            rows: components["schemas"]["FinalQuoteRowOut"][];
+            /**
+             * Confirmed Total
+             * @description 확정한 실측 견적서 합계의 합
+             */
+            confirmed_total: number;
+            /**
+             * Final Total
+             * @description 모든 공정에 최종견적서가 왔을 때 최종 합계의 합
+             */
+            final_total: number | null;
         };
         /**
          * FitOut
@@ -14579,6 +14738,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vendor_final_quotes_vendor_deals__deal_id__final_quotes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalQuoteOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_final_quote_vendor_deals__deal_id__final_quotes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalQuoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalQuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    final_quotes_projects__project_id__final_quotes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalQuotesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    final_quote_file_projects__project_id__final_quotes__final_id__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                final_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
