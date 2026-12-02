@@ -139,7 +139,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                         : vv?.state === "ok" && est ? <b className="mj-num">{won(est.total)}</b>
                         : <b>{vv?.state === "paper_unsupported" ? nope : "가견적 준비 중"}</b>}
                       {vv?.state === "ok" && est?.vs_standard_pct != null ? <span className={s.note}>{compareLine}</span> : null}
-                      {vv?.state === "no_estimate" ? <span className={s.note}>업체가 단가를 확인하면 보여요</span> : null}
+                      {vv?.state === "no_estimate" ? <span className={s.note}>업체 단가로 이 집 가견적을 만들 수 있으면 보여요</span> : null}
                     </div>
                   </div>
                   <dl className={s.vdRows}>

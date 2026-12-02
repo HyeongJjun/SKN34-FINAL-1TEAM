@@ -215,6 +215,30 @@ export function vendorView(d: { state?: string | null; estimate_v3?: { paper_ok?
   const state = v3 && v3.paper_ok === false ? "paper_unsupported" : known.find((k) => k === d.state) ?? (v3 ? "ok" : "no_estimate");
   return { state, canAdd: state === "ok", showGrade: trade === "dobae" && state !== "no_estimate" };
 }
+/** 담기 · 실측 요청을 지금 못 하는 까닭(업체 칸 · 대화 · 실측 칸이 같은 말을 써요, #291 리뷰). ok면 null */
+export function stuckWhy(state: string | null | undefined, trade: BoardTrade): string | null {
+  if (state === "ok") return null;
+  if (state === "paper_unsupported") return trade === "dobae" ? "이 벽지는 안 해요" : "이 일은 안 해요";
+  if (state === "blocked_retry") return "두 번 답이 없어 더 요청할 수 없어요";
+  return "가견적 준비 중";
+}
+/** 담은 업체 셈(#291 리뷰): 담은 곳 전부(all) · 지금 실측을 요청할 수 있는 곳(ok) · 담았지만 지금은 못 하는 곳(stuck).
+ *  담은 업체가 단가를 바꿔 '안 해요'가 돼도 담은 곳에서 빠지지 않아요(탭 숫자 · 업체 칸 · 대화 안내가 같은 셈) */
+export function pickedOf<T extends { state?: string | null; shortlisted: boolean }>(list: T[]): { all: T[]; ok: T[]; stuck: T[] } {
+  const all = list.filter((v) => v.shortlisted);
+  return { all, ok: all.filter((v) => v.state === "ok"), stuck: all.filter((v) => v.state !== "ok") };
+}
+/** 담았지만 지금 실측을 요청할 수 없는 업체 안내. 요청할 곳이 하나도 없으면(only) 다른 업체를 담으라고 해요 */
+export function stuckSaid(stuck: { name: string; state?: string | null }[], trade: BoardTrade, only: boolean): string | null {
+  if (!stuck.length) return null;
+  const list = stuck.map((v) => `${v.name}(${stuckWhy(v.state, trade)})`).join(" · ");
+  return `담은 업체 중 ${stuck.length}곳은 지금 실측을 요청할 수 없어요: ${list}. 업체 칸에서 빼${only ? "고 다른 업체를 담아" : ""} 주세요.`;
+}
+/** 실측 칸 '담은 N곳 날짜 고르기' 셈: 요청서 초안 업체 중 지금 요청할 수 있는 곳만(못 하는 곳은 보내도 실패해요) */
+export function sendable<T extends { vendor_id: string }>(draft: T[] | null | undefined, stuck: { vendor_id: string }[]): T[] {
+  const no = new Set(stuck.map((v) => v.vendor_id));
+  return (draft ?? []).filter((v) => !no.has(v.vendor_id));
+}
 /** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.
  *  다른 벽지를 미리 보면 %는 그 벽지 기준이라 금액을 숨겨요(#237 리뷰). 공사 벽지를 모르면 숨겨요 */
 export function compareBasis(shown: "basic" | "economy" | null, base: "basic" | "economy" | null, standardTotal: number | null): number | null {
