@@ -36,7 +36,7 @@ import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
-import { FILTERS, SORTS, checks, passes, viewCards, type FilterKey, type SortKey } from "./vendorView";
+import { FILTERS, SORTS, passes, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
 import { flowCards } from "./flowAll";
 import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
@@ -1077,10 +1077,11 @@ function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { 
   if (!list.length) return <p className={s.note}>이 지역에 {TRADE_WORD[trade]} 가견적을 낸 업체가 아직 없어요.</p>;
   if (!shown.length) return <p className={s.note} role="status">찾는 업체가 없어요. 업체 이름이나 구 이름으로 찾아 주세요.</p>;
   const onKeys = on;
-  const CK: [FilterKey, string][] = [["fast", "답 빠름"], ["many", "리뷰 30+"], ["free", "실측비 없음"]];
+  // 공정별 체크리스트(12/2 3C): 그 공정에서 볼 3가지를 위에 두고, 업체마다 ✓ 맞춘 수로 견줘요
+  const ckl = tradeChecklist(trade);
   return (
     <div className={s.vlist}>
-      <p className={s.ckl}>고를 때 이 3가지만 보세요 · <b>답 빠름</b>(1시간 안) · <b>리뷰 30개 넘게</b> · <b>실측비 없음</b></p>
+      <p className={s.ckl}>{TRADE_WORD[trade]} 고를 때 이 3가지를 보세요 · {ckl.items.map((x, i) => <span key={x.key}>{i ? " · " : ""}<b>{x.label}</b></span>)}{ckl.why ? <span className={s.cklWhy}>{ckl.why}</span> : null}</p>
       <div className={s.srt} role="group" aria-label="정렬">
         {SORTS.map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} className={sort === k ? `${s.chip} ${s.chipOn}` : s.chip} onClick={() => setSort(k)}>{l}</button>)}
       </div>
@@ -1090,14 +1091,14 @@ function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { 
       </div>
       {shown.slice(0, all ? shown.length : 8).map((v, i) => {
         const on = hi.includes(v.vendor_id);
-        const ck = checks(v);
+        const ck = tradeChecks(trade, v);
         const dim = !passes(v, onKeys);
         const rule = pickRule(v, pick);
         const can = v.state === "ok" ? rule : { add: false, remove: rule.remove };
         const nope = stuckWhy(v.state, trade); // 담았지만 지금 못 하는 업체도 까닭을 같은 말로
         return (
           <div key={v.vendor_id} ref={on && i === 0 ? first : undefined} className={[s.vrow, v.shortlisted ? s.vrowOn : "", on ? s.vrowHi : "", dim ? s.vrowDim : ""].join(" ")}>
-            <div className={s.vcol}><button type="button" className={s.vname} onClick={() => onOpen(v.vendor_id)} aria-label={`${v.name} 자세히`}>{v.name} ›</button>{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}<span className={s.note}>{v.rating ? `별 ${v.rating} · ` : ""}후기 {v.review_count} · 시공 {v.done_count}</span><span className={s.vck}>{CK.map(([k, l]) => <span key={k} className={ck[k] ? s.vckY : s.vckN}>{ck[k] ? "✓" : "–"} {l}</span>)}</span></div>
+            <div className={s.vcol}><button type="button" className={s.vname} onClick={() => onOpen(v.vendor_id)} aria-label={`${v.name} 자세히`}>{v.name} ›</button>{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}<span className={s.note}>{v.rating ? `별 ${v.rating} · ` : ""}후기 {v.review_count} · 시공 {v.done_count}</span><span className={s.vck} aria-label={`${v.name} 체크 ${ck.n}/${ck.items.length}`}><b className={s.vckN3}>✓ {ck.n}/{ck.items.length}</b>{ck.items.map((x) => <span key={x.key} className={x.ok ? s.vckY : s.vckN}>{x.ok ? "✓" : "–"} {x.label}</span>)}</span></div>
             <div className={s.row}>
               {nope ? <span className={s.note}>{nope}</span> : <b className="mj-num">{v.estimate_total != null ? won(v.estimate_total) : "—"}</b>}
               {pick.live.has(v.vendor_id) ? <span className={s.note}>실측 요청한 업체</span> : (

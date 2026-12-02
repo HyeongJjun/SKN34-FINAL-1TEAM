@@ -203,3 +203,6 @@
 .dayBtn { display: block; width: 100%; min-height: 40px; margin: 2px 0; padding: 0 8px; border: 1px solid var(--mj-line); border-radius: 8px; background: var(--mj-surface); color: var(--mj-text); font: inherit; cursor: pointer; }
 .dayOn { border-color: var(--mj-primary); background: var(--mj-primary); color: var(--mj-on-primary); }
 .dayBad { border-color: var(--mj-badge-bad-fg); background: var(--mj-badge-bad-bg); color: var(--mj-badge-bad-fg); }
+/* 공정별 체크리스트(12/2 3C) */
+.cklWhy { display: block; margin-top: 2px; }
+.vckN3 { color: var(--mj-text); }
