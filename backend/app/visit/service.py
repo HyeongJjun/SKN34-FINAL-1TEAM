@@ -371,7 +371,7 @@ def _shortlist_count(actives: list[Shortlist], live: list[Visit]) -> ShortlistCo
 
 
 async def vendors_for(
-    s: AsyncSession, user: User, project_id: uuid.UUID, trade: str
+    s: AsyncSession, user: User, project_id: uuid.UUID, trade: str, sort: str = "estimate"
 ) -> VendorListOut:
     """업체 고르기: 가견적 낮은 순, 가견적 없음은 맨 뒤, 같으면 상호 순.
     v3 칸(local · nearby · shortlist)은 담기(3칸)와 카드 상태를 같이 준다."""
@@ -380,7 +380,7 @@ async def vendors_for(
     ids = [c.vendor_id for c in cards]
     prices = await vendor_service.confirmed_prices(s, ids, trade)
     visits = await repo.latest_by_vendor(s, p.id, trade, ids) if ids else {}
-    v3 = await _v3_cards(s, p, std, lines, trade)
+    v3 = await _v3_cards(s, p, std, lines, trade, sort)
     rows = []
     for c in cards:
         e = _estimate(trade, std, lines, prices.get(c.vendor_id))
@@ -421,12 +421,26 @@ def _card_order(c: VendorCardOut) -> tuple:
     return (c.estimate_total is None, c.estimate_total or 0, c.name)
 
 
+# 업체 정렬(12/2 A안): 같은 값이면 가견적 낮은 순 · 상호 순으로 늘 같은 순서
+SORTS = {
+    "estimate": _card_order,
+    "rating": lambda c: (c.rating is None, -(c.rating or 0), *_card_order(c)),
+    "reviews": lambda c: (-c.review_count, *_card_order(c)),
+    "reply": lambda c: (c.reply_hours is None, c.reply_hours or 0, *_card_order(c)),
+}
+
+
+def sort_cards(cards, sort: str) -> list[VendorCardOut]:
+    return sorted(cards, key=SORTS[sort])
+
+
 async def _v3_cards(
     s: AsyncSession,
     p: ProjectOut,
     std: StandardQuote,
     lines: list[StandardQuoteLine],
     trade: str,
+    sort: str = "estimate",
 ) -> dict:
     """업체 목록 v3 칸 (C10 · C12 · D06): local · nearby(local이 0곳일 때) · nearby_sgg · shortlist"""
     local, near, names = await _listed(s, p, trade)
@@ -434,6 +448,7 @@ async def _v3_cards(
     cards = await _cards(s, p, std, lines, trade, ids)
     facts = await repo.vendor_facts(s, ids)
     stars = await rating_of(s, ids)
+    waits = await repo.reply_waits_many(s, ids)
     actives = await repo.shortlists_active(s, p.id, trade)
     live = await repo.live(s, p.id, trade)
     picked = {x.vendor_id for x in actives}
@@ -451,13 +466,14 @@ async def _v3_cards(
             done_count=r.done_count,
             visit_fee=c.visit_fee,
             instant_badge=f.instant_default,
+            reply_hours=visit_view.reply_hours(waits.get(c.vendor_id, [])),
             state=x.state,
             shortlisted=c.vendor_id in picked,
         )
 
     return {
-        "local": sorted((card(c, p.sgg) for c in local), key=_card_order),
-        "nearby": sorted((card(c, sgg) for c, sgg in near), key=_card_order),
+        "local": sort_cards((card(c, p.sgg) for c in local), sort),
+        "nearby": sort_cards((card(c, sgg) for c, sgg in near), sort),
         "nearby_sgg": names,
         "shortlist": _shortlist_count(actives, live),
     }

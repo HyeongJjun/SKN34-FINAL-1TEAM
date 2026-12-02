@@ -628,6 +628,25 @@ async def reply_waits(s: AsyncSession, vendor_id: uuid.UUID, limit: int = 20) ->
     return [a - c for a, c in (await s.execute(q)).all() if a >= c]
 
 
+async def reply_waits_many(
+    s: AsyncSession, vendor_ids: list[uuid.UUID], limit: int = 20
+) -> dict[uuid.UUID, list[timedelta]]:
+    """업체마다 최근 limit건의 (답한 때 − 요청한 때). reply_waits를 여러 업체에 한 번에"""
+    if not vendor_ids:
+        return {}
+    q = (
+        select(Visit.vendor_id, VisitWindow.answered_at, Visit.created_at)
+        .join(Visit, Visit.id == VisitWindow.visit_id)
+        .where(Visit.vendor_id.in_(vendor_ids))
+        .order_by(Visit.vendor_id, VisitWindow.answered_at.desc())
+    )
+    out: dict[uuid.UUID, list[timedelta]] = {v: [] for v in vendor_ids}
+    for vid, a, c in (await s.execute(q)).all():
+        if a >= c and len(out[vid]) < limit:
+            out[vid].append(a - c)
+    return out
+
+
 async def ratings(
     s: AsyncSession, vendor_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, tuple[int, int, dict[str, int], int]]:

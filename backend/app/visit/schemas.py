@@ -167,6 +167,10 @@ class VendorCardOut(BaseModel):
     done_count: int = Field(description="믿집에서 끝낸 공사 수")
     visit_fee: int | None = Field(description="실측 출장비 (0 = 무료)")
     instant_badge: bool = Field(description="'바로 확정' 배지 (I5)")
+    reply_hours: int | None = Field(
+        default=None,
+        description="실측 요청에 답하기까지 걸린 시간 가운데 값 (시간, 답한 적 없으면 비움)",
+    )
     state: CardState
     shortlisted: bool
 

@@ -72,16 +72,16 @@ Session = Depends(visit_session, scope="function")
 @router.get(
     "/projects/{project_id}/vendors",
     response_model=VendorListOut,
-    summary="이 집 업체 고르기 · 가견적 낮은 순 (내 프로젝트만)",
+    summary="이 집 업체 고르기 · 정렬: 가견적 낮은 순(기본) · 평점 · 리뷰 수 · 답 빠른 순 (내 프로젝트만)",
 )
 async def vendors(
     project_id: uuid.UUID,
     trade: Trade,
-    sort: Literal["estimate"] = "estimate",
+    sort: Literal["estimate", "rating", "reviews", "reply"] = "estimate",
     user: User = Depends(customer_only),
     s: AsyncSession = Session,
 ) -> VendorListOut:
-    return await service.vendors_for(s, user, project_id, trade)
+    return await service.vendors_for(s, user, project_id, trade, sort)
 
 
 @router.get(
