@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, type BoardAnswer } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -341,8 +341,11 @@ test("업체 창 가견적 상태는 옛 업체 화면과 같은 규칙(#237 리
   // 가견적이 없으면 벽지 칸도 숨겨요
   assert.deepEqual(vendorView({ state: "no_estimate", estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
   assert.deepEqual(vendorView({ state: null, estimate_v3: null }, "dobae"), { state: "no_estimate", canAdd: false, showGrade: false });
-  // 목공은 기존 가견적(estimate)만 보고 벽지 칸이 없어요
-  assert.deepEqual(vendorView({ state: "paper_unsupported", estimate_v3: v3(false), estimate: {} }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
+  // 목공 v3(#290): 고른 일을 업체가 안 하면(paper_ok false) 담기 막음, 벽지 칸은 없어요
+  assert.deepEqual(vendorView({ state: "paper_unsupported", estimate_v3: v3(false), estimate: null }, "mokgong"), { state: "paper_unsupported", canAdd: false, showGrade: false });
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: v3(true), estimate: null }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
+  // v3 단가가 없는 목공 업체는 기존 가견적(estimate)만 봐요
+  assert.deepEqual(vendorView({ state: "ok", estimate_v3: null, estimate: {} }, "mokgong"), { state: "ok", canAdd: true, showGrade: false });
   assert.deepEqual(vendorView({ state: "ok", estimate: null }, "mokgong"), { state: "no_estimate", canAdd: false, showGrade: false });
 });
 
@@ -476,4 +479,33 @@ test("내 공사 목록: 업체 상태의 일을 하는 화면으로 가요(#252
   assert.equal(myVendorRows(B, [{ ...MV[1], status: "quoted" }], [{ visit_id: "vd", status: "chosen" }])[0].href, "/projects/p1/schedule?trade=dobae"); // 상태판이 먼저
   assert.equal(vendorWorkPath(B, "a b", "offered"), "/projects/p1/visits/a%20b");
   assert.equal(vendorWorkPath(B, "v", null), "/projects/p1/visits");
+});
+
+test("담은 업체가 단가를 바꿔 '안 해요'가 돼도 담은 곳으로 세고, 대화는 '담아 주세요' 대신 빼라고 해요(#291 리뷰)", () => {
+  for (const trade of ["mokgong", "dobae"] as const) {
+    const list = [
+      { vendor_id: "a", name: "한값목공", state: "paper_unsupported", shortlisted: true },
+      { vendor_id: "b", name: "바른목공", state: "ok", shortlisted: false },
+    ];
+    const one = pickedOf(list);
+    assert.deepEqual([one.all.length, one.ok.length, one.stuck.length], [1, 0, 1]); // 탭 숫자(1)와 같은 셈
+    const only = stuckSaid(one.stuck, trade, one.ok.length === 0)!;
+    const word = trade === "dobae" ? "이 벽지는 안 해요" : "이 일은 안 해요";
+    assert.equal(only, `담은 업체 중 1곳은 지금 실측을 요청할 수 없어요: 한값목공(${word}). 업체 칸에서 빼고 다른 업체를 담아 주세요.`);
+    // 요청할 수 있는 곳도 있으면 빼라고만 해요
+    const two = pickedOf([...list.slice(0, 1), { ...list[1], shortlisted: true }]);
+    assert.deepEqual([two.all.length, two.ok.length], [2, 1]);
+    assert.equal(stuckSaid(two.stuck, trade, false), `담은 업체 중 1곳은 지금 실측을 요청할 수 없어요: 한값목공(${word}). 업체 칸에서 빼 주세요.`);
+    assert.equal(stuckSaid(pickedOf([{ ...list[1], shortlisted: true }]).stuck, trade, false), null);
+  }
+});
+
+test("담은 업체의 못 하는 까닭 · 실측 칸에 보낼 곳", () => {
+  assert.equal(stuckWhy("ok", "mokgong"), null);
+  assert.equal(stuckWhy("paper_unsupported", "tile"), "이 일은 안 해요");
+  assert.equal(stuckWhy("no_estimate", "mokgong"), "가견적 준비 중"); // 포함 대상이 빠진 업체(#291)
+  assert.equal(stuckWhy("blocked_retry", "dobae"), "두 번 답이 없어 더 요청할 수 없어요");
+  const draft = [{ vendor_id: "a", name: "한값목공" }, { vendor_id: "b", name: "바른목공" }];
+  assert.deepEqual(sendable(draft, [{ vendor_id: "a" }]).map((v) => v.vendor_id), ["b"]);
+  assert.deepEqual(sendable(null, []), []);
 });

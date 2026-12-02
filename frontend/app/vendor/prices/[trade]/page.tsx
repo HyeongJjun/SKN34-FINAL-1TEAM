@@ -12,22 +12,12 @@ export async function generateMetadata({ params }: { params: Promise<{ trade: st
   return { title: TITLE[(await params).trade] ?? "단가" };
 }
 
-// 도배 단가(D02 d_price, 1201~1208). 목공 v3 단가표는 아직 없어요(9판 '목공 준비 중'). 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
+// 도배 단가(D02 d_price, 1201~1208) · 목공 단가(#290, 표준견적서 시장 단가 품목 줄)는 PriceForm. 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
 export default async function VendorPricesPage({ params }: { params: Promise<{ trade: string }> }) {
   const { trade } = await params;
   if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor" && trade !== "tile") notFound();
   const me = await approvedVendorGate(`/vendor/prices/${trade}`);
   const header = <ProHeader me={me} phone={{ title: TITLE[trade], back: "/vendor/profile" }} />;
-  if (trade === "mokgong") {
-    return (
-      <>
-        {header}
-        <Main narrow>
-          <EmptyState icon="doc" as="h1" title="목공 단가표는 준비 중이에요" action={<Button variant="text" arrow href="/vendor/profile">업체 정보</Button>}>지금은 도배 단가만 고객 가견적에 써요.</EmptyState>
-        </Main>
-      </>
-    );
-  }
   if (trade === "floor" || trade === "tile") {
     const set = await getMyPriceSet(trade).catch(() => null);
     const word = trade === "floor" ? "마루" : "타일";
@@ -42,7 +32,7 @@ export default async function VendorPricesPage({ params }: { params: Promise<{ t
       </>
     );
   }
-  const [prices, profile] = await Promise.all([getMyPricesV3("dobae"), getMyProfile().catch(() => null)]);
+  const [prices, profile] = await Promise.all([getMyPricesV3(trade), getMyProfile().catch(() => null)]);
   if (!prices) {
     return (
       <>
@@ -56,7 +46,7 @@ export default async function VendorPricesPage({ params }: { params: Promise<{ t
   return (
     <>
       {header}
-      <PriceForm prices={prices} taxKind={prices.example?.tax_kind ?? profile?.tax_kind ?? "general"} homeLabel={prices.example_home} />
+      <PriceForm trade={trade} prices={prices} taxKind={prices.example?.tax_kind ?? profile?.tax_kind ?? "general"} homeLabel={prices.example_home} />
     </>
   );
 }

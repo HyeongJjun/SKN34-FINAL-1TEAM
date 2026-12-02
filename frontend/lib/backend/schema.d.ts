@@ -3839,9 +3839,9 @@ export interface components {
         EstimateV3Out: {
             /**
              * Rows Ver
-             * @constant
+             * @enum {string}
              */
-            rows_ver: "dobae_v3";
+            rows_ver: "dobae_v3" | "mokgong_v3";
             /**
              * Set Id
              * @description 쓴 확인 묶음 (요청 때 고정한다)
@@ -3851,9 +3851,9 @@ export interface components {
             version: number | null;
             /**
              * Grade
-             * @enum {string}
+             * @description 도배 벽지 (목공은 비움)
              */
-            grade: "economy" | "basic";
+            grade: ("economy" | "basic") | null;
             /**
              * Tax Kind
              * @enum {string}
@@ -5998,9 +5998,9 @@ export interface components {
         PricesV3Out: {
             /**
              * Rows Ver
-             * @constant
+             * @enum {string}
              */
-            rows_ver: "dobae_v3";
+            rows_ver: "dobae_v3" | "mokgong_v3";
             /**
              * Version
              * @description 지금 확인 묶음 판 (없으면 0). 확인할 때 base_version으로 보낸다
@@ -6015,7 +6015,7 @@ export interface components {
             needs_setup: boolean;
             /** Lines */
             lines: components["schemas"]["PriceRowV3Out"][];
-            /** @description 예시 집(공급 69.4㎡ · 실크) 가견적 */
+            /** @description 예시 집(공급 69.4㎡ · 도배 실크 · 목공 몰딩 · 걸레받이 · 문) 가견적 */
             example: components["schemas"]["EstimateV3Out"] | null;
             /**
              * Example Home

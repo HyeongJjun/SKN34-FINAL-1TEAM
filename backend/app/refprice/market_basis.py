@@ -109,8 +109,41 @@ def basis_total(
     마루가 데코타일이면(deco) None"""
     if deco or (trade not in MARKET_TRADES and trade not in FLOOR_MARKET):
         return None
+    return _quote(trade, area_m2, area_basis, grade, mok_items, part).total
+
+
+def _quote(
+    trade: str,
+    area_m2: Decimal | str,
+    area_basis: str,
+    grade: str | None,
+    mok_items: list[str] | None,
+    part: dict | None,
+) -> market_quote.Quote:
     k = MOKGONG_2026H2.supply_per_exclusive if area_basis == "exclusive" else None
     py = market_quote.pyeong_from_m2(Decimal(str(area_m2)), k)
     rooms, baths = market_quote.default_rooms(py)
     inp = market_quote.Input(py, rooms, baths, **trade_input(trade, grade, mok_items, part))
-    return market_quote.build(inp, BOOK).total
+    return market_quote.build(inp, BOOK)
+
+
+def item_code(item: str) -> str:
+    """시장 단가 품목 → 업체 v3 단가 줄 코드('312-basic' → '312')"""
+    return item.split("-", 1)[0]
+
+
+def mok_quantities(
+    area_m2: Decimal | str,
+    area_basis: str,
+    mok_items: list[str] | None,
+    part: dict | None = None,
+) -> dict[str, Decimal]:
+    """목공 가견적 v3 수량: 표준견적서(시장 단가 견적)와 같은 계산의 목공 줄 수량을 품목 코드별로.
+    고르지 않은 할 곳의 줄은 없어요(업체 단가 x 이 수량 = 목공 가견적)"""
+    q = _quote("mokgong", area_m2, area_basis, None, mok_items, part)
+    out: dict[str, Decimal] = {}
+    for t in q.trades:
+        for ln in t.lines:
+            code = item_code(ln.item)
+            out[code] = out.get(code, Decimal(0)) + ln.qty
+    return out

@@ -11,17 +11,19 @@ import { OpenDayPicker, type DayPick } from "@/components/visit/OpenDayPicker";
 import type { VisitDraft } from "@/lib/api/visit";
 import { call, type Schemas } from "@/lib/backend/client";
 import { HALF_LABEL, dateShort, won } from "@/lib/format";
-import { requestSaid } from "./boardLink";
+import { requestSaid, sendable, stuckWhy } from "./boardLink";
 import s from "./flow.module.css";
 
 type Created = Schemas["VisitCreateOut"];
 type Act = (key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)) => Promise<void>;
 
-export function BoardVisitRequest({ pid, trade, draft, today, busy, act }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile"; draft: VisitDraft; today: string; busy: string | null; act: Act }) {
+export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, act }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile"; draft: VisitDraft; stuck?: { vendor_id: string; state?: string | null }[]; today: string; busy: string | null; act: Act }) {
   const word = trade === "dobae" ? "도배" : trade === "floor" ? "마루" : trade === "tile" ? "타일" : "목공";
   const [days, setDays] = useState<Record<string, DayPick | null>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const picks = draft.vendors.flatMap((v) => (days[v.vendor_id] ? [{ vendor_id: v.vendor_id, name: v.name, ...days[v.vendor_id]! }] : []));
+  // 담았지만 지금 요청할 수 없는 업체(안 해요 · 가견적 준비 중 · 두 번 답 없음)는 날짜 대신 까닭을 보이고 보내지 않아요(#291 리뷰)
+  const why = new Map(stuck.map((v) => [v.vendor_id, stuckWhy(v.state, trade)]));
+  const picks = sendable(draft.vendors, stuck).flatMap((v) => (days[v.vendor_id] ? [{ vendor_id: v.vendor_id, name: v.name, ...days[v.vendor_id]! }] : []));
   // 같은 반나절에 업체 둘은 안 돼요(서버도 409). 보내기 전에 먼저 알려요
   const halves = picks.map((x) => `${x.day}-${x.half}`);
   const clash = new Set(halves).size !== halves.length;
@@ -33,8 +35,9 @@ export function BoardVisitRequest({ pid, trade, draft, today, busy, act }: { pid
       {draft.vendors.map((v) => (
         <div key={v.vendor_id} className={s.reqVendor}>
           <p className={s.reqHead}><b>{v.name}</b>{v.estimate_total != null ? <span className={s.note}> · 가견적 {won(v.estimate_total)}</span> : null}</p>
+          {why.has(v.vendor_id) ? <p className={s.note}>{why.get(v.vendor_id)} · 지금은 실측을 요청할 수 없어요. 업체 칸에서 빼 주세요.</p> : (
           <OpenDayPicker projectId={pid} vendorId={v.vendor_id} name={v.name} today={today}
-            value={days[v.vendor_id] ?? null} onChange={(x) => setDays((d) => ({ ...d, [v.vendor_id]: x }))} />
+            value={days[v.vendor_id] ?? null} onChange={(x) => setDays((d) => ({ ...d, [v.vendor_id]: x }))} />)}
         </div>
       ))}
       {clash ? <p className="mj-error" role="alert">같은 반나절에 업체 둘이 올 수 없어요. 업체마다 다른 반나절을 골라 주세요.</p> : null}

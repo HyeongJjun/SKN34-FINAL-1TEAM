@@ -313,6 +313,8 @@ async def add_shortlist(
     cards = await svc._cards(s, p, std, lines, data.trade, [data.vendor_id], data.grade)
     card = cards[data.vendor_id]
     if card.state != "ok":
+        if card.state == "paper_unsupported" and data.trade == "mokgong":
+            raise app_error(card.state, "이 업체는 고른 목공 일을 하지 않아요.")
         raise app_error(card.state)
     free = [n for n in range(1, SLOTS + 1) if n not in svc._used_slots(actives, live)]
     if not free:
