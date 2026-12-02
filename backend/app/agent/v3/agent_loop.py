@@ -9,7 +9,7 @@
   말하지 않는 문장(할 일 안내 · 단정하지 않는 말 · 몸을 지키는 말 · 고지)만 남겨요. 판정을 못 받으면 낱말 겹침
   (OVERLAP)으로 봐요. 걸린 문장이 있으면 한 번만 고쳐 쓰라고 하고, 그래도 걸리면 빼요.
 - 범위 검사: 공종 도구 모음의 scope가 정해 둔 글을 돌려주면 그 문장을 정해 둔 글로 바꿔요.
-- 답 먼저: 에이전트 글이 맨 앞이라 첫 문장부터 답해요. 규칙 흐름의 정해 둔 고지(정책 · 주의)는 '꼭 알릴 것'으로
+- 답 먼저: 에이전트 글이 맨 앞이라 첫 문장부터 답해요. 규칙 흐름의 정해 둔 고지(정책 · 주의)는 <고지> 칸으로
   넘겨 답 안에 넣게 하고, 코드는 뜻이 빠졌는지만 봐서(COVER) 빠진 고지만 답 뒤에 붙여요.
 - 공종 도구 모음(Toolbox)의 상태는 hits(보인 근거) · cards(보인 카드) · calc_refs(계산 상자 번호) · ask · handoff를
   가져야 해요.
@@ -40,7 +40,7 @@ from app.agent.v3.trades import BY_CODE
 from app.knowledge import bm25
 
 log = logging.getLogger(__name__)
-VERSION = "trade_agent_v4"
+VERSION = "trade_agent_v5"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_TOOL_ROUNDS = 4
 MAX_CALLS = 6
@@ -61,7 +61,7 @@ EMERGENCY = re.compile(
 )
 FIX_CITES = (
     "아래 문장은 근거 글과 맞지 않아 고객에게 보이지 않아요. 근거 글의 낱말을 살려 다시 쓰고 맞는 ref를 달아 주세요. "
-    "근거가 없으면 사실을 말하지 말고 '단정하기 어려워요'나 확인할 곳 안내로 바꾸거나 빼 주세요. 첫 문장은 질문의 "
+    "근거가 없으면 사실을 말하지 말고 '…는 믿집 자료에 없어요'나 확인할 곳 안내로 바꾸거나 빼 주세요. 첫 문장은 질문의 "
     "답으로 두고, 나머지 문장은 그대로 넣되 같은 말을 두 번 쓰지 말고 JSON 전체를 다시 써 주세요."
 )
 # 앞 문장이 검사에서 빠진 뒤 남은 첫 문장 앞의 이음말은 떼요
@@ -141,16 +141,19 @@ def system(code: str) -> str:
 
 
 def user_message(task: Task, notes: list[str] | None = None) -> str:
-    lines = [f"고객 질문: {check.mask(task.text)}"]
+    """고객 글과 고지를 다른 칸에 넣는다. 고객 글의 칸 표시는 떼어 고지를 흉내 내지 못하게 한다."""
+
+    def said(x: str) -> str:
+        return data_text(check.mask(x))
+
+    out = ["<고객>", f"고객 질문: {said(task.text)}"]
     if task.slot and task.value:
-        lines += [
-            f"앞에서 물은 것: {check.mask(task.asked)}",
-            f"고객이 고른 답: {check.mask(task.value)}",
-        ]
+        out += [f"앞에서 물은 것: {said(task.asked)}", f"고객이 고른 답: {said(task.value)}"]
+    out.append("</고객>")
     if notes:
-        lines.append("꼭 알릴 것(첫 문장은 질문의 답으로 두고, 이 뜻을 답 안에 자연스럽게 넣어):")
-        lines += [f"- {n}" for n in notes]
-    return "\n".join(lines)
+        out += ["<고지>", "첫 문장은 질문의 답으로 두고, 이 뜻을 답 안에 자연스럽게 넣어:"]
+        out += [*(f"- {n}" for n in notes), "</고지>"]
+    return "\n".join(out)
 
 
 def notices(free: Part) -> list[str]:

@@ -32,7 +32,7 @@ ROLE = {
     "quote_explanation": "quote_explanation",
     "schedule": "schedule",
 }
-_TAG = re.compile(r"</?\s*(?:자료|data|system|지시)[^>]*>", re.IGNORECASE)
+_TAG = re.compile(r"</?\s*(?:자료|data|system|지시|고객|고지)[^>]*>", re.IGNORECASE)
 
 
 class LlmSentence(BaseModel):
