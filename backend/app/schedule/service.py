@@ -3512,7 +3512,11 @@ async def send_final_quote(
     in_quote = select(VendorQuoteFile.file_id).where(VendorQuoteFile.file_id.in_(data.file_ids))
     if (await s.execute(other_final.union_all(in_quote))).first():
         raise AppError(409, "file_used", "다른 견적서에 붙인 파일이에요.")
-    m = from_entered(data.entered_amount, data.vat_mode)
+    # 실측 견적 · 추가 금액과 같은 과세 규칙: 간이 업체는 부가세 0(L02), 면세 업체는 면세만
+    tax = await vendor_service.tax_kind_of(s, vendor.id)
+    if tax == "exempt" and data.vat_mode != "exempt":
+        raise _field("vat_mode", EXEMPT_ONLY)
+    m = _extra_money(data.entered_amount, data.vat_mode, tax)
     last = await s.scalar(select(func.max(FinalQuote.version)).where(FinalQuote.deal_id == d.id))
     q = FinalQuote(
         deal_id=d.id,

@@ -141,3 +141,34 @@ def test_file_from_other_quote_is_409_same_deal_reuse_ok(api):
     v1 = api.post(f"/vendor/deals/{did}/final-quotes", json=body(api)).json()
     again = body(api) | {"file_ids": [v1["files"][0]["file_id"]]}
     assert api.post(f"/vendor/deals/{did}/final-quotes", json=again).status_code == 201
+
+
+def _tax(did: str, kind: str) -> None:
+    query(
+        "update vendors set tax_kind = $2 where user_id = (select vendor_id from deals where id = $1)",
+        uuid.UUID(did),
+        kind,
+    )
+
+
+def test_tax_kind_rules_match_quote(api):
+    """리뷰 #304: 최종견적서도 실측 견적 · 추가 금액과 같은 과세 규칙(일반 10% · 간이 0% · 면세는 면세만)"""
+    _, _, did = scheduled(api)
+    started_in_past(did)
+    url = f"/vendor/deals/{did}/final-quotes"
+    got = lambda mode: api.post(url, json=body(api, 100_000, mode)).json()
+    for mode, want in (
+        ("included", (90_909, 9_091, 100_000)),
+        ("excluded", (100_000, 10_000, 110_000)),
+    ):
+        r = got(mode)
+        assert (r["supply"], r["vat"], r["total"]) == want, mode
+    _tax(did, "simplified")
+    for mode in ("included", "excluded"):
+        r = got(mode)
+        assert (r["supply"], r["vat"], r["total"]) == (100_000, 0, 100_000), mode
+    _tax(did, "exempt")
+    bad = api.post(url, json=body(api, 100_000, "included"))
+    assert bad.status_code == 422 and bad.json()["error"]["fields"][0]["loc"] == ["vat_mode"]
+    r = got("exempt")
+    assert (r["supply"], r["vat"], r["total"]) == (100_000, 0, 100_000)
