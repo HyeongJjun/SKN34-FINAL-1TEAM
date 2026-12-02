@@ -42,6 +42,7 @@ import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
 import { OrderCard } from "./OrderCard";
 import { VendorSide } from "./VendorSide";
+import { DatesCard } from "./DatesCard";
 import { PastAnswer } from "./PastAnswer";
 import { BoardVisitRequest } from "./BoardVisitRequest";
 import { StandardDialog, type StdData } from "./StandardDialog";
@@ -719,6 +720,24 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           {go ? <button type="button" className={s.boardLink} onClick={() => (go.step != null ? toBoard(go.step, go.trade as Trade) : pickTrade(go.trade as Trade))}>{go.label.replace(/ 탭으로$/, " 보기")}</button> : null}
           {c.kind === "dates_proposed" && c.trade ? dateChange(c.trade as Trade) : null}
           {chatOf(c.who, c.trade) ? <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "chat", vendorName: c.who!, visitId: chatOf(c.who, c.trade)! })}>{gwaWa(c.who!)} 대화 열기</button> : null}
+        </>
+      ) });
+    }
+    // 12/2 시안 18: 업체가 낸 공사 날짜를 한 축에 보고 겹치지 않으면 한 번에 수락(공정표 버전을 이어 받아 하나씩, 겹침 · 버전은 서버가 409)
+    if (schedule && schedule.trades.some((x) => x.dates_state === "proposed" && x.proposal)) {
+      const sc = schedule;
+      allCards.push({ key: "all-dates", alert: true, node: (
+        <>
+          <p>업체들이 공사 날짜를 냈어요. 순서와 겹치는 날을 확인하고 수락해요.</p>
+          <DatesCard trades={tradeKeys} schedule={sc} plan={data.win.plan} busy={busy === "acc-all"}
+            onOther={(t) => { pickTrade(t as Trade); setWin({ kind: "schedule", view: "dates" }); }}
+            onAccept={(items) => act("acc-all", async () => {
+              let ver = sc.final_version;
+              // 중간에 실패해도 앞에서 수락된 곳이 화면에 보이게 다시 불러와요
+              try {
+                for (const x of items) ver = (await call<Schemas["ScheduleOut"]>("POST", `/projects/${pid}/deals/${enc(x.dealId)}/dates/${enc(x.proposalId)}/accept`, { seen_version: ver })).final_version;
+              } finally { startRefresh(() => router.refresh()); }
+            },`공사 날짜 ${items.length}곳을 수락했어요`)} />
         </>
       ) });
     }

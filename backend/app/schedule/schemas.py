@@ -316,6 +316,13 @@ class TradeDatesOut(BaseModel):
     request: DateRequestOut | None = Field(description="열린 다른 날짜 요청")
     requests_left: int = Field(description="다른 날짜 요청 남은 수 (2번까지)")
     fit: FitOut | None = Field(description="수락 기다리는 날짜가 다른 공정과 맞는지")
+    proposal_days: list[date] = Field(
+        default=[], description="수락 기다리는 날짜의 일하는 날 (믿집 계산, 한 번에 보기 막대)"
+    )
+    fit_pending: FitOut | None = Field(
+        default=None,
+        description="다른 공정이 낸(수락 전) 날짜까지 같이 볼 때 겹침 (한 번에 수락 전 확인)",
+    )
     start_options: list[StartOptionOut] = Field(
         description="다른 날짜 요청 후보: 겹치지 않는 첫날부터, 같은 기간으로 끝나는 날"
     )

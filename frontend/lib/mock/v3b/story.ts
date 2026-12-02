@@ -450,6 +450,7 @@ export function mockSchedule(step: StepKey, projectId: string): S["ScheduleOut"]
       deal,
       dates_state: c.past("scheduled") ? "scheduled" : requested ? "requested" : c.past("dates") ? "proposed" : "waiting",
       proposal,
+      proposal_days: proposal ? proposal.days : [],
       request: requested ? { id: I.dateRequest, wish_dates: ["2027-01-11", "2027-01-18"], reason: "이사 날짜가 바뀌었어요", due_at: T.dateReqDue, ...due(T.dateReqDue, c.now), status: "open", created_at: T.dateReq } : null,
       requests_left: requested ? 1 : 2,
       fit: null,

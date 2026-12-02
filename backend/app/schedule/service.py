@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select, update
@@ -1044,6 +1045,15 @@ def _holidays(today: date) -> list[HolidayOut]:
     return [HolidayOut(day=d, name=n) for d, n in sorted(HOLIDAYS.items()) if today <= d <= end]
 
 
+def _days_of(x: DateProposal, weekend: tuple[int, ...]) -> list[date]:
+    """낸 날짜의 일하는 날: 날 목록으로 냈으면 그대로, 기간으로 냈으면 계산 엔진이 펼친다"""
+    if x.days:
+        return sorted(x.days)
+    off = _off(x.start_date)
+    n = count_workdays(x.start_date, x.end_date, off, weekend)
+    return workdays(x.start_date, n, off, weekend)
+
+
 def _proposal_out(x: DateProposal, changed: bool, weekend: tuple[int, ...]) -> ProposalOut:
     return ProposalOut(
         id=x.id,
@@ -1258,12 +1268,25 @@ async def schedule_for(
         await _changed(s, ids),
     )
     accepted = [d for d in deals if d.status in AFTER_DATES_ACCEPTED and d.start_date]
+    # 한 번에 보기: 다른 공정은 낸 날짜(수락 전)가 있으면 그 날짜, 없으면 수락한 날짜로 겹침을 본다
+    shown = {o.trade: o for o in accepted}
+    for o in deals:
+        if o.id in pend:
+            x = pend[o.id]
+            shown[o.trade] = SimpleNamespace(
+                trade=o.trade,
+                vendor_name=o.vendor_name,
+                start_date=x.start_date,
+                end_date=x.end_date,
+            )
     extras = await _extras(s, deals)
     trades = []
     for d, out in zip(deals, outs, strict=True):
         x, r = pend.get(d.id), reqs.get(d.id)
         others = [o for o in accepted if o.trade != d.trade]
         fit = _fit(d.trade, x.start_date, x.end_date, others, weekend, today) if x else None
+        near = [o for t, o in shown.items() if t != d.trade]
+        fit_all = _fit(d.trade, x.start_date, x.end_date, near, weekend, today) if x else None
         base = _base(d, x)
         options = _start_options(d.trade, base, others, weekend, today) if base else []
         trades.append(
@@ -1274,6 +1297,8 @@ async def schedule_for(
                 request=_request_out(r, now) if r else None,
                 requests_left=REQUESTS_MAX - d.date_request_count,
                 fit=fit,
+                proposal_days=_days_of(x, weekend) if x else [],
+                fit_pending=fit_all,
                 start_options=options,
                 extras=extras[d.id],
             )
