@@ -2116,6 +2116,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/visits/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 실측 요청 묶음: 공정마다 담은 업체에 한 번에. 공정 하나가 안 되면 그 줄만 error (12/2 #286) */
+        post: operations["request_visits_batch_projects__project_id__visits_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/visits/pick-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 실측 날짜 묶음 수락: 요청마다 반나절 하나. 업체가 바꿔 안 되는 줄만 error(409 등) (12/2 #286) */
+        post: operations["pick_visits_batch_projects__project_id__visits_pick_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/visits/{visit_id}/cancel": {
         parameters: {
             query?: never;
@@ -2896,6 +2930,13 @@ export interface components {
             sgg: string;
             /** Label */
             label: string;
+        };
+        /** BatchErrorOut */
+        BatchErrorOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
         };
         /**
          * BoardRowOut
@@ -5470,6 +5511,48 @@ export interface components {
              * Format: uuid
              */
             space_id: string;
+        };
+        /**
+         * PickBatchIn
+         * @description 실측 날짜 묶음 수락: 요청마다 반나절 하나(요청은 겹치지 않게)
+         */
+        PickBatchIn: {
+            /** Items */
+            items: components["schemas"]["PickBatchItemIn"][];
+        };
+        /** PickBatchItemIn */
+        PickBatchItemIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Half
+             * @enum {string}
+             */
+            half: "am" | "pm";
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+        };
+        /** PickBatchOut */
+        PickBatchOut: {
+            /** Rows */
+            rows: components["schemas"]["PickBatchRowOut"][];
+        };
+        /** PickBatchRowOut */
+        PickBatchRowOut: {
+            /**
+             * Visit Id
+             * Format: uuid
+             */
+            visit_id: string;
+            result?: components["schemas"]["PickOut"] | null;
+            /** @description 이 줄만 안 됐을 때(409 등) */
+            error?: components["schemas"]["BatchErrorOut"] | null;
         };
         /** PickOut */
         PickOut: {
@@ -11366,6 +11449,36 @@ export interface components {
             thread_id: string | null;
         };
         /**
+         * VisitBatchIn
+         * @description 실측 요청 묶음: 공정마다 VisitCreateIn 하나(공정은 겹치지 않게)
+         */
+        VisitBatchIn: {
+            /** Items */
+            items: components["schemas"]["VisitCreateIn"][];
+        };
+        /** VisitBatchOut */
+        VisitBatchOut: {
+            /** Rows */
+            rows: components["schemas"]["VisitBatchRowOut"][];
+        };
+        /** VisitBatchRowOut */
+        VisitBatchRowOut: {
+            /** Trade */
+            trade: string;
+            /**
+             * Created
+             * @default []
+             */
+            created: components["schemas"]["VisitOut"][];
+            /**
+             * Failed
+             * @default []
+             */
+            failed: components["schemas"]["FailedOut"][];
+            /** @description 이 공정 요청이 통째로 안 됐을 때 */
+            error?: components["schemas"]["BatchErrorOut"] | null;
+        };
+        /**
          * VisitBrief
          * @description 그 업체에 이 집 · 이 공정으로 보낸 가장 최근 실측 요청
          */
@@ -16286,6 +16399,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_visits_batch_projects__project_id__visits_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisitBatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitBatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_visits_batch_projects__project_id__visits_pick_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickBatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickBatchOut"];
                 };
             };
             /** @description Validation Error */

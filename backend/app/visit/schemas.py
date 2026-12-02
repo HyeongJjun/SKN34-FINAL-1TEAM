@@ -576,6 +576,67 @@ class VisitCreateOut(BaseModel):
     failed: list[FailedOut]
 
 
+# ---- 묶음(12/2 #286): 한 번 누르면 공정마다 · 업체마다 같이. 한 줄이 안 돼도 다른 줄은 그대로 ----
+
+
+class BatchErrorOut(BaseModel):
+    code: str
+    message: str
+
+
+class VisitBatchIn(BaseModel):
+    """실측 요청 묶음: 공정마다 VisitCreateIn 하나(공정은 겹치지 않게)"""
+
+    items: list[VisitCreateIn] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode="after")
+    def _one_per_trade(self) -> "VisitBatchIn":
+        trades = [x.trade for x in self.items]
+        if len(set(trades)) != len(trades):
+            raise ValueError("공정마다 한 줄씩 보내 주세요.")
+        return self
+
+
+class VisitBatchRowOut(BaseModel):
+    trade: str
+    created: list["VisitOut"] = []
+    failed: list["FailedOut"] = []
+    error: BatchErrorOut | None = Field(
+        default=None, description="이 공정 요청이 통째로 안 됐을 때"
+    )
+
+
+class VisitBatchOut(BaseModel):
+    rows: list[VisitBatchRowOut]
+
+
+class PickBatchItemIn(SlotIn):
+    visit_id: uuid.UUID
+
+
+class PickBatchIn(BaseModel):
+    """실측 날짜 묶음 수락: 요청마다 반나절 하나(요청은 겹치지 않게)"""
+
+    items: list[PickBatchItemIn] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def _one_per_visit(self) -> "PickBatchIn":
+        ids = [x.visit_id for x in self.items]
+        if len(set(ids)) != len(ids):
+            raise ValueError("요청마다 한 줄씩 보내 주세요.")
+        return self
+
+
+class PickBatchRowOut(BaseModel):
+    visit_id: uuid.UUID
+    result: "PickOut | None" = None
+    error: BatchErrorOut | None = Field(default=None, description="이 줄만 안 됐을 때(409 등)")
+
+
+class PickBatchOut(BaseModel):
+    rows: list[PickBatchRowOut]
+
+
 class ReselectIn(BaseModel):
     """견적 비교에서 다시 고르기 (확정 전): 이 공정의 요청을 모두 닫는다"""
 

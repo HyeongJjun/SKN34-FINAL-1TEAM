@@ -21,6 +21,8 @@ from app.visit.schemas import (
     CancelIn,
     ChangeOut,
     DeclineIn,
+    PickBatchIn,
+    PickBatchOut,
     PickOut,
     ProposeIn,
     QuoteBoardOut,
@@ -35,6 +37,8 @@ from app.visit.schemas import (
     VendorScheduleOut,
     VendorVisitDetailOut,
     VendorVisitStateOut,
+    VisitBatchIn,
+    VisitBatchOut,
     VisitCreateIn,
     VisitCreateOut,
     VisitDraftOut,
@@ -165,6 +169,34 @@ async def visits(
     s: AsyncSession = Session,
 ) -> VisitListOut:
     return await service.visits_for(s, user, project_id, trade, today_seoul(), now_utc())
+
+
+@router.post(
+    "/projects/{project_id}/visits/batch",
+    response_model=VisitBatchOut,
+    summary="실측 요청 묶음: 공정마다 담은 업체에 한 번에. 공정 하나가 안 되면 그 줄만 error (12/2 #286)",
+)
+async def request_visits_batch(
+    project_id: uuid.UUID,
+    data: VisitBatchIn,
+    user: User = Depends(customer_only),
+    s: AsyncSession = Session,
+) -> VisitBatchOut:
+    return await flow.request_batch(s, user, project_id, data, now_utc())
+
+
+@router.post(
+    "/projects/{project_id}/visits/pick-batch",
+    response_model=PickBatchOut,
+    summary="실측 날짜 묶음 수락: 요청마다 반나절 하나. 업체가 바꿔 안 되는 줄만 error(409 등) (12/2 #286)",
+)
+async def pick_visits_batch(
+    project_id: uuid.UUID,
+    data: PickBatchIn,
+    user: User = Depends(customer_only),
+    s: AsyncSession = Session,
+) -> PickBatchOut:
+    return await flow.pick_batch(s, user, project_id, data, now_utc())
 
 
 @router.post(
