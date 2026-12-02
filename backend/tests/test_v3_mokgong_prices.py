@@ -232,3 +232,23 @@ def test_two_mok_confirms_at_the_same_time_one_is_stale(api):
     errors = [r for r in results if isinstance(r, AppError)]
     assert len(errors) == 1 and (errors[0].status, errors[0].code) == (409, "stale")
     assert query("select count(*) n from vendor_price_sets where status = 'confirmed'")[0]["n"] == 1
+
+
+def test_work_the_vendor_does_not_do_is_unsupported(api):
+    """문 교체를 안 하는 업체(문 줄 '빼기'): 문을 고른 고객에게는 문 값이 빠진 가견적 대신 '이 일은 안 해요'"""
+    vid = mok_vendor(api)
+    no_door = [
+        {"key": x["key"], "mode": "excluded"} if x["key"].startswith("door") else x for x in MOK
+    ]
+    assert confirm(api, no_door).status_code == 200
+    molding = _project(api, ["molding", "base"])
+    assert _estimate(vid, molding).paper_ok is True
+    door = _project(api, ["molding", "door"], "door@mitjip.test")
+    assert _estimate(vid, door).paper_ok is False
+    cards = api.get(f"/projects/{door}/vendors", params={"trade": "mokgong"}).json()["local"]
+    assert next(x for x in cards if x["vendor_id"] == str(vid))["state"] == "paper_unsupported"
+    r = api.post(f"/projects/{door}/shortlist", json={"trade": "mokgong", "vendor_id": str(vid)})
+    assert r.status_code == 409 and r.json()["error"] == {
+        "code": "paper_unsupported",
+        "message": "이 업체는 고른 목공 일을 하지 않아요.",
+    }
