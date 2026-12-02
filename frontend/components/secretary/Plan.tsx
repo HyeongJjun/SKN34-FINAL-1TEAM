@@ -50,6 +50,17 @@ export const FLOOR_TODO: Record<number, string[]> = {
   7: ["들뜬 곳 · 이음새 · 벽 쪽 틈 확인", "리뷰 남기기"],
 };
 const KEY = (scope: string) => `mj_plan_todo_${scope}`;
+/** 플랜 맨 위 '지금 할 일' 띠(12/2 결정 4-C, #286): 지금 단계에서 할 일 하나 */
+export const NOW_TASK: Record<number, [string, string]> = {
+  0: ["우리 집 정보 적기", "넓이 · 공종별 질문"],
+  1: ["시장견적서 보기", "줄별 내역 · 근거"],
+  2: ["업체 고르기", "공정마다 3곳까지 · 정렬 · 필터"],
+  3: ["실측 날짜 수락", "업체가 된다고 한 날 중에서"],
+  4: ["견적서 확인 · 업체 확정", "확인해야 비교에 들어가요"],
+  5: ["공사 날짜 수락", "마루는 다른 공사와 같은 날 안 돼요"],
+  6: ["공사 전 할 일", "관리사무소 신고 · 이웃 안내"],
+  7: ["리뷰 쓰기", "공사한 업체"],
+};
 
 export function Plan({ now, scope, open, render, auto, tab: shown, onTab, extra, title = "내 도배 플랜", todo = TODO }: {
   /** 보드 이름(공정 탭이면 '내 목공 플랜') */
@@ -88,6 +99,7 @@ export function Plan({ now, scope, open, render, auto, tab: shown, onTab, extra,
   const left = todos.filter((t) => !done[`${tab}:${t}`]).length;
   return (
     <aside id="jj-board" className={open ? `${s.plan} ${s.planOpen}` : s.plan} aria-label={title}>
+      {NOW_TASK[Math.min(now, 7)] ? <div className={s.nowb} role="status"><small>지금 할 일</small><b>{NOW_TASK[Math.min(now, 7)][0]}</b><span>{NOW_TASK[Math.min(now, 7)][1]}</span></div> : null}
       <h2 className={s.planT}>{title} <Badge tone="mute">{Math.min(now + 1, 8)}/8 단계</Badge>{extra ? <span className={s.planExtra}>{extra}</span> : null}</h2>
       <div className={s.tabs} role="tablist" aria-label="플랜 단계">
         {PLAN_STEPS.map((label, i) => (

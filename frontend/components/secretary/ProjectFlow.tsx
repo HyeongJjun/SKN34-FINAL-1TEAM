@@ -730,6 +730,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     if (step === 4) {
       // 옛 실측 견적서 비교 · 업체 확정 화면과 같은 규칙(#237 리뷰): 유효기간이 지나면 확정 대신 다시 요청, 확정은 한 번 더 보고 눌러요
       const soon = [...new Set(quoted.flatMap((r) => r.valid_soon_at ?? []).map((x) => dateSeoul(x)))].sort();
+      // 견적서 확인 = 실측 완료(12/2 #286): 고객이 확인한 견적서만 비교 · 확정 칸에 들어가요
+      const unacked = quoted.filter((r) => !r.latest?.customer_ack_at);
+      const acked = quoted.filter((r) => !!r.latest?.customer_ack_at);
       return (
       <>
         {deal ? (
@@ -741,8 +744,21 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         ) : null}
         {quoted.length && !deal ? (
           <>
+            {unacked.length ? (
+              <div className={s.card} role="group" aria-label="도착한 견적서 확인">
+                <h4>실측 견적서 {unacked.length}개가 왔어요</h4>
+                <p className={s.note}>확인하면 비교 표에 넣어요. 확인이 끝나야 실측 완료예요.</p>
+                {unacked.map((r) => (
+                  <div key={r.visit_id} className={s.vrow}>
+                    <div className={s.vcol}><b>{r.vendor_name}</b><InfoChips items={incChips(r.latest!)} label={`${r.vendor_name} 포함됐나요`} /></div>
+                    <b className="mj-num">{r.latest!.total != null ? won(r.latest!.total) : "—"}</b>
+                  </div>
+                ))}
+                <Button size="sm" busy={busy === "ack"} onClick={() => act("ack", () => Promise.all(unacked.map((r) => send("POST", `/projects/${pid}/quotes/${enc(r.latest!.id)}/ack`))), `견적서 ${unacked.length}개를 확인했어요 · 실측 완료`)}>확인했어요 · 비교에 넣기</Button>
+              </div>
+            ) : null}
             {soon.length ? <p className={s.why}>유효기간이 다가오면 {soon.map((x) => dateShort(x)).join(" · ")}에 알려 드려요. 지나면 확정할 수 없고 견적서를 다시 요청해요.</p> : null}
-            {quoted.map((r) => {
+            {acked.map((r) => {
               const q = r.latest!;
               const said = !!r.vendor_id && hi.includes(r.vendor_id);
               const on = said || focus === r.visit_id;

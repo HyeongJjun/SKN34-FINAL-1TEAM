@@ -187,3 +187,8 @@
 .vckY { color: var(--mj-ok); font-weight: var(--mj-weight-semibold); }
 .vckN { color: var(--mj-text-mute); }
 .vrowDim { opacity: .45; }
+/* 지금 할 일 띠(12/2 결정 4-C, #286) */
+.nowb { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: var(--mj-text); color: var(--mj-text-inverse); }
+.nowb small { font-size: var(--mj-type-caption); opacity: .8; }
+.nowb b { font-size: var(--mj-type-label); }
+.nowb span { font-size: var(--mj-type-caption); opacity: .85; }
