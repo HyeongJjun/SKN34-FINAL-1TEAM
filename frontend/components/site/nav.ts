@@ -9,15 +9,16 @@ export type NavItem = { id: string; href: string; label: string };
 export type TabItem = NavItem & { icon: IconName; count?: "notify" };
 
 /** 웹 머리 메뉴(≥768). '표준견적서 받기'는 copy-fixes CF-09(믿집 견적이 셋이라 업체 견적으로 읽히지 않게) */
-// 12/1 시안: '표준견적서 받기' → '인테리어 받기'. 진행 중 공사가 있어도 같은 화면에 머물지 않게 새로 시작(/start)으로 가요
+// 12/1 시안: '표준견적서 받기' → '인테리어 받기' → 12/2 시안 '인테리어 시작'(손님 메뉴에 시장견적서). 진행 중 공사가 있어도 같은 화면에 머물지 않게 새로 시작(/start)으로 가요
 export const NAV: Record<HeaderKind, NavItem[]> = {
   guest: [
-    { id: "start", href: "/assistant?new=1", label: "인테리어 받기" },
+    { id: "start", href: "/assistant?new=1", label: "인테리어 시작" },
+    { id: "estimate", href: "/estimate", label: "시장견적서" },
     { id: "guide", href: "/guide", label: "백과" },
     { id: "faq", href: "/faq", label: "자주 묻는 질문" },
   ],
   customer: [
-    { id: "start", href: "/assistant?new=1", label: "인테리어 받기" },
+    { id: "start", href: "/assistant?new=1", label: "인테리어 시작" },
     { id: "my", href: "/my", label: "내 공사" },
     { id: "chat", href: "/chat", label: "채팅" },
     { id: "guide", href: "/guide", label: "백과" },
