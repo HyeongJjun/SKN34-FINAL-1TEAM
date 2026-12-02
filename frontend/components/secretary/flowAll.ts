@@ -3,8 +3,9 @@
 // - 공정끼리 넘겨주는 말 · 지금 말에는 그 공정 탭으로 가는 단추를 달아요
 // - 공정 이름은 부르는 쪽이 넘겨요(lib/labels tradeLabel). 마루 · 타일처럼 공정이 늘어도 여기는 그대로예요
 
-export type FlowLine = { kind: string; trade: string | null; prev?: string | null; on: string | null; text: string };
-export type FlowCard = { key: string; on: string | null; text: string; alert: boolean; go: { trade: string; label: string } | null };
+export type FlowLine = { kind: string; trade: string | null; prev?: string | null; on: string | null; text: string; check?: string | null; who?: string | null };
+/** go.step: 그 공정 보드의 칸(3 실측 · 5 공사 날짜). 없으면 공정만 열어요 */
+export type FlowCard = { key: string; on: string | null; text: string; alert: boolean; go: { trade: string; label: string; step?: number } | null; who: string | null; trade: string | null };
 
 /** 이 줄에서 갈 공정 탭과 단추 글. 순서 말 · 앞 공정 먼저 끝내기는 앞 공정으로, 넘겨주는 말 · 같이 담기는 뒤 공정으로 */
 export function flowGo(l: FlowLine, trades: readonly string[], label: (t: string) => string): FlowCard["go"] {
@@ -17,6 +18,9 @@ export function flowGo(l: FlowLine, trades: readonly string[], label: (t: string
   if (l.kind === "together") return { trade: to, label: `${w} 업체 담으러 가기` };
   if (l.kind === "handoff_done" || l.kind === "handoff_dates") return { trade: to, label: `${w} 탭으로` };
   if (l.kind === "work_done") return { trade: to, label: `${w} 끝 확인하러 가기` };
+  // 12/1 재재 먼저 말하기: 업체가 낸 날짜는 그 공정 보드의 날짜 칸으로 바로 가요
+  if (l.kind === "visit_offered") return { trade: to, label: `${w} 실측 날짜 고르기`, step: 3 };
+  if (l.kind === "dates_proposed") return { trade: to, label: `${w} 공사 날짜 보기`, step: 5 };
   return null;
 }
 
@@ -25,7 +29,9 @@ export function flowCards(lines: readonly FlowLine[], trades: readonly string[],
     key: `${l.kind}:${l.trade ?? "-"}:${i}`,
     on: l.on,
     text: l.text,
-    alert: l.on == null || l.kind === "work_done" || l.kind.startsWith("handoff") || l.kind === "all_done",
+    alert: l.on == null || l.kind === "work_done" || l.kind.startsWith("handoff") || l.kind === "all_done" || l.kind === "visit_offered" || l.kind === "dates_proposed" || (l.check != null && l.check !== "ok"),
     go: flowGo(l, trades, label),
+    who: l.who ?? null,
+    trade: l.trade,
   }));
 }

@@ -124,6 +124,21 @@ async def has_event(s: AsyncSession, visit_id: uuid.UUID, code: str) -> bool:
     return (await s.execute(q)).first() is not None
 
 
+async def date_events(s: AsyncSession, visit_ids: list[uuid.UUID]) -> dict[uuid.UUID, VisitEvent]:
+    """요청마다 지금 상태로 바뀐 마지막 기록(업체가 낸 날 · 다른 날 제안 · 실측 잡힘). 12/1 재재 먼저 말하기"""
+    if not visit_ids:
+        return {}
+    q = (
+        select(VisitEvent)
+        .where(
+            VisitEvent.visit_id.in_(visit_ids),
+            VisitEvent.to_status.in_(("offered", "proposed", "booked")),
+        )
+        .order_by(VisitEvent.at)
+    )
+    return {e.visit_id: e for e in (await s.scalars(q)).all()}
+
+
 async def last_events(s: AsyncSession, visit_ids: list[uuid.UUID]) -> dict[uuid.UUID, datetime]:
     """요청마다 마지막 상태가 바뀐 때 (닫힌 날 · 견적서를 보낸 날)"""
     if not visit_ids:

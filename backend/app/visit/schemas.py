@@ -885,6 +885,15 @@ class VisitFactsOut(BaseModel):
     quoted_names: list[str]
     waiting_names: list[str]
     last_at: datetime | None = Field(description="요청 상태가 마지막으로 바뀐 때")
+    # 12/1 재재 먼저 말하기: 지금 고객이 날짜를 고를 차례인 요청(가장 최근) · 잡힌 실측(가장 최근)
+    offer_vendor: str | None = None
+    offer_from: date | None = None
+    offer_to: date | None = None
+    offer_at: datetime | None = None
+    booked_vendor: str | None = None
+    booked_day: date | None = None
+    booked_half: str | None = None
+    booked_at: datetime | None = None
 
 
 class VisitQuotesOut(BaseModel):

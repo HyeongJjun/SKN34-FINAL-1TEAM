@@ -2,7 +2,7 @@
 
 from datetime import UTC, date, datetime
 
-from app.calc.progress import TradeFacts, flow, progress
+from app.calc.progress import TradeFacts, check_days, flow, progress
 
 TODAY = date(2026, 12, 20)
 NOW = datetime(2026, 12, 20, 3, 0, tzinfo=UTC)
@@ -173,3 +173,63 @@ def test_back_dated_first_asks_front_to_finish_before():
     assert [(e.kind, e.prev, e.trade, e.day) for e in now] == [
         ("before_dates", "mokgong", "dobae", date(2026, 12, 15))
     ]
+
+
+# ---- 12/1 재재 먼저 말하기: 업체가 낸 날짜 · 잡힌 실측 · 공사 날짜와 날짜 체크 ----
+
+
+def test_offered_visit_date_is_said_with_check():
+    f = asked("dobae", offer_vendor="결도배", offer_from=date(2026, 12, 22),
+              offer_to=date(2026, 12, 23), offer_on=date(2026, 12, 3))  # fmt: skip
+    e = next(x for x in run(f) if x.kind == "visit_offered")
+    assert (e.trade, e.on, e.day, e.next_day, e.who, e.check) == (
+        "dobae", date(2026, 12, 3), date(2026, 12, 22), date(2026, 12, 23), "결도배", "ok"
+    )  # fmt: skip
+
+
+def test_proposed_work_dates_overlapping_other_trade_are_flagged():
+    mok = dealt("mokgong", "scheduled", accepted_on=date(2026, 12, 6),
+                start=date(2026, 12, 21), end=date(2026, 12, 23))  # fmt: skip
+    dob = dealt("dobae", "confirmed", proposed=True, proposed_on=date(2026, 12, 7),
+                proposed_start=date(2026, 12, 22), proposed_end=date(2026, 12, 24))  # fmt: skip
+    e = next(x for x in run(mok, dob) if x.kind == "dates_proposed")
+    assert (e.trade, e.check, e.against) == ("dobae", "overlap", "mokgong")
+
+
+def test_check_days_order_holiday_and_ok():
+    mok = dealt("mokgong", "scheduled", start=date(2026, 12, 21), end=date(2026, 12, 23))
+    dob = dealt("dobae", "confirmed")
+    # 뒤 공정(도배)이 앞 공정(목공) 공사 전에 끝나면 순서가 어긋나요
+    assert check_days("dobae", date(2026, 12, 18), date(2026, 12, 19), [mok, dob], frozenset(),
+                      work=True) == ("order", "mokgong")  # fmt: skip
+    xmas = frozenset({date(2026, 12, 25)})
+    assert check_days("dobae", date(2026, 12, 24), date(2026, 12, 26), [mok, dob], xmas,
+                      work=True) == ("holiday", None)  # fmt: skip
+    assert check_days("dobae", date(2026, 12, 28), date(2026, 12, 29), [mok, dob], xmas,
+                      work=True) == ("ok", None)  # fmt: skip
+
+
+def test_visit_overlaps_other_trade_visit_same_half():
+    """멘토 12/1: 12일 오후 목공 실측이 잡혔는데 도배 실측도 12일 오후면 겹침(반나절이 다르면 괜찮음)"""
+    mok = asked("mokgong", booked_vendor="곧은선목공", booked_day=date(2026, 12, 12),
+                booked_half="pm", booked_on=date(2026, 12, 2))  # fmt: skip
+    dob = asked("dobae", booked_vendor="달빛도배", booked_day=date(2026, 12, 12),
+                booked_half="pm", booked_on=date(2026, 12, 3))  # fmt: skip
+    evs = {(x.kind, x.trade): x for x in run(mok, dob)}
+    e = evs[("visit_booked", "dobae")]
+    assert (e.check, e.against) == ("visit_overlap", "mokgong")
+    d12 = date(2026, 12, 12)
+    assert check_days("dobae", d12, d12, [mok, dob], frozenset(), work=False, half="am") == (
+        "ok",
+        None,
+    )
+    # 업체가 보낸 날 범위(반나절 모름)에 다른 공정 실측 날이 들어 있으면 겹침
+    assert check_days("dobae", date(2026, 12, 11), date(2026, 12, 13), [mok, dob], frozenset(),
+                      work=False) == ("visit_overlap", "mokgong")  # fmt: skip
+
+
+def test_booked_visit_is_said_once_while_booked():
+    f = asked("mokgong", booked_vendor="나무결목공", booked_day=date(2026, 12, 10),
+              booked_half="am", booked_on=date(2026, 12, 4))  # fmt: skip
+    evs = [x for x in run(f) if x.kind == "visit_booked"]
+    assert [(e.day, e.half, e.who) for e in evs] == [(date(2026, 12, 10), "am", "나무결목공")]

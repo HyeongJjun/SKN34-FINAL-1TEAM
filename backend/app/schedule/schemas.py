@@ -738,6 +738,13 @@ class FlowLineOut(BaseModel):
     prev: str | None = Field(default=None, description="넘겨주는 말 · 순서 말의 앞 공정")
     on: date | None
     text: str
+    check: str | None = Field(
+        default=None,
+        description="재재 날짜 체크(12/1): ok · overlap · visit_overlap · order · holiday",
+    )
+    who: str | None = Field(
+        default=None, description="이 말을 만든 업체 이름(업체 대화 열기 단추, 12/1). 없으면 None"
+    )
 
 
 class VendorStepOut(BaseModel):

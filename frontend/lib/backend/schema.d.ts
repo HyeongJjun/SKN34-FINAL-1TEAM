@@ -4141,6 +4141,16 @@ export interface components {
             on: string | null;
             /** Text */
             text: string;
+            /**
+             * Check
+             * @description 재재 날짜 체크(12/1): ok · overlap · visit_overlap · order · holiday
+             */
+            check?: string | null;
+            /**
+             * Who
+             * @description 이 말을 만든 업체 이름(업체 대화 열기 단추, 12/1). 없으면 None
+             */
+            who?: string | null;
         };
         /**
          * GuestLineOut
