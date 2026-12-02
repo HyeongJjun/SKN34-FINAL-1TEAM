@@ -2037,7 +2037,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 이 집 업체 고르기 · 가견적 낮은 순 (내 프로젝트만) */
+        /** 이 집 업체 고르기 · 정렬: 가견적 낮은 순(기본) · 평점 · 리뷰 수 · 답 빠른 순 (내 프로젝트만) */
         get: operations["vendors_projects__project_id__vendors_get"];
         put?: never;
         post?: never;
@@ -10709,6 +10709,11 @@ export interface components {
              */
             instant_badge: boolean;
             /**
+             * Reply Hours
+             * @description 실측 요청에 답하기까지 걸린 시간 가운데 값 (시간, 답한 적 없으면 비움)
+             */
+            reply_hours?: number | null;
+            /**
              * State
              * @enum {string}
              */
@@ -16092,7 +16097,7 @@ export interface operations {
         parameters: {
             query: {
                 trade: "dobae" | "mokgong" | "floor" | "tile";
-                sort?: "estimate";
+                sort?: "estimate" | "rating" | "reviews" | "reply";
             };
             header?: never;
             path: {

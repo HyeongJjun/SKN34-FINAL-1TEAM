@@ -38,6 +38,7 @@ import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
 import { moveTab } from "@/components/ui/tabKeys";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
 import { quickChips } from "./chips";
+import { FILTERS, SORTS, checks, passes, viewCards, type FilterKey, type SortKey } from "./vendorView";
 import { flowCards } from "./flowAll";
 import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
@@ -994,9 +995,12 @@ type Card = ProjectVendors["local"][number];
 /** 보드 업체 줄(#197): 찾기 낱말로 거르고, AI 답에 나온 업체는 위로 올려 강조해요. 공정마다 3곳까지 담아요 */
 function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { list: Card[]; query: string; hi: string[]; trade: Trade; pick: PickState; pid: string; busy: string | null; act: Act; onOpen: (vendorId: string) => void }) {
   const key = norm(query);
-  const shown = list
-    .filter((v) => !key || norm(`${v.name} ${v.sgg}`).includes(key))
-    .sort((a, b) => Number(hi.includes(b.vendor_id)) - Number(hi.includes(a.vendor_id)));
+  // 정렬 · 필터(12/2 A안): 처음엔 가견적 낮은 순 · 필터 없음. 걸린 업체는 흐리게 뒤로, 담은 업체는 그대로
+  const [sort, setSort] = useState<SortKey>("estimate");
+  const [on, setOn] = useState<FilterKey[]>([]);
+  const found = list.filter((v) => !key || norm(`${v.name} ${v.sgg}`).includes(key));
+  const view = viewCards(found, sort, on);
+  const shown = [...view.cards].sort((a, b) => Number(hi.includes(b.vendor_id)) - Number(hi.includes(a.vendor_id)));
   const full = !pick.locked && pick.left <= 0;
   // 아직 하나도 안 담았으면 '담기' 단추를 테두리로 짚어 줘요(정석 피드백 9)
   const none = !list.some((v) => v.shortlisted);
@@ -1006,16 +1010,28 @@ function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { 
   useEffect(() => { if (hi.length) first.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [hi]);
   if (!list.length) return <p className={s.note}>이 지역에 {TRADE_WORD[trade]} 가견적을 낸 업체가 아직 없어요.</p>;
   if (!shown.length) return <p className={s.note} role="status">찾는 업체가 없어요. 업체 이름이나 구 이름으로 찾아 주세요.</p>;
+  const onKeys = on;
+  const CK: [FilterKey, string][] = [["fast", "답 빠름"], ["many", "리뷰 30+"], ["free", "실측비 없음"]];
   return (
     <div className={s.vlist}>
+      <p className={s.ckl}>고를 때 이 3가지만 보세요 · <b>답 빠름</b>(1시간 안) · <b>리뷰 30개 넘게</b> · <b>실측비 없음</b></p>
+      <div className={s.srt} role="group" aria-label="정렬">
+        {SORTS.map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} className={sort === k ? `${s.chip} ${s.chipOn}` : s.chip} onClick={() => setSort(k)}>{l}</button>)}
+      </div>
+      <div className={s.srt} role="group" aria-label="필터">
+        {FILTERS.map(([k, l]) => { const f = on.includes(k); return <button key={k} type="button" aria-pressed={f} className={f ? `${s.chip} ${s.chipF}` : s.chip} onClick={() => setOn((x) => (f ? x.filter((y) => y !== k) : [...x, k]))}>{f ? "✓ " : ""}{l}</button>; })}
+        <span className={s.srtN} role="status">{found.length}곳 중 {view.pass}곳</span>
+      </div>
       {shown.slice(0, all ? shown.length : 8).map((v, i) => {
         const on = hi.includes(v.vendor_id);
+        const ck = checks(v);
+        const dim = !passes(v, onKeys);
         const rule = pickRule(v, pick);
         const can = v.state === "ok" ? rule : { add: false, remove: rule.remove };
         const nope = stuckWhy(v.state, trade); // 담았지만 지금 못 하는 업체도 까닭을 같은 말로
         return (
-          <div key={v.vendor_id} ref={on && i === 0 ? first : undefined} className={[s.vrow, v.shortlisted ? s.vrowOn : "", on ? s.vrowHi : ""].join(" ")}>
-            <div className={s.vcol}><button type="button" className={s.vname} onClick={() => onOpen(v.vendor_id)} aria-label={`${v.name} 자세히`}>{v.name} ›</button>{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}<span className={s.note}>{v.rating ? `별 ${v.rating} · ` : ""}후기 {v.review_count} · 시공 {v.done_count}</span></div>
+          <div key={v.vendor_id} ref={on && i === 0 ? first : undefined} className={[s.vrow, v.shortlisted ? s.vrowOn : "", on ? s.vrowHi : "", dim ? s.vrowDim : ""].join(" ")}>
+            <div className={s.vcol}><button type="button" className={s.vname} onClick={() => onOpen(v.vendor_id)} aria-label={`${v.name} 자세히`}>{v.name} ›</button>{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}<span className={s.note}>{v.rating ? `별 ${v.rating} · ` : ""}후기 {v.review_count} · 시공 {v.done_count}</span><span className={s.vck}>{CK.map(([k, l]) => <span key={k} className={ck[k] ? s.vckY : s.vckN}>{ck[k] ? "✓" : "–"} {l}</span>)}</span></div>
             <div className={s.row}>
               {nope ? <span className={s.note}>{nope}</span> : <b className="mj-num">{v.estimate_total != null ? won(v.estimate_total) : "—"}</b>}
               {pick.live.has(v.vendor_id) ? <span className={s.note}>실측 요청한 업체</span> : (

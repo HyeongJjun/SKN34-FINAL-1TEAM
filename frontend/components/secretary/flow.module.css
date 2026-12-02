@@ -176,3 +176,14 @@
 .laneBar i { display: block; height: 100%; background: var(--mj-primary); }
 .laneNow { font-size: var(--mj-type-label); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .laneGo { align-self: flex-end; font-size: var(--mj-type-caption); color: var(--mj-link); font-weight: var(--mj-weight-semibold); }
+/* 업체 정렬 · 필터 · 체크리스트(12/2 A안, #286) */
+.ckl { margin: 0; padding: 7px 10px; border-radius: 10px; background: var(--mj-surface-sub); font-size: var(--mj-type-caption); color: var(--mj-text-sub); }
+.srt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip { min-height: 40px; padding: 0 12px; border: 1px solid var(--mj-line-control); border-radius: 999px; background: var(--mj-surface); font: inherit; font-size: var(--mj-type-caption); color: var(--mj-text-sub); cursor: pointer; }
+.chipOn { border-color: var(--mj-text); background: var(--mj-text); color: var(--mj-text-inverse); font-weight: var(--mj-weight-semibold); }
+.chipF { border-color: var(--mj-primary); background: var(--mj-primary-weak); color: var(--mj-primary); font-weight: var(--mj-weight-semibold); }
+.srtN { margin-left: auto; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.vck { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--mj-type-caption); }
+.vckY { color: var(--mj-ok); font-weight: var(--mj-weight-semibold); }
+.vckN { color: var(--mj-text-mute); }
+.vrowDim { opacity: .45; }
