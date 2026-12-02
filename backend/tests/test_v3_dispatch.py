@@ -1,0 +1,184 @@
+"""여러 조각 함께 부르기(dispatch). LLM 호출 없음."""
+
+import asyncio
+import time
+import uuid
+from dataclasses import replace
+from datetime import date
+
+import pytest
+from v3_kb import repo_kb
+
+from app.agent import llm
+from app.agent.v3 import agent_loop, context, dispatch, orchestrator, templates, turn
+from app.agent.v3.answer import Part, Task
+from app.agent.v3.schemas import GateResult, TurnContext
+from app.agent.v3.specialists import Specialist
+from app.config import settings
+
+KB = repo_kb()
+CTX = TurnContext(user_id=uuid.uuid4(), today=date(2026, 12, 2), mode="llm")
+
+
+def _task(text, route="trade", trades=("floor",)):
+    return Task(text=text, route=route, trades=list(trades), policy=[], ctx=CTX)
+
+
+def _part(code, line):
+    p = Part(route="trade", trade=code)
+    p.add(templates.section([line], route="trade", trade=code), line)
+    return p
+
+
+@pytest.fixture
+def no_llm(monkeypatch):
+    async def down(*a, **k):
+        raise llm.LLMError("시험: 호출 없음")
+
+    for name in ("structured", "chat_tools", "jev_choice", "embed_query"):
+        monkeypatch.setattr(llm, name, down)
+
+
+def _loops(monkeypatch, wait=0.3, extra=None):
+    """바닥 · 타일에 시험용 판단 루프를 단다. 루프마다 wait초, extra는 바닥 루프 답에 붙일 다른 공종 몫."""
+    seen: list[str] = []
+
+    def loop(code):
+        async def run_llm(task, kb, free):
+            seen.append(task.text)
+            await asyncio.sleep(wait)
+            p = _part(code, f"{code} 루프 답이에요.")
+            p.sections[0].source = "llm"
+            if code == "floor" and extra is not None:
+                p.sections += extra.sections
+            return p
+
+        return Specialist(run_llm=run_llm)
+
+    fake = {"floor": loop("floor"), "tile": loop("tile")}
+    monkeypatch.setattr(dispatch, "registered", lambda: fake)
+    return seen
+
+
+def test_pieces_run_their_loops_at_the_same_time(monkeypatch):
+    seen = _loops(monkeypatch)
+    tasks = [_task("강마루 두께는요?"), _task("욕실 타일 줄눈은요?", trades=["tile"])]
+    start = time.perf_counter()
+    done = asyncio.run(dispatch.run(tasks[0], KB, tasks))
+    assert time.perf_counter() - start < 0.55  # 하나씩이면 0.6초
+    assert sorted(seen) == sorted(t.text for t in tasks)
+    assert sorted(done.looped) == ["floor", "tile"] and done.failed == 0
+    said = [x.text for s in done.part.sections for x in s.sentences]
+    assert "floor 루프 답이에요." in said and "tile 루프 답이에요." in said
+
+
+def test_same_desk_answering_the_same_question_twice_is_shown_once(monkeypatch):
+    _loops(monkeypatch, wait=0)
+    fake = dispatch.registered()
+
+    async def bath_to_tile(task, kb, free):  # 욕실 타일 일은 타일 루프가 답해요
+        return await fake["tile"].run_llm(task, kb, free)
+
+    fake["bath"] = Specialist(run_llm=bath_to_tile)
+    q = "욕실 바닥 타일은 뭘 봐야 해요?"
+    tasks = [_task(q, trades=["tile"]), _task(q, trades=["bath"])]
+    done = asyncio.run(dispatch.run(tasks[0], KB, tasks))
+    said = [x.text for s in done.part.sections for x in s.sentences]
+    assert said.count("tile 루프 답이에요.") == 1 and done.looped == ["tile"]
+
+
+def test_handed_answer_of_another_piece_is_not_said_twice(monkeypatch):
+    _loops(monkeypatch, wait=0, extra=_part("tile", "바닥 루프가 맡긴 타일 답이에요."))
+    tasks = [_task("강마루 두께는요?"), _task("욕실 타일 줄눈은요?", trades=["tile"])]
+    done = asyncio.run(dispatch.run(tasks[0], KB, tasks))
+    said = [x.text for s in done.part.sections for x in s.sentences]
+    assert "바닥 루프가 맡긴 타일 답이에요." not in said and "tile 루프 답이에요." in said
+
+
+def test_one_broken_piece_does_not_stop_the_others(monkeypatch):
+    _loops(monkeypatch, wait=0)
+    real = orchestrator.AGENTS["schedule"]
+
+    def broken(task, kb):
+        raise ValueError("시험")
+
+    monkeypatch.setitem(orchestrator.AGENTS, "schedule", broken)
+    tasks = [_task("강마루 두께는요?"), _task("실측은 언제 와요?", route="schedule", trades=[])]
+    done = asyncio.run(dispatch.run(tasks[0], KB, tasks))
+    assert done.failed == 1 and done.looped == ["floor"]
+    monkeypatch.setitem(orchestrator.AGENTS, "schedule", real)
+
+
+def _read_as(monkeypatch, got):
+    async def read(text, history, **k):
+        return got
+
+    monkeypatch.setattr(context, "read", read)
+
+
+def test_turn_gives_each_desk_the_asked_piece_without_splitting_again(no_llm, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    seen = _loops(monkeypatch, wait=0)
+    asks = (
+        context.Ask(text="강마루 두께는 몇 mm가 좋아요?", route="trade", trades=["floor"]),
+        context.Ask(text="실측은 언제 와요?", route="schedule", trades=[]),
+    )
+    said = "강마루 두께랑 실측 날짜 알려 주세요"
+    g = GateResult(route="multi", trades=["floor"], confidence=1.0, source="model")
+    _read_as(monkeypatch, context.Read(said, g, asks=asks))
+    r = asyncio.run(turn.run_turn(said, CTX, kb=KB))
+    assert r.answer.trace.parts == ["trade:floor", "schedule:-"]
+    assert seen == ["강마루 두께는 몇 mm가 좋아요?"]
+    assert agent_loop.VERSION in r.answer.trace.prompts
+
+
+def test_turn_without_reading_still_splits_with_the_gate(no_llm, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", False)
+    r = asyncio.run(turn.run_turn("강마루 두께는요? 욕실 타일 줄눈은요?", CTX, kb=KB))
+    assert r.answer.trace.route == "multi" and "trade:floor" in r.answer.trace.parts
+
+
+def test_ask_tasks_keep_safety_and_each_trade():
+    asks = (
+        context.Ask(text="마루랑 도배 순서는요?", route="trade", trades=["floor", "dobae"]),
+        context.Ask(text="견적 합계는요?", route="quote_explanation", trades=[]),
+        context.Ask(text="마루랑 도배 순서는요?", route="trade", trades=["floor"]),
+    )
+    base = Task(text="x", route="multi", trades=[], policy=["safety"], ctx=CTX)
+    got = turn._ask_tasks(asks, base)
+    assert [(t.route, t.trades) for t in got] == [
+        ("trade", ["floor"]),
+        ("trade", ["dobae"]),
+        ("quote_explanation", []),
+    ]
+    assert all("safety" in t.policy for t in got)
+
+
+def test_customer_words_are_cut_to_each_trade_but_order_asks_stay_whole():
+    said = "장판 얼마고 도배 기간은 며칠이에요?"
+    asks = (
+        context.Ask(text=said, route="trade", trades=["floor"]),
+        context.Ask(text=said, route="trade", trades=["dobae"]),
+    )
+    base = Task(text=said, route="multi", trades=[], policy=[], ctx=CTX)
+    got = turn._ask_tasks(asks, base, own=True)
+    assert [t.text for t in got] == ["장판 얼마고 기간은 며칠이에요?", "도배 기간은 며칠이에요?"]
+    assert [t.text for t in turn._ask_tasks(asks, base)] == [said, said]  # 풀어 쓴 물음은 그대로
+    order = "도배는 실크로 하고 강마루도 깔 건데 순서 어떻게 해요?"
+    both = (context.Ask(text=order, route="trade", trades=["dobae", "floor"]),)
+    task = replace(base, text=order)
+    assert [t.text for t in turn._ask_tasks(both, task, own=True)] == [order, order]
+
+
+def test_turn_gives_the_loop_the_customer_words_of_a_new_question(no_llm, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    seen = _loops(monkeypatch, wait=0)
+    said = "장판 얼마고 도배 기간은 며칠이에요?"
+    asks = (
+        context.Ask(text=said, route="trade", trades=["floor"]),
+        context.Ask(text=said, route="trade", trades=["dobae"]),
+    )
+    g = GateResult(route="multi", trades=["floor", "dobae"], confidence=1.0, source="model")
+    _read_as(monkeypatch, context.Read(said, g, asks=asks, own=True))
+    asyncio.run(turn.run_turn(said, CTX, kb=KB))
+    assert seen == ["장판 얼마고 기간은 며칠이에요?"]

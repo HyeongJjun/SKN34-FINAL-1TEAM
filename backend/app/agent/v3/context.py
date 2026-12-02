@@ -19,11 +19,11 @@ from pydantic import BaseModel
 from app.agent import llm
 from app.agent.schemas import Turn
 from app.agent.v3 import check, policy
-from app.agent.v3.gate import NEED_PROJECT
+from app.agent.v3.gate import NEED_PROJECT, parts_of
 from app.agent.v3.llm_mode import _data as data_text
 from app.agent.v3.schemas import TEXT_MAX, GateResult, PolicyFlag, Route, View
-from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, TRADE_CODES
+from app.knowledge import bm25
 
 VERSION = "context_v2"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
@@ -55,6 +55,8 @@ class Read:
     text: str  # 담당에게 넘길 말(이어진 말이면 풀어 쓴 글, 되물은 칸의 답이면 보기 이름)
     gate: GateResult
     social: str = ""  # templates.SOCIAL 이름. 빈 글이면 담당이 답한다
+    asks: tuple[Ask, ...] = ()  # multi일 때 나눠 답할 물음. 다시 나누지 않는다
+    own: bool = False  # asks가 고객 말 그대로인지(새 질문)
 
 
 @cache
@@ -87,10 +89,22 @@ def _past(history: list[Turn]) -> list[dict[str, str]]:
     return out
 
 
+def _route_of(ask: Ask, has_project: bool) -> Route:
+    route: Route = ask.route  # type: ignore[assignment]
+    if route in NEED_PROJECT and not has_project:
+        route = "guide"  # 관문과 같게: 견적 · 공정표가 없으면 가이드
+    if route in ("guide", "trade"):
+        route = "trade" if ask.trades else "guide"  # 관문과 같게: 공종이 분명하면 그 공종 담당
+    return route
+
+
 def _routed(
     out: Reading, has_project: bool, flags: list[PolicyFlag]
-) -> tuple[Route, list[str]] | None:
-    """(길, 공종). 사람 말이거나 알 수 없으면 None(관문이 정한다)."""
+) -> tuple[Route, list[str], list[Ask]] | None:
+    """(길, 공종, 나눠 답할 물음). 사람 말이거나 알 수 없으면 None(관문이 정한다).
+
+    물음마다 길이 다르거나 공종이 둘 이상이면 multi.
+    """
     asks = [a for a in out.asks if a.route not in ("ask_back", "do_for_me")]
     # '가스가 새는데 대신 신고해 주세요'는 공종 담당이 할 일부터 말해요
     if not asks and "safety" in flags:
@@ -98,19 +112,13 @@ def _routed(
     asks = [a for a in asks if a.route != "out_of_scope"] or asks[:1]
     if out.kind == "social" or not asks:
         return None
+    asks = [a.model_copy(update={"route": _route_of(a, has_project)}) for a in asks]
     trades = list(dict.fromkeys(t for a in asks for t in a.trades))
     routes = list(dict.fromkeys(a.route for a in asks))
-    if len(routes) > 1 or (len(asks) > 1 and len(trades) > 1):
-        main = registered().get(trades[0]) if routes == ["trade"] else None
-        if main is None or main.run_llm is None:
-            return "multi", trades
-        # 중심 공종에 판단 루프가 있으면 그 담당이 답하고 나머지 공종은 handoff로 맡긴다
-    route: Route = routes[0]
-    if route in NEED_PROJECT and not has_project:
-        route = "guide"  # 관문과 같게: 견적 · 공정표가 없으면 가이드
-    if route in ("guide", "trade"):
-        route = "trade" if trades else "guide"  # 관문과 같게: 공종이 분명하면 그 공종 담당
-    return route, [] if route == "out_of_scope" else trades
+    if len(routes) > 1 or len({t for a in asks if a.route == "trade" for t in a.trades}) > 1:
+        return "multi", trades, asks
+    route: Route = routes[0]  # type: ignore[assignment]
+    return route, [] if route == "out_of_scope" else trades, []
 
 
 def _fixed(out: Reading, flags: list[PolicyFlag]) -> str:
@@ -160,8 +168,43 @@ async def read(
         return None
     said = text if out.kind == "new" else check.mask(out.standalone).strip()[:TEXT_MAX]
     known = " ".join([text, *(t.text for t in history)])
-    if not said or set(NUMBER.findall(said)) - set(NUMBER.findall(known)):
+    if not said or _made_up(said, known):
         said = text
+    own = out.kind == "new"
+    if own:  # 새 질문은 고객 말로(풀어 쓴 글은 담당 검색과 어긋남)
+        asks = tuple(_own_words(got[2], text))
+    else:
+        asks = tuple(a.model_copy(update={"text": _ask_text(a.text, said, known)}) for a in got[2])
     flags = list(dict.fromkeys([*flags, *policy.policy_of(said)]))
     g = GateResult(route=got[0], trades=got[1], policy=flags, confidence=1.0, source="model")
-    return Read(said, g)
+    return Read(said, g, asks=asks, own=own and bool(asks))
+
+
+def _made_up(said: str, known: str) -> bool:
+    """고객 말 · 지난 대화에 없는 숫자가 있으면 지어낸 것으로 본다."""
+    return bool(set(NUMBER.findall(said)) - set(NUMBER.findall(known)))
+
+
+def _ask_text(text: str, said: str, known: str) -> str:
+    """나눈 물음 글. 비었거나 지어낸 숫자가 있으면 이번 말 전체(said)로 답하게 한다."""
+    t = check.mask(text or "").strip()[:TEXT_MAX]
+    return said if not t or _made_up(t, known) else t
+
+
+def _own_words(asks: list[Ask], text: str) -> list[Ask]:
+    """새 질문의 나눈 물음마다 고객이 쓴 마디를 넘긴다. 풀어 쓴 글은 마디를 고르는 데만 쓴다.
+
+    마디가 하나뿐이거나 맞는 마디가 없으면 고객 말 전체.
+    """
+    pieces = parts_of(text) if len(asks) > 1 else []
+    out = []
+    for a in asks:
+        best = max(pieces, key=lambda p: _near(p, a), default=None)
+        said = best if best is not None and _near(best, a) > (0, 0) else text
+        out.append(a.model_copy(update={"text": said}))
+    return out
+
+
+def _near(piece: str, ask: Ask) -> tuple[int, int]:
+    named = sum(1 for t in ask.trades if BY_CODE[t].pattern.search(piece))
+    return named, len(set(bm25.grams(piece)) & set(bm25.grams(ask.text)))

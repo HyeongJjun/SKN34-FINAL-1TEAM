@@ -1,6 +1,7 @@
 """한 턴 (무료 · LLM 모드 공통). agents.md 2.1 · 10.1절.
 
 가림 · 길이 → 입구 관문 → (범위 밖 · 되묻기 · 담당 하나 · 오케스트레이터) → [LLM 모드면 글 다시 쓰기] → 출력 검사.
+LLM 모드의 복합 요청은 dispatch가 조각을 함께 돌린다.
 DB · HTTP를 모른다: 프로젝트 사실(ProjectFacts)과 지식(KB)은 chat.service가 짧은 DB 세션으로 읽어 넘긴다.
 돌려주는 waiting은 되물은 담당의 칸(다음 턴의 짧은 답을 그 담당이 받게). 저장은 chat.service가 한다.
 """
@@ -17,6 +18,7 @@ from app.agent.v3 import (
     agent_verify,
     check,
     context,
+    dispatch,
     hazard,
     house,
     llm_mode,
@@ -95,8 +97,8 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
             # 복합 질문 전체로 한 조각의 가이드 답을 다시 쓰면 다른 담당의 답과 충돌한다.
             out.append(sec)
             continue
-        if sec.route == "trade" and sec.trade == "mokgong" and sec.source == "llm":
-            # 목공 하위 상담에서 검증한 답변과 출처는 다시 생성하지 않는다.
+        if sec.route == "trade" and sec.source == "llm":
+            # 판단 루프 · 목공 하위 상담에서 검증한 답변과 출처는 다시 생성하지 않는다.
             out.append(sec)
             continue
         if sec.route == "trade" and sec.trade in interpreted:
@@ -121,6 +123,37 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
 
 
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
+
+
+def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
+    """문맥 해석이 나눈 물음을 그대로 조각으로(다시 나누지 않는다). 공종이 여럿인 물음은 공종마다 같은 글로.
+
+    own이면 공종 하나짜리 조각은 그 공종 낱말이 든 마디 + 끝 물음만(orchestrator.focus).
+    """
+    named = list(dict.fromkeys(t for a in asks if a.route == "trade" for t in a.trades))
+    out: list[Task] = []
+    for a in asks:
+        flags = list(
+            dict.fromkeys([*policy.policy_of(a.text), *(f for f in task.policy if f == "safety")])
+        )
+        trades = list(a.trades) if a.route == "trade" else []
+        for code in trades or [None]:
+            cut = own and code and len(trades) == 1
+            text = orchestrator.focus(a.text, code, named) if cut else a.text
+            out.append(
+                Task(
+                    text=text, route=a.route, trades=[code] if code else list(a.trades),
+                    policy=flags, ctx=task.ctx, facts=task.facts,
+                )
+            )  # fmt: skip
+    seen: set[tuple] = set()
+    uniq = []
+    for t in out:
+        k = (t.route, tuple(t.trades), t.text)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(t)
+    return uniq[: orchestrator.MAX_PARTS]
 
 
 async def _interpret_before_split(
@@ -356,8 +389,10 @@ async def run_turn(
         if (
             g.route in ("trade", "multi")
             and len(g.trades) > 1
+            and read is None
             and not (g.source == "waiting" and waiting and waiting.get("slot"))
         ):
+            # 문맥 해석이 이미 담당을 정했으면 공종 해석이 길을 다시 정하지 않는다
             before_split = await _interpret_before_split(g.trades, masked)
             requested: set[TradeCode] = set()
             contextual: set[TradeCode] = set()
@@ -428,7 +463,10 @@ async def run_turn(
             kb = replace(
                 kb, interpretations={**kb.interpretations, ("dobae", task.search_text): parsed}
             )
-    tasks = orchestrator.split(task) if g.route == "multi" else [task]
+    if g.route == "multi" and read is not None and read.asks:
+        tasks = _ask_tasks(read.asks, task, own=read.own)
+    else:
+        tasks = orchestrator.split(task) if g.route == "multi" else [task]
     if g.route == "multi" and excluded_trades:
         tasks = [
             subtask
@@ -446,6 +484,7 @@ async def run_turn(
         if load_vectors is not None:
             kb = await _prepare_search(tasks, kb, load_vectors)
     names: list[str] = []
+    looped: list[str] = []
     failed_parts = 0
     if social:
         part = _social(social, g.route, facts)
@@ -458,12 +497,9 @@ async def run_turn(
         if g.candidates:
             part.cards.append(UiCard(kind="choices", title="궁금한 것", choices=g.candidates))
     elif g.route == "multi":
-        if ctx.mode == "llm" and any(
-            subtask.route == "trade" and "mokgong" in subtask.trades for subtask in tasks
-        ):
-            part, names, failed_parts = await asyncio.to_thread(
-                orchestrator.run, task, kb, tasks=tasks
-            )
+        if ctx.mode == "llm":
+            done = await dispatch.run(task, kb, tasks)
+            part, names, failed_parts, looped = done.part, done.names, done.failed, done.looped
         else:
             part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
     else:
@@ -497,6 +533,9 @@ async def run_turn(
                 )
         prompts = [llm_mode.VERSION[r] for r in routes]
         leak = "\n".join(llm_mode.prompt(r) for r in routes)
+        if looped:
+            prompts = [agent_loop.VERSION, agent_verify.VERSION, *prompts]
+            leak = "\n".join([*(agent_loop.system(c) for c in dict.fromkeys(looped)), leak])
     warn = hazard.notices(
         f"{customer} {masked}", " ".join(x.text for s in part.sections for x in s.sentences)
     )

@@ -122,15 +122,61 @@ def test_gate_decides_when_the_reading_cannot(reads, got):
         ([("out_of_scope", ["floor"])], True, ("out_of_scope", [])),
         ([("out_of_scope", []), ("trade", ["floor"])], True, ("trade", ["floor"])),
         ([("trade", ["floor"]), ("trade", ["floor"])], True, ("trade", ["floor"])),
-        # 중심 공종에 판단 루프가 있으면 그 담당, 없으면 오케스트레이터
-        ([("trade", ["floor"]), ("trade", ["dobae"])], True, ("trade", ["floor", "dobae"])),
+        # 공종이 둘 이상이면 순서와 상관없이 multi
+        ([("trade", ["floor"]), ("trade", ["dobae"])], True, ("multi", ["floor", "dobae"])),
+        ([("trade", ["dobae"]), ("trade", ["floor"])], True, ("multi", ["dobae", "floor"])),
         ([("trade", ["mokgong"]), ("trade", ["floor"])], True, ("multi", ["mokgong", "floor"])),
+        ([("trade", ["floor", "dobae"])], True, ("multi", ["floor", "dobae"])),
+        ([("schedule", ["floor", "dobae"])], True, ("schedule", ["floor", "dobae"])),
         ([("trade", ["floor"]), ("schedule", [])], True, ("multi", ["floor"])),
     ],
 )
 def test_route_follows_the_same_rules_as_the_gate(reads, asks, project, want):
     r = reads(out("new", "", *asks), has_project=project)
     assert (r.gate.route, r.gate.trades) == want
+
+
+def test_asks_are_kept_for_the_desks_only_when_split(reads):
+    r = reads(out("new", "강마루 두께와 실측 날짜", ("trade", ["floor"]), ("schedule", [])))
+    assert [(a.route, a.trades) for a in r.asks] == [("trade", ["floor"]), ("schedule", [])]
+    assert reads(out()).asks == ()
+
+
+def test_ask_with_numbers_never_said_uses_the_whole_question(reads):
+    got = context.Reading(
+        kind="followup", social="none", standalone="아이 키우는 집 강마루와 도배는요?",
+        asks=[
+            context.Ask(text="30평 강마루 금액은요?", route="trade", trades=["floor"]),
+            context.Ask(text="도배는 언제 해요?", route="trade", trades=["dobae"]),
+        ],
+    )  # fmt: skip
+    r = reads(got)
+    assert [a.text for a in r.asks] == ["아이 키우는 집 강마루와 도배는요?", "도배는 언제 해요?"]
+
+
+def test_new_question_asks_keep_the_customer_words(reads):
+    got = context.Reading(
+        kind="new", social="none", standalone="",
+        asks=[
+            context.Ask(text="강마루 시공 비용은 얼마인가요?", route="trade", trades=["floor"]),
+            context.Ask(text="도배 공사는 언제 하나요?", route="schedule", trades=["dobae"]),
+        ],
+    )  # fmt: skip
+    r = reads(got, text="강마루 얼마예요? 그리고 도배는 언제 해요?")
+    assert [a.text for a in r.asks] == ["강마루 얼마예요?", "도배는 언제 해요?"] and r.own
+    one = context.Reading(
+        kind="new", social="none", standalone="",
+        asks=[
+            context.Ask(text="실크 도배지와 합지 도배지의 차이는 무엇인가요?", route="trade",
+                        trades=["dobae"]),
+            context.Ask(text="실측은 언제 가능한가요?", route="schedule", trades=[]),
+        ],
+    )  # fmt: skip
+    said = "실크랑 합지 차이 알려 주고 실측은 언제 돼요?"
+    assert [a.text for a in reads(one, text=said).asks] == [said, said]  # 마디가 하나면 전체
+    follow = context.Reading(**{**one.model_dump(), "kind": "followup", "standalone": said})
+    r = reads(follow, text="그거랑 실측은요?")
+    assert r.asks[0].text.startswith("실크 도배지와") and not r.own  # 이어진 말은 풀어 쓴 글
 
 
 def test_past_is_sent_as_masked_data_with_every_answer_head(reads):
