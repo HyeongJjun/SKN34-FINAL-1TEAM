@@ -108,7 +108,7 @@ def test_overview_flow_hands_off_to_next_trade(api):
     assert all(x["on"] for x in flow)  # 지금 말(순서 · 같이 담기)은 없다
     assert "all_done" not in [k for k, _ in got]
     deal = next(x for x in flow if x["kind"] == "deal")
-    assert deal["text"] == "목공 업체를 확정했어요 · 바름집수리"
+    assert deal["text"] == "목공 업체 확정 · 바름집수리. 이제 공사 날짜를 정해요"
 
 
 def test_my_projects_list(api):

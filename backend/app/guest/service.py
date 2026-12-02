@@ -14,6 +14,7 @@ from app.calc import dobae, floor, market_quote, mokgong, tile
 from app.calc.common import FORMULA_VERSION, Line, sum_days, sum_won
 from app.calc.quote_diff import budget_fit
 from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
+from app.calc.standard_quote import house_pyeong
 from app.guest.schemas import GuestLineOut, GuestPartOut, GuestStandardOut, GuestSumOut
 from app.project.schemas import HomeInfoIn, check_home
 from app.quote import service as quote_service
@@ -45,6 +46,9 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
     """POST /guest/standard: 기본 정보 → 표준견적서 v3(줄 · 합계 · 예상 일수 · 품 · 예산 안/밖 · 가정).
     지역 밖 · 지난 희망일은 422 invalid(fields)."""
     check_home(data, today)
+    # 12/1: 도배를 안 고른 손님 계산은 도배 줄 없이 고른 공정만 세요(lines는 비고 parts · sum이 전부)
+    if not data.dobae:
+        return _without_dobae(data)
     h = dobae.HomeV3(
         data.area_m2,
         data.area_basis,
@@ -149,6 +153,97 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
         man_day=q.man_days,
         budget_fit=budget_fit(total, data.budget_won),
         assumptions=list(q.assumptions),
+        parts=parts,
+        sum=sum_out,
+        market=market if market.parts else None,
+    )
+
+
+def _others(data: HomeInfoIn, pyeong: Decimal) -> list:
+    """도배 밖 공정 계산(목공 → 타일 → 마루 → 장판). standard와 같은 규칙"""
+    others: list = []
+    if data.mokgong:
+        items = tuple(data.mokgong)
+        if data.mokgong_scope == "partial":
+            doors = rooms_in(data.mokgong_spaces)
+            share = share_of(data.mokgong_spaces, SPACE_SHARE_2026_11)
+        else:
+            r, b = market_quote.default_rooms(pyeong)
+            doors, share = r + b, Decimal(1)
+        m = mokgong.quote(
+            mokgong.MokgongInput(
+                data.area_m2,
+                data.area_basis,
+                items,
+                data.occupied,
+                doors=doors if "door" in items else 0,
+                share=share,
+            ),
+            MOKGONG_2026H2,
+        )
+        others.append(("mokgong", m))
+    if data.floor:
+        f = floor.quote(
+            floor.FloorInput(data.area_m2, data.area_basis, data.floor, data.occupied),
+            FLOOR_2026H2,
+        )
+        others.append(("floor", f))
+    if data.jangpan:
+        j = floor.quote(
+            floor.FloorInput(data.area_m2, data.area_basis, "jangpan", data.occupied),
+            FLOOR_2026H2,
+        )
+        others.append(("jangpan", j))
+    return others
+
+
+def _without_dobae(data: HomeInfoIn) -> GuestStandardOut:
+    """도배 없이 고른 공정만 계산한 손님 표준견적서. 합계 · 일수 · 품은 공정 값을 계산 엔진 함수로 더해요"""
+    pyeong = house_pyeong(None, data.area_m2, data.area_basis, HOUSE_2026H2)
+    others = _others(data, pyeong)
+    xs = [x for _, x in others]
+    parts = [
+        GuestPartOut(trade=t, lines=_lines(x.lines), supply=x.subtotal, vat=x.vat, total=x.total)
+        for t, x in others
+    ]
+    sum_out = GuestSumOut(
+        supply=sum_won(x.subtotal for x in xs),
+        vat=sum_won(x.vat for x in xs),
+        total=sum_won(x.total for x in xs),
+    )
+    total = sum_out.total
+    trades = [SimpleNamespace(trade=t) for t in ("mokgong",) if data.mokgong]
+    trades += [x for x in parts if x.trade in quote_service.FLOOR_MARKET]
+    market = v2_service.parts_out(
+        quote_service.market_parts(
+            area_m2=data.area_m2,
+            area_basis=data.area_basis,
+            pyeong=pyeong,
+            grade=None,
+            trades=trades,
+            mok_items=list(data.mokgong) or None,
+            part=market_basis.partial_input(
+                "full", [], ["wall", "ceiling"], data.mokgong_scope, data.mokgong_spaces
+            ),
+        )
+    )
+    if market.parts:
+        total = market.total
+    return GuestStandardOut(
+        formula_ver=FORMULA_VERSION,
+        price_ver=xs[0].version,
+        scope="full",
+        area_m2=data.area_m2,
+        area_basis=data.area_basis,
+        pyeong=pyeong,
+        lines=[],
+        supply=sum_out.supply,
+        vat=sum_out.vat,
+        total=sum_out.total,
+        days=sum_days(x.days for x in xs),
+        man_day=sum(x.man_days for x in xs),
+        budget_fit=budget_fit(total, data.budget_won),
+        assumptions=[a for x in xs for a in x.assumptions],
         parts=parts,
         sum=sum_out,
         market=market if market.parts else None,

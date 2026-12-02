@@ -61,6 +61,13 @@ const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong" | "floor" | "tile" | "jangpan";
 /** 재재 화면 탭: 공정 탭 + 전체 탭(공정이 둘 이상일 때) */
 type Tab = Trade | "all";
+/** 12/1 시안: 공정 탭 줄 · 입력칸 위 질문 칩은 숨겨 둬요(되살리려면 true) */
+const SHOW_TRADE_TABS = false;
+const SHOW_QUICK = false;
+/** 대화 시간 줄 글(서울 시각, 예: 12월 1일 오후 2:10) */
+function clockNow(): string {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date());
+}
 const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일", jangpan: "장판" };
 const MAX_PICK = 3;
 /** 마루 탭 기다림 카드의 백과 용어(용어 사전에 있는 것) */
@@ -166,6 +173,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // active는 전체 탭에서도 공정 하나(보드 · 창이 쓰는 값)로 두고, 대화 · 보드 자리만 전체 것으로 바꿔요
   const allOn = multi && !tradeKeys.includes(want as Trade);
   const tabKey: Tab = allOn ? "all" : active;
+  // 12/1 시안(멘토 피드백): 공정 탭을 없애고 대화는 하나예요. 공정을 고르면 오른쪽 패널만 그 공정 보드로 바뀌어요
+  const chatKey: Tab = multi ? "all" : active;
   const isMok = active === "mokgong";
   const isFloor = active === "floor";
   const isTile = active === "tile";
@@ -225,16 +234,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 재재와 나눈 말은 공정 탭마다 따로(탭을 바꿔도 남아요)
   /** to: 이 답으로 고른 보드 칸(폰에서 '플랜에서 보기' 링크) */
   /** past: 새로고침 전에 나눈 답 글(서버에 저장된 대화를 다시 읽은 것, #225) */
-  type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number; past?: string };
+  type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number; past?: string; at?: string };
   const [asksBy, setAsksBy] = useState<Partial<Record<Tab, Ask[]>>>({});
-  const asks = asksBy[tabKey] ?? [];
-  const setAsks = (fn: (a: Ask[]) => Ask[]) => setAsksBy((m) => ({ ...m, [tabKey]: fn(m[tabKey] ?? []) }));
+  const asks = asksBy[chatKey] ?? [];
+  const setAsks = (fn: (a: Ask[]) => Ask[]) => setAsksBy((m) => ({ ...m, [chatKey]: fn(m[chatKey] ?? []) }));
   const [chatIds, setChatIds] = useState<Partial<Record<Tab, string>>>({});
-  const chatId = chatIds[tabKey] ?? null;
+  const chatId = chatIds[chatKey] ?? null;
   const setChatId = (id: string) => {
-    setChatIds((m) => ({ ...m, [tabKey]: id }));
+    setChatIds((m) => ({ ...m, [chatKey]: id }));
     // 이 대화가 어느 탭(공정 · 전체) 것인지 이 기기에 적어 둬요(새로고침 뒤 같은 탭에 다시 보여요)
-    try { window.localStorage.setItem(CHAT_TRADE_KEY(id), tabKey); } catch { /* 못 적으면 도배 탭으로 */ }
+    try { window.localStorage.setItem(CHAT_TRADE_KEY(id), chatKey); } catch { /* 못 적으면 도배 탭으로 */ }
   };
   // 새로고침 · 다시 들어와도 재재와 나눈 대화가 남게, 이 공사의 저장된 대화를 읽어 공정 탭마다 가장 최근 것 하나를 이어요(#225).
   // 남의 공사 대화는 서버가 404라 오지 않아요.
@@ -285,7 +294,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     return () => { off = true; };
   }, [pid, noRestore, restoreTry]);
   const [text, setText] = useState("");
+  // 화면을 연 시각(대화 맨 위 시간 줄). 서버 그림과 어긋나지 않게 브라우저에서 채워요
+  const [openedAt, setOpenedAt] = useState("");
+  useEffect(() => { setOpenedAt(clockNow()); }, []);
   const end = useRef<HTMLDivElement>(null);
+  /** 12/1 시안(GPT 방식): 새 질문을 보내면 그 질문을 대화 칸 맨 위로 올리고, 아래에 답이 들어갈 자리를 둬요 */
+  const logRef = useRef<HTMLDivElement>(null);
+  const lastQ = useRef<HTMLParagraphElement>(null);
+  const turnStart = useRef(false);
+  const [turnRoom, setTurnRoom] = useState(0);
   // 보드 칸(?step) · 업체 창(?vendor)으로 넘어온 첫 화면은 대화 끝으로 내리지 않아요(폰에서 위에 펼친 플랜이 가려져요, #237 리뷰)
   const toPlanFirst = useRef(data.step != null || !!data.openVendor);
   // 새로 물은 질문만 세요. 다시 불러온 예전 대화(past)는 넘어온 플랜을 가리지 않아요(#244 리뷰: 복원 뒤 폰에서 대화 끝으로 내려가던 것)
@@ -294,6 +311,13 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     // 넘어온 뒤 묻거나 처리하기 전까지는 플랜이 보이게 두어요(개발 모드에서 두 번 돌아도 같아요)
     if (toPlanFirst.current && !fresh && !done.length) { window.scrollTo(0, 0); return; }
     toPlanFirst.current = false;
+    if (turnStart.current && logRef.current && lastQ.current) {
+      turnStart.current = false;
+      const log = logRef.current;
+      setTurnRoom(Math.max(0, log.clientHeight - 24));
+      requestAnimationFrame(() => { const q = lastQ.current; if (q) log.scrollTo({ top: q.offsetTop - log.offsetTop - 44, behavior: "smooth" }); });
+      return;
+    }
     end.current?.scrollIntoView({ block: "end" });
   }, [asks.length, fresh, now, done.length]);
   // 비교 칸에서 재재가 말한 업체가 보이게 옮겨요(업체 칸은 VendorRows가 옮겨요)
@@ -417,8 +441,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     const t = q.trim().slice(0, 1000);
     if (!t || asking || !restored) return; // 답을 기다리는 동안 · 이전 대화를 읽는 동안 새 질문을 막아요(답이 엇갈리지 않게 · 대화 하나로)
     if (fromInput) setText(""); // 입력칸에서 보낼 때만 비워요(질문 버튼은 글이 같아도 쓰던 글을 남겨요)
-    setAsks((a) => [...a, { q: t }]);
-    const from = tabKey; // 물은 탭(답이 올 때 지금 탭과 견줘요). 전체 탭 답은 보드를 바꾸지 않아요
+    setAsks((a) => [...a, { q: t, at: clockNow() }]);
+    turnStart.current = true;
+    const from = chatKey; // 물은 탭(답이 올 때 지금 탭과 견줘요). 전체 탭 답은 보드를 바꾸지 않아요
     try {
       const out = await askAi({ client_key: newClientKey(), text: t, chat_id: chatId, context: { screen: now <= 2 ? "vendors" : now <= 4 ? "quotes" : "plan", project_id: p.id, ids: [] }, button }); // 선택지의 길(route) · 칸 정보를 그대로 넘겨요
       if (out.chat_id) setChatId(out.chat_id);
@@ -542,12 +567,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     ) });
   }
   if (quoted.length && !myDeal) {
-    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 실측 견적서가 {quoted.length}곳에서 도착했어요.</b> 표준견적서와 먼저 비교해 뒀어요. {plan}에서 보고 확정해요.</p>{go(4)}</> });
+    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 실측 완료 · 견적서가 {quoted.length}곳에서 왔어요.</b> 표준견적서와 먼저 비교해 뒀어요. {plan}에서 보고 확정해요.</p>{go(4)}</> });
   }
   if (myDeal) {
     const deal = myDeal;
     const d = deal.deal;
-    cards.push({ key: "deal", node: <p><b>{euro(d.vendor_name)}</b> 확정했어요. 확정 금액 <b className="mj-num">{won(d.quote.total)}</b>.</p> });
+    cards.push({ key: "deal", node: <p><b>{euro(d.vendor_name)}</b> 확정했어요(업체 확정). 이제 공사 날짜를 정해요. 확정 금액 <b className="mj-num">{won(d.quote.total)}</b>.</p> });
     if (deal.dates_state === "waiting") cards.push({ key: "dates-wait", node: <p>{iga(d.vendor_name)} 공사 날짜를 올리면 알려 드릴게요.</p> });
     if ((deal.dates_state === "proposed" || deal.dates_state === "change_proposed") && deal.proposal) {
       const x = deal.proposal;
@@ -583,26 +608,34 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 
   // ── 전체 탭 대화: 공정마다 지난 일 · 공정끼리 넘겨주는 말(서버 overview.flow 글 그대로) → 지금 할 일 ──
   const allCards: typeof cards = [];
-  if (allOn) {
-    allCards.push({ key: "all-home", node: <p>공정끼리 이어지는 흐름을 여기서 한눈에 봐요. 공사 순서는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b>예요. 업체 고르기 · 실측 · 확정은 공정 탭에서 해요.</p> });
+  // 업체가 만든 일(날짜 제안 · 실측 · 확정 · 공사 날짜)은 그 업체 대화로 바로 넘어가요(멘토 12/1: 업체 대화는 따로, 흐름은 이어지게)
+  const chatOf = (who: string | null, trade: string | null): string | null =>
+    who ? ((visits?.visits ?? []).find((v) => v.vendor_name === who && (!trade || v.trade === trade))?.id ?? null) : null;
+  if (multi) {
+    allCards.push({ key: "all-home", node: <p>고른 공사는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b> 순서로 해요. 업체 고르기 · 실측 · 확정은 공정을 누르면 오른쪽에서 해요.</p> });
+    // 12/1 시안: 채팅을 시작하면 업체 고르기 전인 공정의 업체를 공사 순서대로 보여 줘요(목공 → 도배 → 마루)
+    tradeKeys.filter((t) => stepOf(data, t) <= 2).forEach((t, i) => {
+      allCards.push({ key: `all-pick-${t}`, node: <><p>{i === 0 ? "먼저 " : ""}<b>{TRADE_WORD[t]}</b> 업체{i === 0 ? "예요" : "도 같이 볼까요"}. 가견적을 보고 3곳까지 담아 실측을 요청해요.</p><button type="button" className={s.boardLink} onClick={() => toBoard(2, t)}>{TRADE_WORD[t]} 업체 보기</button></> });
+    });
     for (const c of flowCards(ov.flow, tradeKeys, tradeLabel)) {
       const go = c.go;
       allCards.push({ key: c.key, alert: c.alert, node: (
         <>
           <p>{c.on ? <span className={s.why}>{dateShort(c.on)} · </span> : null}{c.text}</p>
-          {go ? <button type="button" className={s.boardLink} onClick={() => pickTrade(go.trade as Trade)}>{go.label}</button> : null}
+          {go ? <button type="button" className={s.boardLink} onClick={() => (go.step != null ? toBoard(go.step, go.trade as Trade) : pickTrade(go.trade as Trade))}>{go.label.replace(/ 탭으로$/, " 보기")}</button> : null}
+          {chatOf(c.who, c.trade) ? <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "chat", vendorName: c.who!, visitId: chatOf(c.who, c.trade)! })}>{gwaWa(c.who!)} 대화 열기</button> : null}
         </>
       ) });
     }
     const top = ov.todo;
     if (top?.text) {
       const t = tradeKeys.includes(top.trade as Trade) ? (top.trade as Trade) : null;
-      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => pickTrade(t)}>{TRADE_WORD[t]} 탭에서 하기</button> : null}</> });
+      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => pickTrade(t)}>{TRADE_WORD[t]}에서 하기</button> : null}</> });
     }
     const fin = cards.find((c) => c.key === "final");
     if (fin) allCards.push(fin);
   }
-  const shown = allOn ? allCards : cards;
+  const shown = multi ? allCards : cards;
 
   // ── 오른쪽 보드: 단계별 고르기 · 단추 ──
   function board(step: number): ReactNode {
@@ -820,7 +853,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     <div className={s.page}>
       <button type="button" className={s.planBar} aria-expanded={open} aria-controls="jj-board" onClick={() => setOpen((v) => !v)}><b>{allOn ? "공정별 진행" : `${Math.min(now + 1, 8)}/8 · 내 ${TRADE_WORD[active]} 플랜`}</b><span>{open ? "접기" : "보기"}</span></button>
       {/* 폰 · 태블릿: 위 띠가 숨겨져서 공정 탭을 여기 둬요(웹은 위 띠의 탭) */}
-      {multi ? (
+      {/* 12/1 시안: 공정 탭 줄은 숨겨요(전체 하나) */}
+      {multi && SHOW_TRADE_TABS ? (
         <div className={s.flowTabs} role="tablist" aria-label="공정" onKeyDown={(e) => moveTab<Tab>(e, ["all", ...tradeKeys], tabKey, pickTrade)}>
           <button type="button" role="tab" aria-selected={allOn} tabIndex={allOn ? 0 : -1} className={allOn ? `${s.flowTab} ${s.flowTabOn}` : s.flowTab} onClick={() => pickTrade("all")}>전체</button>
           {tradeKeys.map((t) => (
@@ -833,19 +867,21 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       <div className={s.body}>
         <section className={s.chat} aria-label={allOn ? "재재와 대화 · 전체" : multi ? `재재와 대화 · ${TRADE_WORD[active]}` : "재재와 대화"}>
           <AiActionContext.Provider value={onAiAction}>
-          <div className={`${s.msgs} ${s.log}`} role="log" aria-live="polite">
+          <div ref={logRef} className={`${s.msgs} ${s.log}`} role="log" aria-live="polite">
+            {openedAt ? <p className={s.timeLine}>{openedAt}</p> : null}
             {shown.map((c) => (
               <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""}`}>
                 <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
-                <div className={s.bubble}><span className={s.who}>{c.alert ? "재재 · 먼저 알려 드려요" : "재재 · 믿집 비서"}</span>{c.node}</div>
+                <div className={s.bubble}>{/* 12/1 시안: 이름표 숨김 <span className={s.who}>{c.alert ? "재재 · 먼저 알려 드려요" : "재재 · 믿집 비서"}</span> */}{c.node}</div>
               </div>
             ))}
             {done.map((t, i) => <p key={`d${i}`} className={s.done} role="status">✓ {t}</p>)}
             {err ? <p className="mj-error" role="alert">{err}</p> : null}
             {asks.map((a, i) => (
-              <div key={`a${i}`} className={s.msgs} style={{ padding: 0 }}>
-                <p className={s.me}>{a.q}</p>
-                <div className={s.bot}><div className={s.face}><Jaejae mouth={a.out ? "smile" : "flat"} /></div><div className={s.bubble}><span className={s.who}>재재</span>
+              <div key={`a${i}`} className={s.msgs} style={{ padding: 0, minHeight: i === asks.length - 1 && a.past == null && turnRoom ? turnRoom : undefined, justifyContent: "flex-start" }}>
+                {a.at ? <p className={s.timeLine}>{a.at}</p> : null}
+                <p className={s.me} ref={i === asks.length - 1 ? lastQ : undefined}>{a.q}</p>
+                <div className={s.bot}><div className={s.face}><Jaejae mouth={a.out ? "smile" : "flat"} /></div><div className={s.bubble}>
                   {a.past != null ? <PastAnswer text={a.past} /> : a.out ? <><AiAnswer answer={a.out.answer} projectId={p.id} onPick={(q, b) => void ask(q, b ?? null)} />{a.to != null ? go(a.to) : null}</> : a.err ? <p className="mj-error">{a.err}</p> : <p className={s.typing}>줄자로 재는 중…</p>}</div></div>
               </div>
             ))}
@@ -855,7 +891,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </div>
           </AiActionContext.Provider>
           <div className={s.dock}>
-            {quick.length ? (
+            {/* 12/1 시안: 입력칸 위 예시 질문 칩 숨김 */}
+            {SHOW_QUICK && quick.length ? (
               <div className={s.quick} role="group" aria-label="이런 걸 물어보세요">
                 {quick.map((q) => <button key={q} type="button" className={s.chip} disabled={asking || !restored} onClick={() => void ask(q)}>{q}</button>)}
               </div>
@@ -870,7 +907,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </div>
         </section>
         {allOn ? <FlowSide ov={ov} trades={tradeKeys} open={open} stepOf={(t) => stepOf(data, t)} onTab={pickTrade} /> : <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : isFloor ? FLOOR_TODO : isJang ? JANGPAN_TODO : isTile ? TILE_TODO : undefined} now={now} scope={isOther ? `${p.id}_${active}` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
-          extra={<div className={s.row}><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />}
+          extra={<div className={s.row}>{multi ? <button type="button" className={s.textBtn} onClick={() => pickTrade("all")}>← 전체 진행</button> : null}<button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />}
       </div>
       {cancel ? (
         <CancelSheet open onClose={() => setCancel(null)} projectId={p.id} visitId={cancel.id} vendorName={cancel.name} request={cancel.request}
@@ -903,12 +940,14 @@ function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades
           const x = ov.trades.find((y) => y.trade === t);
           const n = stepOf(t);
           return (
-            <div key={t} className={s.card}>
-              <h4>{i + 1}. {TRADE_WORD[t]} · {n >= 8 ? "완료" : PLAN_STEPS[n]} <Badge tone={n >= 8 ? "ok" : "mute"}>{Math.min(n + 1, 8)}/8</Badge></h4>
-              {x?.todo?.text ? <p>{x.todo.text}</p> : null}
-              {x?.start_date && x.end_date ? <p className={s.note}>공사 {dateShort(x.start_date)} ~ {dateShort(x.end_date)}</p> : null}
-              <Button size="sm" variant="secondary" onClick={() => onTab(t)}>{TRADE_WORD[t]} 탭으로</Button>
-            </div>
+            // 12/1 시안: 공정 카드 크기는 같게, 카드 전체가 눌려요(진행은 막대 + 단계 이름). '탭으로' 단추는 없앴어요
+            <button key={t} type="button" className={`${s.card} ${s.lane}`} onClick={() => onTab(t)} aria-label={`${TRADE_WORD[t]} 열기 · ${n >= 8 ? "완료" : PLAN_STEPS[n]}`}>
+              <span className={s.laneTop}><b>{i + 1}. {TRADE_WORD[t]}</b><Badge tone={n >= 8 ? "ok" : "mute"}>{Math.min(n + 1, 8)}/8</Badge></span>
+              <span className={s.laneBar} aria-hidden="true"><i style={{ width: `${Math.round((Math.min(n + 1, 8) / 8) * 100)}%` }} /></span>
+              <span className={s.laneNow}>{n >= 8 ? "완료" : PLAN_STEPS[n]}{x?.todo?.text ? ` · ${x.todo.text}` : ""}</span>
+              <span className={s.note}>{x?.start_date && x.end_date ? `공사 ${dateShort(x.start_date)} ~ ${dateShort(x.end_date)}` : "공사 날짜 전"}</span>
+              <span className={s.laneGo} aria-hidden="true">열기 ›</span>
+            </button>
           );
         })}
         <div className={s.card}>
@@ -945,7 +984,7 @@ function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades
 }
 
 type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
-const VISIT_WORD: Record<string, string> = { requested: "날짜 묻는 중", picked: "고른 날 보냄 · 업체 수락 기다림", booked: "실측 잡힘", visited: "실측 끝 · 견적서 기다림", quoted: "견적서 옴" };
+const VISIT_WORD: Record<string, string> = { requested: "날짜 묻는 중", picked: "고른 날 보냄 · 업체 수락 기다림", booked: "실측 예정", visited: "다녀감 · 견적서 기다림", quoted: "실측 완료 · 견적서 옴" };
 
 type Card = ProjectVendors["local"][number];
 /** 보드 업체 줄(#197): 찾기 낱말로 거르고, AI 답에 나온 업체는 위로 올려 강조해요. 공정마다 3곳까지 담아요 */

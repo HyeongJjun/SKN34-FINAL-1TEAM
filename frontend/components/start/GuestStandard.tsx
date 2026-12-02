@@ -37,19 +37,19 @@ export function GuestStandard({ mock }: { mock: boolean }) {
   const [join, setJoin] = useState(false);
   const [ask, setAsk] = useState(false);
   /** 도배 밖에 고른 공정(공사 순서 띠). 목공은 시장 단가 표준견적서에도 같이 세요(#207) */
-  const [extra, setExtra] = useState<("mokgong" | "jangpan" | "floor")[]>([]);
+  const [extra, setExtra] = useState<("dobae" | "mokgong" | "jangpan" | "floor")[]>([]);
 
   const load = useCallback(async () => {
     const g = readGuest();
     const d = g ? draftOf(g) : null;
     if (!d || Object.keys(checkDraft(d)).length) { setSt({ kind: "none" }); return; }
-    setExtra([...(d.mok && d.mokgong.length ? ["mokgong" as const] : []), ...(d.jang ? ["jangpan" as const] : []), ...(d.flo && d.floor ? ["floor" as const] : [])]);
+    setExtra([...(d.dobae ? ["dobae" as const] : []), ...(d.mok && d.mokgong.length ? ["mokgong" as const] : []), ...(d.jang ? ["jangpan" as const] : []), ...(d.flo && d.floor ? ["floor" as const] : [])]);
     setSt({ kind: "loading" });
     const info = toHomeInfo(d);
     try {
       const r = await calcGuest(info, mock);
       const budget = budgetText(r.budget_fit, info.budget_won);
-      const condition = conditionText({ ...info, area_m2: r.area_m2, area_basis: r.area_basis });
+      const condition = conditionText({ ...info, grade: info.grade ?? null, area_m2: r.area_m2, area_basis: r.area_basis });
       if (r.market?.parts.length) {
         setSt({ kind: "market", v: { m: r.market, partial: info.scope === "partial" || info.mokgong_scope === "partial", days: r.days, budget, condition } });
         return;
@@ -83,7 +83,7 @@ export function GuestStandard({ mock }: { mock: boolean }) {
   return (
     <>
       <Main>
-        <PageHead title="표준견적서" crumbs={[{ label: "표준견적서 받기", href: "/start" }, { label: "표준견적서" }]} />
+        <PageHead title="표준견적서" crumbs={[{ label: "인테리어 받기", href: "/start" }, { label: "표준견적서" }]} />
         {/* 재재 공사 화면과 같은 모양: 왼쪽 재재 대화 · 오른쪽 표준견적서(웹 ≥1024). 폰은 견적서 먼저, 대화는 아래 */}
         <div className={s.split}>
         <GuestJaejae onJoin={openJoin} ready={shown} />
@@ -104,8 +104,9 @@ export function GuestStandard({ mock }: { mock: boolean }) {
               </div>
             </div>
           ) : null}
-          {extra.length ? <TradeOrder has={["dobae", ...extra]} /> : null}
-          {ok ? <StandardSheet view={ok} changeHref="/start" /> : null}
+          {extra.length > 1 ? <TradeOrder has={extra} /> : null}
+          {/* 12/1: 도배를 안 고르면 도배 줄이 없어 공정별 줄만 보여요 */}
+          {ok && ok.lines.length ? <StandardSheet view={ok} changeHref="/start" /> : null}
           {ok?.parts?.length ? <TradePartSheets parts={ok.parts} /> : null}
           {st.kind === "market" ? <MarketParts v={st.v} /> : null}
         </div>

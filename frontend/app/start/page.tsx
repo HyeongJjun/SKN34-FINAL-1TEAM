@@ -14,7 +14,7 @@ import { EMPTY_DRAFT, fromSaved, placeText, type InfoDraft } from "@/lib/guest/i
 import { MOCK_V3A, mockKeyOf } from "@/lib/mock/v3a/mode";
 import { getSession, requireRole } from "@/lib/session";
 
-export const metadata = { title: "표준견적서 받기" };
+export const metadata = { title: "인테리어 받기" };
 
 /** v2로 만든 공사(기본 정보 v3 칸이 비었음)는 옛 칸에서 모아요 */
 function draftOfProject(p: ApiProject): InfoDraft {
@@ -66,9 +66,9 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <AppHeader phone={{ title: "표준견적서 받기", back: "/" }} />
+      <AppHeader phone={{ title: "인테리어 받기", back: "/" }} />
       <StepForm regions={regions} today={today} mode={session?.role === "customer" ? "member" : "guest"} mock={MOCK_V3A}
-        crumbs={[{ label: "표준견적서 받기" }]} />
+        crumbs={[{ label: "인테리어 받기" }]} />
     </>
   );
 }

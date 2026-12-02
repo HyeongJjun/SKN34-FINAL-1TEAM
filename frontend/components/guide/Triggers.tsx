@@ -18,6 +18,10 @@ export function FindButton({ label = "용어나 궁금한 것을 찾아보세요
   );
 }
 
+// 12/1 시안: 'AI 채팅에 묻기' 단추를 숨겨요(재재는 공사 화면 한 곳에서만 물어요)
+const HIDE_ASK = true;
+
 export function AskButton({ block }: { block?: boolean }) {
+  if (HIDE_ASK) return null;
   return <Button variant="weak" size="sm" icon="chat" block={block} onClick={() => openAsk()}>AI 채팅에 묻기</Button>;
 }

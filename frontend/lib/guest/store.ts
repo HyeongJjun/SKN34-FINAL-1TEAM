@@ -86,7 +86,7 @@ function toStored(d: InfoDraft): StoredInfo {
   return {
     trade: "dobae", scope: d.scope, spaces: d.spaces, faces: d.faces, housing: "apt",
     sido: d.sido, sgg: d.sgg, emd: d.emd.slice(0, 20), area_m2: d.area.trim().slice(0, 10), area_basis: d.basis,
-    occupied: d.occupied, grade: d.grade,
+    occupied: d.occupied, grade: d.grade ?? null,
     budget_won: /^\d{1,6}$/.test(b) ? Number(b) * 10000 : null,
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],

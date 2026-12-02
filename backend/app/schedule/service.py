@@ -2829,6 +2829,46 @@ def _todo_out(pid: uuid.UUID, code: str, trade: str, d: Deal | None, ctx: dict) 
     return TodoOut(code=code, trade=trade, text=text, action=action, link=link, days=days)
 
 
+def _check_text(e: FlowEvent) -> str:
+    """재재 날짜 체크 한 줄(12/1). 계산은 calc.progress.check_days, 여기는 말만"""
+    other = LABEL.get(e.against or "", "")
+    visit = e.kind != "dates_proposed"
+    if e.check == "overlap":
+        return (
+            f"그날 {other} 공사가 있어요. 실측은 할 수 있지만 소음 · 먼지를 업체에 미리 알려 주세요"
+            if visit
+            else f"{other} 공사 날짜와 겹쳐요. 수락하기 전에 업체와 날짜를 맞춰 보세요"
+        )
+    if e.check == "visit_overlap":
+        return (
+            f"그날 {other} 실측도 잡혀 있어요. 같은 반나절은 피해서 골라 주세요"
+            if e.kind == "visit_offered"
+            else f"같은 반나절에 {other} 실측도 잡혀 있어요. 두 업체가 겹치지 않게 업체 대화로 시간을 나눠 주세요"
+        )
+    if e.check == "order":
+        return f"공사 순서({other})와 어긋나요. 앞 공정이 끝난 뒤로 잡는지 업체에 물어보세요"
+    if e.check == "holiday":
+        return "이 기간에 공휴일이 있어요. 그날도 오는지 업체에 물어보세요"
+    return (
+        "다른 공정 일정과 겹치지 않아요. 오른쪽에서 날짜를 골라 주세요"
+        if e.kind == "visit_offered"
+        else "다른 공정 일정과 겹치지 않아요"
+        if visit
+        else "다른 공정과 겹치지 않고 순서도 맞아요. 오른쪽에서 수락하면 돼요"
+    )
+
+
+_WHO_DEAL = ("deal", "dates_proposed", "dates", "work_done")
+
+
+def _flow_who(e: FlowEvent, deals: dict[str, Deal]) -> str | None:
+    """업체가 만든 일이면 그 업체 이름(재재 대화에서 업체 대화로 넘어가는 단추)"""
+    if e.kind in ("visit_offered", "visit_booked"):
+        return e.who
+    d = deals.get(e.trade or "")
+    return d.vendor_name if d and e.kind in _WHO_DEAL else None
+
+
 def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
     """calc 전체 흐름 → 판 문구. 공정 이름 · 업체 이름 · 날짜만 넣는다"""
     label = LABEL.get(e.trade or "", "")
@@ -2837,11 +2877,31 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
     if e.kind == "standard":
         return "표준견적서를 받았어요"
     if e.kind == "asked":
-        return f"{label} 업체 {e.count}곳에 실측을 요청했어요"
+        return f"{label} 업체 {e.count}곳에 실측을 요청했어요. 업체가 되는 날을 보내면 먼저 알려 드릴게요"
+    if e.kind == "visit_offered" and e.day:
+        span = _md(e.day) if e.next_day in (None, e.day) else f"{_md(e.day)} ~ {_md(e.next_day)}"
+        who = i_ga(e.who) if e.who else "업체가"
+        return f"{who} {label} 실측 날짜를 보냈어요 · {span}. {_check_text(e)}"
+    if e.kind == "visit_booked" and e.day:
+        when = {"am": " 오전으로", "pm": " 오후로"}.get(e.half or "", "로")
+        who = f" · {e.who}" if e.who else ""
+        return f"{label} 실측이 {_md(e.day)}{when} 잡혔어요{who}. {_check_text(e)}"
+    if e.kind == "dates_proposed" and e.day and e.next_day:
+        who = i_ga(d.vendor_name) if d else "업체가"
+        return (
+            f"{who} {label} 공사 날짜를 올렸어요 · {_md(e.day)} ~ {_md(e.next_day)}. "
+            f"{_check_text(e)}"
+        )
     if e.kind == "quoted":
-        return f"{label} 실측 견적서를 {e.count}곳에서 받았어요"
+        return (
+            f"{label} 실측 완료 · 견적서 {e.count}곳이 왔어요. 표준견적서와 견줘 보고 확정해 주세요"
+        )
     if e.kind == "deal":
-        return f"{label} 업체를 확정했어요" + (f" · {d.vendor_name}" if d else "")
+        return (
+            f"{label} 업체 확정"
+            + (f" · {d.vendor_name}" if d else "")
+            + ". 이제 공사 날짜를 정해요"
+        )
     if e.kind == "dates":
         when = (
             f" · {_md(d.start_date)} ~ {_md(d.end_date)}"
@@ -2953,6 +3013,16 @@ async def _progress_of(s: AsyncSession, p: ProjectOut, today: date, now: datetim
             end=d.end_date if d else None,
             work_done_on=d.work_done_on if d else None,
             extras_pending=waiting.get(d.id, 0) if d else 0,
+            offer_vendor=f.offer_vendor if f else None,
+            offer_from=f.offer_from if f else None,
+            offer_to=f.offer_to if f else None,
+            offer_on=_day(f.offer_at) if f and f.offer_at else None,
+            booked_vendor=f.booked_vendor if f else None,
+            booked_day=f.booked_day if f else None,
+            booked_half=f.booked_half if f else None,
+            booked_on=_day(f.booked_at) if f and f.booked_at else None,
+            proposed_start=x.start_date if x is not None else None,
+            proposed_end=x.end_date if x is not None else None,
         )
         ctx = {"proposal": x, "request": r, "facts": f, "trade_facts": tf}
         out.append((progress(tf, today, now), d, ctx, f))
@@ -3066,8 +3136,20 @@ async def overview_for(
         after_steps=_after_steps(rows, top),
         vendors=await _vendor_steps(s, p.id, now, live_only=False),
         flow=[
-            FlowLineOut(kind=e.kind, trade=e.trade, prev=e.prev, on=e.on, text=_flow_text(e, deals))
-            for e in flow([(ctx["trade_facts"], pr) for pr, _, ctx, _ in rows], today)
+            FlowLineOut(
+                kind=e.kind,
+                trade=e.trade,
+                prev=e.prev,
+                on=e.on,
+                text=_flow_text(e, deals),
+                check=e.check,
+                who=_flow_who(e, deals),
+            )
+            for e in flow(
+                [(ctx["trade_facts"], pr) for pr, _, ctx, _ in rows],
+                today,
+                frozenset(HOLIDAYS),
+            )
         ],
     )
 

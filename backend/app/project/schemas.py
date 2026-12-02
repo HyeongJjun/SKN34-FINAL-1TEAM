@@ -228,6 +228,10 @@ class HomeInfoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     trade: Literal["dobae"] = "dobae"
+    dobae: bool = Field(
+        default=True,
+        description="도배도 해요(12/1: 고객이 고르게). False면 도배 칸(범위 · 면 · 벽지)은 쓰지 않아요",
+    )
     scope: Scope = "full"
     spaces: list[SpaceKind] = Field(
         default=[], max_length=8, description="부분 공사일 때 고른 공간 (전체면 비움)"
@@ -248,7 +252,9 @@ class HomeInfoIn(BaseModel):
     area_m2: Decimal = Field(gt=10, lt=400, decimal_places=1, description="㎡ (평은 화면 도움)")
     area_basis: Literal["supply", "exclusive"]
     occupied: bool = Field(description="짐이 있는 집")
-    grade: DobaeGrade = Field(description="합지(economy) · 실크(basic)")
+    grade: DobaeGrade | None = Field(
+        default=None, description="합지(economy) · 실크(basic). 도배를 하면 꼭 골라요"
+    )
     budget_won: int | None = Field(
         default=None,
         ge=100_000,
@@ -298,6 +304,10 @@ class HomeInfoIn(BaseModel):
             raise ValueError("타일은 준비 중이에요.")
         if self.jangpan and self.floor:
             raise ValueError("바닥은 마루와 장판 중 하나만 골라요.")
+        if self.dobae and self.grade is None:
+            raise ValueError("벽지를 골라 주세요. 합지 · 실크 중 하나예요.")
+        if not self.dobae and not (self.mokgong or self.floor or self.jangpan):
+            raise ValueError("하고 싶은 공사를 하나 이상 골라 주세요.")
         if self.scope == "full" and (self.spaces or set(self.faces) != {"wall", "ceiling"}):
             raise ValueError("전체 공사는 공간을 고르지 않고 벽 · 천장을 모두 해요.")
         if self.scope == "partial" and not self.spaces:
@@ -354,6 +364,9 @@ class HomeInfoOut(BaseModel):
     """저장한 v3 기본 정보 (넣은 그대로). v2로 만든 공사는 비어 있다."""
 
     trade: str
+    dobae: bool = Field(
+        default=True, description="도배도 하는 공사 (False면 범위 · 면 · 벽지는 기본값)"
+    )
     scope: Scope
     spaces: list[SpaceKind]
     faces: list[Face]

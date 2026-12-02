@@ -1590,6 +1590,7 @@ async def trade_facts(s: AsyncSession, project_id: uuid.UUID) -> dict[str, Visit
     ]
     versions = await quote_service.sent_versions(s, [v.id for v in every])
     last = await repo.last_events(s, [v.id for v in every])
+    marks = await repo.date_events(s, [v.id for v in every if v.status in DATE_TURN])
     out: dict[str, VisitFactsOut] = {}
     for t in {v.trade for v in every}:
         mine = sorted((v for v in every if v.trade == t), key=lambda v: v.created_at)
@@ -1606,7 +1607,37 @@ async def trade_facts(s: AsyncSession, project_id: uuid.UUID) -> dict[str, Visit
             quoted_names=[v.vendor_name for v in live],
             waiting_names=[v.vendor_name for v in waiting],
             last_at=max((last[v.id] for v in mine if v.id in last), default=None),
+            **_date_turn(mine, marks),
         )
+    return out
+
+
+# 12/1 재재 먼저 말하기: 고객이 실측 날짜를 고를 차례(업체가 되는 날 · 다른 날 제안) · 실측이 잡힘
+DATE_TURN = ("offered", "proposed", "booked")
+
+
+def _date_turn(mine: list, marks: dict) -> dict:
+    """공정 하나의 요청들 → 가장 최근 '날짜 고를 차례' 한 건과 '잡힌 실측' 한 건 (상태가 그대로인 것만)"""
+    out: dict = {}
+    offers = [v for v in mine if v.status in ("offered", "proposed") and v.id in marks]
+    if offers:
+        v = max(offers, key=lambda x: marks[x.id].at)
+        e = marks[v.id]
+        out |= {
+            "offer_vendor": v.vendor_name,
+            "offer_from": e.day,
+            "offer_to": e.day_to or e.day,
+            "offer_at": e.at,
+        }
+    booked = [v for v in mine if v.status == "booked" and v.booked_day]
+    if booked:
+        v = max(booked, key=lambda x: marks[x.id].at if x.id in marks else x.created_at)
+        out |= {
+            "booked_vendor": v.vendor_name,
+            "booked_day": v.booked_day,
+            "booked_half": v.booked_half,
+            "booked_at": marks[v.id].at if v.id in marks else None,
+        }
     return out
 
 

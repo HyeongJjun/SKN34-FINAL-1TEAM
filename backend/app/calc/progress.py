@@ -55,6 +55,17 @@ class TradeFacts:
     end: date | None = None
     work_done_on: date | None = None
     extras_pending: int = 0
+    # 12/1 재재 먼저 말하기: 업체가 낸 실측 날짜(고객이 고를 차례) · 잡힌 실측 · 수락 기다리는 공사 날짜
+    offer_vendor: str | None = None
+    offer_from: date | None = None
+    offer_to: date | None = None
+    offer_on: date | None = None
+    booked_vendor: str | None = None
+    booked_day: date | None = None
+    booked_half: str | None = None
+    booked_on: date | None = None
+    proposed_start: date | None = None
+    proposed_end: date | None = None
 
 
 @dataclass(frozen=True)
@@ -186,8 +197,11 @@ def first_todo(items: Sequence[Progress]) -> Progress | None:
 FlowKind = Literal[
     "standard",  # 표준견적서를 받음 (공사 하나에 한 번)
     "asked",  # 그 공정 업체에 실측 요청
+    "visit_offered",  # 업체가 실측 날짜를 보냄 → 고객이 고를 차례 (12/1)
+    "visit_booked",  # 실측 날이 잡힘 (12/1)
     "quoted",  # 실측 견적서를 받음
     "deal",  # 업체 확정
+    "dates_proposed",  # 업체가 공사 날짜를 올림 → 날짜 체크 결과와 함께 (12/1)
     "dates",  # 공사 날짜 수락
     "started",  # 공사 시작
     "work_done",  # 업체가 공사를 끝냈다고 알림 (끝 확인 전)
@@ -212,12 +226,92 @@ class FlowEvent:
         None  # 앞 공정이 끝나는 날 (handoff_dates) · 뒤 공정이 시작하는 날 (before_dates)
     )
     next_day: date | None = None  # handoff_dates: 뒤 공정 날짜도 정했으면 그 시작일
+    who: str | None = None  # 업체 이름 (날짜를 낸 곳)
+    half: str | None = None  # 잡힌 실측 반나절
+    check: str | None = None  # 날짜 체크: ok · overlap · visit_overlap · order · holiday
+    against: str | None = None  # 체크에 걸린 다른 공정
 
 
 DONE_LIKE = ("checking", "fixing", "done")
 
+DateCheck = Literal["ok", "overlap", "visit_overlap", "order", "holiday"]
 
-def flow(items: Sequence[tuple[TradeFacts, Progress]], today: date) -> tuple[FlowEvent, ...]:
+
+def check_days(
+    trade: str,
+    start: date,
+    end: date,
+    items: Sequence[TradeFacts],
+    off: frozenset[date],
+    *,
+    work: bool,
+    half: str | None = None,
+) -> tuple[DateCheck, str | None]:
+    """재재 날짜 체크(12/1). items는 공사 순서(앞 → 뒤). work=True면 공사 날짜, False면 실측 날.
+    공사 날짜: 정해진 다른 공정 공사와 겹침 → 앞 공정이 끝나기 전 시작 · 뒤 공정 시작 뒤에 끝남 → 공휴일.
+    실측 날: 그날 다른 공정 공사가 있으면 겹침 → 같은 날 · 같은 반나절에 다른 공정 실측이 잡혀 있으면
+    visit_overlap(half가 없으면 그날 아무 반나절) → 공휴일. 문제없으면 ok."""
+    order = [f.trade for f in items]
+    for f in items:
+        if f.trade == trade or f.deal_status not in AFTER_DATES or not (f.start and f.end):
+            continue
+        if start <= f.end and f.start <= end:
+            return "overlap", f.trade
+    if not work:
+        for f in items:
+            if f.trade == trade or f.booked_day is None or not (start <= f.booked_day <= end):
+                continue
+            if half is None or f.booked_half is None or f.booked_half == half:
+                return "visit_overlap", f.trade
+    if work and trade in order:
+        i = order.index(trade)
+        for f in items:
+            if f.trade == trade or f.deal_status not in AFTER_DATES or not (f.start and f.end):
+                continue
+            j = order.index(f.trade)
+            if (j < i and start <= f.end) or (j > i and end >= f.start):
+                return "order", f.trade
+    if any(start <= d <= end for d in off):
+        return "holiday", None
+    return "ok", None
+
+
+def _offered(f: TradeFacts, facts: Sequence[TradeFacts], off: frozenset[date]):
+    if not (f.offer_on and f.offer_from):
+        return None
+    to = f.offer_to or f.offer_from
+    chk, other = check_days(f.trade, f.offer_from, to, facts, off, work=False)
+    return FlowEvent(
+        "visit_offered", f.trade, f.offer_on, day=f.offer_from, next_day=to,
+        who=f.offer_vendor, check=chk, against=other,
+    )  # fmt: skip
+
+
+def _booked(f: TradeFacts, facts: Sequence[TradeFacts], off: frozenset[date]):
+    if not (f.booked_on and f.booked_day):
+        return None
+    chk, other = check_days(
+        f.trade, f.booked_day, f.booked_day, facts, off, work=False, half=f.booked_half
+    )
+    return FlowEvent(
+        "visit_booked", f.trade, f.booked_on, day=f.booked_day, who=f.booked_vendor,
+        half=f.booked_half, check=chk, against=other,
+    )  # fmt: skip
+
+
+def _proposed(f: TradeFacts, facts: Sequence[TradeFacts], off: frozenset[date]):
+    if not (f.proposed and f.proposed_on and f.proposed_start and f.proposed_end):
+        return None
+    chk, other = check_days(f.trade, f.proposed_start, f.proposed_end, facts, off, work=True)
+    return FlowEvent(
+        "dates_proposed", f.trade, f.proposed_on, day=f.proposed_start,
+        next_day=f.proposed_end, check=chk, against=other,
+    )  # fmt: skip
+
+
+def flow(
+    items: Sequence[tuple[TradeFacts, Progress]], today: date, off: frozenset[date] = frozenset()
+) -> tuple[FlowEvent, ...]:
     """공정 순서(앞 → 뒤)로 받은 (사실, 판정)으로 전체 흐름을 만든다.
 
     지난 일은 날짜순(같은 날이면 일 순서 · 공정 순서), '지금' 말(순서 · 같이 담기)은 맨 뒤.
@@ -232,16 +326,20 @@ def flow(items: Sequence[tuple[TradeFacts, Progress]], today: date) -> tuple[Flo
     if std:
         past.append((first, FlowEvent("standard", None, first)))
     last: dict[str, date] = {}  # 공정마다 지금까지 줄 세운 날
+    facts = [f for f, _ in items]
     for f, _ in items:
         st = f.deal_status
         mine = [
             FlowEvent("asked", f.trade, f.asked_on, count=f.asked)
             if f.asked and f.asked_on
             else None,
+            _booked(f, facts, off),
+            _offered(f, facts, off),
             FlowEvent("quoted", f.trade, f.quoted_on, count=f.quotes)
             if f.quotes and f.quoted_on
             else None,
             FlowEvent("deal", f.trade, f.deal_on) if st and f.deal_on else None,
+            _proposed(f, facts, off),
             FlowEvent("dates", f.trade, f.accepted_on, day=f.end)
             if st in AFTER_DATES and f.accepted_on
             else None,
