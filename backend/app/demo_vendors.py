@@ -1,9 +1,9 @@
 """v4 목업 업체 심기. 명세는 demo_assets/mock_vendors.json: 서대문구 업체 12곳(도배 · 목공 · 마루 4곳씩: 비싸고 평점 높음 · 소통 빠름 · 싸고 평점 낮음 · 새 업체),
-업체마다 지난 공사 · 리뷰 · 실측 달력, 다른 구 샘플 고객 5명. 로컬 개발 · 시험(APP_ENV local · test)에서만 돈다.
+업체마다 지난 공사 · 리뷰 · 실측 달력, 샘플 고객 6명(서대문구 시연 고객 c06 · 다른 구 5명). 로컬 개발 · 시험(APP_ENV local · test)에서만 돈다.
 
   돌리기:   uv run python -m app.demo_vendors          (DATABASE_URL · FILES_DIR은 그 DB를 쓰는 API와 같게)
   되돌리기: uv run python -m app.demo_vendors --undo   (v4m-*@mitjip.test 계정과 거기 딸린 행 · 파일만 지운다)
-  계정: 업체 v4m-01~12 · 샘플 고객 v4m-c01~c05 · 지난 공사 고객 v4m-h001~h600(기록용) · 관리자가 없을 때만 v4m-admin.
+  계정: 업체 v4m-01~12 · 샘플 고객 v4m-c01~c06 · 지난 공사 고객 v4m-h001~h600(기록용) · 관리자가 없을 때만 v4m-admin.
   비밀번호는 app/demo.py의 demo_password()다. 화면 · 로그에 찍지 않는다.
 
 넣는 법
@@ -14,7 +14,7 @@
   견적서 낼 금액은 그 공사(면적 · 짐 · 벽지 · 할 곳 · 자재) 그대로 업체 단가로 센 고객 가견적과 같은 계산(_job_total),
   공급가 · 부가세는 계산 엔진(calc.common.from_entered), 공사 날은 calc.schedule.workdays다.
 - 실측 달력(calendar full · half): 앞으로 6주 반나절에 확정한 실측 칸(visit_holds)을 넣는다. 견적서 기한은 비운다.
-- 샘플 고객: 다른 구 · 다른 집 기본 정보만. 공사 · 표준견적서는 20일 전 시각이다(담기 없음 알림 기간 밖).
+- 샘플 고객: 기본 정보만(c06은 서대문구 도배 · 목공 · 마루로 업체가 바로 보이는 시연 고객). 공사 · 표준견적서는 20일 전 시각이다(담기 없음 알림 기간 밖).
 다시 돌리면: 있는 계정은 빠진 단계만 채우고, 지난 공사 · 달력은 모자란 만큼만 더한다(같은 날 다시 돌리면 그대로).
 """
 
@@ -58,6 +58,7 @@ from app.project.models import Project, ProjectTrade
 from app.project.schemas import HomeInfoIn
 from app.quote import service as quote_service
 from app.quote.models import VendorQuote
+from app.refprice import market_basis
 from app.refprice.book import FLOOR_2026H2, MOKGONG_2026H2, TILE_2026H2
 from app.refprice.holidays import days_off
 from app.report import service as report_service
@@ -396,6 +397,15 @@ async def _profile(s, v: dict, user: User, admin: User, now: datetime) -> bool:
             with _at(at + timedelta(minutes=30)):
                 await vendor_service.confirm_prices_v3(s, user, "dobae", data)
             changed = True
+    if v.get("mokgong_v3_prices"):  # 목공 v3(#291): 표준견적서 시장 단가 품목 줄
+        sets = await vendor_repo.price_sets(s, [user.id], "mokgong", ("confirmed",))
+        if not any(x.rows_ver == vendor_service.MOK_V3 for x in sets):
+            lines = [_v3_line(x) for x in v["mokgong_v3_prices"]]
+            with _at(at + timedelta(minutes=35)):
+                await vendor_service.confirm_prices_v3(
+                    s, user, "mokgong", ConfirmPricesIn(base_version=0, lines=lines)
+                )
+            changed = True
     for i, trade in enumerate(
         ("mokgong", "floor", "tile")
     ):  # 옛 단가표 길(줄 키 = 계산 엔진 줄 키)
@@ -508,10 +518,25 @@ def _job_total(
     v: dict, trade: str, area: Decimal, occupied: bool, grade: str | None, items: list[str]
 ) -> int:
     """지난 공사 견적서 낼 금액(부가세 포함): 그 공사(면적 · 짐 · 벽지 · 할 곳 · 자재) 그대로 고객 가견적과 같은 계산.
-    도배는 v3 단가 x 표준견적서 수량(vendor.service.estimates_v3_for), 목공 · 마루 · 타일은 그 공사 표준견적서 줄
-    x 업체 단가(quote.service.calc_trades + visit.service 가견적). 이력 공사는 공간 정보가 없어 목공 방문은 1개
-    (quote.service.mok_doors_share의 옛 공사 규칙)"""
+    도배는 v3 단가 x 표준견적서 수량, 목공 v3는 v3 단가 x 시장 단가 견적 수량(vendor.service.estimates_v3_for,
+    공간 정보가 없으면 방문은 평형으로 어림한 방 + 욕실), 옛 단가 목공 · 마루 · 타일은 그 공사 표준견적서 줄
+    x 업체 단가(quote.service.calc_trades + visit.service 가견적, 옛 단가 목공 방문은 1개)"""
     tax = v["tax_kind"]
+    if trade == "mokgong" and v.get("mokgong_v3_prices"):
+        prices = {
+            ln.key: estimate.PriceV3(ln.mode, ln.unit_price, ln.included_in)
+            for ln in map(_v3_line, v["mokgong_v3_prices"])
+        }
+        qty = market_basis.mok_quantities(area, "supply", items)
+        e = estimate.estimate_v3(
+            prices,
+            qty,
+            grade=None,
+            exempt=tax in vendor_service.NO_VAT,
+            rows=estimate.MOK_V3_ROWS,
+        )
+        assert e.paper_ok, (v["biz"], items)
+        return e.total
     if trade == "dobae":
         prices = {
             ln.key: estimate.PriceV3(ln.mode, ln.unit_price, ln.included_in)
@@ -886,6 +911,8 @@ async def _customer(s, c: dict, password: str, now: datetime) -> bool:
             occupied=c["occupied"],
             grade=c["grade"],
             start_date=now.astimezone(SEOUL).date() + timedelta(days=45),
+            mokgong=c.get("mokgong", []),
+            floor=c.get("floor"),
         )
         p = await project_service.create(s, user, home, day)
         await quote_service.ensure_standard(s, p)

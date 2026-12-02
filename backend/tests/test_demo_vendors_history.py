@@ -30,12 +30,13 @@ async def mismatches(s) -> tuple[int, list[str]]:
     bad: list[str] = []
     for d, q in rows:
         p = await project_service.get_out(s, d.project_id)
-        if d.trade == "dobae":
-            e = await vendor_service.estimate_v3_for(
-                s, vendor_id=d.vendor_id, project=p, trade="dobae"
-            )
-            want = e.total if e else None
-            tax = e.tax_kind if e else None
+        v3 = (
+            await vendor_service.estimate_v3_for(s, vendor_id=d.vendor_id, project=p, trade=d.trade)
+            if d.trade in vendor_service.V3_OF
+            else None
+        )
+        if v3 is not None:  # 도배 · 목공 v3 단가 업체
+            want, tax = v3.total, v3.tax_kind
         else:
             lines = next(t.lines for t in quote_service.calc_trades(p) if t.trade == d.trade)
             cp = (await vendor_service.confirmed_prices(s, [d.vendor_id], d.trade))[d.vendor_id]

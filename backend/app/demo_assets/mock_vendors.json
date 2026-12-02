@@ -6,7 +6,8 @@
   {"local": "c02", "name": "송파랑", "sido": "seoul", "sgg": "송파구", "area_m2": "79.3", "grade": "economy", "occupied": true},
   {"local": "c03", "name": "강서윤", "sido": "seoul", "sgg": "강서구", "area_m2": "112.4", "grade": "basic", "occupied": false},
   {"local": "c04", "name": "성북돌", "sido": "seoul", "sgg": "성북구", "area_m2": "82.6", "grade": "basic", "occupied": true},
-  {"local": "c05", "name": "남성남", "sido": "gyeonggi", "sgg": "성남시", "area_m2": "138.8", "grade": "basic", "occupied": false}
+  {"local": "c05", "name": "남성남", "sido": "gyeonggi", "sgg": "성남시", "area_m2": "138.8", "grade": "basic", "occupied": false},
+  {"local": "c06", "name": "서연희", "sido": "seoul", "sgg": "서대문구", "area_m2": "84.9", "grade": "basic", "occupied": false, "mokgong": ["molding", "base", "door"], "floor": "maru"}
  ],
  "emd": {
    "마포구": ["망원동", "성산동", "공덕동", "상암동", "합정동"],
@@ -196,7 +197,8 @@
     "portfolio": [["홍제동 48평 문 교체", "복도", "158.7", null], ["연희동 34평 무몰딩", "거실", "112.4", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 27000], ["board", "price", 18100], ["ceiling_mat", "price", 13500], ["door", "price", 232200], ["casing", "price", 11500], ["door_mat", "price", 464600], ["molding", "price", 8900], ["molding_mat", "price", 6200], ["base", "price", 12100], ["base_mat", "price", 8000]],
+    "mokgong_prices": null,
+    "mokgong_v3_prices": [["molding", "price", 5500], ["skirting", "price", 6100], ["labor", "price", 424700], ["meal", "price", 18200], ["material", "price", 182000], ["truck", "price", 36400], ["door", "price", 218400], ["door_frame", "price", 206300], ["door_casing", "price", 60700], ["door_handle", "price", 42500], ["door_hinge", "price", 9700], ["door_labor", "price", 424700], ["door_material", "price", 145600], ["door_truck", "price", 36400], ["gypsum", "price", 6400], ["lumber", "price", 48500], ["mdf", "price", 23700], ["plywood", "price", 40000], ["two_by_four", "price", 58200]],
     "history": {"done": 50, "stars": [41, 3, 1, 0, 0], "reply_rate": 0.85, "reply_hours": [5, 10], "mok_share": 1.0, "economy_share": 0.3, "lines": ["마감이 정말 고급스러워요.", "비싸지만 문 틈 하나 없이 딱 맞아요."]},
     "review_links": [["블로그 시공기(시연)", "https://example.com/v4m/05/blog"]]
   },
@@ -225,7 +227,8 @@
     "portfolio": [["북가좌동 32평 무몰딩", "거실", "105.8", null], ["연희동 25평 걸레받이", "거실", "82.6", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 24200], ["board", "price", 16100], ["ceiling_mat", "price", 12100], ["door", "price", 207000], ["casing", "price", 10400], ["door_mat", "price", 413800], ["molding", "price", 7800], ["molding_mat", "price", 5600], ["base", "price", 10800], ["base_mat", "price", 7200]],
+    "mokgong_prices": null,
+    "mokgong_v3_prices": [["molding", "price", 4900], ["skirting", "price", 5400], ["labor", "price", 379200], ["meal", "price", 16300], ["material", "price", 162500], ["truck", "price", 32500], ["door", "price", 195000], ["door_frame", "price", 184200], ["door_casing", "price", 54200], ["door_handle", "price", 37900], ["door_hinge", "price", 8700], ["door_labor", "price", 379200], ["door_material", "price", 130000], ["door_truck", "price", 32500], ["gypsum", "price", 5700], ["lumber", "price", 43300], ["mdf", "price", 21100], ["plywood", "price", 35800], ["two_by_four", "price", 52000]],
     "history": {"done": 38, "stars": [14, 12, 5, 2, 0], "reply_rate": 0.95, "reply_hours": [0, 1], "mok_share": 1.0, "economy_share": 0.3, "lines": ["물어볼 때마다 바로 답해 주셨어요.", "공사 전후 사진을 꼼꼼히 보내 주셨어요."]}
   },
   {
@@ -253,7 +256,8 @@
     "portfolio": [["북가좌동 24평 걸레받이", "거실", "79.3", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 22600], ["board", "price", 15000], ["ceiling_mat", "price", 11300], ["door", "price", 193800], ["casing", "price", 9600], ["door_mat", "price", 387700], ["molding", "price", 7500], ["molding_mat", "price", 5100], ["base", "price", 10000], ["base_mat", "price", 6800]],
+    "mokgong_prices": null,
+    "mokgong_v3_prices": [["molding", "price", 4600], ["skirting", "price", 5100], ["labor", "price", 354200], ["meal", "price", 15200], ["material", "price", 151800], ["truck", "price", 30400], ["door", "price", 182100], ["door_frame", "price", 172000], ["door_casing", "price", 50600], ["door_handle", "price", 35400], ["door_hinge", "price", 8100], ["door_labor", "price", 354200], ["door_material", "price", 121400], ["door_truck", "price", 30400], ["gypsum", "price", 5400], ["lumber", "price", 40500], ["mdf", "price", 19700], ["plywood", "price", 33400], ["two_by_four", "price", 48600]],
     "history": {"done": 40, "stars": [7, 9, 8, 6, 4], "reply_rate": 0.1, "reply_hours": [18, 30], "mok_share": 1.0, "economy_share": 0.3, "lines": ["값은 확실히 쌌어요."]}
   },
   {
@@ -281,7 +285,8 @@
     "portfolio": [["연희동 32평 몰딩 · 걸레받이", "거실", "105.8", null]],
     "calendar": null,
     "dobae_prices": null,
-    "mokgong_prices": [["frame", "price", 22200], ["board", "price", 14800], ["ceiling_mat", "price", 11200], ["door", "price", 190300], ["casing", "price", 9600], ["door_mat", "price", 380500], ["molding", "price", 7100], ["molding_mat", "price", 5200], ["base", "price", 9800], ["base_mat", "price", 6700]],
+    "mokgong_prices": null,
+    "mokgong_v3_prices": [["molding", "price", 4500], ["skirting", "price", 5000], ["labor", "price", 348800], ["meal", "price", 15000], ["material", "price", 149500], ["truck", "price", 29900], ["door", "price", 179400], ["door_frame", "price", 169400], ["door_casing", "price", 49800], ["door_handle", "price", 34900], ["door_hinge", "price", 8000], ["door_labor", "price", 348800], ["door_material", "price", 119600], ["door_truck", "price", 29900], ["gypsum", "price", 5300], ["lumber", "price", 39900], ["mdf", "price", 19400], ["plywood", "price", 32900], ["two_by_four", "price", 47800]],
     "history": {"done": 7, "stars": [5, 1, 0, 0, 0], "reply_rate": 0.7, "reply_hours": [2, 4], "mok_share": 1.0, "economy_share": 0.3, "lines": ["새 업체인데 마감이 깔끔해요.", "값이 적당해서 맡겼는데 만족해요."]}
   },
   {
