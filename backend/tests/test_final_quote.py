@@ -126,3 +126,18 @@ def test_two_sends_at_once_one_conflicts(api):
     assert query("select count(*) n from final_quotes where deal_id = $1", uuid.UUID(did))[0][
         "n"
     ] == len(versions)
+
+
+def test_file_from_other_quote_is_409_same_deal_reuse_ok(api):
+    _, _, did = scheduled(api)
+    started_in_past(did)
+    used = query(
+        "select f.file_id from vendor_quote_files f join deals d on d.quote_id = f.quote_id"
+        " where d.id = $1 limit 1",
+        uuid.UUID(did),
+    )[0]["file_id"]
+    r = api.post(f"/vendor/deals/{did}/final-quotes", json=body(api) | {"file_ids": [str(used)]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "file_used"
+    v1 = api.post(f"/vendor/deals/{did}/final-quotes", json=body(api)).json()
+    again = body(api) | {"file_ids": [v1["files"][0]["file_id"]]}
+    assert api.post(f"/vendor/deals/{did}/final-quotes", json=again).status_code == 201

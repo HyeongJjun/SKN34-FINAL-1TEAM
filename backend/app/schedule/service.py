@@ -55,7 +55,7 @@ from app.project import service as project_service
 from app.project.models import Project
 from app.project.schemas import ProjectOut
 from app.quote import service as quote_service
-from app.quote.models import VendorQuote
+from app.quote.models import VendorQuote, VendorQuoteFile
 from app.quote.schemas import BudgetOut, QuoteFileOut
 from app.realtime import service as realtime
 from app.refprice.holidays import HOLIDAYS, days_off
@@ -3461,6 +3461,15 @@ async def send_final_quote(
     files = await files_service.owned(s, vendor.id, data.file_ids, lock=True)
     if any(i not in files or files[i].kind != "quote_doc" for i in data.file_ids):
         raise AppError(422, "file", "올린 최종견적서 파일을 다시 확인해 주세요.")
+    # 같은 확정 건의 앞 버전 파일만 다시 붙일 수 있다(다른 집 견적 파일이 새지 않게)
+    other_final = (
+        select(FinalQuoteFile.file_id)
+        .join(FinalQuote, FinalQuote.id == FinalQuoteFile.final_quote_id)
+        .where(FinalQuoteFile.file_id.in_(data.file_ids), FinalQuote.deal_id != d.id)
+    )
+    in_quote = select(VendorQuoteFile.file_id).where(VendorQuoteFile.file_id.in_(data.file_ids))
+    if (await s.execute(other_final.union_all(in_quote))).first():
+        raise AppError(409, "file_used", "다른 견적서에 붙인 파일이에요.")
     m = from_entered(data.entered_amount, data.vat_mode)
     last = await s.scalar(select(func.max(FinalQuote.version)).where(FinalQuote.deal_id == d.id))
     q = FinalQuote(
