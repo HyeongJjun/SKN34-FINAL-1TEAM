@@ -28,7 +28,7 @@ from app.agent.v3.specialists.floor import agent as floor_agent
 from app.agent.v3.specialists.floor import desk, price
 from app.agent.v3.trades import BY_CODE
 from app.agent.v3.turn import run_turn
-from app.chat.tools import floor_facts
+from app.chat.tools import floor_facts, market_facts
 from app.quote import service as quote_service
 
 ALL = ("kang", "sheet22", "sheet32", "sheet50")
@@ -393,6 +393,78 @@ def test_tool_prefers_floor_lines_of_the_standard_quote():
     )
     body, st = _tool("강마루 얼마예요?", facts=facts)
     assert st.calc_refs == ["standard.lines.floor_kang"] and "quotes" not in body
+
+
+# 이 집 표준견적서에 강마루가 든 공사
+KANG_EST = market_facts(quote_service.floor_quotes(Decimal("84.9"), "exclusive")[0][2])
+OWN = FACTS.model_copy(update={"trades": ["dobae", "floor"], "standard": KANG_EST})
+OWN_REFS = [f"standard.lines.{ln.key}" for ln in KANG_EST.lines]
+
+
+def _first(a):
+    """답 맨 위 글(이 집 답 모양이 결론 줄로 옮겼으면 그 줄)."""
+    return a.lead or a.sections[0].sentences[0].text
+
+
+@pytest.mark.parametrize("q", ["우리 집 강마루 얼마예요?", "마루 깔면 얼마예요?", "바닥 비용 얼마나 들어요?"])  # fmt: skip
+def test_price_of_the_floor_in_the_estimate_shows_its_estimate_lines(q):
+    a = _ask(q, facts=OWN)
+    assert [c.ref for c in a.calc] == OWN_REFS and a.ask is None
+    # 시장 참고 금액 상자는 같이 안 붙어요
+    assert not any(c.ref.startswith("floor.") for c in a.calc)
+    words = _words(a)
+    assert _first(a) == "우리 집 표준견적서에 든 강마루 줄이에요."
+    assert price.ESTIMATE_VAT in words and price.CHECK in words
+    assert price.INTRO not in words and price.LEFT_OUT not in words and price.MARU_KANG not in words
+
+
+@pytest.mark.parametrize(
+    ("q", "refs"),
+    [
+        ("장판 얼마예요?", [f"floor.{k}.total" for k in ALL[1:]]),  # 견적서에 없는 바닥재
+        ("강마루랑 장판 가격 차이", [f"floor.{k}.total" for k in ALL]),  # 바닥재끼리 견주기
+        ("예산 400만 원으로 강마루 돼요?", [f"floor.kang.{ln.key}" for ln in FLOOR[0].lines]),
+    ],
+)
+def test_other_kinds_and_budgets_keep_the_market_reference(q, refs):
+    a = _ask(q, facts=OWN)
+    assert [c.ref for c in a.calc][: len(refs)] == refs and price.INTRO in _words(a)
+
+
+def test_deco_tile_in_the_estimate_shows_its_lines_instead_of_asking_a_vendor():
+    deco = StandardLineFact(key="floor-deco-0", name="데코타일 깔기", state="included", qty=70,
+                            unit="㎡", unit_price=1, amount=70, trade="floor")  # fmt: skip
+    st = StandardFacts(total=77, supply=70, vat=7, lines=[deco], basis="market")
+    a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
+    assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0"]
+    assert _first(a) == "우리 집 표준견적서에 든 데코타일 줄이에요."
+    # 견적서에 없는 강마루는 참고 금액이에요
+    kang = _ask("강마루 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
+    assert kang.calc[-1].ref == "floor.kang.total"
+
+
+def test_tool_gives_the_market_reference_only_for_kinds_not_in_the_estimate():
+    body, st = _tool("강마루 얼마예요?", facts=OWN)
+    assert st.calc_refs == OWN_REFS and "quotes" not in body
+    body, st = _tool("장판 5T 얼마예요?", facts=OWN)
+    assert st.calc_refs[-1] == "floor.sheet50.total"
+    assert body["quotes"][0]["total"] == FLOOR[3].total
+
+
+@pytest.mark.parametrize("tool", [True, False])
+def test_llm_answer_from_the_estimate_lines_does_not_add_market_boxes(tool, monkeypatch):
+    async def loop(task, kb, free):
+        sec = templates.section(["강마루는 견적서 줄로 봐요."], trade="floor", source="llm")
+        part = Part(sections=[sec], route="trade", trade="floor")
+        if tool:  # floor_estimate 도구가 견적서 줄 상자를 올렸어요
+            part.calc = [b for r in OWN_REFS if (b := calc_box(r, OWN)) is not None]
+        return Result(part, "ok")
+
+    monkeypatch.setattr(floor_agent, "loop", loop)
+    t = _task("우리 집 강마루 얼마예요?", facts=OWN)
+    part = asyncio.run(floor_agent.run_llm(t, repo_kb(), trade_agent.run(t, repo_kb())))
+    assert [c.ref for c in part.calc] == OWN_REFS
+    assert [x.text for x in part.sections[0].sentences] == ["강마루는 견적서 줄로 봐요."]
 
 
 class Script:

@@ -90,13 +90,16 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     part = (await loop(task, kb, without(free, got.head))).part
     if part is not None and part.ask is None:
         # 에이전트가 계산 도구를 안 불러도 금액 상자 · 첫 줄 금액 · 종류 되묻기는 빠지지 않아요
-        if not (mine := [c for c in part.calc if c.ref.startswith("floor.")]):
-            mine = [c for c in free.calc if c.ref.startswith("floor.")]
+        # 이 집 견적서 줄로 답하면 그 줄 상자만 붙여요
+        refs = set(got.refs)
+        if not (mine := [c for c in part.calc if c.ref.startswith("floor.") or c.ref in refs]):
+            mine = [c for c in free.calc if c.ref.startswith("floor.") or c.ref in refs]
             part.calc = [*mine, *part.calc]
         if free.ask is not None and free.ask.slot == "floor.kind" and not mine:
             part.ask = free.ask
         first = part.sections[0]
-        if got.head and not price.said(task, got, [x.text for x in first.sentences]):
+        said = [x.text for x in first.sentences]
+        if got.head and not got.own and not price.said(task, got, said):
             first.sentences.insert(0, Sentence(text=got.head))
     return part
 

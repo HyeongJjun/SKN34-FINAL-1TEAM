@@ -2,6 +2,7 @@
 
 - 강마루 · 장판(두께 셋)만 금액이 있어요. 강화 · 원목 · 합판마루 · 데코타일은 업체 견적에서 확인해요.
 - 종류를 모르면 금액보다 먼저 마루인지 장판인지 물어요. 그래도 모르면 네 값을 나란히 보여요.
+- 이 집 표준견적서에 든 바닥재는 그 견적서 줄로, 견적서에 없는 바닥재 · 예산 질문은 참고 금액으로 답해요.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from app.agent.v3.policy import policy_of
 
 if TYPE_CHECKING:
     from app.agent.v3.answer import Part, Task
-    from app.agent.v3.schemas import FloorQuoteFact, ProjectFacts
+    from app.agent.v3.schemas import FloorQuoteFact, ProjectFacts, StandardLineFact
 
 KANG, SHEETS = "kang", ("sheet22", "sheet32", "sheet50")
 # 되묻기 단추(spec.py floor.sheet_thick) → 계산 값
@@ -96,6 +97,10 @@ NO_AREA = "기본 정보에 집 면적을 넣어 두면 강마루 · 장판 금�
 FITS = "{where}예산 {budget} 안에 드는 것은 {names}이에요(부가세 포함)."
 NO_FIT = "{where}예산 {budget} 안에 드는 것은 없어요. 가장 적은 것은 {names}이에요(부가세 포함)."
 ASK_FIRST = "강마루와 장판만 금액을 계산해 드려요. 바닥재부터 골라 주세요."
+ESTIMATE = "우리 집 표준견적서에 든 {name} 줄이에요."
+ESTIMATE_VAT = "줄 금액은 부가세 별도이고, 부가세는 표준견적서 합계 칸에서 더해요."
+DECO = re.compile(r"(?:^|-)deco(?:-|$)")  # 표준견적서 데코타일 줄 키(deco · floor-deco-0)
+ESTIMATE_NAME = {KANG: "강마루", "deco": "데코타일"}
 
 
 @dataclass(frozen=True)
@@ -114,13 +119,14 @@ class Pick:
 @dataclass(frozen=True)
 class Answer:
     """head: 금액을 말하는 첫 줄. lines: 그 뒤 글. refs: 계산 상자 번호. ask: 종류부터 물을지.
-    told: 첫 줄에 든 금액(비면 refs의 합계)."""
+    told: 첫 줄에 든 금액(비면 refs의 합계). own: 이 집 표준견적서 줄로 답했는지."""
 
     head: str = ""
     lines: list[str] = field(default_factory=list)
     refs: list[str] = field(default_factory=list)
     ask: bool = False
     told: tuple[int, ...] = ()
+    own: bool = False
 
 
 def asked_price(task: Task) -> bool:
@@ -285,8 +291,34 @@ def _no_price(others: tuple[str, ...]) -> list[str]:
     return [*out, NO_THICK.format(names=OTHER_THICK)] if OTHER_THICK in others else out
 
 
+def in_estimate(f: ProjectFacts | None) -> tuple[str, list[StandardLineFact]]:
+    """표준견적서의 바닥 줄과 그 바닥재(kang · deco). 바닥 줄이 없으면 ("", [])."""
+    lines = [ln for ln in (f.standard.lines if f and f.standard else []) if ln.trade == "floor"]
+    if not lines:
+        return "", []
+    return ("deco" if any(DECO.search(ln.key) for ln in lines) else KANG), lines
+
+
+def _own(p: Pick, f: ProjectFacts | None, text: str) -> Answer | None:
+    """물은 바닥재가 이 집 표준견적서에 있으면 그 견적서 줄, 없으면 None."""
+    kind, lines = in_estimate(f)
+    deco = kind == "deco" and "데코타일" in p.others and not p.keys
+    if not kind or not (p.ask or deco or (kind == KANG and p.keys == (KANG,))):
+        return None
+    others = tuple(n for n in p.others if not (deco and n == "데코타일"))
+    own = [OWN_AREA] if PYEONG.search(text) else []
+    too = [NO_PRICE_TOO.format(names=" · ".join(others))] if others else []
+    refs = [f"standard.lines.{ln.key}" for ln in lines]
+    head = ESTIMATE.format(name=ESTIMATE_NAME[kind])
+    return Answer(head, [ESTIMATE_VAT, *own, *too, CHECK], refs, own=True)
+
+
 def answer(task: Task, brief: dict[str, str]) -> Answer:
-    p = pick(task.asked if task.slot else task.text, brief)  # 칸 답은 brief에 들어 있어요
+    text = task.asked if task.slot else task.text
+    p = pick(text, brief)  # 칸 답은 brief에 들어 있어요
+    budget = budget_of(f"{task.asked} {task.text}")
+    if not budget and not p.work and (got := _own(p, task.facts, text)):
+        return got
     if p.ask:
         return Answer(lines=[ASK_FIRST], ask=True)
     if p.work:
@@ -298,11 +330,11 @@ def answer(task: Task, brief: dict[str, str]) -> Answer:
     quotes = [have[k] for k in p.keys if k in have]
     if not quotes:
         return Answer(lines=[NO_AREA, *no_price])
-    own = [OWN_AREA] if PYEONG.search(task.asked if task.slot else task.text) else []
+    own = [OWN_AREA] if PYEONG.search(text) else []
     kang = [MARU_KANG] if p.maru else []
     too = [NO_PRICE_TOO.format(names=" · ".join(p.others))] if p.others else []
     lines = [*kang, INTRO, *own, LEFT_OUT, *too, CHECK]
-    if budget := budget_of(f"{task.asked} {task.text}"):
+    if budget:
         head, told = fit_of(quotes, task.facts, budget)
         return Answer(head, lines, refs_of(quotes), told=told)
     return Answer(head_of(quotes, task.facts), lines, refs_of(quotes))
@@ -337,12 +369,13 @@ def apply(task: Task, part: Part, knowledge_line: str) -> Part:
 
 
 def estimate(task: Task, brief: dict[str, str]) -> dict | None:
-    """floor_estimate 도구가 돌려줄 금액 값. 표준견적서에 바닥 줄이 있으면 그 줄을 쓰게 None.
+    """floor_estimate 도구가 돌려줄 금액 값. 표준견적서 바닥 줄로 답하면 그 줄을 쓰게 None.
+    견적서에 없는 바닥재 · 예산 질문이면 참고 금액을 돌려줘요.
     금액을 묻지 않았으면(기간 질문 등) 금액 상자 · 종류 되묻기를 붙이지 않아요."""
     f = task.facts
-    if f and f.standard and any(ln.trade == "floor" for ln in f.standard.lines):
-        return None
     got = answer(task, brief) if asked_price(task) else Answer()
+    if in_estimate(f)[0] and (got.own or not got.refs):
+        return None
     have = {q.key: q for q in (f.floor if f else [])}
     keys = list(dict.fromkeys(r.split(".")[1] for r in got.refs))
     return {
