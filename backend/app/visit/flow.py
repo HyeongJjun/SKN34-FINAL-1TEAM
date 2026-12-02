@@ -1375,7 +1375,8 @@ async def request_batch(
     s: AsyncSession, user: User, project_id: uuid.UUID, data: VisitBatchIn, now: datetime
 ) -> VisitBatchOut:
     """실측 요청 묶음: 공정마다 request를 그대로 부른다(공정마다 commit). 공정 하나가 통째로 안 되면
-    (409 · 400) 그 공정 줄에 error만 남기고 다음 공정을 보낸다. 남의 공사(404)는 통째로 404."""
+    (409 · 400 · 404) 그 공정 줄에 error만 남기고 다음 공정을 보낸다. 남의 공사는 보내기 전에 통째로 404."""
+    await project_service.get_for(s, user, project_id)
     rows: list[VisitBatchRowOut] = []
     for item in data.items:
         try:
@@ -1383,7 +1384,7 @@ async def request_batch(
             rows.append(VisitBatchRowOut(trade=item.trade, created=r.created, failed=r.failed))
         except AppError as e:
             await s.rollback()
-            if e.status in (401, 403, 404):
+            if e.status in (401, 403):
                 raise
             rows.append(VisitBatchRowOut(trade=item.trade, error=_row_error(e)))
     return VisitBatchOut(rows=rows)
@@ -1393,7 +1394,8 @@ async def pick_batch(
     s: AsyncSession, user: User, project_id: uuid.UUID, data: PickBatchIn, now: datetime
 ) -> PickBatchOut:
     """실측 날짜 묶음 수락: 요청마다 pick을 그대로 부른다(요청마다 commit). 그 사이 업체가 바꿔 409가 나면
-    그 줄만 error로 돌려주고 나머지는 그대로 수락. 남의 공사 · 남의 요청은 통째로 404."""
+    그 줄만 error로 돌려주고 나머지는 그대로 수락. 남의 공사는 수락 전에 통째로 404, 없는 요청은 그 줄만 404."""
+    await project_service.get_for(s, user, project_id)
     rows: list[PickBatchRowOut] = []
     for item in data.items:
         try:
@@ -1403,7 +1405,7 @@ async def pick_batch(
             rows.append(PickBatchRowOut(visit_id=item.visit_id, result=out))
         except AppError as e:
             await s.rollback()
-            if e.status in (401, 403, 404):
+            if e.status in (401, 403):
                 raise
             rows.append(PickBatchRowOut(visit_id=item.visit_id, error=_row_error(e)))
     return PickBatchOut(rows=rows)

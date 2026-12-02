@@ -73,3 +73,27 @@ def test_batch_other_customer_is_404(api):
         "items": [{"visit_id": "00000000-0000-0000-0000-000000000001", "day": d(6), "half": "am"}]
     }
     assert api.post(f"/projects/{pid}/visits/pick-batch", json=body).status_code == 404
+
+
+def test_pick_batch_missing_visit_is_row_error_after_ok_row(api):
+    """앞 줄을 수락한 뒤 없는 요청이 와도 전체 404가 아니라 그 줄만 알린다"""
+    a = vendor(api, "maru@mitjip.test", "마루와벽")
+    token, pid = customer(api)
+    assert add(api, pid, a).status_code == 201
+    assert api.post(f"/projects/{pid}/visits", json=_item("dobae", [a])).status_code == 201
+    va = visit_of(pid, a)
+    login(api, "maru@mitjip.test")
+    assert answer(api, va).status_code == 200
+    use(api, token)
+    ghost = "00000000-0000-0000-0000-000000000001"
+    body = {
+        "items": [
+            {"visit_id": va, "day": d(6), "half": "am"},
+            {"visit_id": ghost, "day": d(6), "half": "pm"},
+        ]
+    }
+    r = api.post(f"/projects/{pid}/visits/pick-batch", json=body)
+    assert r.status_code == 200, r.text
+    rows = {x["visit_id"]: x for x in r.json()["rows"]}
+    assert rows[va]["result"]["status"] == "booked"
+    assert rows[ghost]["result"] is None and rows[ghost]["error"]["code"] == "not_found"
