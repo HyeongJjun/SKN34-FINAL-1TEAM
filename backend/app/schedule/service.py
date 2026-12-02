@@ -2863,7 +2863,7 @@ _WHO_DEAL = ("deal", "dates_proposed", "dates", "work_done")
 
 def _flow_who(e: FlowEvent, deals: dict[str, Deal]) -> str | None:
     """업체가 만든 일이면 그 업체 이름(재재 대화에서 업체 대화로 넘어가는 단추)"""
-    if e.kind in ("visit_offered", "visit_booked"):
+    if e.kind in ("visit_offered", "visit_booked", "visit_lost"):
         return e.who
     d = deals.get(e.trade or "")
     return d.vendor_name if d and e.kind in _WHO_DEAL else None
@@ -2886,6 +2886,13 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
         when = {"am": " 오전으로", "pm": " 오후로"}.get(e.half or "", "로")
         who = f" · {e.who}" if e.who else ""
         return f"{label} 실측이 {_md(e.day)}{when} 잡혔어요{who}. {_check_text(e)}"
+    if e.kind == "visit_lost":
+        who = i_ga(e.who) if e.who else "업체가"
+        what = {
+            "no_show": f"{who} {label} 실측에 오지 않았어요",
+            "reply": f"{who} 기한까지 답하지 않아 {label} 실측 요청이 닫혔어요",
+        }.get(e.reason or "", f"{who} 이번 {label} 실측을 받지 못한대요")
+        return f"{what}. 다른 {label} 업체를 담아 다시 요청해 주세요"
     if e.kind == "dates_proposed" and e.day and e.next_day:
         who = i_ga(d.vendor_name) if d else "업체가"
         return (
@@ -2893,9 +2900,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
             f"{_check_text(e)}"
         )
     if e.kind == "quoted":
-        return (
-            f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 표준견적서와 견줘 보고 확정해 주세요"
-        )
+        return f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 표준견적서와 견줘 보고 확정해 주세요"
     if e.kind == "deal":
         return (
             f"{label} 업체 확정"
@@ -3023,6 +3028,9 @@ async def _progress_of(s: AsyncSession, p: ProjectOut, today: date, now: datetim
             booked_on=_day(f.booked_at) if f and f.booked_at else None,
             proposed_start=x.start_date if x is not None else None,
             proposed_end=x.end_date if x is not None else None,
+            lost_vendor=f.lost_vendor if f else None,
+            lost_kind=f.lost_kind if f else None,
+            lost_on=_day(f.lost_at) if f and f.lost_at else None,
         )
         ctx = {"proposal": x, "request": r, "facts": f, "trade_facts": tf}
         out.append((progress(tf, today, now), d, ctx, f))

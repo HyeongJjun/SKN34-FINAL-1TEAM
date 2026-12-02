@@ -34,3 +34,11 @@ test("날짜 없는 말 · 넘겨주는 말 · 끝 알림은 먼저 알려 드�
   assert.equal(new Set(out.map((c) => c.key)).size, 3);
   assert.equal(out[0].text, "표준견적서를 받았어요");
 });
+
+test("업체가 안 옴 · 답 없음(12/2 6B)은 먼저 알리고 그 공정 업체 칸으로", () => {
+  const line = { kind: "visit_lost", trade: "dobae", on: "2026-12-06", text: "…", who: "솔로도배" };
+  assert.deepEqual(flowGo(line, T, L), { trade: "dobae", label: "도배 업체 다시 고르기", step: 2 });
+  const [c] = flowCards([line], T, L);
+  assert.equal(c.alert, true);
+  assert.equal(c.kind, "visit_lost");
+});

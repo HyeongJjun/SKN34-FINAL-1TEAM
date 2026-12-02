@@ -66,6 +66,10 @@ class TradeFacts:
     booked_on: date | None = None
     proposed_start: date | None = None
     proposed_end: date | None = None
+    # 12/2 6B: 업체 쪽에서 닫힌 요청(no_show · reply · declined), 살아 있는 요청이 없을 때만
+    lost_vendor: str | None = None
+    lost_kind: str | None = None
+    lost_on: date | None = None
 
 
 @dataclass(frozen=True)
@@ -199,6 +203,7 @@ FlowKind = Literal[
     "asked",  # 그 공정 업체에 실측 요청
     "visit_offered",  # 업체가 실측 날짜를 보냄 → 고객이 고를 차례 (12/1)
     "visit_booked",  # 실측 날이 잡힘 (12/1)
+    "visit_lost",  # 업체가 안 옴 · 기한까지 답 없음 · 못 받음 → 새 업체 (12/2 6B)
     "quoted",  # 실측 견적서를 받음
     "deal",  # 업체 확정
     "dates_proposed",  # 업체가 공사 날짜를 올림 → 날짜 체크 결과와 함께 (12/1)
@@ -230,6 +235,7 @@ class FlowEvent:
     half: str | None = None  # 잡힌 실측 반나절
     check: str | None = None  # 날짜 체크: ok · overlap · visit_overlap · order · holiday
     against: str | None = None  # 체크에 걸린 다른 공정
+    reason: str | None = None  # visit_lost: no_show · reply · declined
 
 
 DONE_LIKE = ("checking", "fixing", "done")
@@ -335,6 +341,9 @@ def flow(
             else None,
             _booked(f, facts, off),
             _offered(f, facts, off),
+            FlowEvent("visit_lost", f.trade, f.lost_on, who=f.lost_vendor, reason=f.lost_kind)
+            if f.lost_on and f.deal_status is None
+            else None,
             FlowEvent("quoted", f.trade, f.quoted_on, count=f.quotes)
             if f.quotes and f.quoted_on
             else None,

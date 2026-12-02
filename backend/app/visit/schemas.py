@@ -967,6 +967,10 @@ class VisitFactsOut(BaseModel):
     booked_day: date | None = None
     booked_half: str | None = None
     booked_at: datetime | None = None
+    # 12/2 6B: 업체 쪽에서 닫힌 요청(안 옴 · 기한까지 답 없음 · 못 받음)이 있고 살아 있는 요청이 없을 때 가장 최근 한 건
+    lost_vendor: str | None = None
+    lost_kind: Literal["no_show", "reply", "declined"] | None = None
+    lost_at: datetime | None = None
 
 
 class VisitQuotesOut(BaseModel):

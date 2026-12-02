@@ -529,7 +529,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       </>
     ) });
   }
-  if (showDobae && !vs.length && !deal && closed.length) {
+  // 업체가 안 옴 · 답 없음 · 못 받음(12/2 6B): 서버 흐름 글 그대로 먼저 말하고 업체 칸으로
+  const lostLine = ov.flow.find((l) => l.kind === "visit_lost" && l.trade === active);
+  if (lostLine) cards.push({ key: "lost", alert: true, node: <><p>{lostLine.text}</p>{go(2, "다른 업체 고르기")}</> });
+  if (showDobae && !vs.length && !deal && closed.length && !lostLine) {
     cards.push({ key: "closed", alert: true, node: <p>{closed.map((v) => v.vendor_name).join(" · ")} 실측 요청은 닫혔어요(거절 · 기한 지남 등). 다른 업체를 담아 다시 물어봐 주세요.</p> });
   }
   if (showDobae && !vs.length && !deal) {

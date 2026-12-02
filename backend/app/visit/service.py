@@ -1633,8 +1633,30 @@ async def trade_facts(s: AsyncSession, project_id: uuid.UUID) -> dict[str, Visit
             waiting_names=[v.vendor_name for v in waiting],
             last_at=max((last[v.id] for v in mine if v.id in last), default=None),
             **_date_turn(mine, marks),
+            **_lost(mine, last),
         )
     return out
+
+
+def _lost(mine: list, last: dict) -> dict:
+    """업체 쪽에서 닫힌 요청 중 가장 최근 한 건(12/2 6B). 살아 있는 요청이 하나라도 있으면 없음(이미 다른 업체로 감)"""
+    if any(v.status in LIVE for v in mine):
+        return {}
+    gone = [
+        v
+        for v in mine
+        if v.status in ("no_show", "declined")
+        or (v.status == "expired" and v.expired_reason == "reply")
+    ]
+    if not gone:
+        return {}
+    v = max(gone, key=lambda x: last.get(x.id) or x.created_at)
+    kind = "reply" if v.status == "expired" else v.status
+    return {
+        "lost_vendor": v.vendor_name,
+        "lost_kind": kind,
+        "lost_at": last.get(v.id) or v.created_at,
+    }
 
 
 # 12/1 재재 먼저 말하기: 고객이 실측 날짜를 고를 차례(업체가 되는 날 · 다른 날 제안) · 실측이 잡힘
