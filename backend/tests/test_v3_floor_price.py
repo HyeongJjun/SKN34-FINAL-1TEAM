@@ -146,9 +146,7 @@ def test_pick(text, brief, keys, others, ask):
 def test_work_that_is_not_new_flooring_is_named(text, work):
     assert price.pick(text, {"floor.kind": "장판"}) == price.Pick(work=work)
     got = price.answer(_task(text), {})
-    assert got == price.Answer(
-        lines=[f"{work} 금액은 업체 견적서에서 확인해요. 믿집은 바닥을 새로 까는 금액만 계산해요."]
-    )
+    assert got == price.Answer(lines=[price.NO_WORK.format(names=work)])
 
 
 @pytest.mark.parametrize(
@@ -276,7 +274,7 @@ def test_several_kinds_show_totals_only():
 @pytest.mark.parametrize("q", ["데코타일 얼마예요?", "강화마루 비용은요?", "장판 6T 얼마예요?"])
 def test_materials_without_quotes_have_no_price(q):
     a = _ask(q)
-    assert not a.calc and "금액은 업체 견적서에서 확인해요. " in _words(a)
+    assert not a.calc and "금액은 업체 견적서로 확인해야 해요. " in _words(a)
     assert price.CHECK not in _words(a)  # 같은 말을 두 번 하지 않아요
     assert not any("물어보시면" in u for u in a.unknown)
 
@@ -306,8 +304,8 @@ def test_price_and_no_price_materials_are_both_told():
     a = _ask("원목마루랑 강마루 가격 차이가 얼마예요?")
     assert a.calc[-1].ref == "floor.kang.total"
     words = _words(a)
-    assert "원목마루 금액은 믿집이 계산하지 않아요." in words
-    assert words.count("업체 견적서에서 확인해요") == 1  # 확인할 곳은 CHECK 한 번
+    assert "원목마루 금액은 제가 바로 계산해 드리지 못해요." in words
+    assert words.count("업체 견적서") == 1  # 확인할 곳은 CHECK 한 번
 
 
 def test_other_size_in_the_question_is_told():
@@ -335,7 +333,7 @@ def test_asking_back_then_button_gives_the_price():
     a = asyncio.run(
         run_turn("데코타일", _ctx(), kb=kb, facts=FACTS, waiting=first.waiting, button=b)
     ).answer
-    assert not a.calc and "데코타일 금액은 업체 견적서에서 확인해요" in _words(a)
+    assert not a.calc and "데코타일 금액은 업체 견적서로 확인해야 해요" in _words(a)
 
 
 @pytest.mark.parametrize("facts", [None, ProjectFacts(trades=["dobae"])])
@@ -587,7 +585,7 @@ def test_notices_the_llm_left_out_are_added(monkeypatch):
         llm, "chat_tools", Script(_say("업체에 폐기물 처리비가 견적에 들었는지 확인해 보세요."))
     )
     words = _words(_ask("장판 철거 비용 얼마예요?", mode="llm"))
-    assert "기존 바닥 걷어내기 금액은 업체 견적서에서 확인해요" in words
+    assert "기존 바닥 걷어내기 금액은 집을 본 뒤 업체가 알려 줘요" in words
 
 
 PLAN = PlanFacts(
@@ -729,34 +727,31 @@ def test_head_groups_only_all_three_thicknesses():
     [
         (
             "장판 6T 얼마예요?",
-            [
-                "말씀하신 두께의 장판 금액은 업체 견적서에서 확인해요. 장판은 2.2T · 2.7~3.2T · 4.5~5T만 계산해요."
-            ],
+            [price.NO_THICK.format(names=price.OTHER_THICK)],
         ),
         (
             "데코타일이랑 장판 6T 중에 뭐가 싸요?",
             [
-                "데코타일 금액은 업체 견적서에서 확인해요. 바닥재는 강마루 · 장판만 계산해요.",
-                "말씀하신 두께의 장판 금액은 업체 견적서에서 확인해요. 장판은 2.2T · 2.7~3.2T · 4.5~5T만 계산해요.",
+                price.NO_PRICE.format(names="데코타일"),
+                price.NO_THICK.format(names=price.OTHER_THICK),
             ],
         ),
         (
             "원목마루랑 합판마루 얼마예요?",
-            [
-                "원목마루 · 합판마루 금액은 업체 견적서에서 확인해요. 바닥재는 강마루 · 장판만 계산해요."
-            ],
+            [price.NO_PRICE.format(names="원목마루 · 합판마루")],
         ),
     ],
 )
 def test_no_price_text_says_what_is_calculated(q, lines):
     assert price.answer(_task(q), {}).lines == lines
+    assert "강마루 · 장판" in price.NO_PRICE and "2.2T · 2.7~3.2T · 4.5~5T" in price.NO_THICK
 
 
 def test_no_price_notice_already_said_by_the_llm_is_not_repeated():
     long = price.NO_PRICE.format(names="데코타일")
     short = price.NO_PRICE_TOO.format(names="데코타일")
     work = price.NO_WORK.format(names="걸레받이")
-    said = [Sentence(text="데코타일 금액은 믿집이 계산하지 않아요.")]
+    said = [Sentence(text="데코타일 금액은 제가 바로 계산해 드리지 못해요.")]
     assert agent_loop.missing([long, short, work], said) == []
     check = [Sentence(text="금액은 실측 뒤 업체 견적서에서 확인해 보세요.")]
     assert agent_loop.missing([long, short, work], check) == [long, short, work]

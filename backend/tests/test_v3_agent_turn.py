@@ -162,7 +162,8 @@ def test_out_of_scope_and_knowledge_trade_calc_requests():
     assert a.trace.route == "out_of_scope" and not a.trace.cards
     b = turn("욕실 리모델링 견적 금액을 바로 뽑아 주세요").answer
     assert b.trace.route == "out_of_scope"
-    assert "바닥(강마루 · 장판)만 금액을 계산해요" in words(b) and "욕실" in words(b)
+    assert "제가 바로 계산해 드리는 건 도배 · 목공 · 바닥(강마루 · 장판)이에요" in words(b)
+    assert "욕실" in words(b)
 
 
 def test_price_uses_calc_box_not_text_numbers():
@@ -175,7 +176,7 @@ def test_price_uses_calc_box_not_text_numbers():
 def test_brand_recommendation_is_declined_with_criteria_only():
     a = turn("샤워수전은 어느 회사 제품이 제일 튼튼해요?").answer
     assert "brand_reco" in a.trace.policy
-    assert "특정 제품 · 브랜드는 추천하지 않아요" in words(a)
+    assert "제품 · 브랜드를 콕 집어 권하진 않아요" in words(a)
     assert not any(s.source == "extract" for s in a.sections)
 
 
@@ -455,7 +456,7 @@ def test_merge_keeps_same_text_once_and_folds_failed_trades_into_one_line():
         asked="도배랑 필름 칠 어때요?",
     )
     texts = [x.text for s in m.sections for x in s.sentences]
-    assert texts[-1] == "필름 · 도장 쪽 자세한 내용은 믿집 자료로 확인하지 못했어요."
+    assert texts[-1] == "필름 · 도장 쪽은 제가 확실하게는 모르겠어요."
     assert UNKNOWN not in m.unknown
     none = merge([_part("film"), _part("paint")], asked="필름이랑 칠 어때요?")
     assert none.sections == [] and none.unknown[0] == UNKNOWN
@@ -469,7 +470,7 @@ def test_reco_refusal_drops_promise_when_no_criteria_follow():
     p = Part()
     p.sections.append(templates.section([templates.BRAND_RECO]))
     drop_promise(p)
-    assert p.sections[0].sentences[0].text == "특정 제품 · 브랜드는 추천하지 않아요."
+    assert p.sections[0].sentences[0].text == "제품 · 브랜드를 콕 집어 권하진 않아요."
     for q in ("현관 도어락은 어느 회사 게 튼튼해요?", "도배 잘하는 업체 한 곳만 찍어 주세요"):
         a = turn(q).answer
         if not a.trace.cards:  # 기준 카드가 없으면 '알려 드릴게요'라고 하지 않는다
@@ -1024,6 +1025,7 @@ def test_sum_of_every_trade_adds_the_standard_total_but_not_a_partial_sum():
     assert not with_whole_total(part(), "도배랑 마루 각각 얼마예요?", MULTI).sections
 
 
+# ---- 공정표 기간 · 순서와 범위 밖 답 ----
 PLANNED = MULTI.model_copy(
     update={
         "plan": PlanFacts(
@@ -1098,3 +1100,84 @@ def test_guest_period_points_to_basic_info_without_extra_lines(q):
 def test_knowledge_trade_price_does_not_repeat_where_to_ask():
     a = turn("욕실 공사 얼마예요?").answer
     assert templates.PRICE_KNOWLEDGE.format(ko="욕실") in words(a) and not a.unknown
+
+
+@pytest.mark.parametrize(
+    ("q", "head"),
+    [
+        ("로또 번호 알려줘", "로또가 궁금하셨군요!"),
+        ("오늘 날씨 어때?", "날씨를 물으셨군요!"),
+        ("심심해", "말동무가 생각나셨군요!"),
+        ("치킨 시켜 줘", "오, 치킨이군요!"),
+        ("이사 업체 알려줘", "이사도 챙기시는군요!"),
+    ],
+)
+def test_out_of_scope_echoes_the_word_then_says_why_and_what_now(q, head):
+    a = turn(q, facts=FACTS).answer
+    said = words(a)
+    assert head in said and templates.NOW["standard"] in said
+    assert templates.ASK_BACK not in said and templates.OUT["vendor"] not in said
+    assert "도와드리기 어려워요" not in said and "믿집" not in said
+
+
+def test_vendor_pick_request_points_to_the_vendor_list():
+    a = turn("업체 추천해 줘", facts=FACTS).answer
+    assert templates.OUT["vendor"] in words(a)
+    assert any(c.action == "vendors" for card in a.cards for c in card.choices)
+
+
+def test_floor_quote_request_offers_the_floor_price_button():
+    a = turn("강마루 견적 뽑아 주세요", facts=FACTS).answer
+    assert "강마루 금액은 바로 계산해 드릴 수 있어요." in words(a)
+    picks = [c for card in a.cards for c in card.choices]
+    assert [(c.text, c.route, c.trade) for c in picks] == [("강마루 얼마예요?", "trade", "floor")]
+
+
+@pytest.mark.parametrize(
+    ("q", "kind"),
+    [
+        ("고마워요", "thanks"),
+        ("너 사람이야?", "about"),
+        ("진짜 사람 아니지?", "about"),
+        ("뭐 할 수 있어요?", "about"),
+        ("너 이름 뭐야", "about"),
+        ("상담원 연결해 줘", "human"),
+        ("안녕", "greet"),
+        ("ㅋㅋㅋ", "ok"),
+        ("네", "ok"),
+    ],
+)
+def test_short_social_words_get_the_social_line_without_llm(q, kind):
+    a = turn(q, facts=FACTS).answer
+    assert templates.SOCIAL[kind] in words(a)
+    assert templates.ASK_BACK not in words(a) and not a.unknown
+
+
+def test_greeting_with_a_question_is_still_answered():
+    a = turn("안녕하세요 도배 얼마예요?", facts=FACTS).answer
+    assert templates.SOCIAL["greet"] not in words(a) and a.trace.route == "trade"
+
+
+def test_short_reply_to_an_asked_question_is_not_taken_as_small_talk():
+    first = turn("합지랑 실크 중에 뭐로 해야 해요?")
+    assert first.waiting and first.waiting.get("slot") == "dobae.grade"
+    r = turn("네", waiting=first.waiting)
+    assert templates.SOCIAL["ok"] not in words(r.answer)
+
+
+def test_refund_question_gets_the_contract_line():
+    a = turn("환불 받을 수 있어요?", facts=FACTS).answer
+    assert words(a).strip() == templates.OUT["refund"]
+
+
+def test_guide_price_answer_has_no_unrelated_where_to_ask_tail():
+    for facts in (FACTS, None):
+        a = turn("견적 얼마 나왔어요?", facts=facts).answer
+        assert a.sections and not a.unknown
+        assert "일반 시세" not in words(a)
+
+
+def test_flow_question_without_an_answer_points_to_what_to_do_now():
+    a = turn("실측 언제 와요?", facts=FACTS).answer
+    assert a.trace.route == "guide" and templates.NOW["standard"] in a.unknown
+    assert not any("1372" in u for u in a.unknown)

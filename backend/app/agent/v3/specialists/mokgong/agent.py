@@ -217,7 +217,7 @@ def _public_part(output) -> Part:
         part.unknown = list(
             dict.fromkeys(
                 [
-                    *(paragraphs or ["승인된 근거를 확인하지 못했습니다."]),
+                    *(paragraphs or ["그 부분은 제가 확실하게는 모르겠어요."]),
                     *getattr(output, "notices", ()),
                 ]
             )

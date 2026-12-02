@@ -32,6 +32,7 @@ from app.agent.v3.schemas import (
     TEXT_MAX,
     AgentAnswer,
     Button,
+    Choice,
     GateResult,
     ProjectFacts,
     Route,
@@ -45,7 +46,53 @@ from app.agent.v3.trades import BY_CODE, TRADE_CODES, trades_in
 from app.config import settings
 
 TURN_SECONDS = 45  # 한 턴 마감(chat.service 잠금은 두 배)
-CHITCHAT = re.compile(r"로또|주식|코인|집값|영화|점심|저녁\s*뭐|강아지|번역|날씨|심심|노래|게임")
+# 범위 밖 답에서 되받을 낱말 꼴(위에서 처음 맞는 것만). 고객 글은 그대로 옮기지 않는다
+OFF_KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("pay", re.compile(r"(할부|결제|입금|송금|계좌)")),
+    ("food", re.compile(
+        r"(치킨|피자|짜장면|짬뽕|탕수육|족발|보쌈|떡볶이|햄버거|야식|초밥|삼겹살)|(점심|저녁)\s*(?:뭐|메뉴)"
+    )),
+    ("news", re.compile(r"(날씨|미세\s*먼지|운세|야구|축구)")),
+    ("play", re.compile(r"(영화|노래|게임|강아지|심심)")),
+    ("money", re.compile(r"(로또|주식|코인|집값|대출|금리|적금|보험)")),
+    ("move", re.compile(r"(이삿짐|이사|중고)")),
+    ("goods", re.compile(
+        r"(소파|러그|소품|가구\s*배치|홈\s*스타일링|프로젝터|에어컨|세탁기|건조기|냉장고|가전)"
+    )),
+    ("learn", re.compile(r"(학원|자격증|배[우울워])")),
+)  # fmt: skip
+OFF_ALIAS = {
+    "심심": "말동무",
+    "점심": "점심 메뉴",
+    "저녁": "저녁 메뉴",
+    "이삿짐": "이사",
+    "중고": "중고 판매",
+}
+# 관문이 되묻기로 정해도 범위 밖 답으로 받을 갈래(결제 · 이사 · 배우기는 공사 질문과 겹쳐 뺌)
+PLAIN_OFF = ("food", "news", "play", "money", "goods")
+DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
+REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
+WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
+FLOOR_ASK = {"강마루": re.compile(r"마루"), "장판": re.compile(r"장판")}
+# 문맥 해석이 없을 때 관문이 되묻기 · 범위 밖으로 정한 짧은 사람 말은 정해 둔 글로 받는다(관문 분류는 그대로)
+SOCIAL_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("thanks", re.compile(r"^\s*(?:고마워|고맙|감사|땡큐)")),
+    ("human", re.compile(r"상담원|상담사|(?:사람|직원)(?:이랑|하고|과|와)?\s*(?:얘기|이야기|통화|연결|바꿔)")),
+    ("about", re.compile(
+        r"(?:너|넌|당신|재재)(?:는|은)?\s*(?:누구|뭐야|정체|이름|사람|로봇|AI|에이아이)|사람이(?:야|에요|예요|세요|니|냐)"
+        r"|^(?:진짜|혹시|너|넌)?\s*사람\s*(?:이\s*)?(?:아니|맞)"
+        r"|^(?:뭐|뭘|무엇을?)\s*(?:할\s*수|해\s*줄\s*수|도와\s*줄\s*수)\s*있"
+    )),
+)  # fmt: skip
+# 말 전체가 인사 · 맞장구면 관문이 안내로 정해도 사람 말로 받는다(자료 검색의 '모르겠어요'가 나가지 않게)
+SOCIAL_WHOLE: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("greet", re.compile(r"^(?:안녕(?:하세요|하십니까)?|하이|헬로|반가워요?|반갑습니다)[\s!.~?ㅎㅋ^]*$")),
+    ("ok", re.compile(
+        r"^(?:ㅋ+|ㅎ+|ㅇㅋ|ㅇㅇ|오케이|네+|넵|응+|알겠어요?|알았어요?|그렇군요|그렇구나|아하)[\s!.~?ㅋㅎ]*$"
+    )),
+    ("about", re.compile(r"^(?:너|넌|당신|재재)(?:는|은|의)?\s*(?:누구|이름|정체)[^.!]{0,8}$")),
+)  # fmt: skip
+SOCIAL_MAX = 30  # 이보다 긴 글은 사람 말 한마디로 보지 않아요
 
 
 @dataclass
@@ -57,20 +104,64 @@ class TurnResult:
     source: str
 
 
+def _echo(text: str, kinds: tuple[str, ...] | None = None) -> list[str]:
+    """되받기 · 못 하는 까닭. 맞는 갈래가 없으면 빈 목록. kinds: 볼 갈래(없으면 모두)."""
+    for kind, rx in OFF_KINDS:
+        if (kinds is not None and kind not in kinds) or (m := rx.search(text)) is None:
+            continue
+        w = re.sub(r"\s+", " ", next(g for g in m.groups() if g))
+        w = OFF_ALIAS.get(w, w)
+        head, honest = templates.OFF_SAYS[kind]
+        fill = {
+            "w": w,
+            "w_i": templates.josa(w, "이", "가"),
+            "w_eul": templates.josa(w, "을", "를"),
+            "w_igun": templates.josa(w, "이군요", "군요"),
+        }
+        return [x.format(**fill) for x in (head, honest) if x]
+    return []
+
+
 def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
+    """범위 밖 답: 되받기 → 못 하는 까닭 한마디 → 지금 할 일 한 줄(+ 단계별 단추)."""
     part = Part(route="out_of_scope")
     found = trades_in(text)
+    choices = None
+    now = True  # 지금 할 일 줄을 붙일지(갈 곳을 말한 글이면 안 붙임)
     if "legal_case" in flags:
-        line = templates.OUT["legal"]
+        lines, now = [templates.OUT["legal"]], False
     elif policy.calc_request(text) and found and not BY_CODE[found[0]].calc:
-        line = templates.OUT["calc"].format(ko=BY_CODE[found[0]].ko)
-    elif CHITCHAT.search(text):
-        line = templates.OUT["chat"]
+        # 바닥은 강마루 · 장판 금액이 있어 바닥 담당 단추를 단다
+        if found[0] == "floor":
+            asks = [k for k, rx in FLOOR_ASK.items() if rx.search(text)] or list(FLOOR_ASK)
+            choices = [Choice(text=f"{k} 얼마예요?", route="trade", trade="floor") for k in asks]
+            lines = [templates.OUT["calc_floor"].format(names=" · ".join(asks))]
+        else:
+            lines = [templates.OUT["calc"].format(ko=BY_CODE[found[0]].ko)]
+        now = False
+    elif DO_FOR_ME.search(text):
+        lines, now = [templates.SOCIAL["do_for_me"]], False
+    elif REFUND.search(text):
+        lines, now = [templates.OUT["refund"]], False
+    elif not found and (echo := _echo(text)):  # '이사 업체'는 업체 보기로 보내지 않아요
+        lines = echo
+    elif "vendor_reco" in flags and all(BY_CODE[c].calc or c == "floor" for c in found):
+        lines, now = [templates.OUT["vendor"]], False
+        choices = [Choice(text="업체 보기", action="vendors")]
+    elif found or WORK_WORD.search(text):
+        lines = [templates.OUT["work"]]
     else:
-        line = templates.OUT["service"]
-    part.add(templates.section([line], route="out_of_scope"), f"{line}\n{templates.ALLOWED}")
-    nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
-    part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
+        lines = [templates.OUT["service"]]
+    if now:
+        lines.append(templates.NOW.get(facts.stage, "") if facts else templates.NOW_NO_PROJECT)
+    lines = [x for x in lines if x]
+    part.add(
+        templates.section(lines, route="out_of_scope"),
+        "\n".join([*lines, templates.ALLOWED]),
+    )
+    if choices is None:
+        choices = list(templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT)
+    part.cards.append(UiCard(kind="next_step", choices=choices))
     return part
 
 
@@ -308,6 +399,15 @@ async def run_turn(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
             ignore=ignored,
         )  # fmt: skip
+        if len(masked) <= SOCIAL_MAX and button is None and g.source != "waiting":
+            rules = (
+                (*SOCIAL_WHOLE, *SOCIAL_RULES)
+                if g.route in ("ask_back", "out_of_scope")
+                else SOCIAL_WHOLE
+                if g.route == "guide"
+                else ()
+            )
+            social = next((k for k, rx in rules if rx.search(masked)), "")
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
     if ctx.mode == "llm" and button is None and settings.jev_enabled and read is None:
         if g.source == "waiting" and waiting and waiting.get("slot"):
@@ -490,7 +590,14 @@ async def run_turn(
     failed_parts = 0
     if social:
         part = _social(social, g.route, facts)
-    elif g.route == "out_of_scope":
+    elif g.route == "out_of_scope" or (
+        # 관문이 되묻기로 정해도 공사와 상관없는 말이 분명하면 메뉴 대신 범위 밖 답
+        g.route == "ask_back"
+        and read is None
+        and not trades_in(masked)
+        and not WORK_WORD.search(masked)
+        and _echo(masked, PLAIN_OFF)
+    ):
         part = _out(masked, g.policy, facts)
     elif g.route == "ask_back":
         part = Part(route="ask_back")

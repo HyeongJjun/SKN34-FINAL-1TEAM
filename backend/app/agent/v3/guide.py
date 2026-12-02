@@ -4,6 +4,8 @@
 - 답: 정책 글 → 서비스 카드 · 공통 카드(없으면 다른 공종 카드도) → 조각 문장 → 모름 + 단계별 다음 할 일.
 """
 
+import re
+
 from app.agent.v3 import templates
 from app.agent.v3.answer import (
     AFTER,
@@ -19,8 +21,11 @@ from app.agent.v3.answer import (
 from app.agent.v3.schemas import UiCard
 
 GENERAL_PRICE = (
-    "일반 시세 숫자는 말하지 않아요. 기본 정보를 넣으면 이 집 조건으로 표준견적서를 계산해 드려요."
+    "금액은 집마다 달라서 숫자 하나로 말하기 어려워요. "
+    "기본 정보를 넣어 주시면 이 집 조건으로 표준견적서를 바로 계산해 드릴게요."
 )
+# 서비스 흐름을 묻는 말. 못 찾았으면 관리사무소 · 1372 대신 지금 할 일을 알린다
+FLOW = re.compile(r"실측|일정|날짜|공정표|견적|업체")
 
 
 def run(task: Task, kb: KB) -> Part:
@@ -70,8 +75,12 @@ def run(task: Task, kb: KB) -> Part:
             part, kb, task.text, trade="common", route="guide", facts=f, policy=task.policy
         )
     if how == "unknown" and lines:
-        part.unknown = [u for u in part.unknown if u != templates.UNKNOWN]
+        # 정해 둔 글로 이미 답했다. 공통 확인처(관리사무소 · 1372) 꼬리는 금액 답에 어긋나 뺀다
+        part.unknown = []
         drop_promise(part)
+    elif how == "unknown" and FLOW.search(task.text):
+        now = templates.NOW.get(f.stage, "") if f else templates.NOW_NO_PROJECT
+        part.unknown = [templates.UNKNOWN, now] if now else [templates.UNKNOWN]
     nxt = templates.NEXT.get(f.stage, []) if f else templates.NO_PROJECT_NEXT
     if nxt:
         part.cards.append(UiCard(kind="next_step", choices=list(nxt)))

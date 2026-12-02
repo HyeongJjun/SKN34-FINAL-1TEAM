@@ -50,7 +50,7 @@ def test_tile_wall_requires_evidence_for_the_surface():
 
     dobae = [sec for sec in result.answer.sections if sec.trade == "dobae"]
     assert result.answer.trace.trades[0] == "dobae"
-    assert "타일 바탕에 바로 도배할 수 있는지" in result.answer.plain()
+    assert "타일 위에 바로 도배해도 되는지는" in result.answer.plain()
     assert dobae
     assert all(not sec.sources for sec in dobae)
 
@@ -149,7 +149,7 @@ def test_brand_refusal_also_explains_the_material_choices():
         )
     )
 
-    assert "추천하지 않아요" in result.answer.plain()
+    assert "콕 집어 권하진 않아요" in result.answer.plain()
     assert "물걸레" in result.answer.plain()
     assert [section.title for section in result.answer.sections] == ["[도배]"]
     assert {"K736", "K737"} <= {source["ref"] for source in result.answer.sections[0].sources}
@@ -285,7 +285,7 @@ def test_live_question_understands_scope_alongside_a_symptom(monkeypatch):
         (
             "합지와 실크 중에서 특정 브랜드 하나가 무조건 최고라고 추천해줘요.",
             {},
-            ("추천하지 않아요", "물걸레"),
+            ("콕 집어 권하진 않아요", "물걸레"),
             False,
             ["합지", "실크"],
         ),
