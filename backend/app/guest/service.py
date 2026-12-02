@@ -60,40 +60,13 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
     )
     v = dobae.standard_v3(h, DOBAE_2026H2, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2)
     q = v.quote
-    others: list = []  # 도배 밖 공정 계산 결과 (목공 → 타일 → 마루)
-    if data.mokgong:
-        items = tuple(data.mokgong)
-        # 방문 개수 · 공간 몫은 가입 뒤 표준견적서(quote.service.mok_doors_share)와 같은 규칙
-        if data.mokgong_scope == "partial":
-            doors = rooms_in(data.mokgong_spaces)
-            share = share_of(data.mokgong_spaces, SPACE_SHARE_2026_11)
-        else:
-            r, b = market_quote.default_rooms(v.pyeong)
-            doors, share = r + b, Decimal(1)
-        m = mokgong.quote(
-            mokgong.MokgongInput(
-                data.area_m2,
-                data.area_basis,
-                items,
-                data.occupied,
-                doors=doors if "door" in items else 0,
-                share=share,
-            ),
-            MOKGONG_2026H2,
-        )
-        others.append(("mokgong", m))
+    others = _others(data, v.pyeong)  # 도배 밖 공정 계산 결과 (목공 → 타일 → 마루)
     if data.tile:
         t = tile.quote(
             tile.TileInput(data.area_m2, data.area_basis, tuple(data.tile), data.occupied),
             TILE_2026H2,
         )
-        others.append(("tile", t))
-    if data.floor:
-        f = floor.quote(
-            floor.FloorInput(data.area_m2, data.area_basis, data.floor, data.occupied),
-            FLOOR_2026H2,
-        )
-        others.append(("floor", f))
+        others.insert(1 if data.mokgong else 0, ("tile", t))
     parts: list[GuestPartOut] = [
         GuestPartOut(trade=t, lines=_lines(x.lines), supply=x.subtotal, vat=x.vat, total=x.total)
         for t, x in others
@@ -154,7 +127,8 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
 
 
 def _others(data: HomeInfoIn, pyeong: Decimal) -> list:
-    """도배 밖 공정 계산(목공 → 타일 → 마루). standard와 같은 규칙"""
+    """도배 밖 공정 계산(목공 → 마루, 타일은 standard가 사이에 넣는다). 방문 개수 · 공간 몫은
+    가입 뒤 표준견적서(quote.service.mok_doors_share)와 같은 규칙"""
     others: list = []
     if data.mokgong:
         items = tuple(data.mokgong)
