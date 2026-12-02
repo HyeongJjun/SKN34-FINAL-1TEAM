@@ -7,7 +7,7 @@
   {"local": "c03", "name": "강서윤", "sido": "seoul", "sgg": "강서구", "area_m2": "112.4", "grade": "basic", "occupied": false},
   {"local": "c04", "name": "성북돌", "sido": "seoul", "sgg": "성북구", "area_m2": "82.6", "grade": "basic", "occupied": true},
   {"local": "c05", "name": "남성남", "sido": "gyeonggi", "sgg": "성남시", "area_m2": "138.8", "grade": "basic", "occupied": false},
-  {"local": "c06", "name": "서연희", "sido": "seoul", "sgg": "서대문구", "area_m2": "84.9", "grade": "basic", "occupied": false, "mokgong": ["molding", "base", "door"], "floor": "maru"}
+  {"local": "c06", "name": "서연희", "sido": "seoul", "sgg": "서대문구", "emd": "연희동", "apt_name": "연희대우아파트", "area_m2": "84.9", "grade": "basic", "occupied": false, "mokgong": ["molding", "base", "door"], "floor": "maru"}
  ],
  "emd": {
    "마포구": ["망원동", "성산동", "공덕동", "상암동", "합정동"],
