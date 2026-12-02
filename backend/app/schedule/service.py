@@ -2893,6 +2893,15 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
             "reply": f"{who} 기한까지 답하지 않아 {label} 실측 요청이 닫혔어요",
         }.get(e.reason or "", f"{who} 이번 {label} 실측을 받지 못한대요")
         return f"{what}. 다른 {label} 업체를 담아 다시 요청해 주세요"
+    if e.kind == "dates_proposed" and e.day and e.next_day and d and d.status == "scheduled":
+        # 12/2 8A: 수락한 날짜를 업체가 바꾸자고 함 → 전 날짜 → 새 날짜
+        old = (
+            f"{_md(d.start_date)} ~ {_md(d.end_date)}" if d.start_date and d.end_date else "전 날짜"
+        )
+        return (
+            f"{i_ga(d.vendor_name)} {label} 공사 날짜를 바꾸자고 해요 · {old} → "
+            f"{_md(e.day)} ~ {_md(e.next_day)}. {_check_text(e)}"
+        )
     if e.kind == "dates_proposed" and e.day and e.next_day:
         who = i_ga(d.vendor_name) if d else "업체가"
         return (

@@ -506,6 +506,19 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     <button type="button" className={s.boardLink} onClick={() => toBoard(step)}>{label} · {PLAN_STEPS[step]} 칸</button>
   );
 
+  /** 업체가 바꾸자고 한 공사 날짜 수락 · 거절(12/2 8A). 거절은 다른 날짜 요청 창으로 가요 */
+  function dateChange(t: Trade): ReactNode {
+    const dl = schedule?.trades.find((x) => x.deal.trade === t);
+    const x = dl && dl.dates_state === "change_proposed" ? dl.proposal : null;
+    if (!dl || !x || !schedule) return null;
+    return (
+      <div className={s.row}>
+        <Button size="sm" busy={busy === `acc${t}`} onClick={() => act(`acc${t}`, () => call("POST", `/projects/${pid}/deals/${enc(dl.deal.id)}/dates/${enc(x.id)}/accept`, { seen_version: schedule.final_version }), `${TRADE_WORD[t]} 새 공사 날짜를 수락했어요`)}>새 날짜로 수락</Button>
+        <Button size="sm" variant="secondary" onClick={() => { if (multi && t !== active) pickTrade(t); setWin({ kind: "schedule", view: "dates" }); }}>거절하고 다른 날짜 요청</Button>
+      </div>
+    );
+  }
+
   // ── 왼쪽 대화: 알림 글 + 오른쪽 링크만(입력 칸 · 고르기 칸 · 확정 단추 없음) ──
   const cards: { key: string; alert?: boolean; node: ReactNode }[] = [];
   cards.push({ key: "home", node: (
@@ -596,7 +609,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     if (deal.dates_state === "waiting") cards.push({ key: "dates-wait", node: <p>{iga(d.vendor_name)} 공사 날짜를 올리면 알려 드릴게요.</p> });
     if ((deal.dates_state === "proposed" || deal.dates_state === "change_proposed") && deal.proposal) {
       const x = deal.proposal;
-      cards.push({ key: "dates", alert: true, node: <><p><b>{iga(d.vendor_name)} 공사 날짜를 올렸어요.</b> {dateShort(x.start)} ~ {dateShort(x.end)} · {x.workdays}일 · {x.crew}명. {plan}에서 수락하거나 다른 날짜를 요청해요.</p>{go(5)}</> });
+      // 12/2 8A: 수락한 날짜를 바꾸자고 하면 전 날짜 → 새 날짜 · 점검(서버 흐름 글)과 수락 · 거절을 대화에서 바로
+      const line = ov.flow.find((l) => l.kind === "dates_proposed" && l.trade === active);
+      cards.push({ key: "dates", alert: true, node: deal.dates_state === "change_proposed"
+        ? <><p>{line?.text ?? `${iga(d.vendor_name)} 공사 날짜를 바꾸자고 해요 · ${dateShort(x.start)} ~ ${dateShort(x.end)}`}</p>{dateChange(active)}</>
+        : <><p><b>{iga(d.vendor_name)} 공사 날짜를 올렸어요.</b> {dateShort(x.start)} ~ {dateShort(x.end)} · {x.workdays}일 · {x.crew}명. {plan}에서 수락하거나 다른 날짜를 요청해요.</p>{go(5)}</> });
     }
     if (deal.dates_state === "scheduled" && d.status === "scheduled") {
       const before = d.start_date && d.start_date > today;
@@ -643,6 +660,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         <>
           <p>{c.on ? <span className={s.why}>{dateShort(c.on)} · </span> : null}{c.text}</p>
           {go ? <button type="button" className={s.boardLink} onClick={() => (go.step != null ? toBoard(go.step, go.trade as Trade) : pickTrade(go.trade as Trade))}>{go.label.replace(/ 탭으로$/, " 보기")}</button> : null}
+          {c.kind === "dates_proposed" && c.trade ? dateChange(c.trade as Trade) : null}
           {chatOf(c.who, c.trade) ? <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "chat", vendorName: c.who!, visitId: chatOf(c.who, c.trade)! })}>{gwaWa(c.who!)} 대화 열기</button> : null}
         </>
       ) });
