@@ -52,9 +52,11 @@ export function FinalQuoteForm({ job, base }: { job: JobV3; base: string }) {
 
   async function go() {
     if (busy || uploading) return;
-    const won = Number(amount.replace(/[^0-9]/g, ""));
+    const digits = amount.replace(/[^0-9]/g, "");
+    const won = Number(digits);
     if (!files.length) { setErr("최종견적서 파일을 올려 주세요."); return; }
-    if (!amount.trim() || !Number.isFinite(won)) { setErr("낼 금액을 적어 주세요."); return; }
+    if (!amount.trim()) { setErr("낼 금액을 적어 주세요."); return; }
+    if (!digits) { setErr("낼 금액은 숫자로 적어 주세요. 예: 4050000"); return; }
     if (!doneOn) { setErr("끝난 날을 골라 주세요."); return; }
     setBusy(true);
     setErr(null);
