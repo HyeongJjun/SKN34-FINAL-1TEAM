@@ -91,6 +91,21 @@ def _qty(ln: StandardLineFact) -> str:
     return f"{q}{ln.unit}"
 
 
+def _ro(word: str) -> str:
+    """'으로 · 로': ㄹ 아닌 받침 뒤에만 '으로'('23평으로' · '26개로' · '3m로')."""
+    ch = (word or " ")[-1]
+    final = (ord(ch) - 0xAC00) % 28 if "가" <= ch <= "힣" else 0
+    return word + ("으로" if final and final != 8 else "로")
+
+
+def _line_named(work: str, lines: list[StandardLineFact]) -> StandardLineFact | None:
+    """고객이 말한 작업 이름이 든 이 집 견적서 줄. 안 하는 줄은 뺀다."""
+    w = re.sub(r"\s+", "", work)
+    return next(
+        (ln for ln in lines if ln.state != "excluded" and w in re.sub(r"\s+", "", ln.name)), None
+    )
+
+
 def _card(ln: StandardLineFact) -> UiCard | None:
     """이 집 견적서 줄 카드: 계산 값이 하나라도 있을 때만."""
     rows: list[TableRow] = []
@@ -119,13 +134,21 @@ def _card(ln: StandardLineFact) -> UiCard | None:
     )
 
 
-def _vendor(q: str, ln: StandardLineFact | None, floor: bool = False) -> tuple[str, ...]:
-    """업체에 그대로 보낼 정중한 부탁 2줄(고객이 먼저 줄 것 하나 · 마지막은 견적서에 적어 달라)."""
+def _vendor(
+    q: str,
+    ln: StandardLineFact | None,
+    floor: bool = False,
+    lines: list[StandardLineFact] | tuple = (),
+) -> tuple[str, ...]:
+    """업체에 그대로 보낼 정중한 부탁 2줄(고객이 먼저 줄 것 하나 · 마지막은 견적서에 적어 달라).
+
+    lines는 이 집 견적서 줄. 견적서에 이미 든 작업은 필요한지 묻지 않는다.
+    """
     if ln is not None:
         name = ln.name
         if ln.qty is not None:
             first = (
-                f"이 집 견적서에는 {josa(name, '이', '가')} {_qty(ln)}로 잡혀 있는 걸로 알고 있어요. "
+                f"이 집 견적서에는 {josa(name, '이', '가')} {_ro(_qty(ln))} 잡혀 있는 걸로 알고 있어요. "
                 "사진을 보내 드리면 필요한 작업 범위를 확인해 주실 수 있을까요?"
             )
         else:
@@ -151,6 +174,8 @@ def _vendor(q: str, ln: StandardLineFact | None, floor: bool = False) -> tuple[s
         )
     if work and not (floor and PERIOD.search(q)):  # 바닥 기간 질문에 작업 부탁 줄은 딴말이에요
         w = work.group(1)
+        if (chosen := _line_named(w, list(lines))) is not None:
+            return _vendor(q, chosen, floor)
         return (
             f"우리 집에 {josa(w, '이', '가')} 필요한지 알고 싶어요. {photo}을 보내 드리면 확인해 주실 수 있을까요?",
             f"필요하면 작업 범위와 금액을 견적서에 {w} 줄로 나눠 적어 주세요.",
@@ -192,7 +217,8 @@ def shape(
     if vendor_request is not None and ln is None:
         vendor = vendor_request
     else:
-        vendor = _vendor(question, ln, floor) if has_house_rules else ()
+        lines = task.facts.standard.lines if task.facts and task.facts.standard else ()
+        vendor = _vendor(question, ln, floor, lines) if has_house_rules else ()
     card = _card(ln) if ln is not None else None
     if not vendor and card is None:
         return ans

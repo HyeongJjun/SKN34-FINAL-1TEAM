@@ -5,7 +5,7 @@ from test_v3_agent_turn import FACTS, KB, turn, words
 
 from app.agent.v3 import agent_loop, house, quote_explain, templates
 from app.agent.v3.answer import Part, Task
-from app.agent.v3.schemas import Sentence
+from app.agent.v3.schemas import Sentence, StandardLineFact
 from app.agent.v3.specialists.floor import agent as floor_agent
 
 
@@ -47,6 +47,24 @@ def test_house_vendor_lines_use_floor_words():
     assert "우리 집에 레벨링이 필요한지" in work[0] and "바닥 사진" in work[0]
     assert house._vendor("벽지가 들떠 있어요", None)[0].startswith("벽지 들뜸")  # 도배는 그대로
     assert house._vendor("기존 마루 철거까지 하면 기간이 얼마나 늘어요?", None, floor=True) == ()
+
+
+def test_vendor_lines_use_the_chosen_line_instead_of_asking_if_it_is_needed():
+    q = "아까 고양이 얘기했잖아요. 그럼 걸레받이도 신경 써야 해요?"
+    chosen = StandardLineFact(key="m1", name="30mm 걸레받이", state="included", qty=26, unit="개",
+                              trade="mokgong")  # fmt: skip
+    got = house._vendor(q, None, floor=True, lines=[chosen])
+    assert got[0].startswith("이 집 견적서에는 30mm 걸레받이가 26개로 잡혀 있는 걸로")
+    assert "필요한지" not in got[0] and "30mm 걸레받이 줄" in got[1]
+    # 이 집에서 안 하는 줄이면 필요한지 물어요
+    off = chosen.model_copy(update={"state": "excluded"})
+    assert "우리 집에 걸레받이가 필요한지" in house._vendor(q, None, floor=True, lines=[off])[0]
+
+
+def test_line_amount_josa_follows_the_last_sound():
+    assert [house._ro(w) for w in ("23평", "26개", "1일", "3m", "")] == [
+        "23평으로", "26개로", "1일로", "3m로", "로",
+    ]  # fmt: skip
 
 
 def test_house_state_turn_shows_floor_survey():
