@@ -429,6 +429,18 @@ def test_merge_orders_by_trade_and_adds_order_sentence_only_when_asked():
     assert all(s.title != "[순서]" for s in other.sections)  # 묻지 않은 순서는 끼우지 않는다
 
 
+def test_dobae_floor_order_sentence_follows_the_real_plan():
+    """공정표 순서(schedule.service ORDER)를 따르고 v2 순서 규칙은 근거로 달지 않는다."""
+    from app.agent.v3.orchestrator import merge
+
+    parts = [_part("floor", "바닥 답이에요."), _part("dobae", "도배 답이에요.")]
+    order = next(s for s in merge(parts, KB, asked="마루랑 도배 뭐부터 해요?").sections
+                 if s.title == "[순서]")  # fmt: skip
+    assert order.sentences[0].text.startswith("믿집 공정표는 바닥을 먼저 깔고 도배해요.")
+    assert order.sentences[0].cites == ["K840"]
+    assert [x["ref"] for x in order.sources] == ["K840"]
+
+
 def test_merge_keeps_same_text_once_and_folds_failed_trades_into_one_line():
     from app.agent.v3.orchestrator import merge
     from app.agent.v3.templates import UNKNOWN
