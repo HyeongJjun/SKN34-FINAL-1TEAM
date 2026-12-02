@@ -37,7 +37,7 @@ def fields(ts):
 
 def guest(ts):
     rows = "".join(f'<tr><td>{TR[k]}</td><td>{"<b>"+STD[k]+"</b>" if STD[k] != "실측 후" else "<span style=color:var(--ink3)>실측 후</span>"}</td></tr>' for k in ["mokgong", "maru", "dobae"] if k in ts)
-    return f'<table class="q gq"><tr><th style="text-align:left">표준견적서 · 부가세 포함</th><th>금액</th></tr>{rows}<tr class="lk"><td colspan="2">줄별 내역은 가입 뒤</td></tr></table>'
+    return f'<table class="q gq"><tr><th style="text-align:left">시장견적서 · 부가세 포함</th><th>금액</th></tr>{rows}<tr class="lk"><td colspan="2">줄별 내역은 가입 뒤</td></tr></table>'
 
 
 def first(ts):
@@ -102,7 +102,7 @@ def final(ts):
     return f'<div class="card sm"><div class="ch"><h4>최종견적서</h4><span class="src">부가세 포함</span></div><table class="q">{rows}<tr><td><b>합계</b></td><td><b>{won(tot)}</b></td></tr></table></div>'
 
 
-ROWS = [("원하는 공사 고르기", lambda c, ts: tchips(ts)), ("한 칸씩 입력(고른 공정 칸만)", lambda c, ts: fields(ts)), ("손님 표준견적서", lambda c, ts: guest(ts)),
+ROWS = [("원하는 공사 고르기", lambda c, ts: tchips(ts)), ("한 칸씩 입력(고른 공정 칸만)", lambda c, ts: fields(ts)), ("손님 시장견적서", lambda c, ts: guest(ts)),
         ("재재 첫 말 · 공사 순서", lambda c, ts: first(ts)), ("업체 고르기 카드(한 장)", lambda c, ts: stepcard(ts)), ("확인 · 한 번에 요청", lambda c, ts: confirm(ts)),
         ("실측 날짜", lambda c, ts: visit(ts)), ("공사 날짜", gantt), ("오른쪽 플랜", lambda c, ts: plan(ts)), ("최종견적서", lambda c, ts: final(ts))]
 
