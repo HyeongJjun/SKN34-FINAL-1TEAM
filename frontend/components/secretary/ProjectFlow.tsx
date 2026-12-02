@@ -40,6 +40,7 @@ import { FILTERS, SORTS, passes, tradeChecklist, tradeChecks, viewCards, type Fi
 import { flowCards } from "./flowAll";
 import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
+import { OrderCard } from "./OrderCard";
 import { PastAnswer } from "./PastAnswer";
 import { BoardVisitRequest } from "./BoardVisitRequest";
 import { StandardDialog, type StdData } from "./StandardDialog";
@@ -529,7 +530,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
 
   // ── 왼쪽 대화: 알림 글 + 오른쪽 링크만(입력 칸 · 고르기 칸 · 확정 단추 없음) ──
-  const cards: { key: string; alert?: boolean; node: ReactNode }[] = [];
+  /** keep: 공사 순서 · 업체 카드처럼 그림 카드가 든 말은 접지 않아요 */
+  const cards: { key: string; alert?: boolean; keep?: boolean; node: ReactNode }[] = [];
   cards.push({ key: "home", node: (
     <>
       {tradeStd != null
@@ -669,7 +671,13 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const chatOf = (who: string | null, trade: string | null): string | null =>
     who ? ((visits?.visits ?? []).find((v) => v.vendor_name === who && (!trade || v.trade === trade))?.id ?? null) : null;
   if (multi) {
-    allCards.push({ key: "all-home", node: <p>고른 공사는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b> 순서로 해요. 업체 고르기 · 실측 · 확정은 공정을 누르면 오른쪽에서 해요.</p> });
+    // 12/2 시안 08: 가입하면 줄별 내역이 다 보이고, 공사 순서를 막대로(일 칸 · 금액은 서버 공정표 · 개요 값 그대로)
+    allCards.push({ key: "all-home", keep: true, node: (
+      <>
+        <p>가입했어요. 시장견적서 줄별 내역이 이제 다 보여요. 공사 순서는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b>예요. 업체 고르기 · 실측 · 확정은 공정을 누르면 오른쪽에서 해요.</p>
+        <OrderCard plan={data.win.plan} trades={tradeKeys} std={(t) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null} onStd={std ? () => setStdOpen(true) : undefined} />
+      </>
+    ) });
     // 12/1 시안: 채팅을 시작하면 업체 고르기 전인 공정의 업체를 공사 순서대로 보여 줘요(목공 → 도배 → 마루)
     tradeKeys.filter((t) => stepOf(data, t) <= 2).forEach((t, i) => {
       allCards.push({ key: `all-pick-${t}`, node: <><p>{i === 0 ? "먼저 " : ""}<b>{TRADE_WORD[t]}</b> 업체{i === 0 ? "예요" : "도 같이 볼까요"}. 가견적을 보고 3곳까지 담아 실측을 요청해요.</p><button type="button" className={s.boardLink} onClick={() => toBoard(2, t)}>{TRADE_WORD[t]} 업체 보기</button></> });
@@ -944,7 +952,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             {openedAt ? <p className={s.timeLine}>{openedAt}</p> : null}
             {shown.map((c, i) => {
               // 지난 카드는 한 줄로 접어요(12/2 10B): 알림이 아니고 마지막 두 장보다 앞이면. 누르면 펼쳐요
-              const fold = !c.alert && i < shown.length - 2 && !openPast.includes(c.key);
+              const fold = !c.alert && !c.keep && i < shown.length - 2 && !openPast.includes(c.key);
               return (
                 <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""} ${fold ? s.past : ""}`}>
                   <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
