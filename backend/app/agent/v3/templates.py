@@ -129,6 +129,8 @@ PERIOD_KNOWLEDGE = (
 PLAN_TRADE = "{ko_eun} {plan}에서 {when}에 해요."
 PLAN_TRADE_DAYS = "일하는 날로 {days}일이에요."
 PLAN_NO_TRADE = "우리 집 공정표에는 {ko} 공사가 없어요."
+# {order} '목공 → 마루 → 도배'
+PLAN_ORDER = "우리 집 {plan}는 {order} 순서로 잡혀 있어요."
 VENDOR_RECO = "업체를 콕 집어 골라 드리진 않아요. 대신 고를 때 볼 것을 알려 드릴게요."
 BRAND_RECO = "제품 · 브랜드를 콕 집어 권하진 않아요. 대신 고르는 기준을 알려 드릴게요."
 # 뒤에 기준 카드가 붙지 않으면(답이 모름) '알려 드릴게요'를 뺀 글로 바꿔요

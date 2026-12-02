@@ -12,6 +12,7 @@ from app.agent.v3.answer import (
     AFTER,
     DATE_ONLY,
     KB,
+    ORDER,
     Part,
     Task,
     calc_box,
@@ -19,6 +20,7 @@ from app.agent.v3.answer import (
     plan_blocks,
     plan_box,
     plan_lines,
+    plan_order,
     plan_range,
 )
 from app.agent.v3.schemas import CalcBox, Choice, DraftCard, UiCard
@@ -110,7 +112,8 @@ def _plan(part: Part, task: Task) -> list[str]:
         part.calc.append(box)
     blocks = first + [b for b in f.plan.blocks if b not in first]
     part.calc += [plan_box(b) for b in blocks[:8]]
-    out = out or plan_range(f) or [templates.PLAN_READ]
+    order = plan_order(f) if ORDER.search(task.text) and not asked else []
+    out = out or [*order, *plan_range(f)] or [templates.PLAN_READ]
     if CHANGE_Q.search(task.text):
         out.append(PLAN_CHANGE)
     part.cards.append(UiCard(kind="next_step", choices=[Choice(text="공정표 보기", action="plan")]))
@@ -130,6 +133,8 @@ def run(task: Task, kb: KB) -> Part:
     # 순서 · 준비 질문이면 공통 카드를 덧붙인다(숫자 없음). 모름 문장은 붙이지 않는다
     if not visit and DATE_ONLY.search(task.text) and not AFTER.search(task.text):
         return part
+    if not visit and ORDER.search(task.text) and plan_order(task.facts):
+        return part  # 공종 하나의 작업 순서 카드는 붙이지 않는다
     how = knowledge(part, kb, task.text, trade=task.trades[0] if task.trades else None, route="schedule",
                     facts=task.facts, allow_extract=False)  # fmt: skip
     if how == "unknown":

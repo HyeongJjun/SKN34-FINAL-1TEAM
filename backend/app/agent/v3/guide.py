@@ -11,11 +11,14 @@ from app.agent.v3.answer import (
     AFTER,
     DATE_ONLY,
     KB,
+    ORDER,
     Part,
     Task,
     calc_box,
     drop_promise,
     knowledge,
+    plan_box,
+    plan_order,
     plan_range,
 )
 from app.agent.v3.schemas import UiCard
@@ -71,9 +74,15 @@ def run(task: Task, kb: KB) -> Part:
         lines.append(templates.OUT["legal"])
     if "my_house" in flags and not ({"price", "period"} & flags):
         lines.append(templates.MY_HOUSE)
+    order = plan_order(f) if ORDER.search(task.text) and "price" not in flags else []
+    if order and f and f.plan:
+        lines = [*order, *(x for x in plan_range(f) if x not in lines), *lines]
+        part.calc += [plan_box(b) for b in sorted(f.plan.blocks, key=lambda b: b.start)[:8]]
     if lines:
         part.add(templates.section(lines, route="guide"), "\n".join([*lines, templates.ALLOWED]))
-    if (
+    if order:
+        how = "plan"  # 공종 하나의 작업 순서 카드는 붙이지 않는다
+    elif (
         when
         and len(lines) == len(when)
         and DATE_ONLY.search(task.text)

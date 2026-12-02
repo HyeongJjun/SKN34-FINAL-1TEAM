@@ -1066,6 +1066,22 @@ def test_whole_period_is_told_from_the_plan_range():
     assert any(c.ref == "plan.range" for c in a.calc)
 
 
+@pytest.mark.parametrize("q", ["공사 순서 다시 정리해 주세요.", "우리 집 공사 순서가 어떻게 돼요?"])
+def test_work_order_is_told_from_the_plan(q):
+    a = turn(q, facts=PLANNED).answer
+    said = words(a)
+    assert "우리 집 예상 공정표는 마루 → 도배 순서로 잡혀 있어요." in said
+    assert "공사는 예상 공정표에서 1.18(월)~1.31(일), 일하는 날로 9일이에요." in said
+    blocks = [c.ref for c in a.calc if c.ref.startswith("plan.blocks.")]
+    assert blocks == ["plan.blocks.floor", "plan.blocks.dobae"]
+    assert all(s.source == "template" for s in a.sections) and not a.unknown
+    # 공정표가 없거나 공종이 하나면 지식 카드로 답함
+    assert "순서로 잡혀 있어요" not in words(turn(q).answer)
+    one = PLANNED.model_copy(update={"plan": PLANNED.plan.model_copy(
+        update={"blocks": PLANNED.plan.blocks[1:]})})  # fmt: skip
+    assert "순서로 잡혀 있어요" not in words(turn(q, facts=one).answer)
+
+
 def test_trade_without_a_plan_block_does_not_get_dates():
     a = turn("마루 까는 데 며칠 걸려요?", facts=FACTS).answer  # 도배만 있는 공사
     assert "예상 공정표에서" not in words(a)

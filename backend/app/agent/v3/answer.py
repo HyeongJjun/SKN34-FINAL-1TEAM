@@ -444,6 +444,20 @@ DATE_ONLY = re.compile(
 )
 # 공사가 끝난 뒤를 묻는 말(말리기 · 입주 · 가구)은 자료가 답해요
 AFTER = re.compile(r"뒤|후에|지나|말리|마르|마를|건조|입주|가구|보일러|난방|환기|냄새|굳")
+# 공종 사이 순서를 묻는 말. 공종 하나의 작업 순서는 공종 담당이 답한다
+ORDER = re.compile(r"(?:공사|공정|공종)\s*(?:순서|차례)")
+
+
+def plan_order(facts: ProjectFacts | None) -> list[str]:
+    """공정표 칸을 날짜순으로 이은 공종 순서 글. 공정표가 없거나 공종이 하나면 빈 목록."""
+    p = facts.plan if facts else None
+    if p is None:
+        return []
+    names = dict.fromkeys(b.ko.split(" (")[0] for b in sorted(p.blocks, key=lambda b: b.start))
+    if len(names) < 2:
+        return []
+    plan = "확정 공정표" if p.kind == "final" else "예상 공정표"
+    return [templates.PLAN_ORDER.format(plan=plan, order=" → ".join(names))]
 
 
 def plan_range(facts: ProjectFacts | None) -> list[str]:
