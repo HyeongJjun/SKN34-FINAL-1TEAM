@@ -127,7 +127,7 @@
 
 ⑦ AI 칸 (B5)
   AiPanel(브라우저) → POST /api/ai/turns (SSE) → chat.router → chat.service(대화 잠금)
-  → 입구 관문 → 담당 에이전트 · 도구(chat/tools.py → 기능 service 읽기) → 출력 검사(숫자는 계산 엔진 값만)
+  → (LLM 사용) 문맥 해석 → 입구 관문 → 담당 에이전트 · 도구(chat/tools.py → 기능 service 읽기) → 위험 안내 · 출력 검사(숫자는 계산 엔진 값만)
   → 글 · 카드 전송. 카드의 '보내기 · 확정 · 달력 열기'는 브라우저가 ②③의 같은 API를 불러요(AI는 쓰지 않음)
 ```
 
