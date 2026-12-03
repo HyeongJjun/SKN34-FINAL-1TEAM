@@ -1,6 +1,6 @@
 """가견적 · 견적서 '표준견적서보다 몇 %'의 기준 = 화면이 보여 주는 그 공정 표준견적서(#252 리뷰).
 도배가 있으면 화면 · 기준 모두 시장 단가예요. 부분 공사도 고른 공간 몫으로 센 시장 단가(2026-11-30).
-목공만 하는 공사만 공공 기준이에요."""
+목공만 하는 공사도 시장 단가예요(2026-12-01)."""
 
 import pytest
 
@@ -20,8 +20,10 @@ MOK_PART = {"mokgong_scope": "partial", "mokgong_spaces": ["master", "living"]}
         ({"dobae", "mokgong"}, "full", "full", True),
         ({"dobae", "mokgong"}, "full", "partial", True),
         ({"dobae", "mokgong"}, "partial", "full", True),
-        ({"mokgong"}, None, "full", False),  # 목공만: 화면은 공공 기준
-        ({"mokgong"}, None, "partial", False),
+        ({"mokgong"}, None, "full", True),  # 목공만도 시장 단가(2026-12-01)
+        ({"mokgong"}, None, "partial", True),
+        ({"floor"}, None, None, True),
+        ({"tile"}, None, None, False),  # 시장 단가 자료가 없는 공정
     ],
 )
 def test_screen_market_rule(trades, dobae, mok, want):
@@ -73,12 +75,12 @@ def test_vendor_basis_equals_screen_standard(api, name):
 
 
 def test_mokgong_only_basis_equals_screen_standard(api):
-    """목공만 하는 공사: 화면은 공공 기준 표준견적서라 % 기준도 공공 기준(시장 단가로 세던 것)"""
+    """목공만 하는 공사: 화면 · % 기준 모두 시장 단가(2026-12-01)"""
     signup(api, "mok-only@mitjip.test")
     r = create(api, v2_body(trades={"mokgong": {"spaces": ["a"], "items": ["molding", "base"]}}))
     assert r.status_code == 201, r.text
     pid = r.json()["id"]
-    assert api.get(f"/v2/projects/{pid}/market-quote").json() is None
+    assert api.get(f"/v2/projects/{pid}/market-quote").json() is not None
     assert basis(api, pid, "mokgong") == screen_standard(api, pid, "mokgong")
 
 

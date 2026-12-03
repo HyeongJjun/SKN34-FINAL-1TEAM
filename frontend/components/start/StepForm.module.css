@@ -12,7 +12,7 @@
 .mute { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
 
 .row { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.lbl { display: inline-flex; align-items: center; gap: 4px; font-size: var(--mj-type-label); font-weight: var(--mj-weight-semibold); color: var(--mj-text); }
+.lbl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--mj-type-label); font-weight: var(--mj-weight-semibold); color: var(--mj-text); }
 .tip { display: block; margin-bottom: 6px; }
 .tip:last-child { margin-bottom: 0; }
 .tipMore { padding: 0; border: 0; background: none; font: inherit; color: var(--mj-link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

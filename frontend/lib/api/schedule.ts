@@ -72,3 +72,10 @@ export type ApiDocs = Schemas["DocsOut"];
 export async function getDocs(projectId: string) {
   return isUuid(projectId) ? serverGet<ApiDocs>(`/projects/${seg(projectId)}/docs`) : null;
 }
+
+export type ApiFinalQuotes = Schemas["FinalQuotesOut"];
+/** 고객: 공정별 확정 금액 · 최신 최종견적서 · 변경 · 합계(믿집 계산). 남의 공사 · 예시 데이터면 null */
+export async function getFinalQuotes(projectId: string): Promise<ApiFinalQuotes | null> {
+  if (!isUuid(projectId) || MOCK_V3B) return null;
+  return serverGet<ApiFinalQuotes>(`/projects/${seg(projectId)}/final-quotes`);
+}

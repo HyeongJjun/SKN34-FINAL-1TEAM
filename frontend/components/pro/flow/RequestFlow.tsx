@@ -16,6 +16,7 @@ import { FlowSteps, type FlowStep } from "./FlowSteps";
 import { PickPanel } from "./PickPanel";
 import { DatesForm } from "../jobs/DatesForm";
 import { DoneForm } from "../jobs/DoneForm";
+import { FinalQuoteForm } from "../jobs/FinalQuoteForm";
 import { ExtraForm } from "../jobs/ExtraForm";
 import { JobPanel } from "./JobPanel";
 import type { JobV3, VendorJobLog } from "@/lib/api/vendor";
@@ -244,6 +245,8 @@ function JobStep({ v, f, now }: { v: VendorVisitV3; f: FlowJob; now: string }) {
   const working = job.status === "fixing" || (job.dates_state === "scheduled" && !job.done_posted_at && !job.work_done_on && job.status !== "done");
   if (step === "extra" && working) return <FlowCols step={7} title="추가 금액 올리기"><ExtraForm job={job} taxKind={taxKind} embedded base={base} /></FlowCols>;
   if (step === "done" && working && job.can_finish) return <FlowCols step={7} title="공사 끝 알리기"><DoneForm job={job} embedded base={base} /></FlowCols>;
+  // 최종견적서(12/2 #286): 공사 날짜가 정해진 뒤 · 공사 끝을 알렸거나 끝난 건에서 올려요
+  if (step === "final" && !NEED_DATES.includes(job.dates_state) && (job.done_posted_at || job.work_done_on || job.status === "done")) return <FlowCols step={7} title="최종견적서 올리기"><FinalQuoteForm job={job} base={base} /></FlowCols>;
   if (NEED_DATES.includes(job.dates_state)) return <FlowCols step={7} title="공사 날짜 올리기"><DatesForm job={job} now={now} embedded /></FlowCols>;
   return <JobPanel job={job} log={log} now={now} base={base} />;
 }

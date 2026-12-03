@@ -80,6 +80,7 @@ from app.visit.schemas import (
     InboxSummaryOut,
     MyVisitOut,
     OtherWindowOut,
+    QuoteAckOut,
     QuoteBoardOut,
     QuoteVersionBrief,
     RecentOut,
@@ -371,7 +372,7 @@ def _shortlist_count(actives: list[Shortlist], live: list[Visit]) -> ShortlistCo
 
 
 async def vendors_for(
-    s: AsyncSession, user: User, project_id: uuid.UUID, trade: str
+    s: AsyncSession, user: User, project_id: uuid.UUID, trade: str, sort: str = "estimate"
 ) -> VendorListOut:
     """업체 고르기: 가견적 낮은 순, 가견적 없음은 맨 뒤, 같으면 상호 순.
     v3 칸(local · nearby · shortlist)은 담기(3칸)와 카드 상태를 같이 준다."""
@@ -380,7 +381,7 @@ async def vendors_for(
     ids = [c.vendor_id for c in cards]
     prices = await vendor_service.confirmed_prices(s, ids, trade)
     visits = await repo.latest_by_vendor(s, p.id, trade, ids) if ids else {}
-    v3 = await _v3_cards(s, p, std, lines, trade)
+    v3 = await _v3_cards(s, p, std, lines, trade, sort)
     rows = []
     for c in cards:
         e = _estimate(trade, std, lines, prices.get(c.vendor_id))
@@ -421,12 +422,26 @@ def _card_order(c: VendorCardOut) -> tuple:
     return (c.estimate_total is None, c.estimate_total or 0, c.name)
 
 
+# 업체 정렬(12/2 A안): 같은 값이면 가견적 낮은 순 · 상호 순으로 늘 같은 순서
+SORTS = {
+    "estimate": _card_order,
+    "rating": lambda c: (c.rating is None, -(c.rating or 0), *_card_order(c)),
+    "reviews": lambda c: (-c.review_count, *_card_order(c)),
+    "reply": lambda c: (c.reply_hours is None, c.reply_hours or 0, *_card_order(c)),
+}
+
+
+def sort_cards(cards, sort: str) -> list[VendorCardOut]:
+    return sorted(cards, key=SORTS[sort])
+
+
 async def _v3_cards(
     s: AsyncSession,
     p: ProjectOut,
     std: StandardQuote,
     lines: list[StandardQuoteLine],
     trade: str,
+    sort: str = "estimate",
 ) -> dict:
     """업체 목록 v3 칸 (C10 · C12 · D06): local · nearby(local이 0곳일 때) · nearby_sgg · shortlist"""
     local, near, names = await _listed(s, p, trade)
@@ -434,6 +449,7 @@ async def _v3_cards(
     cards = await _cards(s, p, std, lines, trade, ids)
     facts = await repo.vendor_facts(s, ids)
     stars = await rating_of(s, ids)
+    waits = await repo.reply_waits_many(s, ids)
     actives = await repo.shortlists_active(s, p.id, trade)
     live = await repo.live(s, p.id, trade)
     picked = {x.vendor_id for x in actives}
@@ -451,13 +467,14 @@ async def _v3_cards(
             done_count=r.done_count,
             visit_fee=c.visit_fee,
             instant_badge=f.instant_default,
+            reply_hours=visit_view.reply_hours(waits.get(c.vendor_id, [])),
             state=x.state,
             shortlisted=c.vendor_id in picked,
         )
 
     return {
-        "local": sorted((card(c, p.sgg) for c in local), key=_card_order),
-        "nearby": sorted((card(c, sgg) for c, sgg in near), key=_card_order),
+        "local": sort_cards((card(c, p.sgg) for c in local), sort),
+        "nearby": sort_cards((card(c, sgg) for c, sgg in near), sort),
         "nearby_sgg": names,
         "shortlist": _shortlist_count(actives, live),
     }
@@ -1369,6 +1386,33 @@ async def customer_quote_file(
     return await files_service.respond(got[1])
 
 
+async def ack_quote(
+    s: AsyncSession, user: User, project_id: uuid.UUID, quote_id: uuid.UUID, now: datetime
+) -> QuoteAckOut:
+    """견적서 확인 = 실측 완료(12/2 #286): 그 요청 고객만 · 보낸 버전에 한 번. 남의 집 · 없는 견적서 404,
+    안 보낸 것 · 두 번은 409. 같은 트랜잭션에 이력 행(상태 그대로 · code quote_ack)."""
+    p = await project_service.get_for(s, user, project_id)
+    q = await quote_service.get_quote(s, quote_id)
+    v = await repo.get(s, q.visit_id) if q else None
+    if q is None or v is None or v.project_id != p.id:
+        raise AppError(404, "not_found", "견적서를 찾을 수 없어요.")
+    if q.sent_at is None:
+        raise app_error("stale", "아직 보내지 않은 견적서예요.")
+    if await quote_service.newer_sent(s, q):
+        raise app_error(
+            "stale", "업체가 새 견적서를 보냈어요. 새로 고친 뒤 새 견적서를 확인해 주세요."
+        )
+    if not await quote_service.ack(s, q.id, now):
+        raise app_error("already", "이미 확인한 견적서예요.")
+    s.add(
+        VisitEvent(
+            visit_id=v.id, from_status=v.status, to_status=v.status, by_id=user.id, code="quote_ack"
+        )
+    )
+    await s.commit()
+    return QuoteAckOut(quote_id=q.id, visit_id=v.id, acked_at=now)
+
+
 async def vendor_quote_file(
     s: AsyncSession, vendor: User, visit_id: uuid.UUID, file_id: uuid.UUID
 ) -> Response:
@@ -1575,6 +1619,7 @@ async def trade_facts(s: AsyncSession, project_id: uuid.UUID) -> dict[str, Visit
     ]
     versions = await quote_service.sent_versions(s, [v.id for v in every])
     last = await repo.last_events(s, [v.id for v in every])
+    marks = await repo.date_events(s, [v.id for v in every if v.status in DATE_TURN])
     out: dict[str, VisitFactsOut] = {}
     for t in {v.trade for v in every}:
         mine = sorted((v for v in every if v.trade == t), key=lambda v: v.created_at)
@@ -1591,7 +1636,59 @@ async def trade_facts(s: AsyncSession, project_id: uuid.UUID) -> dict[str, Visit
             quoted_names=[v.vendor_name for v in live],
             waiting_names=[v.vendor_name for v in waiting],
             last_at=max((last[v.id] for v in mine if v.id in last), default=None),
+            **_date_turn(mine, marks),
+            **_lost(mine, last),
         )
+    return out
+
+
+def _lost(mine: list, last: dict) -> dict:
+    """업체 쪽에서 닫힌 요청 중 가장 최근 한 건(12/2 6B). 살아 있는 요청이 하나라도 있으면 없음(이미 다른 업체로 감)"""
+    if any(v.status in LIVE for v in mine):
+        return {}
+    if not mine:
+        return {}
+    # 닫힌 요청 중 가장 최근 것이 업체 쪽 일일 때만(그 뒤 고객이 취소 · 기한 지남이면 옛 업체 얘기를 하지 않아요)
+    v = max(mine, key=lambda x: last.get(x.id) or x.created_at)
+    lost = v.status in ("no_show", "declined") or (
+        v.status == "expired" and v.expired_reason == "reply"
+    )
+    if not lost:
+        return {}
+    kind = "reply" if v.status == "expired" else v.status
+    return {
+        "lost_vendor": v.vendor_name,
+        "lost_kind": kind,
+        "lost_at": last.get(v.id) or v.created_at,
+    }
+
+
+# 12/1 재재 먼저 말하기: 고객이 실측 날짜를 고를 차례(업체가 되는 날 · 다른 날 제안) · 실측이 잡힘
+DATE_TURN = ("offered", "proposed", "booked")
+
+
+def _date_turn(mine: list, marks: dict) -> dict:
+    """공정 하나의 요청들 → 가장 최근 '날짜 고를 차례' 한 건과 '잡힌 실측' 한 건 (상태가 그대로인 것만)"""
+    out: dict = {}
+    offers = [v for v in mine if v.status in ("offered", "proposed") and v.id in marks]
+    if offers:
+        v = max(offers, key=lambda x: marks[x.id].at)
+        e = marks[v.id]
+        out |= {
+            "offer_vendor": v.vendor_name,
+            "offer_from": e.day,
+            "offer_to": e.day_to or e.day,
+            "offer_at": e.at,
+        }
+    booked = [v for v in mine if v.status == "booked" and v.booked_day]
+    if booked:
+        v = max(booked, key=lambda x: marks[x.id].at if x.id in marks else x.created_at)
+        out |= {
+            "booked_vendor": v.vendor_name,
+            "booked_day": v.booked_day,
+            "booked_half": v.booked_half,
+            "booked_at": marks[v.id].at if v.id in marks else None,
+        }
     return out
 
 

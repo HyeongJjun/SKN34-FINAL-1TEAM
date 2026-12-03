@@ -16,6 +16,7 @@ from sqlalchemy import column, delete, func, select, table, text, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.auth.models import User
 from app.calc import deadline, dobae, floor, market_quote, mokgong, tile
@@ -273,7 +274,7 @@ def standard_basis(std: StandardQuote, p: ProjectOut) -> int:
     화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정 #207), 아니면 공공 기준 표준견적서(#252 리뷰:
     목공만 하는 공사). 부분 공사도 고른 공간 몫으로 센 시장 단가(2026-11-30). 목공은 고른 목공 할 곳만,
     마루가 데코타일이면 공공 기준. 개요 금액 · 서류 · 업체 비교가 모두 이 값 하나를 쓴다."""
-    trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
+    trades = {std.trade} | {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
     h = p.home
     dobae_scope = h.scope if h else (std.scope if std.trade == "dobae" else None)
     mok_scope = h.mokgong_scope if h else (p.trades.mokgong.scope if p.trades.mokgong else None)
@@ -589,21 +590,23 @@ def market_of(
 ) -> tuple[market_quote.Quote, str] | None:
     """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
-    부분 공사(도배 · 목공 어느 쪽이든) · 도배 없는 공사는 None(기존 표준견적서)."""
-    if not market_basis.screen_market(_trades_of(st), st.scope, st.mokgong_scope):
-        return None
+    마루만 하는 공사는 공정별 시장 단가(market_parts_of)와 같은 마루 견적이에요(공종 7가지 조합 모두 시장 단가)."""
     d = next((t for t in st.trades if t.trade == "dobae"), None)
-    if d is None:
-        return None
     mok = any(t.trade == "mokgong" for t in st.trades)
+    if d is None and not mok:
+        f = next((t for t in st.trades if t.trade in FLOOR_MARKET), None)
+        return _floor_quote(st.area_m2, st.area_basis, st.pyeong, f) if f else None
+    if d is None:
+        part = {k: v for k, v in (part or {}).items() if k.startswith("mok_")}
     options = market_basis.mok_options(mok_items) if mok else None
     base = market_basis.mok_base(mok_items) if mok else {}
     return market_calc(
         pyeong=None,
         area_m2=st.area_m2,
         area_basis="exclusive" if st.area_basis == "exclusive" else "supply",
+        dobae=d is not None,
         mokgong=mok,
-        wallpaper="hapji" if d.grade == "economy" else "silk",
+        wallpaper="hapji" if d and d.grade == "economy" else "silk",
         options=options,
         **base,
         **(part or {}),
@@ -806,6 +809,9 @@ def _quote_out(q: VendorQuote, files: list[tuple[VendorQuoteFile, File]]) -> Ven
         incl_waste=q.incl_waste,
         paper_spec=q.paper_spec,
         warranty_months=q.warranty_months,
+        incl_moving=q.incl_moving,
+        incl_baseboard=q.incl_baseboard,
+        customer_ack_at=q.customer_ack_at,
         files=[
             QuoteFileOut(
                 file_id=f.id,
@@ -892,6 +898,8 @@ async def save_draft(
     # v3 '포함됐나요?' 칩 (D21)
     draft.incl_removal = data.incl_removal
     draft.incl_waste = data.incl_waste
+    draft.incl_moving = data.incl_moving
+    draft.incl_baseboard = data.incl_baseboard
     draft.paper_spec = data.paper_spec
     draft.warranty_months = data.warranty_months
     draft.updated_at = now_utc()
@@ -1028,6 +1036,44 @@ async def quote_file(
         q = q.where(VendorQuote.id == quote_id)
     row = (await s.execute(q.limit(1))).first()
     return (row[0], row[1]) if row else None
+
+
+async def get_quote(s: AsyncSession, quote_id: uuid.UUID) -> VendorQuote | None:
+    return await s.get(VendorQuote, quote_id)
+
+
+async def ack(s: AsyncSession, quote_id: uuid.UUID, now: datetime) -> bool:
+    """고객 확인(= 실측 완료, 12/2 #286): 보낸 최신 버전에 한 번만. 조건부 UPDATE라 동시에 두 번이면 한쪽만 True,
+    그 사이 업체가 새 버전을 보냈으면 False"""
+    newer = aliased(VendorQuote)
+    q = (
+        update(VendorQuote)
+        .where(
+            VendorQuote.id == quote_id,
+            VendorQuote.sent_at.is_not(None),
+            VendorQuote.customer_ack_at.is_(None),
+            ~select(newer.id)
+            .where(
+                newer.visit_id == VendorQuote.visit_id,
+                newer.version > VendorQuote.version,
+                newer.sent_at.is_not(None),
+            )
+            .exists(),
+        )
+        .values(customer_ack_at=now)
+        .returning(VendorQuote.id)
+    )
+    return (await s.execute(q)).first() is not None
+
+
+async def newer_sent(s: AsyncSession, q: VendorQuote) -> bool:
+    """같은 요청에 더 새 버전을 보냈나(옛 버전 확인을 막아요)"""
+    r = select(VendorQuote.id).where(
+        VendorQuote.visit_id == q.visit_id,
+        VendorQuote.version > q.version,
+        VendorQuote.sent_at.is_not(None),
+    )
+    return (await s.execute(r.limit(1))).first() is not None
 
 
 async def has_draft(s: AsyncSession, visit_id: uuid.UUID) -> bool:

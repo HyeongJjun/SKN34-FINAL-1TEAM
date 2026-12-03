@@ -9,7 +9,7 @@ export type HomeInfo = Schemas["HomeInfoIn"];
 export type HomeInfoSaved = Schemas["HomeInfoOut"];
 export type SpaceKind = HomeInfo["spaces"][number];
 export type Face = HomeInfo["faces"][number];
-export type Grade = HomeInfo["grade"];
+export type Grade = NonNullable<HomeInfo["grade"]>;
 export type Basis = HomeInfo["area_basis"];
 /** 목공 할 곳(#193): 몰딩 · 걸레받이 · 문 · 벽 평탄화 */
 export type MokItem = NonNullable<HomeInfo["mokgong"]>[number];
@@ -52,9 +52,13 @@ export type InfoDraft = {
   /** 마루도 해요. 켜면 마루 종류를 하나 골라요(지금은 강마루만) */
   flo: boolean;
   floor: FloorKind | null;
+  /** 도배도 해요(12/1: 처음엔 안 골라져 있고 고객이 골라요). 옛 기기 답에는 없어서 비면 안 고른 것 */
+  dobae?: boolean;
   /** 목공 범위(전체 · 부분)와 부분일 때 고른 공간. 옛 기기 답에는 없어서 비면 전체 */
   mokScope?: "full" | "partial";
   mokSpaces?: SpaceKind[];
+  /** 공사 이름(12/2 시안). 비우면 '내 집 공사'처럼 화면이 지어요 */
+  title?: string;
 };
 
 export const EMPTY_DRAFT: InfoDraft = {
@@ -122,7 +126,8 @@ export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", 
 /** 제출할 때 한 번 검사해요(I6 B). 오류 글은 [무엇이 문제] + [고치는 법](U5) */
 export function checkDraft(d: InfoDraft): InfoErrors {
   const e: InfoErrors = {};
-  if (d.scope === "partial") {
+  const dobae = !!d.dobae;
+  if (dobae && d.scope === "partial") {
     if (!d.spaces.length) e.spaces = "공간을 하나 이상 골라 주세요.";
     if (!d.faces.length) e.faces = "벽 · 천장 중 하나 이상 골라 주세요.";
   }
@@ -140,7 +145,7 @@ export function checkDraft(d: InfoDraft): InfoErrors {
     e.area = n / 10 > 10 && n / 10 < 400 ? `아파트 한 집보다 커요. ${g}${numEulReul(g)} 넣으려던 건가요?` : "400㎡보다 작게 넣어 주세요.";
   } else if (!AREA_RE.test(a)) e.area = "소수점은 한 자리까지 넣어 주세요. 예: 69.4";
   if (d.occupied === null) e.occupied = "공사할 때 집에 사는지 골라 주세요.";
-  if (!d.grade) e.grade = "벽지를 골라 주세요. 합지 · 실크 중 하나예요.";
+  if (dobae && !d.grade) e.grade = "벽지를 골라 주세요. 합지 · 실크 중 하나예요.";
   if (d.mok && !d.mokgong.length) e.mokgong = "목공 할 곳을 하나 이상 골라 주세요.";
   // 지금은 강마루만 받아요. 예전에 고른 데코타일이면 다시 고르게 해요
   if (d.flo && d.floor !== "maru") e.floor = d.floor ? "마루 종류를 다시 골라 주세요. 지금은 강마루만 고를 수 있어요." : "마루 종류를 골라 주세요. 지금은 강마루만 고를 수 있어요.";
@@ -159,11 +164,13 @@ export function checkDraft(d: InfoDraft): InfoErrors {
 
 /** 검사를 지난 답 → API 몸통(POST /guest/standard · POST /projects와 같은 칸) */
 export function toHomeInfo(d: InfoDraft): HomeInfo {
-  const partial = d.scope === "partial";
+  const dobae = !!d.dobae;
+  const partial = dobae && d.scope === "partial";
   const mokPartial = d.mok && d.mokScope === "partial";
   return {
     trade: "dobae",
-    scope: d.scope,
+    dobae,
+    scope: partial ? "partial" : "full",
     spaces: partial ? d.spaces : [],
     faces: partial ? d.faces : ["wall", "ceiling"],
     housing: "apt",
@@ -172,7 +179,7 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
     area_m2: d.area.trim(),
     area_basis: d.basis,
     occupied: d.occupied === true,
-    grade: d.grade ?? "basic",
+    grade: dobae ? d.grade ?? "basic" : null,
     budget_won: budgetWon(d.budget),
     start_date: d.start,
     mokgong: d.mok ? d.mokgong : [],
@@ -180,6 +187,7 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
     tile: [], // 타일은 준비 중이라 보내지 않아요
     mokgong_scope: mokPartial ? "partial" : "full",
     mokgong_spaces: mokPartial ? d.mokSpaces ?? [] : [],
+    title: d.title?.trim() || null,
   };
 }
 
@@ -196,6 +204,7 @@ export function fromSaved(h: HomeInfoSaved): InfoDraft {
     basis: h.area_basis === "exclusive" ? "exclusive" : "supply",
     occupied: h.occupied,
     grade: h.grade,
+    dobae: h.dobae ?? true,
     budget: h.budget_won ? String(Math.round(h.budget_won / 10000)) : "",
     start: h.start_date,
     mok: (h.mokgong ?? []).length > 0,
@@ -204,6 +213,7 @@ export function fromSaved(h: HomeInfoSaved): InfoDraft {
     floor: h.floor ?? null,
     mokScope: h.mokgong_scope ?? "full",
     mokSpaces: h.mokgong_spaces ?? [],
+    title: h.title ?? "",
   };
 }
 
@@ -258,16 +268,18 @@ export const stepIndex = (current: number | null | undefined): number => Math.ma
 /** API 단계 번호 → 단계 이름 '업체 담기' */
 export const stepName = (current: number | null | undefined): string => STEP_NAMES[stepIndex(current)];
 
-/** 공사 이름 '상계동 아파트 도배'(동이 없으면 구) */
-export function projectName(emd: string | null | undefined, region: string, trades: string[]): string {
+/** 공사 이름: 고객이 지은 이름(12/2 시안)이 있으면 그것, 없으면 '상계동 아파트 도배'(동이 없으면 구) */
+export function projectName(emd: string | null | undefined, region: string, trades: string[], title?: string | null): string {
+  if (title?.trim()) return title.trim();
   const place = emd || region.split(" ").at(-1) || region;
   const t = trades.length ? trades.map((k) => (k === "dobae" ? "도배" : k === "mokgong" ? "목공" : k === "floor" ? "마루" : k === "tile" ? "타일" : k)).join(" · ") : "도배";
   return `${place} 아파트 ${t}`;
 }
 
 /** 표준견적서 위 '이 조건으로 계산했어요' 줄(C07 · C57 · C60): '도배 전체 · 아파트 공급 69.4㎡ · 실크 · 빈 집' */
-export function conditionText(h: { scope: string; spaces: readonly string[]; faces: readonly string[]; area_m2: string | number; area_basis: string; grade: string | null; occupied: boolean }): string {
+export function conditionText(h: { scope: string; spaces: readonly string[]; faces: readonly string[]; area_m2: string | number; area_basis: string; grade: string | null; occupied: boolean; dobae?: boolean }): string {
   const area = `${h.area_basis === "exclusive" ? "전용" : "공급"} ${String(h.area_m2).replace(/(\.\d)0+$/, "$1")}㎡`;
+  if (h.dobae === false) return [`아파트 ${area}`, h.occupied ? "사는 중" : "빈 집"].join(" · ");
   const grade = h.grade === "economy" || h.grade === "basic" ? GRADE_WORD[h.grade] : "";
   if (h.scope === "partial") {
     return [`도배 부분`, ...h.spaces.map(spaceLabel), facesText(h.faces), `아파트 ${area}`, grade].filter(Boolean).join(" · ");

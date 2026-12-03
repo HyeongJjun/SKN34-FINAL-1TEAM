@@ -243,6 +243,18 @@ test("표준견적서 금액 출처(#234 리뷰): 공정별 금액 · 전체 금
   assert.equal(per.dobae + per.mokgong, 2_000_000);
 });
 
+test("도배를 안 고른 공사도 공정별 시장 단가(공종 7가지 조합)", () => {
+  // 목공 · 마루: 본표가 목공이라 도배 없이도 공정별 시장 단가를 써요
+  const view = { trade: "mokgong", total: 900_000, sum: { total: 1_500_000 }, parts: [{ trade: "floor", total: 600_000 }] };
+  const parts = { total: 9_000_000, parts: [{ trade: "mokgong", quote: { total: 5_104_000 } }, { trade: "floor", quote: { total: 3_896_000 } }] };
+  const x = stdSource({ view, market: null, parts });
+  assert.deepEqual([x.src, x.total, x.per], ["parts", 9_000_000, { mokgong: 5_104_000, floor: 3_896_000 }]);
+  // 공정별 시장 단가가 없으면 공공 기준도 목공 · 마루로
+  assert.deepEqual(stdSource({ view, market: null, parts: null }).per, { mokgong: 900_000, floor: 600_000 });
+  // 마루만: 서버 시장 단가 견적(market-quote)이 마루 견적이에요
+  assert.deepEqual(stdSource({ view: { trade: "floor", total: 3_047_550 }, market: { total: 3_896_000 } }), { src: "market", total: 3_896_000, per: null });
+});
+
 test("재재가 챙긴 일(#234 리뷰): 고른 공정 상태로만, 그 공정 보드에 없는 칸은 비워요", () => {
   // 목공 탭: 도배 실측 · 견적서 · 확정이 있어도 목공 실측을 안 했으면 업체 칸에 완료 없음
   const mok = autoDone({ asked: false, quoted: false, deal: false, maxTab: 3 });

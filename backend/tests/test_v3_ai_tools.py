@@ -92,7 +92,7 @@ def test_market_needs_dobae():
     from app.quote.service import market_of
 
     assert market_of(_st(scope="partial")) is not None
-    assert market_of(_st(trades=("mokgong",))) is None
+    assert market_of(_st(trades=("mokgong",))) is not None  # 목공만도 시장 단가(2026-12-01)
     assert market_of(_st(trades=("dobae", "mokgong"), mokgong_scope="partial")) is not None
     assert market_of(_st(scope=None)) is not None  # v2 공사는 전체로 본다
     silk = market_of(_st(grade="basic"))[0].total

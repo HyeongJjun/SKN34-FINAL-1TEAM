@@ -438,3 +438,48 @@ class DealProgressFile(Base):
         ForeignKey("files.id", ondelete="CASCADE"), primary_key=True, unique=True
     )
     sort: Mapped[int] = mapped_column(SmallInteger)
+
+
+class FinalQuote(Base):
+    """최종견적서 한 버전(12/2 #286): 공사가 끝나고 업체가 자기 양식 파일 + 낼 금액 · 부가세 방식 ·
+    끝난 날을 확정 건(deal)마다 올린다. 공급가 · 부가세 · 합계는 계산 엔진이 만들고, 보낸 버전은 바꾸지 않는다."""
+
+    __tablename__ = "final_quotes"
+    __table_args__ = (
+        UniqueConstraint("deal_id", "version", name="uq_final_quotes_version"),
+        CheckConstraint("version >= 1", name="version"),
+        CheckConstraint("vat_mode in ('included', 'excluded', 'exempt')", name="vat_mode"),
+        CheckConstraint("entered_amount >= 0", name="entered_amount"),
+        CheckConstraint("supply >= 0 and vat >= 0 and total = supply + vat", name="money"),
+        CheckConstraint("note is null or length(btrim(note)) > 0", name="note"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    deal_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("deals.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int] = mapped_column(SmallInteger)
+    entered_amount: Mapped[int] = mapped_column(BigInteger)  # 업체가 적은 낼 금액
+    vat_mode: Mapped[str] = mapped_column(String(10))
+    supply: Mapped[int] = mapped_column(BigInteger)
+    vat: Mapped[int] = mapped_column(BigInteger)
+    total: Mapped[int] = mapped_column(BigInteger)  # 고객이 낼 금액
+    done_on: Mapped[date] = mapped_column(Date)  # 공사 끝난 날
+    note: Mapped[str | None] = mapped_column(String(300))
+    by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FinalQuoteFile(Base):
+    """최종견적서 버전에 붙인 업체 양식 파일 (files.kind = quote_doc)"""
+
+    __tablename__ = "final_quote_files"
+    __table_args__ = (CheckConstraint("sort between 0 and 9", name="sort"),)
+
+    final_quote_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("final_quotes.id", ondelete="CASCADE"), primary_key=True
+    )
+    file_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("files.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    sort: Mapped[int] = mapped_column(SmallInteger)

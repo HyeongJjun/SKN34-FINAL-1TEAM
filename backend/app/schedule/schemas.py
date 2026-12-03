@@ -316,6 +316,13 @@ class TradeDatesOut(BaseModel):
     request: DateRequestOut | None = Field(description="열린 다른 날짜 요청")
     requests_left: int = Field(description="다른 날짜 요청 남은 수 (2번까지)")
     fit: FitOut | None = Field(description="수락 기다리는 날짜가 다른 공정과 맞는지")
+    proposal_days: list[date] = Field(
+        default=[], description="수락 기다리는 날짜의 일하는 날 (믿집 계산, 한 번에 보기 막대)"
+    )
+    fit_pending: FitOut | None = Field(
+        default=None,
+        description="다른 공정이 낸(수락 전) 날짜까지 같이 볼 때 겹침 (한 번에 수락 전 확인)",
+    )
     start_options: list[StartOptionOut] = Field(
         description="다른 날짜 요청 후보: 겹치지 않는 첫날부터, 같은 기간으로 끝나는 날"
     )
@@ -738,6 +745,13 @@ class FlowLineOut(BaseModel):
     prev: str | None = Field(default=None, description="넘겨주는 말 · 순서 말의 앞 공정")
     on: date | None
     text: str
+    check: str | None = Field(
+        default=None,
+        description="재재 날짜 체크(12/1): ok · overlap · visit_overlap · order · holiday",
+    )
+    who: str | None = Field(
+        default=None, description="이 말을 만든 업체 이름(업체 대화 열기 단추, 12/1). 없으면 None"
+    )
 
 
 class VendorStepOut(BaseModel):
@@ -863,3 +877,57 @@ class DocsOut(BaseModel):
 
 DocsOut.model_rebuild()
 OverviewOut.model_rebuild()
+
+
+# ---- 최종견적서(12/2 #286) ----
+
+
+class FinalQuoteIn(BaseModel):
+    """업체가 올리는 최종견적서: 자기 양식 파일 + 낼 금액 · 부가세 방식 · 끝난 날(공급가 · 합계는 믿집 계산)"""
+
+    file_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    entered_amount: int = Field(
+        ge=0, le=1_000_000_000, description="최종견적서에 적은 낼 금액 그대로"
+    )
+    vat_mode: Literal["included", "excluded", "exempt"]
+    done_on: date = Field(description="공사 끝난 날")
+    note: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+        | None
+    ) = None
+
+    @model_validator(mode="after")
+    def _files_once(self) -> "FinalQuoteIn":
+        if len(set(self.file_ids)) != len(self.file_ids):
+            raise ValueError("같은 파일은 한 번만 붙여 주세요.")
+        return self
+
+
+class FinalQuoteOut(BaseModel):
+    id: uuid.UUID
+    deal_id: uuid.UUID
+    version: int
+    entered_amount: int
+    vat_mode: str
+    supply: int
+    vat: int
+    total: int = Field(description="고객이 낼 최종 금액 (부가세 포함, 믿집 계산)")
+    done_on: date
+    note: str | None
+    sent_at: datetime
+    files: list[QuoteFileOut]
+
+
+class FinalQuoteRowOut(BaseModel):
+    deal_id: uuid.UUID
+    trade: str
+    vendor_name: str
+    confirmed_total: int | None = Field(description="확정한 실측 견적서 합계 (부가세 포함)")
+    final: FinalQuoteOut | None = Field(description="가장 최근 최종견적서 (아직이면 비움)")
+    change: int | None = Field(description="최종 − 확정 (믿집 계산, 늘면 +)")
+
+
+class FinalQuotesOut(BaseModel):
+    rows: list[FinalQuoteRowOut]
+    confirmed_total: int = Field(description="확정한 실측 견적서 합계의 합")
+    final_total: int | None = Field(description="모든 공정에 최종견적서가 왔을 때 최종 합계의 합")

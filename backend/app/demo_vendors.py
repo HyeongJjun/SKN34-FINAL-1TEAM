@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import delete, event, func, select, text
+from sqlalchemy import delete, event, func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.auth import repository as auth_repo
@@ -906,6 +906,7 @@ async def _customer(s, c: dict, password: str, now: datetime) -> bool:
         home = HomeInfoIn(
             sido=c["sido"],
             sgg=c["sgg"],
+            emd=c.get("emd"),
             area_m2=Decimal(c["area_m2"]),
             area_basis="supply",
             occupied=c["occupied"],
@@ -915,6 +916,13 @@ async def _customer(s, c: dict, password: str, now: datetime) -> bool:
             floor=c.get("floor"),
         )
         p = await project_service.create(s, user, home, day)
+        if c.get(
+            "apt_name"
+        ):  # 시연 고객(c06)은 아파트 이름까지(화면 공사 이름 · 연락처 보낼 때 그대로)
+            await s.execute(
+                update(Project).where(Project.id == p.id).values(apt_name=c["apt_name"])
+            )
+            await s.commit()
         await quote_service.ensure_standard(s, p)
     return True
 

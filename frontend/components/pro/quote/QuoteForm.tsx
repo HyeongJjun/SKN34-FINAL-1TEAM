@@ -34,7 +34,7 @@ const VAT_ORDER = ["excluded", "included", "exempt"];
 const extOf = (name: string) => { const m = /\.([a-z0-9]+)$/i.exec(name); const e = (m?.[1] ?? "").toLowerCase(); return e.startsWith("xls") || e === "csv" ? "XLSX" : e === "pdf" ? "PDF" : "IMG"; };
 const sizeText = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const DAY_PICK = [{ value: "1", label: "1일" }, { value: "2", label: "2일" }, { value: "3", label: "3일" }];
-const INCL = [{ value: "removal", label: "기존 벽지 철거" }, { value: "waste", label: "폐기물 처리" }, { value: "spec", label: "벽지 제조사 · 규격" }, { value: "warranty", label: "하자 보수 기간" }];
+const INCL = [{ value: "removal", label: "기존 벽지 철거" }, { value: "waste", label: "폐기물 처리" }, { value: "moving", label: "짐 옮기기" }, { value: "baseboard", label: "걸레받이" }, { value: "spec", label: "벽지 제조사 · 규격" }, { value: "warranty", label: "하자 보수 기간" }];
 const digits = (v: string) => v.replace(/\D/g, "").slice(0, 10);
 // 서버 한도(quote AMOUNT_MAX)와 같아요. 금액 칸은 11자리까지 받아서, 넘는 값을 몰래 잘라 다른 금액으로 만들지 않고 막아요
 const AMOUNT_MAX = 1_000_000_000;
@@ -54,7 +54,7 @@ export function QuoteForm({ v, board, now, embedded = false, headExtra }: { v: V
   const [vat, setVat] = useState<Vat | null>((fixedVat ?? (d?.vat_mode as Vat | null)) ?? null);
   const [days, setDays] = useState(d?.days != null ? String(d.days) : "");
   const [valid, setValid] = useState(d?.valid_until ?? "");
-  const [incl, setIncl] = useState<string[]>([d?.incl_removal ? "removal" : "", d?.incl_waste ? "waste" : "", d?.paper_spec ? "spec" : "", d?.warranty_months ? "warranty" : ""].filter(Boolean));
+  const [incl, setIncl] = useState<string[]>([d?.incl_removal ? "removal" : "", d?.incl_waste ? "waste" : "", d?.incl_moving ? "moving" : "", d?.incl_baseboard ? "baseboard" : "", d?.paper_spec ? "spec" : "", d?.warranty_months ? "warranty" : ""].filter(Boolean));
   const [spec, setSpec] = useState(d?.paper_spec ?? "");
   const [warranty, setWarranty] = useState(d?.warranty_months ? String(d.warranty_months) : "12");
   const [assistOpen, setAssistOpen] = useState(false);
@@ -81,6 +81,8 @@ export function QuoteForm({ v, board, now, embedded = false, headExtra }: { v: V
     valid_until: valid || null,
     incl_removal: incl.includes("removal") ? true : null,
     incl_waste: incl.includes("waste") ? true : null,
+    incl_moving: incl.includes("moving") ? true : null,
+    incl_baseboard: incl.includes("baseboard") ? true : null,
     paper_spec: incl.includes("spec") && spec.trim() ? spec.trim() : null,
     warranty_months: incl.includes("warranty") ? Number(warranty) : null,
   });

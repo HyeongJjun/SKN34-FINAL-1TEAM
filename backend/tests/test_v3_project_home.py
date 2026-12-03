@@ -37,6 +37,7 @@ def test_v3_body_creates_a_member_project_with_home(api):
     assert (p["source"], p["emd"], p["budget_won"]) == ("member", "상계동", 3_000_000)
     assert p["home"] == {
         "trade": "dobae",
+        "dobae": True,
         "scope": "full",
         "spaces": [],
         "faces": ["wall", "ceiling"],
@@ -55,6 +56,7 @@ def test_v3_body_creates_a_member_project_with_home(api):
         "mokgong_spaces": [],
         "floor": None,
         "tile": [],
+        "title": None,
     }
     assert p["size"] == {"band": None, "basis": "supply", "m2": "69.4"}
     assert p["when"] == {"kind": "date", "start": START, "end": None}

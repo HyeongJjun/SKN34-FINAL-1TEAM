@@ -59,6 +59,8 @@ export function budgetText(fit: string | null | undefined, budgetWon: number | n
 
 /** 화면 한 장에 필요한 값(가입 전 · 내 공사 같은 모양) */
 export type StdView = {
+  /** 본표 공정: 도배, 도배를 안 고른 공사는 첫 공정(공종 7가지 조합). 비면 도배 */
+  trade?: "dobae" | "mokgong" | "floor" | "tile";
   scope: "full" | "partial";
   lines: QuoteLine[];
   supply: number;

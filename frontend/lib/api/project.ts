@@ -137,9 +137,9 @@ export const getProjectShell = cache(async (id: string): Promise<ProjectShell | 
   const band = bandOf(p.id, item);
   const sub: number | null = null; // 8칸(공사 · 완료 포함)이라 실측 뒤 작은 단계를 따로 그리지 않아요(#203)
   return {
-    id: p.id, name: projectName(h?.emd ?? p.emd ?? item?.emd, p.region, trades), region: p.region, locked: p.locked,
+    id: p.id, name: projectName(h?.emd ?? p.emd ?? item?.emd, p.region, trades, h?.title ?? item?.title), region: p.region, locked: p.locked,
     home: h, cond, budgetWon: h?.budget_won ?? p.budget_won ?? null, ...band, sub, mock: false,
-    shortName: `${(h?.emd ?? p.emd ?? item?.emd) || p.region.split(" ").at(-1) || p.region} 아파트`,
+    shortName: (h?.title ?? item?.title)?.trim() || `${(h?.emd ?? p.emd ?? item?.emd) || p.region.split(" ").at(-1) || p.region} 아파트`,
   };
 });
 

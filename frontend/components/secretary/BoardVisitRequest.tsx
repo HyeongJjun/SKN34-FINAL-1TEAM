@@ -4,7 +4,7 @@
 // 담은 업체마다 그 업체가 등록한 영업일에서 반나절 하나를 고르면 그 업체에 보내요(안 고른 업체는 이번에 안 보내요).
 // POST /projects/{id}/visits {trade, vendor_ids, picks}: 서버가 영업일 · 빈 반나절 · 한 집 같은 반나절(409)을 다시 봐요.
 // 현장 정보(주차 · 엘리베이터)는 고르지 않아도 되고, 이 카드 안에서 펼쳐 적어요(SiteInfoCard). 사진은 요청 뒤 업체 채팅으로 보내요.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SiteInfoCard } from "@/components/project/SiteInfoCard";
 import { Button } from "@/components/ui/Button";
 import { OpenDayPicker, type DayPick } from "@/components/visit/OpenDayPicker";
@@ -17,7 +17,7 @@ import s from "./flow.module.css";
 type Created = Schemas["VisitCreateOut"];
 type Act = (key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)) => Promise<void>;
 
-export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, act }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile"; draft: VisitDraft; stuck?: { vendor_id: string; state?: string | null }[]; today: string; busy: string | null; act: Act }) {
+export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, act, onPicks }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile"; draft: VisitDraft; stuck?: { vendor_id: string; state?: string | null }[]; today: string; busy: string | null; act: Act; onPicks?: (body: { trade: typeof trade; vendor_ids: string[]; picks: { vendor_id: string; day: string; half: "am" | "pm" }[] } | null) => void }) {
   const word = trade === "dobae" ? "도배" : trade === "floor" ? "마루" : trade === "tile" ? "타일" : "목공";
   const [days, setDays] = useState<Record<string, DayPick | null>>({});
   const [failed, setFailed] = useState<string | null>(null);
@@ -31,6 +31,15 @@ export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, 
   const lines = picks.map((x) => ({ vendor_id: x.vendor_id, text: `${x.name} ${dateShort(x.day)} ${HALF_LABEL[x.half]}` }));
   // 요청할 수 있는 업체가 없으면 날짜 칸이 없으니 단추 대신 안내(#292)
   const btn = requestButton(open.length, picks.length, word);
+  // 공정 둘 이상을 한 번에 보내는 단추(ProjectFlow)에 이 공정 몫을 알려요. 같은 반나절이 겹치면 빼요
+  const key = clash ? "" : JSON.stringify(picks.map(({ vendor_id, day, half }) => [vendor_id, day, half]));
+  const tell = useRef(onPicks);
+  tell.current = onPicks; // 부모가 매번 새로 만드는 함수라 값이 바뀔 때만 알려요
+  useEffect(() => {
+    const rows = key ? (JSON.parse(key) as [string, string, "am" | "pm"][]) : [];
+    tell.current?.(rows.length ? { trade, vendor_ids: rows.map((r) => r[0]), picks: rows.map(([vendor_id, day, half]) => ({ vendor_id, day, half })) } : null);
+    return () => tell.current?.(null); // 카드가 사라지면(보낸 뒤) 묶음에서도 빼요
+  }, [key, trade]);
   return (
     <div className={s.card}>
       <h4>{word} 실측 날짜 고르고 바로 요청하기</h4>

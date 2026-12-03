@@ -221,7 +221,8 @@ function Conditions({ f, q, set, err, busy }: { f: Form; q: Out | null; set: (p:
 
 /** 줄 표: 공종마다 줄(수량 · 단가 · 금액) → 합계 표(순공사비 · 요율 · 공급가 + 부가세).
  *  title: 한 화면에 공정별로 여러 장을 놓을 때 제목(예: '목공 표준견적서 줄') */
-export function MarketSheet({ q, title = "표준견적서 줄" }: { q: Out; title?: string }) {
+/** peek: 가입 전(12/2 2B) 공정마다 앞 줄 몇 개만 열고 나머지는 흐리게(합계는 그대로). 흐린 줄은 화면 읽기에서도 빼요 */
+export function MarketSheet({ q, title = "표준견적서 줄", peek }: { q: Out; title?: string; peek?: number }) {
   const hid = useId();
   return (
     <section className={s.group} aria-labelledby={hid}>
@@ -236,11 +237,21 @@ export function MarketSheet({ q, title = "표준견적서 줄" }: { q: Out; titl
             </span>
             <b className="mj-num">{wonFull(t.total)}</b>
           </h3>
-          <QuoteLines lines={tradeLines(t)} caption={`${t.name} 줄`} />
+          {peek == null ? <QuoteLines lines={tradeLines(t)} caption={`${t.name} 줄`} /> : (
+            <>
+              <QuoteLines lines={tradeLines(t).slice(0, peek)} caption={`${t.name} 앞 줄`} />
+              {tradeLines(t).length > peek ? (
+                <div className={s.peekRest}>
+                  <div className={s.peekBlur} aria-hidden="true"><QuoteLines lines={tradeLines(t).slice(peek)} caption={`${t.name} 나머지 줄`} /></div>
+                  <p className={s.peekNote}>나머지 {tradeLines(t).length - peek}줄은 가입하면 수량 · 단가까지 다 보여요</p>
+                </div>
+              ) : null}
+            </>
+          )}
           <details className={s.why}>
             <summary>수량 · 단가 근거 보기</summary>
             <ul>
-              {t.lines.map((l, i) => (
+              {(peek == null ? t.lines : t.lines.slice(0, peek)).map((l, i) => (
                 <li key={`${l.item}-${i}`}>
                   <b>{l.name}</b>
                   <span>수량: {l.qty_why}</span>
