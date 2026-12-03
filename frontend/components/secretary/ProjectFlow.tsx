@@ -37,7 +37,7 @@ import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
 import { FILTERS, SORTS, passes, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
-import { flowCards } from "./flowAll";
+import { checkLeft, finalSum, flowCards } from "./flowAll";
 import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
 import { OrderCard } from "./OrderCard";
@@ -691,8 +691,13 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
 
   // 공정마다 확정 견적이 모두 나오면 합친 최종 금액(서버 overview.money 값 그대로)
-  if (multi && ov.money.all_confirmed) {
-    cards.push({ key: "final", node: <p><b>최종 견적 합계 <span className="mj-num">{won(ov.money.total)}</span></b> · {ov.money.by_trade.map((m) => `${TRADE_WORD[m.trade as Trade] ?? m.trade} ${won(m.total)}`).join(" + ")}. 공종별 확정 견적서를 합친 금액이에요.</p> });
+  // 공정마다 확정 견적이 모두 나오면 합친 금액. 최종견적서가 다 오면 그 합계로 바꿔요(서버 값 그대로, finalSum)
+  const sum = multi ? finalSum(data.finalQuotes, ov.money) : null;
+  if (sum) {
+    const parts = sum.parts.map((m) => `${TRADE_WORD[m.trade as Trade] ?? m.trade} ${won(m.total)}`).join(" + ");
+    cards.push({ key: "final", node: sum.kind === "final"
+      ? <p><b>최종견적서 합계 <span className="mj-num">{won(sum.total)}</span></b> · {parts}. 확정 합계 {won(sum.confirmed)}에서 바뀐 금액까지 넣은 최종 금액이에요.</p>
+      : <p><b>최종 견적 합계 <span className="mj-num">{won(sum.total)}</span></b> · {parts}. 공종별 확정 견적서를 합친 금액이에요.</p> });
   }
 
   // ── 전체 탭 대화: 공정마다 지난 일 · 공정끼리 넘겨주는 말(서버 overview.flow 글 그대로) → 지금 할 일 ──
@@ -982,6 +987,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </div>
         ) : null}
         {deal && data.finalQuotes ? <FinalQuotes pid={pid} out={data.finalQuotes} /> : null}
+        {/* 완료 확인은 공정마다 따로예요(목록이 공정마다 달라요). 이 공정을 마치면 남은 공정으로 바로 가요 */}
+        {multi && deal?.deal.status === "done" ? (() => {
+          const left = checkLeft((schedule?.trades ?? []).map((t) => t.deal), active) as Trade[];
+          return left.length ? (
+            <div className={s.card}>
+              <p><b>{left.map((t) => TRADE_WORD[t]).join(" · ")}</b>도 공사 끝 확인이 남았어요.</p>
+              <div className={s.row}>{left.map((t) => <Button key={t} size="sm" onClick={() => pickTrade(t)}>{TRADE_WORD[t]} 끝 확인하러 가기</Button>)}</div>
+            </div>
+          ) : null;
+        })() : null}
         {deal?.deal.status === "done" && deal.deal.review_open ? <Button size="sm" onClick={() => setWin({ kind: "review" })}>리뷰 남기기</Button> : null}
         {deal ? <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "schedule", view: "done" })}>공사 끝 확인 보기</Button> : null}
       </>
@@ -1189,10 +1204,11 @@ function FinalQuotes({ pid, out }: { pid: string; out: ApiFinalQuotes }) {
     <div className={s.card} aria-label="최종견적서">
       <h4>최종견적서 <span className={s.note}>부가세 포함 · 믿집 계산</span></h4>
       {out.rows.map((r) => (
-        <div key={r.deal_id} className={s.vrow}>
-          <div className={s.vcol}><b>{TRADE_WORD[r.trade as Trade] ?? r.trade} · {r.vendor_name}</b><span className={s.note}>{r.final ? `확정 ${r.confirmed_total != null ? won(r.confirmed_total) : "—"} · 변경 ${r.change != null ? sign(r.change) : "—"}` : "최종견적서를 기다리는 중"}</span>
-            {r.final?.files.map((f) => <FileRow key={f.file_id} name={f.filename} type={f.content_type} size={f.size} href={`/api/projects/${enc(pid)}/final-quotes/${enc(r.final!.id)}/files/${enc(f.file_id)}`} />)}</div>
+        <div key={r.deal_id} className={`${s.vrow} ${s.vrowWrap}`}>
+          <div className={s.vcol}><b>{TRADE_WORD[r.trade as Trade] ?? r.trade} · {r.vendor_name}</b><span className={s.note}>{r.final ? `확정 ${r.confirmed_total != null ? won(r.confirmed_total) : "—"} · 변경 ${r.change != null ? sign(r.change) : "—"}` : "최종견적서를 기다리는 중"}</span></div>
           <b className="mj-num">{r.final ? won(r.final.total) : "—"}</b>
+          {/* 파일은 금액 아래 한 줄 전체(폰 360에서 금액과 겹치지 않게) */}
+          {r.final?.files.length ? <div className={s.vfiles}>{r.final.files.map((f) => <FileRow key={f.file_id} name={f.filename} type={f.content_type} size={f.size} href={`/api/projects/${enc(pid)}/final-quotes/${enc(r.final!.id)}/files/${enc(f.file_id)}`} />)}</div> : null}
         </div>
       ))}
       {out.final_total != null ? <p className={s.note}>합계 <b className="mj-num">{won(out.final_total)}</b> · 확정 합계 {won(out.confirmed_total)}</p> : null}

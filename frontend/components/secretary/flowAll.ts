@@ -38,3 +38,17 @@ export function flowCards(lines: readonly FlowLine[], trades: readonly string[],
     trade: l.trade,
   }));
 }
+
+/** 공사 끝 확인이 남은 다른 공정(완료 확인은 공정마다 따로예요). 순서는 받은 그대로 */
+export function checkLeft(deals: readonly { trade: string; status: string }[], active: string): string[] {
+  return deals.filter((d) => d.trade !== active && d.status === "checking").map((d) => d.trade);
+}
+
+type Money = { all_confirmed: boolean; total: number; by_trade: readonly { trade: string; total: number }[] };
+type Finals = { final_total?: number | null; confirmed_total: number; rows: readonly { trade: string; final?: { total: number } | null }[] };
+/** 대화 맨 아래 합계 한 줄: 최종견적서가 공정마다 다 오면 그 합계, 아니면 확정 합계(모두 서버 값 그대로) */
+export function finalSum(fq: Finals | null | undefined, money: Money): { kind: "final" | "confirmed"; total: number; parts: { trade: string; total: number }[]; confirmed: number } | null {
+  if (fq?.final_total != null) return { kind: "final", total: fq.final_total, parts: fq.rows.map((r) => ({ trade: r.trade, total: r.final?.total ?? 0 })), confirmed: fq.confirmed_total };
+  if (money.all_confirmed) return { kind: "confirmed", total: money.total, parts: money.by_trade.map((m) => ({ trade: m.trade, total: m.total })), confirmed: money.total };
+  return null;
+}
