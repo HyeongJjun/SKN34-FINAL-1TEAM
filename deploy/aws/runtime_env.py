@@ -16,10 +16,8 @@ from urllib.parse import quote
 AI_KEYS = frozenset(
     {
         "LLM_LIVE",
+        "AGENT_CONTEXT",
         "OPENAI_API_KEY",
-        "OPENROUTER_API_KEY",
-        "JEV_ENABLED",
-        "JEV_MODEL",
         "OPENAI_AGENT_MODEL",
         "OPENAI_REASONING_EFFORT",
         "OPENAI_LIGHT_MODEL",
@@ -28,7 +26,9 @@ AI_KEYS = frozenset(
         "OPENAI_EMBEDDING_MODEL",
     }
 )
-FLAGS = frozenset({"LLM_LIVE", "JEV_ENABLED"})
+# 앱에서 빠진 옛 키. Secret에 남아 있어도 배포를 막지 않고 환경 파일에 쓰지 않는다.
+RETIRED_KEYS = frozenset({"OPENROUTER_API_KEY", "JEV_ENABLED", "JEV_MODEL"})
+FLAGS = frozenset({"LLM_LIVE", "AGENT_CONTEXT"})
 MISSING_SECRET = re.compile(
     r"\s*An error occurred \(ResourceNotFoundException\) "
     r"when calling the GetSecretValue operation: [^\r\n]*\s*"
@@ -111,9 +111,11 @@ def _secret(secret_id: str, region: str, *, optional: bool = False) -> dict | No
 def _ai_config(secret: dict | None) -> dict[str, str]:
     if secret is None:
         return {"LLM_LIVE": "false"}
-    if not set(secret).issubset(AI_KEYS):
+    if not set(secret).issubset(AI_KEYS | RETIRED_KEYS):
         raise RuntimeConfigError("Invalid runtime configuration")
-    result = {key: _valid(value) for key, value in secret.items()}
+    result = {
+        key: _valid(value) for key, value in secret.items() if key not in RETIRED_KEYS
+    }
     for key in FLAGS & result.keys():
         if result[key].lower() not in {"true", "false"}:
             raise RuntimeConfigError("Invalid runtime configuration")

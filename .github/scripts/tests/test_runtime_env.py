@@ -88,14 +88,29 @@ class RuntimeEnvTests(unittest.TestCase):
             "OPENAI_AGENT_MODEL": "fake-model",
             "OPENAI_LIGHT_ROLES": "trade,guide",
             "OPENAI_REASONING_EFFORT": "high",
-            "JEV_ENABLED": "false",
+            "AGENT_CONTEXT": "False",
         }
         text = self.render(ai=ai)
         self.assertIn("LLM_LIVE='true'\n", text)
+        self.assertIn("AGENT_CONTEXT='false'\n", text)
         self.assertIn("OPENAI_API_KEY='fake-only-$key\\'quote\\path'\n", text)
         self.assertIn("OPENAI_AGENT_MODEL='fake-model'\n", text)
         self.assertIn("OPENAI_LIGHT_ROLES='trade,guide'\n", text)
         self.assertNotIn("\nexport ", text)
+
+    def test_retired_keys_are_accepted_but_not_written(self):
+        ai = {
+            "LLM_LIVE": "true",
+            "OPENAI_API_KEY": "fake-key",
+            "OPENROUTER_API_KEY": "fake-retired",
+            "JEV_ENABLED": "true",
+            "JEV_MODEL": "fake-retired-model",
+        }
+        text = self.render(ai=ai)
+        self.assertIn("LLM_LIVE='true'\n", text)
+        self.assertNotIn("OPENROUTER", text)
+        self.assertNotIn("JEV_", text)
+        self.assertNotIn("fake-retired", text)
 
     def test_compose_escaping_preserves_trailing_slashes_and_embedded_apostrophes(self):
         for value in (r"fake\'combo", "fake-trailing\\", "fake'\\"):
@@ -154,6 +169,7 @@ class RuntimeEnvTests(unittest.TestCase):
             {"LLM_LIVE": True},
             {"LLM_LIVE": "yes"},
             {"LLM_LIVE": "true"},
+            {"LLM_LIVE": "false", "AGENT_CONTEXT": "yes"},
             {"LLM_LIVE": "false", "UNKNOWN_SETTING": CANARY},
             ["wrong JSON type"],
         ]
