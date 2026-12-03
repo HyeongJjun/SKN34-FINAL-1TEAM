@@ -447,3 +447,28 @@ def test_schedule_shows_proposed_days_and_pending_overlap(api):
     rows = {t["deal"]["trade"]: t for t in api.get(f"/projects/{pid}/schedule").json()["trades"]}
     assert rows["dobae"]["fit_pending"]["conflicts"] == []
     assert rows["mokgong"]["fit_pending"]["conflicts"] == []
+
+
+def test_pending_check_uses_accepted_dates_while_change_is_pending(api):
+    """수락한 공정이 날짜를 바꾸자고 해도 한 번에 보기는 수락한 날짜로 겹침을 본다(수락 409와 같은 기준, 12/3 리뷰)"""
+    customer, pid, dm, dd = two(api)
+    x = proposal_of(api, "barum@mitjip.test", dm, MOK)
+    use(api, customer)
+    seen = api.get(f"/projects/{pid}/schedule").json()["final_version"]
+    assert accept(api, pid, dm, x, seen).status_code == 200
+    proposal_of(
+        api,
+        "barum@mitjip.test",
+        dm,
+        run(TODAY + timedelta(days=4)),
+        kind="change",
+        reason="자재가 일찍 와요.",
+    )
+    bad = run(MOK[1], 2)  # 수락한 목공 마지막 날과 겹침(바꾸자는 날과는 안 겹침)
+    y = proposal_of(api, "maru@mitjip.test", dd, bad)
+    use(api, customer)
+    out = api.get(f"/projects/{pid}/schedule").json()
+    d = {t["deal"]["trade"]: t for t in out["trades"]}["dobae"]
+    assert [c["trade"] for c in d["fit_pending"]["conflicts"]] == ["mokgong"]
+    no = accept(api, pid, dd, y, out["final_version"])
+    assert no.status_code == 409 and no.json()["error"]["code"] == "overlap"

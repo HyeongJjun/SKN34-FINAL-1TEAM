@@ -896,6 +896,12 @@ class FinalQuoteIn(BaseModel):
         | None
     ) = None
 
+    @model_validator(mode="after")
+    def _files_once(self) -> "FinalQuoteIn":
+        if len(set(self.file_ids)) != len(self.file_ids):
+            raise ValueError("같은 파일은 한 번만 붙여 주세요.")
+        return self
+
 
 class FinalQuoteOut(BaseModel):
     id: uuid.UUID

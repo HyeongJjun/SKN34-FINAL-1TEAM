@@ -91,6 +91,10 @@ def test_send_date_file_and_other_vendor(api):
     photo = upload(api, kind="work_photo", name="a.jpg").json()["id"]
     bad = body(api) | {"file_ids": [photo]}
     assert api.post(f"/vendor/deals/{did}/final-quotes", json=bad).status_code == 422
+    # 같은 파일 두 번은 버전 충돌(409 stale)이 아니라 422(12/3 리뷰)
+    f = doc(api)
+    twice = body(api) | {"file_ids": [f, f]}
+    assert api.post(f"/vendor/deals/{did}/final-quotes", json=twice).status_code == 422
     from tests.test_vendor_profile import approved_vendor
 
     approved_vendor(api, "other@mitjip.test")

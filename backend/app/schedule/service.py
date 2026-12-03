@@ -1268,10 +1268,11 @@ async def schedule_for(
         await _changed(s, ids),
     )
     accepted = [d for d in deals if d.status in AFTER_DATES_ACCEPTED and d.start_date]
-    # 한 번에 보기: 다른 공정은 낸 날짜(수락 전)가 있으면 그 날짜, 없으면 수락한 날짜로 겹침을 본다
+    # 한 번에 보기: 다른 공정은 낸 날짜(수락 전)가 있으면 그 날짜, 없으면 수락한 날짜로 겹침을 본다.
+    # 이미 수락한 공정의 '바꾸자는 날짜'는 아직 수락 전이라 수락한 날짜 그대로 본다(accept_dates와 같은 기준)
     shown = {o.trade: o for o in accepted}
     for o in deals:
-        if o.id in pend:
+        if o.id in pend and o.trade not in shown:
             x = pend[o.id]
             shown[o.trade] = SimpleNamespace(
                 trade=o.trade,
