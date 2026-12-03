@@ -43,6 +43,8 @@ type StoredInfo = {
   mok?: boolean;
   /** 공사 이름(12/2 시안 '내 집 공사'). 비면 화면이 지어요 */
   title?: string;
+  floor_scope?: "full" | "partial";
+  floor_spaces?: string[];
 };
 export type GuestSaved = { v: 3; key: string; saved_at: string; info: StoredInfo };
 
@@ -74,7 +76,9 @@ function valid(x: unknown): x is GuestSaved {
     (i.mokgong_spaces === undefined || (Array.isArray(i.mokgong_spaces) && i.mokgong_spaces.length <= 8 && i.mokgong_spaces.every((s) => typeof s === "string" && SPACE_KEYS.has(s)))) &&
     (i.dobae === undefined || typeof i.dobae === "boolean") &&
     (i.mok === undefined || typeof i.mok === "boolean") &&
-    (i.title === undefined || str(i.title, 20))
+    (i.title === undefined || str(i.title, 20)) &&
+    (i.floor_scope === undefined || i.floor_scope === "full" || i.floor_scope === "partial") &&
+    (i.floor_spaces === undefined || (Array.isArray(i.floor_spaces) && i.floor_spaces.length <= 7 && i.floor_spaces.every((s) => typeof s === "string" && s !== "entry" && SPACE_KEYS.has(s))))
   );
 }
 
@@ -104,6 +108,8 @@ function toStored(d: InfoDraft): StoredInfo {
     dobae: !!d.dobae,
     mok: !!d.mok,
     title: (d.title ?? "").slice(0, 20),
+    floor_scope: d.floScope ?? "full",
+    floor_spaces: d.floSpaces ?? [],
   };
 }
 
@@ -128,6 +134,8 @@ export function draftOf(s: GuestSaved): InfoDraft {
     mokSpaces: (i.mokgong_spaces ?? []) as InfoDraft["spaces"],
     dobae: i.dobae ?? i.grade != null,
     title: i.title ?? "",
+    floScope: i.floor_scope ?? "full",
+    floSpaces: (i.floor_spaces ?? []) as InfoDraft["spaces"],
   };
 }
 

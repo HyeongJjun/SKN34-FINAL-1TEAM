@@ -7,12 +7,14 @@ import { Segmented } from "@/components/ui/Segmented";
 import { OTHER_SPACES, ROOM_KINDS, roomsOf, spaceLabel, withOthers, withRooms, type SpaceKind } from "@/lib/guest/info";
 import s from "./RoomPick.module.css";
 
-export function RoomPick({ value, onChange, error, what }: {
+export function RoomPick({ value, onChange, error, what, without = [] }: {
   value: readonly SpaceKind[];
   onChange: (v: SpaceKind[]) => void;
   error?: string;
   /** '도배' · '목공': 묶음 이름과 요약에 써요 */
   what: string;
+  /** 고를 수 없는 곳(마루는 현관 빼요, #276) */
+  without?: readonly SpaceKind[];
 }) {
   const rooms = roomsOf(value).map(spaceLabel);
   const n = rooms.length;
@@ -27,7 +29,7 @@ export function RoomPick({ value, onChange, error, what }: {
         <p className={s.hint}>{n ? `고른 방: ${rooms.join(" · ")}` : "방은 빼고 아래 곳만 해요"}</p>
       </div>
       <ChoiceChips multiple legend="그 밖의 곳" value={others} onChange={(v) => onChange(withOthers(value, v as SpaceKind[]))}
-        options={OTHER_SPACES.map((k) => ({ value: k, label: spaceLabel(k) }))} />
+        options={OTHER_SPACES.filter((k) => !without.includes(k)).map((k) => ({ value: k, label: spaceLabel(k) }))} />
       <p className={s.sum} role="status"><b>고른 곳</b>{all.length ? all.join(" · ") : "아직 고른 곳이 없어요"}</p>
       {error ? <p className="mj-error" role="alert">{error}</p> : null}
     </div>

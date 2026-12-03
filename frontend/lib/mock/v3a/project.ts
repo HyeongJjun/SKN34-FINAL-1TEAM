@@ -19,7 +19,7 @@ export type MockProject = {
 
 const home = (info: S["HomeInfoIn"], emd: string, sgg = info.sgg): S["HomeInfoOut"] => ({
   trade: "dobae", dobae: info.dobae ?? true, scope: info.scope, spaces: info.spaces, faces: info.faces, housing: "apt", sido: info.sido, sgg, emd,
-  area_m2: String(info.area_m2), area_basis: info.area_basis, occupied: info.occupied, grade: info.grade ?? null, mokgong: info.mokgong ?? [], mokgong_scope: info.mokgong_scope ?? "full", mokgong_spaces: info.mokgong_spaces ?? [], tile: info.tile ?? [],
+  area_m2: String(info.area_m2), area_basis: info.area_basis, occupied: info.occupied, grade: info.grade ?? null, mokgong: info.mokgong ?? [], mokgong_scope: info.mokgong_scope ?? "full", mokgong_spaces: info.mokgong_spaces ?? [], floor_scope: info.floor_scope ?? "full", floor_spaces: info.floor_spaces ?? [], tile: info.tile ?? [],
   budget_won: info.budget_won ?? null, start_date: info.start_date ?? null,
 });
 

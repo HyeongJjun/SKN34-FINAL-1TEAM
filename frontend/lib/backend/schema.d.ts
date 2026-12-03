@@ -4665,6 +4665,19 @@ export interface components {
              */
             floor?: ("maru" | "deco") | null;
             /**
+             * Floor Scope
+             * @description 마루 전체 · 부분(고른 공간만, #276)
+             * @default full
+             * @enum {string}
+             */
+            floor_scope: "full" | "partial";
+            /**
+             * Floor Spaces
+             * @description 부분 마루일 때 고른 공간 (전체면 비움)
+             * @default []
+             */
+            floor_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "dress")[];
+            /**
              * Tile
              * @description 타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)
              * @default []
@@ -4731,6 +4744,17 @@ export interface components {
             mokgong_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "entry" | "dress")[];
             /** Floor */
             floor?: ("maru" | "deco") | null;
+            /**
+             * Floor Scope
+             * @default full
+             * @enum {string}
+             */
+            floor_scope: "full" | "partial";
+            /**
+             * Floor Spaces
+             * @default []
+             */
+            floor_spaces: ("living" | "kitchen" | "master" | "room1" | "room2" | "hall" | "dress")[];
             /**
              * Tile
              * @default []

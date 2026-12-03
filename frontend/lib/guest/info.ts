@@ -59,18 +59,23 @@ export type InfoDraft = {
   mokSpaces?: SpaceKind[];
   /** 공사 이름(12/2 시안). 비우면 '내 집 공사'처럼 화면이 지어요 */
   title?: string;
+  /** 마루 범위(전체 · 부분, #276)와 부분일 때 고른 공간(현관 빼고). 옛 기기 답에는 없어서 비면 전체 */
+  floScope?: "full" | "partial";
+  floSpaces?: SpaceKind[];
 };
 
 export const EMPTY_DRAFT: InfoDraft = {
   scope: "full", spaces: [], faces: ["wall", "ceiling"], sido: "", sgg: "", emd: "",
   area: "", basis: "supply", occupied: null, grade: null, budget: "", start: null, mok: false, mokgong: [], flo: false, floor: null,
-  mokScope: "full", mokSpaces: [],
+  mokScope: "full", mokSpaces: [], floScope: "full", floSpaces: [],
 };
 
 /** 방(안방 · 작은방 1 · 2). 고르는 규칙은 ./rooms(저장한 방을 지켜요, #252 리뷰) */
 export const ROOM_KINDS: readonly SpaceKind[] = ROOMS;
 /** 방 말고 고르는 곳 */
 export const OTHER_SPACES: readonly SpaceKind[] = ["living", "kitchen", "hall", "entry", "dress"];
+/** 마루 깔 공간(현관은 타일이라 빼요, 서버 FloorSpaceKind) */
+export type FloorSpaceKind = Exclude<SpaceKind, "entry">;
 export { roomCount, roomsOf, withOthers, withRooms } from "./rooms";
 
 export const SPACES: { key: SpaceKind; label: string }[] = [
@@ -118,10 +123,10 @@ export function budgetWon(budget: string): number | null {
   return t ? Number(t) * 10000 : null;
 }
 
-export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong" | "mokSpaces" | "floor", string>>;
+export type InfoErrors = Partial<Record<"spaces" | "faces" | "region" | "area" | "occupied" | "grade" | "budget" | "mokgong" | "mokSpaces" | "floor" | "floSpaces", string>>;
 /** 틀린 칸 순서(첫 칸으로 초점을 옮겨요, I6 B) */
-export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "mokSpaces", "floor", "budget"];
-export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", mokSpaces: "목공 공간", floor: "마루 종류" };
+export const ERROR_ORDER: (keyof InfoErrors)[] = ["spaces", "faces", "region", "area", "occupied", "grade", "mokgong", "mokSpaces", "floor", "floSpaces", "budget"];
+export const ERROR_NAME: Record<keyof InfoErrors, string> = { spaces: "공간", faces: "면", region: "지역", area: "면적", occupied: "공사할 때 집", grade: "벽지", budget: "예산", mokgong: "목공 할 곳", mokSpaces: "목공 공간", floor: "마루 종류", floSpaces: "마루 공간" };
 
 /** 제출할 때 한 번 검사해요(I6 B). 오류 글은 [무엇이 문제] + [고치는 법](U5) */
 export function checkDraft(d: InfoDraft): InfoErrors {
@@ -154,6 +159,7 @@ export function checkDraft(d: InfoDraft): InfoErrors {
     if (!ms.length) e.mokSpaces = "목공할 방이나 곳을 하나 이상 골라 주세요.";
     else if (d.mokgong.includes("door") && !roomCount(ms)) e.mokSpaces = "방문을 바꿀 방을 하나 이상 골라 주세요.";
   }
+  if (d.flo && d.floScope === "partial" && !(d.floSpaces ?? []).length) e.floSpaces = "마루를 깔 방이나 곳을 하나 이상 골라 주세요.";
   const b = d.budget.replace(/[,\s]/g, "");
   if (b) {
     if (!/^\d{1,6}$/.test(b)) e.budget = "예산은 만 원 단위 숫자로 넣어 주세요. 예: 300";
@@ -167,6 +173,7 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
   const dobae = !!d.dobae;
   const partial = dobae && d.scope === "partial";
   const mokPartial = d.mok && d.mokScope === "partial";
+  const floPartial = d.flo && d.floScope === "partial";
   return {
     trade: "dobae",
     dobae,
@@ -188,6 +195,8 @@ export function toHomeInfo(d: InfoDraft): HomeInfo {
     mokgong_scope: mokPartial ? "partial" : "full",
     mokgong_spaces: mokPartial ? d.mokSpaces ?? [] : [],
     title: d.title?.trim() || null,
+    floor_scope: floPartial ? "partial" : "full",
+    floor_spaces: floPartial ? (d.floSpaces ?? []).filter((k): k is FloorSpaceKind => k !== "entry") : [],
   };
 }
 
@@ -214,6 +223,8 @@ export function fromSaved(h: HomeInfoSaved): InfoDraft {
     mokScope: h.mokgong_scope ?? "full",
     mokSpaces: h.mokgong_spaces ?? [],
     title: h.title ?? "",
+    floScope: h.floor_scope ?? "full",
+    floSpaces: h.floor_spaces ?? [],
   };
 }
 
