@@ -32,7 +32,10 @@ ROLE = {
     "quote_explanation": "quote_explanation",
     "schedule": "schedule",
 }
-_TAG = re.compile(r"</?\s*(?:자료|data|system|지시|고객|고지)[^>]*>", re.IGNORECASE)
+_TAG_HEAD = r"</?\s*(?:자료|data|system|지시|고객|고지)"
+# 태그 끝을 찾다가 다음 '<'에서 멈춰 긴 고객 글도 한 번만 훑는다
+_TAG = re.compile(_TAG_HEAD + r"[^<>]*>", re.IGNORECASE)
+_TAG_OPEN = re.compile(_TAG_HEAD, re.IGNORECASE)
 
 
 class LlmSentence(BaseModel):
@@ -57,7 +60,8 @@ def prompt(route: str, trade: TradeCode | None = None) -> str:
 
 def _data(s: str) -> str:
     """데이터 칸의 경계 문자 · 숨은 글자를 떼어 지시로 읽히지 않게 한다(LM-01)."""
-    return _TAG.sub(" ", re.sub("[\u200b-\u200f\u2060\ufeff]", "", s or ""))
+    s = re.sub("[\u200b-\u200f\u2060\ufeff]", "", s or "")
+    return _TAG_OPEN.sub(" ", _TAG.sub(" ", s))
 
 
 async def rewrite(
