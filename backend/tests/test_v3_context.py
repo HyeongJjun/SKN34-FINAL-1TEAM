@@ -372,10 +372,10 @@ def test_reading_is_not_called(no_llm, monkeypatch, on, mode, button):
     assert seen == []
 
 
-def test_setting_is_off_by_default():
+def test_setting_is_on_by_default():
     from app.config import Settings
 
-    assert Settings.model_fields["agent_context"].default is False
+    assert Settings.model_fields["agent_context"].default is True
 
 
 # ---- 사람 말 ----

@@ -185,6 +185,7 @@ def test_multi_order_keeps_dobae_trade_when_details_are_missing(monkeypatch, que
         return schema.model_validate({"facts": [], "request": None})
 
     monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "agent_context", False)
     answer = turn(question, facts=FACTS, mode="llm").answer
 
     assert answer.trace.route == "multi"
@@ -250,6 +251,7 @@ def test_trade_roles_apply_without_lookup_request_or_facts(
         return None, []
 
     monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "agent_context", False)
     monkeypatch.setattr(llm_mode, "rewrite", rewrite)
     monkeypatch.setitem(orchestrator.AGENTS, "trade", record_trade)
     result = turn(question, facts=FACTS, mode="llm").answer
@@ -751,6 +753,7 @@ def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(
         for code in ("dobae", "mokgong")
     }
     monkeypatch.setattr(gate_mod.clf, "probs", lambda _: {"trade": 0.99})
+    monkeypatch.setattr("app.agent.v3.turn.settings.agent_context", False)
     monkeypatch.setattr("app.agent.v3.turn.registered", lambda: specialists)
     monkeypatch.setitem(
         orchestrator.AGENTS,

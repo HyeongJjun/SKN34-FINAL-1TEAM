@@ -19,6 +19,12 @@ from app.knowledge import bm25
 CTX = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 11, 26))
 
 
+@pytest.fixture(autouse=True)
+def _context_off(monkeypatch):
+    """문맥 해석을 끈 길(끔 · 해석 실패)에서 도배 담당을 본다. 켠 길은 tests/test_v3_context.py."""
+    monkeypatch.setattr(llm.settings, "agent_context", False)
+
+
 def test_tile_wall_search_keeps_direct_evidence_only():
     index = bm25.build(
         [

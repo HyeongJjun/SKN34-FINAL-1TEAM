@@ -52,6 +52,7 @@ def test_dobae_turn_uses_question_prompt_instead_of_rewriting(monkeypatch):
         return schema.model_validate({"facts": [], "request": None})
 
     monkeypatch.setattr(llm, "structured", fake)
+    monkeypatch.setattr(llm.settings, "agent_context", False)
     ctx = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 11, 19), mode="llm")
     result = asyncio.run(run_turn(q, ctx, kb=kb))
 

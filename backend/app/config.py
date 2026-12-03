@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     openai_light_effort: str = "none"
     openai_light_roles: str = "trade"  # 작은 모델을 쓸 역할 (쉼표로)
     # true면 LLM 사용일 때 지난 대화를 보고 이어진 말을 풀어 쓰고 담당을 고른다(턴마다 작은 모델 한 번)
-    agent_context: bool = False
+    agent_context: bool = True
     # 입구 관문(v2). 학습 모델 신뢰도가 이보다 낮으면 되묻는다 (#70에서 0.7로 정함)
     intent_confidence_threshold: float = 0.7
     # v3 실시간 줄기 키 앞말. 비우면 mj:{app_env} (테스트 · 묶음끼리 섞이지 않게 바꿀 수 있다)
