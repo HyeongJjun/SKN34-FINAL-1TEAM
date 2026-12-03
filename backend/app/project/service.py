@@ -137,7 +137,9 @@ async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> No
     마루 자재를 골랐으면 마루 공정 한 줄(자재 하나만), 타일 할 곳을 골랐으면 타일 공정 한 줄을 더한다."""
     kind_id: dict[str, uuid.UUID] = {}
     dobae_spaces = data.spaces if data.dobae else []  # 도배를 안 하면 도배 공간은 쓰지 않아요(12/1)
-    for i, kind in enumerate(dict.fromkeys([*dobae_spaces, *data.mokgong_spaces])):
+    floor_spaces = data.floor_spaces if data.floor else []
+    all_kinds = [*dobae_spaces, *data.mokgong_spaces, *floor_spaces]
+    for i, kind in enumerate(dict.fromkeys(all_kinds)):
         row = ProjectSpace(project_id=p.id, name=SPACE_NAMES[kind], sort=i, kind=kind)
         s.add(row)
         await s.flush()
@@ -164,10 +166,19 @@ async def _write_home_parts(s: AsyncSession, p: Project, data: HomeInfoIn) -> No
             )
         )
     if data.floor:
-        s.add(ProjectTrade(project_id=p.id, trade="floor", items=[data.floor]))
+        s.add(
+            ProjectTrade(project_id=p.id, trade="floor", items=[data.floor], scope=data.floor_scope)
+        )
     if data.tile:
         s.add(ProjectTrade(project_id=p.id, trade="tile", items=list(data.tile)))
     await s.flush()
+    if floor_spaces:  # 부분 마루(#276): 마루 × 공간 연결
+        s.add_all(
+            [
+                ProjectTradeSpace(project_id=p.id, trade="floor", space_id=kind_id[k])
+                for k in floor_spaces
+            ]
+        )
     if data.dobae:
         s.add_all([ProjectTradeSpace(project_id=p.id, trade=data.trade, space_id=i) for i in ids])
     if data.mokgong:
@@ -358,6 +369,8 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
     linked = {link.space_id for link in links if link.trade == "dobae"}
     mok_linked = {link.space_id for link in links if link.trade == "mokgong"}
     mok = next((x for x in trades if x.trade == "mokgong"), None)
+    fl = next((x for x in trades if x.trade == "floor"), None)
+    floor_linked = {link.space_id for link in links if link.trade == "floor"}
     return HomeInfoOut(
         trade="dobae",
         dobae=t is not None,
@@ -378,6 +391,8 @@ def _home(p: Project, spaces: list, trades: list, links: list) -> HomeInfoOut | 
         mokgong_scope=mok.scope if mok else "full",
         mokgong_spaces=[sp.kind for sp in spaces if sp.kind and sp.id in mok_linked],
         floor=next((x.items[0] for x in trades if x.trade == "floor" and x.items), None),
+        floor_scope=fl.scope if fl else "full",
+        floor_spaces=[sp.kind for sp in spaces if sp.kind and sp.id in floor_linked],
         tile=next((list(x.items) for x in trades if x.trade == "tile"), []),
         title=p.title,
     )

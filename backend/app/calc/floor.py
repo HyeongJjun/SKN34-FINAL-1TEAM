@@ -65,6 +65,9 @@ class FloorInput:
     area_basis: AreaBasis
     kind: Kind
     occupied: bool
+    share: Decimal | None = (
+        None  # 부분 공사: 고른 공간 바닥 몫(0~1, calc.space_share 바닥 표). 비우면 전체
+    )
 
 
 @dataclass(frozen=True)
@@ -166,6 +169,9 @@ def quote(inp: FloorInput, p: FloorPrices) -> FloorQuote:
         raise ValueError("면적은 0보다 커야 해요")
     if inp.kind not in KINDS:
         raise ValueError("마루 자재를 골라야 해요")
+    if inp.share is not None and not Decimal(0) < inp.share <= 1:
+        raise ValueError("공간 몫은 0보다 크고 1 이하여야 해요")
+    s = inp.share if inp.share is not None else Decimal(1)
     k, src, name = inp.kind, p.sources, KIND_NAME[inp.kind]
     if inp.area_basis == "supply":
         supply, exclusive = inp.area_m2, m2(inp.area_m2 / p.supply_per_exclusive)
@@ -175,9 +181,9 @@ def quote(inp: FloorInput, p: FloorPrices) -> FloorQuote:
 
     mk = p.market.get(k)
     if mk is not None:
-        lines, area, md = _market_lines(k, mk, py, src)
+        lines, area, md = _market_lines(k, mk, py * s, src)
     else:
-        lines, area, md = _public_lines(k, p, exclusive, src)
+        lines, area, md = _public_lines(k, p, exclusive * s, src)
     lines += [
         _later("remove_floor", "기존 바닥재 철거", src["none"]),
         _later("level", "바닥 수평 · 들뜬 곳 보수", src["none"]),
@@ -199,6 +205,8 @@ def quote(inp: FloorInput, p: FloorPrices) -> FloorQuote:
     steps.append(Step("finish", "정리 · 청소", 1))
     days = Decimal(sum(s.half_days for s in steps)) / 2
 
+    # 부분 공사(#276): 까는 양 문장에 고른 곳 몫을 같이 적어요
+    part = "" if s == 1 else f" × 고른 곳 {int(s * 100)}%"
     assumptions = []
     if k == "maru":
         assumptions.append("바닥 보양은 업체가 서비스로 넣는 경우가 많아 묶음 포함으로 뒀어요.")
@@ -207,14 +215,14 @@ def quote(inp: FloorInput, p: FloorPrices) -> FloorQuote:
             assumptions.append(f"공급면적은 전용면적 × {p.supply_per_exclusive}로 환산했어요.")
         assumptions += [
             f"{name}은 실제 업체 견적서 {mk.quotes}건의 중앙값이에요. 평당 단가에 자재와 시공이 들어 있어요.",
-            f"까는 양은 공급 {py}평의 {int(mk.qty_per_py * 100)}%로 잡았어요. 실측 때 방마다 다시 재요.",
+            f"까는 양은 공급 {py}평의 {int(mk.qty_per_py * 100)}%{part}로 잡았어요. 실측 때 방마다 다시 재요.",
         ]
     else:
         if inp.area_basis == "supply":
             assumptions.append(f"전용면적은 공급면적 ÷ {p.supply_per_exclusive}로 환산했어요.")
         assumptions += [
             (
-                f"까는 면적은 전용면적의 {int(p.floor_share * 100)}%로 잡았어요. "
+                f"까는 면적은 전용면적의 {int(p.floor_share * 100)}%{part}로 잡았어요. "
                 "욕실 · 현관 · 붙박이 가구 아래는 빼요. 실측 때 방마다 다시 재요."
             ),
             f"{name}은 모은 견적서에 없어 표준 품(재료 제외)과 팀 가정 자재값으로 셌어요.",

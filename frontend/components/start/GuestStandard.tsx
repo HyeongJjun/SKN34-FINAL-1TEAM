@@ -51,7 +51,7 @@ export function GuestStandard({ mock }: { mock: boolean }) {
       const budget = budgetText(r.budget_fit, info.budget_won);
       const condition = conditionText({ ...info, grade: info.grade ?? null, area_m2: r.area_m2, area_basis: r.area_basis });
       if (r.market?.parts.length) {
-        setSt({ kind: "market", v: { m: r.market, partial: info.scope === "partial" || info.mokgong_scope === "partial", days: r.days, budget, condition } });
+        setSt({ kind: "market", v: { m: r.market, partial: info.scope === "partial" || info.mokgong_scope === "partial" || info.floor_scope === "partial", days: r.days, budget, condition } });
         return;
       }
       const parts = r.parts.map((x) => ({ trade: x.trade, lines: toQuoteLines(x.lines, "full"), supply: x.supply, vat: x.vat, total: x.total }));

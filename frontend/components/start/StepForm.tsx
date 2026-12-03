@@ -40,7 +40,7 @@ export type StepMode = "guest" | "member" | "edit";
 type Step = "home" | "work";
 const STEPS = ["우리 집", "원하는 공사", "표준견적서"] as const;
 /** 12/1 시안: 공사는 목공 · 도배 · 마루 세 개만 칩으로 보여요(장판 · 타일 칩은 숨겨요) */
-const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces", "floor"] };
+const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces", "floor", "floSpaces"] };
 /** '하고 싶은 공사' 칩 이름 */
 const TRADE_NAME: Record<(typeof TRADE_CHIPS)[number], string> = { mokgong: "목공", dobae: "도배", floor: "마루" };
 const errorsIn = (e: InfoErrors, step: Step): InfoErrors => Object.fromEntries(KEYS[step].filter((k) => e[k]).map((k) => [k, e[k]]));
@@ -279,6 +279,12 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
                 {/* 데코타일은 시장 자료가 없어 '준비 중'(눌리지 않아요). 예전에 고른 데코타일은 다시 고르게 해요(checkDraft) */}
                 <Row id={ERROR_ID.floor} label="마루 종류" help={<Tip label="마루 종류" terms={["마루"]} note="강마루는 합판 위에 얇은 원목 무늬판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요." />} error={eWork.floor}>
                   <ChoiceChips legend="마루 종류" hideLegend value={d.floor} onChange={(v) => set({ floor: v as FloorKind })} options={[...FLOOR_KINDS.map((x) => ({ value: x.key, label: x.label })), { value: "deco", label: "데코타일", soon: true }]} />
+                </Row>
+                {/* #276: 마루도 전체 · 부분. 부분이면 고른 곳 바닥 몫만큼 세요(현관은 타일이라 빼요) */}
+                <Row id={ERROR_ID.floSpaces} label="마루 범위" help={<Tip label="마루 범위" terms={[]} note="전체는 욕실 · 현관 · 발코니를 뺀 집 안 바닥이에요. 방이나 거실만 바꾸려면 부분을 골라요." />}>
+                  <Segmented legend="마루 범위" hideLegend full value={d.floScope ?? "full"} onChange={(v) => set(v === "partial" ? { floScope: "partial" } : { floScope: "full", floSpaces: [] })}
+                    options={[{ value: "full", label: "전체" }, { value: "partial", label: "부분" }]} />
+                  {d.floScope === "partial" ? <RoomPick what="마루" without={["entry"]} value={d.floSpaces ?? []} error={eWork.floSpaces} onChange={(v) => set({ floSpaces: v })} /> : null}
                 </Row>
               </section>
             ) : null}

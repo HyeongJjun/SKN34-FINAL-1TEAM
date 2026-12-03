@@ -13,10 +13,10 @@ export function pickTrades(next: readonly string[]): Picked {
 
 /** 오류 칸 id(InfoForm FIELD_ID와 같은 이름). 부분 목공 공간(mokSpaces)도 목공 자세히 칸으로 가요. trades는 '하고 싶은 공사' 칩 줄(도배를 끄면) */
 export const ERROR_ID: Record<string, string> = {
-  trades: "inf-trades", mokgong: "inf-mokgong", mokSpaces: "inf-mokgong", grade: "inf-grade", spaces: "inf-spaces", faces: "inf-faces", floor: "inf-floor",
+  trades: "inf-trades", mokgong: "inf-mokgong", mokSpaces: "inf-mokgong", grade: "inf-grade", spaces: "inf-spaces", faces: "inf-faces", floor: "inf-floor", floSpaces: "inf-floor-spaces",
 };
 /** 화면 위에서 아래 순서: 칩 줄 → 목공 → 마루 → 도배(벽지 · 범위) */
-const ORDER = ["trades", "mokgong", "mokSpaces", "floor", "grade", "spaces", "faces"];
+const ORDER = ["trades", "mokgong", "mokSpaces", "floor", "floSpaces", "grade", "spaces", "faces"];
 
 /** 제출할 때 옮겨 갈 첫 오류 칸 id. 도배를 끄면 칩 줄. 없으면 null */
 export function firstErrorId(errorKeys: readonly string[], dobaeOn: boolean): string | null {

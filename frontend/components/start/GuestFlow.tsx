@@ -18,7 +18,7 @@ import type { Region } from "@/lib/api/project";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { dateLong, numText, wonFull } from "@/lib/format";
 import { calcGuest } from "@/lib/guest/api";
-import { EMPTY_DRAFT, FACES, PYEONG_M2, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type InfoDraft, type InfoErrors, type MokItem } from "@/lib/guest/info";
+import { EMPTY_DRAFT, FACES, PYEONG_M2, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type InfoDraft, type InfoErrors, type MokItem, spaceLabel } from "@/lib/guest/info";
 import { tradeLines } from "@/lib/guest/market";
 import { draftOf, readGuest, writeGuest } from "@/lib/guest/store";
 import { termByName, termHref, type Term } from "@/lib/guide";
@@ -44,7 +44,7 @@ const withTrades = (d: InfoDraft, ks: TradeKey[]): InfoDraft => {
   return { ...d, mok: ks.includes("mokgong"), flo, floor: flo ? d.floor ?? "maru" : d.floor, dobae: ks.includes("dobae") };
 };
 /** 공종 카드에서 그 공정이 다 찼는지(그 공정 칸 오류만) */
-const TRADE_KEYS: Record<TradeKey, (keyof InfoErrors)[]> = { mokgong: ["mokgong", "mokSpaces"], floor: ["floor"], dobae: ["grade", "spaces", "faces"] };
+const TRADE_KEYS: Record<TradeKey, (keyof InfoErrors)[]> = { mokgong: ["mokgong", "mokSpaces"], floor: ["floor", "floSpaces"], dobae: ["grade", "spaces", "faces"] };
 const tradeErrors = (d: InfoDraft, k: TradeKey) => { const e = checkDraft(d); return TRADE_KEYS[k].map((x) => e[x]).filter((x): x is string => !!x); };
 const pyText = (m2: string) => { const n = Number(m2); return m2.trim() && Number.isFinite(n) && n > 0 ? (Math.round((n / PYEONG_M2) * 10) / 10).toFixed(1) : null; };
 const MOK_OPTS: Opt[] = [
@@ -57,7 +57,7 @@ const KIND_WORD: Record<string, string> = { dobae: "도배", mokgong: "목공", 
 /** 노트 · 말풍선에 쓰는 공정별 답 한 줄 */
 function tradeAnswer(d: InfoDraft, k: TradeKey): string {
   if (k === "mokgong") return [d.mokgong.map((x) => MOK_WORD[x]).join(" · "), d.mokScope === "partial" ? "부분" : "전체"].filter(Boolean).join(" · ");
-  if (k === "floor") return d.floor === "maru" ? "강마루" : "";
+  if (k === "floor") return [d.floor === "maru" ? "강마루" : "", d.floScope === "partial" ? ["부분", ...(d.floSpaces ?? []).map(spaceLabel)].join(" · ") : "전체"].filter(Boolean).join(" · ");
   return [d.grade === "economy" ? "합지" : d.grade === "basic" ? "실크" : "", d.scope === "partial" ? "부분" : "전체"].filter(Boolean).join(" · ");
 }
 
@@ -124,7 +124,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
     setQuote({ kind: "loading" });
     const info = JSON.parse(quoteKey) as ReturnType<typeof toHomeInfo>;
     calcGuest(info, mock)
-      .then((r) => { if (live) setQuote(r.market?.parts.length ? { kind: "ok", m: r.market, partial: info.scope === "partial" || info.mokgong_scope === "partial" } : { kind: "error", msg: "시장견적서를 만들지 못했어요." }); })
+      .then((r) => { if (live) setQuote(r.market?.parts.length ? { kind: "ok", m: r.market, partial: info.scope === "partial" || info.mokgong_scope === "partial" || info.floor_scope === "partial" } : { kind: "error", msg: "시장견적서를 만들지 못했어요." }); })
       .catch((e) => { if (live) setQuote({ kind: "error", msg: errorText(e) }); });
     return () => { live = false; };
   }, [quoteKey, mock, qTry]);
@@ -326,16 +326,20 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
       { id: "mok-where", title: "어디를 바꾸세요?", sub: "여러 개 골라도 돼요", terms: ["천장 몰딩", "걸레받이"] },
       { id: "mok-scope", title: "어디까지 하세요?", note: "전체는 집 안 모든 방 · 거실이에요. 방 몇 개만 바꾸려면 부분을 골라요." },
     ];
+    const floQ: Q = { id: "flo-scope", title: "어디까지 까세요?", note: "전체는 집 안 바닥 전부예요(현관 빼고). 방 몇 개만 깔려면 부분을 골라요." };
     const dobQ: Q[] = [
       { id: "dob-grade", title: "어떤 벽지로 할까요?", terms: ["실크 벽지", "합지"] },
       { id: "dob-scope", title: "어디까지 하세요?", note: "전체는 집 안 벽 + 천장이에요. 방 몇 개나 벽만 하려면 부분을 골라요." },
     ];
     const next = () => {
       if (tradeErrors(d, t).length) { setTried(true); return; }
-      setTried(false);
       setTips([]);
-      const nd = tdone.includes(t) ? tdone : [...tdone, t];
+      // 다 적은 탭도 다시 검사해요: 돌아가 공간을 다 지웠으면 ✓를 풀고 그 탭으로(#309 리뷰)
+      const nd = (tdone.includes(t) ? tdone : [...tdone, t]).filter((x) => !tradeErrors(d, x).length);
       setTdone(nd);
+      const bad = ks.find((x) => tdone.includes(x) && !nd.includes(x));
+      if (bad) { setTried(true); setTab(bad); return; }
+      setTried(false);
       const left = ks.find((x) => !nd.includes(x));
       if (left) setTab(left);
       else finish("work");
@@ -354,8 +358,12 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
                 {d.mokScope === "partial" ? <RoomPick what="목공" value={d.mokSpaces ?? []} error={tried ? e.mokSpaces : undefined} onChange={(v) => set({ mokSpaces: v })} /> : null}</div>
             </>
           ) : t === "floor" ? (
-            <div className={s.qq}>{qHead({ id: "floor", title: "어떤 마루로 깔까요?", terms: ["마루"], note: "강마루는 합판 위에 나무 무늬 판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요." })}
+            <>
+              <div className={s.qq}>{qHead({ id: "floor", title: "어떤 마루로 깔까요?", terms: ["마루"], note: "강마루는 합판 위에 나무 무늬 판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요." })}
               {opts([{ key: "maru", label: "강마루", sub: "나무 무늬 판을 바닥에 붙여요" }, { key: "deco", label: "데코타일", sub: "준비 중 · 단가 자료가 모이면 열어요", soon: true }], d.floor ? [d.floor] : [], () => set({ floor: "maru" }), true, "마루 종류")}</div>
+              <div className={s.qq}>{qHead(floQ)}{opts([{ key: "full", label: "전체", sub: "집 안 바닥 전부" }, { key: "partial", label: "부분", sub: "방을 골라요" }], [d.floScope ?? "full"], (k) => set(k === "partial" ? { floScope: "partial" } : { floScope: "full", floSpaces: [] }), true, "마루 범위")}
+                {d.floScope === "partial" ? <RoomPick what="마루" without={["entry"]} value={d.floSpaces ?? []} error={tried ? e.floSpaces : undefined} onChange={(v) => set({ floSpaces: v })} /> : null}</div>
+            </>
           ) : (
             <>
               <div className={s.qq}>{qHead(dobQ[0])}{opts([{ key: "basic", label: "실크", sub: "닦기 쉽고 오래가요" }, { key: "economy", label: "합지", sub: "종이라 싸고 빨리 붙여요" }], d.grade ? [d.grade] : [], (k) => set({ grade: k === "economy" ? "economy" : "basic" }), true, "벽지")}</div>

@@ -28,6 +28,8 @@ Scope = Literal["full", "partial"]  # 전체 · 부분 공사
 Face = Literal["wall", "ceiling"]  # 벽 · 천장
 # 거실 · 주방 · 안방 · 작은방 1 · 작은방 2 · 복도 · 현관 · 드레스룸
 SpaceKind = Literal["living", "kitchen", "master", "room1", "room2", "hall", "entry", "dress"]
+# 마루 깔 공간(현관은 타일이라 뺌, calc.space_share.FLOOR_SHARE_2026_12)
+FloorSpaceKind = Literal["living", "kitchen", "master", "room1", "room2", "hall", "dress"]
 MAX_PHOTOS_PER_SPACE = 10
 MAX_PLANS = 5
 
@@ -268,6 +270,10 @@ class HomeInfoIn(BaseModel):
     floor: FloorKind | None = Field(
         default=None, description="마루 자재(강마루 · 데코타일). 비우면 마루 공사 안 함"
     )
+    floor_scope: Scope = Field(default="full", description="마루 전체 · 부분(고른 공간만, #276)")
+    floor_spaces: list[FloorSpaceKind] = Field(
+        default=[], max_length=7, description="부분 마루일 때 고른 공간 (전체면 비움)"
+    )
     tile: list[TileItem] = Field(
         default=[],
         max_length=3,
@@ -286,6 +292,7 @@ class HomeInfoIn(BaseModel):
             or len(set(self.faces)) != len(self.faces)
             or len(set(self.mokgong)) != len(self.mokgong)
             or len(set(self.mokgong_spaces)) != len(self.mokgong_spaces)
+            or len(set(self.floor_spaces)) != len(self.floor_spaces)
             or len(set(self.tile)) != len(self.tile)
         ):
             raise ValueError("같은 공간 · 면 · 목공 할 곳을 두 번 골랐어요.")
@@ -309,6 +316,14 @@ class HomeInfoIn(BaseModel):
                 raise ValueError("목공할 공간을 골라 주세요.")
             if "door" in self.mokgong and not rooms_in(self.mokgong_spaces):
                 raise ValueError("방문을 바꿀 방을 하나 이상 골라 주세요.")
+        # 마루: 자재가 없으면 범위 · 공간도 없음. 부분이면 공간을 하나 이상
+        if self.floor_scope == "full" and self.floor_spaces:
+            raise ValueError("마루 전체 공사는 공간을 고르지 않아요.")
+        if self.floor_scope == "partial":
+            if not self.floor:
+                raise ValueError("마루 자재를 먼저 골라 주세요.")
+            if not self.floor_spaces:
+                raise ValueError("마루를 깔 공간을 골라 주세요.")
         return self
 
 
@@ -371,6 +386,8 @@ class HomeInfoOut(BaseModel):
     mokgong_scope: Scope = "full"
     mokgong_spaces: list[SpaceKind] = []
     floor: FloorKind | None = None
+    floor_scope: Scope = "full"
+    floor_spaces: list[FloorSpaceKind] = []
     tile: list[TileItem] = []
     title: str | None = None
 

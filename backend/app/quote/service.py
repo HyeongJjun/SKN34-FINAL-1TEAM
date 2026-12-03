@@ -22,7 +22,7 @@ from app.auth.models import User
 from app.calc import deadline, dobae, floor, market_quote, mokgong, tile
 from app.calc.common import FORMULA_VERSION, Money, Step, from_entered, sum_days, sum_won, won
 from app.calc.quote_diff import budget_fit, budget_gap
-from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
+from app.calc.space_share import FLOOR_SHARE_2026_12, SPACE_SHARE_2026_11, rooms_in, share_of
 from app.calc.standard_quote import house_area, house_pyeong
 from app.files import service as files_service
 from app.files.models import File
@@ -202,7 +202,13 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
         )
     if p.trades.floor:
         fp = replace(FLOOR_2026H2, crew=crews["floor"]) if "floor" in crews else FLOOR_2026H2
-        f = floor.quote(floor.FloorInput(area, basis, p.trades.floor.kind, p.occupied), fp)
+        fh = p.home
+        f_scope = fh.floor_scope if fh else "full"
+        f_kinds = tuple(fh.floor_spaces) if fh and f_scope == "partial" else ()
+        f_share = share_of(f_kinds, FLOOR_SHARE_2026_12) if f_kinds else None
+        f = floor.quote(
+            floor.FloorInput(area, basis, p.trades.floor.kind, p.occupied, share=f_share), fp
+        )
         out.append(
             TradeCalc(
                 "floor",
@@ -215,6 +221,9 @@ def calc_trades(p: ProjectOut, crews: Mapping[str, int] | None = None) -> list[T
                 fp.crew,
                 f.steps,
                 list(f.assumptions),
+                scope="partial" if f_share is not None else "full",
+                spaces=f_kinds,
+                share_ver=FLOOR_SHARE_2026_12.version if f_share is not None else None,
                 days=f.days,
             )
         )
@@ -282,7 +291,15 @@ def standard_basis(std: StandardQuote, p: ProjectOut) -> int:
         return std.total
     mok = list(p.trades.mokgong.items) if p.trades.mokgong else None
     part = (
-        market_basis.partial_input(h.scope, h.spaces, h.faces, h.mokgong_scope, h.mokgong_spaces)
+        market_basis.partial_input(
+            h.scope,
+            h.spaces,
+            h.faces,
+            h.mokgong_scope,
+            h.mokgong_spaces,
+            h.floor_scope,
+            h.floor_spaces,
+        )
         if h
         else {}
     )
@@ -506,6 +523,7 @@ def market_calc(
     dobae_faces: frozenset[str] = market_quote.FULL_FACES,
     mok_share: Decimal | None = None,
     mok_doors: int | None = None,
+    floor_share: Decimal | None = None,
 ) -> tuple[market_quote.Quote, str]:
     """시장 단가 견적과 면적 → 평형 설명. 평형이 없으면 면적(전용이면 공급으로 바꿈)으로 센다."""
     note = ""
@@ -537,8 +555,9 @@ def market_calc(
         dobae_faces=dobae_faces,
         mok_share=mok_share,
         mok_doors=mok_doors,
+        floor_share=floor_share,
     )
-    if dobae_share is not None or mok_share is not None:
+    if dobae_share is not None or mok_share is not None or floor_share is not None:
         note = (note + " · " if note else "") + "부분 공사는 고른 공간 몫으로 어림했어요"
     try:
         return market_quote.build(inp, MARKET_BOOK), note
@@ -582,7 +601,9 @@ def market_part(p: ProjectOut) -> dict:
     h = p.home
     if h is None:
         return {}
-    return market_basis.partial_input(h.scope, h.spaces, h.faces, h.mokgong_scope, h.mokgong_spaces)
+    return market_basis.partial_input(
+        h.scope, h.spaces, h.faces, h.mokgong_scope, h.mokgong_spaces, h.floor_scope, h.floor_spaces
+    )
 
 
 def market_of(
@@ -595,7 +616,9 @@ def market_of(
     mok = any(t.trade == "mokgong" for t in st.trades)
     if d is None and not mok:
         f = next((t for t in st.trades if t.trade in FLOOR_MARKET), None)
-        return _floor_quote(st.area_m2, st.area_basis, st.pyeong, f) if f else None
+        return _floor_quote(st.area_m2, st.area_basis, st.pyeong, f, part) if f else None
+    # 합친 견적은 도배 · 목공만 세요(마루는 공정별 견적에서, #276)
+    part = {k: v for k, v in (part or {}).items() if not k.startswith("floor_")}
     if d is None:
         part = {k: v for k, v in (part or {}).items() if k.startswith("mok_")}
     options = market_basis.mok_options(mok_items) if mok else None
@@ -657,7 +680,7 @@ def market_parts(
         out.append((t.trade, q, note))
     for t in trades:
         if t.trade in FLOOR_MARKET:
-            out.append((t.trade, *_floor_quote(area_m2, area_basis, pyeong, t)))
+            out.append((t.trade, *_floor_quote(area_m2, area_basis, pyeong, t, part)))
     return sorted(out, key=lambda x: TRADE_ORDER.index(x[0]))
 
 
@@ -665,7 +688,11 @@ FLOOR_MARKET = {"floor": ("마루", "maru")}
 
 
 def _floor_quote(
-    area_m2: Decimal, area_basis: str, pyeong: Decimal, t: StandardTradeOut
+    area_m2: Decimal,
+    area_basis: str,
+    pyeong: Decimal,
+    t: StandardTradeOut,
+    part: dict | None = None,
 ) -> tuple[market_quote.Quote, str]:
     """마루(강마루) 시장 단가 견적: 바닥 참고 금액(floor_quotes)과 같은 계산이에요.
     데코타일은 시장 실견적이 없어 표준견적서 줄을 시장 견적 모양으로 옮겨요"""
@@ -675,7 +702,7 @@ def _floor_quote(
         pyeong=None,
         area_m2=area_m2,
         area_basis="exclusive" if area_basis == "exclusive" else "supply",
-        **market_basis.trade_input(t.trade, None, None),
+        **market_basis.trade_input(t.trade, None, None, part),
     )
     tr = replace(q.trades[0], key=t.trade, name=FLOOR_MARKET[t.trade][0])
     # 표본 수는 235건 전체가 아니라 그 바닥재 줄이 있는 견적서 수(강마루 155건)
