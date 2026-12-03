@@ -441,3 +441,28 @@ def test_opted_in_trade_reads_only_active_vectors(api, monkeypatch):
     assert out["route"] == "trade"
     assert len(calls) == 1
     assert seen == ["dobae-vector-active/K9000"]
+
+
+def test_turn_read_by_context_is_saved_without_a_confidence(api, monkeypatch):
+    from app.agent.v3 import context
+    from app.agent.v3.schemas import GateResult
+    from app.chat import service
+    from app.config import settings
+
+    async def read(text, history, **k):
+        return context.Read(
+            text, GateResult(route="guide", confidence=None, source="context"), "thanks"
+        )
+
+    monkeypatch.setattr(context, "read", read)
+    monkeypatch.setattr(service, "mode", lambda: "llm")
+    monkeypatch.setattr(settings, "agent_context", True)
+    use(api, signup(api))
+    cid = done(ask(api, text="고마워요"))["chat_id"]
+    row = query(
+        "select intent_label, intent_source, intent_confidence from chat_messages"
+        " where chat_id = $1 and role = 'user'",
+        uuid.UUID(cid),
+    )[0]
+    assert (row["intent_label"], row["intent_source"]) == ("orchestrator", "context")
+    assert row["intent_confidence"] is None

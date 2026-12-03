@@ -126,7 +126,7 @@ def test_turn_gives_each_desk_the_asked_piece_without_splitting_again(no_llm, mo
         context.Ask(text="실측은 언제 와요?", route="schedule", trades=[]),
     )
     said = "강마루 두께랑 실측 날짜 알려 주세요"
-    g = GateResult(route="multi", trades=["floor"], confidence=1.0, source="model")
+    g = GateResult(route="multi", trades=["floor"], confidence=None, source="context")
     _read_as(monkeypatch, context.Read(said, g, asks=asks))
     r = asyncio.run(turn.run_turn(said, CTX, kb=KB))
     assert r.answer.trace.parts == ["trade:floor", "schedule:-"]
@@ -180,7 +180,7 @@ def test_turn_gives_the_loop_the_customer_words_of_a_new_question(no_llm, monkey
         context.Ask(text=said, route="trade", trades=["floor"]),
         context.Ask(text=said, route="trade", trades=["dobae"]),
     )
-    g = GateResult(route="multi", trades=["floor", "dobae"], confidence=1.0, source="model")
+    g = GateResult(route="multi", trades=["floor", "dobae"], confidence=None, source="context")
     _read_as(monkeypatch, context.Read(said, g, asks=asks, own=True))
     asyncio.run(turn.run_turn(said, CTX, kb=KB))
     assert seen == ["장판 얼마고 기간은 며칠이에요?"]
@@ -264,7 +264,7 @@ def test_turn_passes_the_notes_to_every_piece(no_llm, monkeypatch):
         context.Ask(text="강마루 관리는요?", route="trade", trades=["floor"]),
         context.Ask(text="욕실 줄눈은요?", route="trade", trades=["tile"]),
     )
-    g = GateResult(route="multi", trades=["floor", "tile"], confidence=1.0, source="model")
+    g = GateResult(route="multi", trades=["floor", "tile"], confidence=None, source="context")
     _read_as(
         monkeypatch,
         context.Read("강마루 관리랑 욕실 줄눈", g, asks=asks, brief=("반려동물: 고양이",)),

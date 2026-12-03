@@ -27,7 +27,8 @@ PolicyFlag = Literal[
     "price", "period", "vendor_reco", "brand_reco", "defect_judgement", "legal_case", "diy",
     "safety", "my_house",
 ]  # fmt: skip
-GateSource = Literal["button", "waiting", "rule", "model"]
+# model: 분류기가 잰 길, context: 문맥 해석(LLM)이 정한 길
+GateSource = Literal["button", "waiting", "rule", "model", "context"]
 View = Literal[
     "home", "start", "standard", "standard_guest", "vendors", "vendor", "visits", "visit_request",
     "pick", "quotes", "plan", "schedule", "thread",
@@ -186,7 +187,7 @@ class GateResult(BaseModel):
     route: Route
     trades: list[TradeCode] = []
     policy: list[PolicyFlag] = []
-    confidence: float = Field(default=0.0, ge=0, le=1)
+    confidence: float | None = Field(default=0.0, ge=0, le=1)  # 분류기 확률. 재지 않았으면 None
     source: GateSource = "rule"
     label: str | None = None  # 분류기 라벨(평가 · 기록용)
     candidates: list[Choice] = []  # ask_back일 때 버튼 2~3개
@@ -281,7 +282,7 @@ class Trace(BaseModel):
 
     route: Route = "guide"
     source: GateSource = "rule"
-    confidence: float = 0.0
+    confidence: float | None = 0.0
     trades: list[TradeCode] = []
     policy: list[PolicyFlag] = []
     mode: Mode = "free"

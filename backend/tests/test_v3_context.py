@@ -74,7 +74,8 @@ def reads(monkeypatch):
 def test_follow_up_becomes_a_question_that_stands_alone(reads):
     r = reads(out())
     assert r.text == "아이 키우는 집에는 강마루가 나아요 강화마루가 나아요?"
-    assert (r.gate.route, r.gate.trades, r.gate.source) == ("trade", ["floor"], "model")
+    assert (r.gate.route, r.gate.trades, r.gate.source) == ("trade", ["floor"], "context")
+    assert r.gate.confidence is None  # LLM 해석은 확률을 재지 않는다
 
 
 def test_new_question_keeps_the_customer_words(reads):
@@ -97,12 +98,13 @@ def test_policy_is_read_from_both_the_words_and_the_rewrite(reads):
 def test_typed_answer_becomes_the_option_of_the_asked_slot(reads):
     r = reads(out("answer", "장판으로 깔 때 금액"), text="장판이요", waiting=WAIT)
     assert (r.text, r.gate.source, r.gate.trades) == ("장판", "waiting", ["floor"])
+    assert r.gate.confidence is None
     assert context.option_of(WAIT, "음 글쎄요") == "음 글쎄요"
 
 
 def test_new_question_while_waiting_is_not_taken_as_the_answer(reads):
     r = reads(out("new", ""), text="강마루 청소는 어떻게 해요?", waiting=WAIT)
-    assert r.gate.source == "model"
+    assert r.gate.source == "context"
 
 
 @pytest.mark.parametrize(
@@ -323,10 +325,11 @@ def test_turn_uses_the_reading_and_passes_the_past(no_llm, monkeypatch):
     said = "아이 키우는 집에는 강마루가 나아요 강화마루가 나아요?"
     from app.agent.v3.schemas import GateResult
 
-    g = GateResult(route="trade", trades=["floor"], confidence=1.0, source="model")
+    g = GateResult(route="trade", trades=["floor"], confidence=None, source="context")
     seen = _read_as(monkeypatch, context.Read(said, g))
     r = run("그럼 아이 키우는 집엔 뭐가 나아요?", history=PAST)
-    assert r.answer.trace.trades == ["floor"] and r.source == "model"
+    assert r.answer.trace.trades == ["floor"] and r.source == "context"
+    assert r.confidence is None and r.answer.trace.confidence is None
     assert seen[0][0] == "그럼 아이 키우는 집엔 뭐가 나아요?" and seen[0][1] == PAST
 
 
@@ -351,7 +354,7 @@ def test_typed_option_fills_the_asked_slot(no_llm, monkeypatch):
     monkeypatch.setattr(settings, "agent_context", True)
     from app.agent.v3.schemas import GateResult
 
-    g = GateResult(route="trade", trades=["floor"], confidence=1.0, source="waiting")
+    g = GateResult(route="trade", trades=["floor"], confidence=None, source="waiting")
     _read_as(monkeypatch, context.Read("장판", g))
     r = run("장판이요", waiting=WAIT)
     assert r.source == "waiting" and (r.waiting is None or r.waiting["slot"] != "floor.kind")
@@ -414,7 +417,7 @@ def test_turn_answers_social_words_without_more_calls(no_llm, monkeypatch, kind)
     from app.agent.v3.schemas import GateResult
 
     route = "out_of_scope" if kind == "do_for_me" else "guide"
-    g = GateResult(route=route, confidence=1.0, source="model")
+    g = GateResult(route=route, confidence=None, source="context")
     _read_as(monkeypatch, context.Read("고마워요", g, kind))
     wait = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": "벽지 곰팡이"}
     r = run("고마워요", waiting=wait)
@@ -444,7 +447,7 @@ def _social_turn(monkeypatch, kind, brief, memo=(), facts=None):
     monkeypatch.setattr(settings, "agent_context", True)
     from app.agent.v3.schemas import GateResult
 
-    g = GateResult(route="guide", confidence=1.0, source="model")
+    g = GateResult(route="guide", confidence=None, source="context")
     _read_as(monkeypatch, context.Read("말", g, kind, brief=brief))
     r = asyncio.run(turn.run_turn("말", CTX, kb=KB, facts=facts, memo=memo))
     return r, [x.text for s in r.answer.sections for x in s.sentences]

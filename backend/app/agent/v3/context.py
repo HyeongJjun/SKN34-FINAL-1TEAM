@@ -219,12 +219,12 @@ async def read(
     brief = _brief(out.brief, [text, *(t.text for t in history if t.role == "user")], memo)
     if fixed := _fixed(out, flags):
         route: Route = "out_of_scope" if fixed == "do_for_me" else "guide"
-        g = GateResult(route=route, policy=flags, confidence=1.0, source="model")
+        g = GateResult(route=route, policy=flags, confidence=None, source="context")
         return Read(text, g, fixed, brief=brief)
     if out.kind == "answer" and slot and waiting:
         g = GateResult(
             route="trade", trades=[waiting["trade"]], policy=flags,
-            confidence=1.0, source="waiting",
+            confidence=None, source="waiting",
         )  # fmt: skip
         return Read(option_of(waiting, text), g, brief=brief)
     got = _routed(out, has_project, flags)
@@ -240,7 +240,7 @@ async def read(
     else:
         asks = tuple(a.model_copy(update={"text": _ask_text(a.text, said, known)}) for a in got[2])
     flags = list(dict.fromkeys([*flags, *policy.policy_of(said)]))
-    g = GateResult(route=got[0], trades=got[1], policy=flags, confidence=1.0, source="model")
+    g = GateResult(route=got[0], trades=got[1], policy=flags, confidence=None, source="context")
     return Read(said, g, asks=asks, brief=brief, own=own and bool(asks))
 
 

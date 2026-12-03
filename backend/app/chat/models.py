@@ -59,6 +59,7 @@ class ChatMessage(Base):
     """주고받은 말 한 줄. 한 번 저장할 때 고객 질문 · 답 두 줄이 같은 turn으로 쌓인다.
 
     관문 결과(라벨 · 신뢰도 · 출처)는 고객 질문 줄에만 남긴다. 의도 분류 재평가 재료.
+    신뢰도는 분류기가 잰 값만 적고, 문맥 해석(context)처럼 재지 않은 길은 비운다.
     """
 
     __tablename__ = "chat_messages"
@@ -77,7 +78,7 @@ class ChatMessage(Base):
             name="intent_confidence",
         ),
         CheckConstraint(
-            "intent_source is null or intent_source in ('rule', 'model', 'jev', 'button')",
+            "intent_source is null or intent_source in ('rule', 'model', 'jev', 'button', 'context')",
             name="intent_source",
         ),
     )

@@ -102,7 +102,13 @@ LABEL = {
     "schedule": "schedule",
     "out_of_scope": "out_of_scope",
 }
-SOURCE = {"button": "button", "waiting": "rule", "rule": "rule", "model": "model"}
+SOURCE = {
+    "button": "button",
+    "waiting": "rule",
+    "rule": "rule",
+    "model": "model",
+    "context": "context",
+}
 
 
 def mode() -> str:

@@ -101,7 +101,7 @@ class TurnResult:
     answer: AgentAnswer
     waiting: dict | None  # {route, trade, slot, q} — chat.service가 짧게 보관
     label: str | None  # 분류기 라벨(대화 표 intent_label 기록용)
-    confidence: float
+    confidence: float | None
     source: str
     brief: tuple[str, ...] = ()  # 고객 사정 메모(chat.service가 대화에 남김)
 
