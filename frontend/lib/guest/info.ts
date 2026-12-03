@@ -159,7 +159,7 @@ export function checkDraft(d: InfoDraft): InfoErrors {
     if (!ms.length) e.mokSpaces = "목공할 방이나 곳을 하나 이상 골라 주세요.";
     else if (d.mokgong.includes("door") && !roomCount(ms)) e.mokSpaces = "방문을 바꿀 방을 하나 이상 골라 주세요.";
   }
-  if (d.flo && d.floScope === "partial" && !(d.floSpaces ?? []).length) e.floSpaces = "마루를 깔 방이나 곳을 하나 이상 골라 주세요.";
+  if (d.flo && d.floScope === "partial" && !(d.floSpaces ?? []).some((k) => k !== "entry")) e.floSpaces = "마루를 깔 방이나 곳을 하나 이상 골라 주세요.";
   const b = d.budget.replace(/[,\s]/g, "");
   if (b) {
     if (!/^\d{1,6}$/.test(b)) e.budget = "예산은 만 원 단위 숫자로 넣어 주세요. 예: 300";
