@@ -5,6 +5,7 @@ from collections import Counter
 
 from v3_kb import repo_index
 
+from app.agent.v3.answer import T_HIGH
 from app.knowledge import cards
 from app.knowledge.cards import DOC_REFS
 from app.knowledge.v3_csv import START
@@ -61,6 +62,16 @@ def test_cards_are_only_author_checked_until_verified():
 def test_each_card_is_found_by_its_own_first_key():
     hit = sum(1 for c in CS.cards if cards.find(CS, c.keys[0], k=1)[0].card.id == c.id)
     assert hit / CS.n >= 0.95
+
+
+def test_plain_question_about_old_wallpaper_finds_the_overlay_card():
+    for q in (
+        "기존 벽지는 어떻게 처리해요?",
+        "기존 벽지 처리는 어떻게 하나요?",
+        "덧방 도배는 어떤 방식이에요?",
+    ):
+        top = cards.find(CS, q, trades=["dobae"], k=1)[0]
+        assert top.card.id == "dobae.method.overlay-or-strip" and top.score >= T_HIGH, q
 
 
 def test_guest_cards_are_service_cards():
