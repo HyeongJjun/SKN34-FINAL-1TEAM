@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     # 운영에서 /api 아래로 내보낼 때 문서 주소가 맞도록 쓰는 접두어
     api_root_path: str = ""
-    # false면 LLM을 부르지 않고 스텁 응답을 쓴다 (유료 호출 0회)
+    # false면 LLM을 부르지 않고 스텁 응답을 쓴다 (LLM 호출 0회)
     llm_live: bool = False
     # 수동 임베딩 CLI와 에이전트 LLM(agent/llm.py)이 쓴다. 키는 repr·오류에 표시하지 않는다.
     openai_api_key: SecretStr = SecretStr("")

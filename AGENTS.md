@@ -22,7 +22,7 @@
 
 - 기능 안 파일은 필요한 것만 둔다: `router.py`(HTTP), `service.py`(업무 흐름 · 상태 · commit), `repository.py`(DB), `schemas.py`, `models.py`, `client.py`(외부 API).
 - 둘 이상이 실제로 쓰는 코드만 `shared/`에 하는 일 이름으로 둔다. 관리자 API는 각 기능 router에 `/admin/...`으로 둔다.
-- AI 상담 구조는 [v3 AI 설계·현황](docs/v3/agents.md) · [AI 협약](docs/agent-contract.md)을 본다. 기본은 무료 모드이고 `LLM_LIVE=true`와 키가 함께 있을 때만 LLM을 부른다.
+- AI 상담 구조는 [v3 AI 설계·현황](docs/v3/agents.md) · [AI 협약](docs/agent-contract.md)을 본다. 기본은 LLM 미사용 모드이고 `LLM_LIVE=true`와 키가 함께 있을 때만 LLM을 부른다.
 
 **호출 흐름**
 
@@ -57,7 +57,7 @@
 - 사용자와 `project_id`는 서버가 세션으로 고정하고 LLM 출력으로 받지 않는다. 업체가 쓴 글은 지시문에 넣지 않고 데이터로만 넘긴다.
 - LLM SDK 호출은 `app/agent/llm.py` 한 곳에서만 한다.
 - LLM이 실패하면 계산 결과만 보여 주고 "설명을 만들지 못했어요"라고 알린다. 규칙으로 만든 가짜 설명으로 채우지 않는다.
-- CI에서 유료 호출은 0회다(`LLM_LIVE=false` 스텁). 스텁 통과를 에이전트 품질 확인으로 말하지 않는다.
+- CI에서 LLM 호출은 0회다(`LLM_LIVE=false` 스텁). 스텁 통과를 에이전트 품질 확인으로 말하지 않는다.
 
 ## 5. 코드 작성
 

@@ -73,7 +73,7 @@ API 계약은 FastAPI `/openapi.json`의 **메서드·경로와 입력/성공 �
 | 의도 분류 모델 | `backend/`에서 `uv run python ../evaluation/run.py intent --split dev --clf intent_lr` | backend 의존성 필요. 관문 전체 평가는 아님 |
 | 의도 평가 코드 검사 | 루트에서 `python -m unittest discover -s evaluation/tests -v` | 분류 품질을 검증하는 테스트는 아님 |
 | 검색 | [RAG 평가 안내](../evaluation/rag/README.md)의 자료 구성과 명령 | 로컬 전용 CSV가 필요한 실험은 자료 없이 재현했다고 적지 않음 |
-| 답변 | backend에서 `uv run python ../evaluation/answer/run.py --cap 2.0` | 실제 모델·활성 지식 DB 필요, 유료 |
+| 답변 | backend에서 `uv run python ../evaluation/answer/run.py --cap 2.0` | 실제 모델·활성 지식 DB 필요, LLM 호출 평가 |
 | 공정 분류·답변 | [공정 평가 안내](../evaluation/trade/README.md) | 코드 분류 검사와 실제 모델 응답을 구분 |
 
 held-out 데이터는 반복 조정에 사용하지 않는다. 의도 평가의 held-out 실행에는 `--final`이 필요하다. 과거 평가 수치를 현재 결과로 옮기지 않는다.
@@ -87,7 +87,7 @@ held-out 데이터는 반복 조정에 사용하지 않는다. 의도 평가의 
 | 백엔드 | 선택 테스트 **171개 통과, 실패 0** | 전체 테스트를 모두 실행했다는 뜻은 아님 |
 | 원본 headed E2E | **20건 중 9건 통과, 11건 실패** | 변경 전 문구·데스크톱 링크 기대값이 오래되어 실패한 항목 포함. 실패한 후속 단계는 검증되지 않음 |
 | 별도 보이는 화면 검증 | **PC 4개 흐름·360px 휴대폰 3개 흐름 통과** | 비회원 견적·가입, 업체 응답·채팅, 견적·공사 일정, 업체 승인 등 선별 흐름. 모든 시나리오 통과 주장은 하지 않음 |
-| v3 AI | 전용 QA DB에 저장소 RAG CSV·v3 JSONL 적재 후 **무료 7건·LLM 모드 3건**, 실제 LLM 재작성 **1건** 확인 | **키워드 검색만 사용**, 임베딩 호출 없음. 평가 질문 일부는 자료 부족을 안내했으며 전체 답변 품질 점수 없음 |
+| v3 AI | 전용 QA DB에 저장소 RAG CSV·v3 JSONL 적재 후 **LLM 미사용 7건·LLM 모드 3건**, 실제 LLM 재작성 **1건** 확인 | **키워드 검색만 사용**, 임베딩 호출 없음. 평가 질문 일부는 자료 부족을 안내했으며 전체 답변 품질 점수 없음 |
 | 보안·운영 | 현행 [CI](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531421)·[Security](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531323) 성공 | AWS/운영 환경·전체 파일 보안 감사·모든 실제 모델 질문 검증 없음 |
 
 **확인된 잔여 오류:** v3 `agent/v3/check.py`에서 은행명 뒤 공백 4칸이 있는 합성 계좌번호가 AI 대화 이력에 남는 [이슈 #154](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/issues/154)가 재현됐다. 수정 [PR #155](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/pull/155)는 기준 `dev`에 **미병합**이므로 해결로 기록하지 않는다. 실제 외부 LLM 유출이나 운영 사고가 확인됐다는 뜻도 아니다.
@@ -108,6 +108,6 @@ v3 `POST /ai/turns`는 답·저장 완료 후 `token`(완성된 문장)·`card`�
 
 로컬 전체 검사 명령은 기존 `uv run pytest -q`다. CI 분배 재현은 격리된 테스트 서비스를 준비한 뒤 backend에서 `uv run python ../.github/scripts/ci_backend.py run --shard 1 --shards 8 --report ../backend-reports/shard-1.json`을 실행한다. shard는 1부터 8까지다. 여덟 결과를 모은 뒤 루트에서 `python3 .github/scripts/ci_backend.py verify --shards 8 --reports backend-reports`로 검증한다. 속도는 가장 느린 작업과 runner 대기 시간에 좌우되므로 실제 CI 시간으로 비교한다.
 
-[CI](../.github/workflows/ci.yml)는 저장소 검사, backend, frontend, 컨테이너 빌드를 실행한다. [Security](../.github/workflows/security.yml)는 CodeQL · Dependency Review · Audit(`pip-audit`·`pnpm audit`·`bandit`·`semgrep`)를 실행한다. 유료 모델 호출은 하지 않는다.
+[CI](../.github/workflows/ci.yml)는 저장소 검사, backend, frontend, 컨테이너 빌드를 실행한다. [Security](../.github/workflows/security.yml)는 CodeQL · Dependency Review · Audit(`pip-audit`·`pnpm audit`·`bandit`·`semgrep`)를 실행한다. LLM 호출은 하지 않는다.
 
 리뷰는 최종 PR head 기준으로 남긴다. 수정이 필요한 재현 오류는 원인 파일·입력·실제 결과·수정 방향을 적고 Request changes로 남긴다. 범위와 검증이 충족되면 승인한다. CI 통과와 업무 동작의 승인 판단은 별개다.

@@ -106,7 +106,7 @@ SOURCE = {"button": "button", "waiting": "rule", "rule": "rule", "model": "model
 
 
 def mode() -> str:
-    """키가 있고 LLM_LIVE=true일 때만 LLM 모드. 아니면 무료 모드(기본)."""
+    """키가 있고 LLM_LIVE=true일 때만 LLM 모드. 아니면 LLM 미사용 모드(기본)."""
     from app.config import settings
 
     return "llm" if settings.llm_live and settings.openai_api_key.get_secret_value() else "free"

@@ -6,7 +6,7 @@
 
 **v2 표의 개발 상태**: `구현`=당시 기준 코드의 동작 경로가 존재함, `부분`=API 또는 화면·임시 저장·시연 기능만 존재하거나 사용자 흐름 일부만 연결됨, `진행`=열린 이슈/PR의 제안으로 기준 커밋에 미반영, `미구현`=당시 구체 처리 코드가 없음, `미확인`=운영 환경 등 코드 밖의 실태를 확인하지 못함. 구현은 실서비스 배포 완료를 뜻하지 않는다.
 
-**v2 표의 검증 상태**: `CI`=당시 관련 검사 경로가 있고 v2 기준 `dev`의 [CI 성공](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44484925761)을 확인함, `로컬`=해당 검사 로컬 통과(당시 CI에 포함되지 않은 평가 코드 등), `코드`=코드·호출을 읽었으나 동작 통과 근거는 확보하지 못함, `미검증`=동작 확인 자료 없음. `CI`여도 유료 LLM·AWS 운영·브라우저 전 기능 E2E 검증은 별도다. 당시 범위·실행 결과는 [이슈 #143](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/issues/143)에 구분한다.
+**v2 표의 검증 상태**: `CI`=당시 관련 검사 경로가 있고 v2 기준 `dev`의 [CI 성공](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44484925761)을 확인함, `로컬`=해당 검사 로컬 통과(당시 CI에 포함되지 않은 평가 코드 등), `코드`=코드·호출을 읽었으나 동작 통과 근거는 확보하지 못함, `미검증`=동작 확인 자료 없음. `CI`여도 실제 LLM·AWS 운영·브라우저 전 기능 E2E 검증은 별도다. 당시 범위·실행 결과는 [이슈 #143](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/issues/143)에 구분한다.
 
 **근거 읽기**: 이슈는 담당자와 개발 제안을 나타내고 PR은 코드 반영 이력을 나타낸다. 이슈 종료와 개발 완료는 별개이며 병합과 배포도 별개다. `없음`은 확인된 직접 이슈·PR이 없다는 뜻이다. 이슈/PR 번호는 현재 저장소의 기록만 사용했다.
 
@@ -16,7 +16,7 @@
 
 ## 현행 v3 구현 (2026-11-19 `dev` `344f6dc`, PR #151)
 
-이 표는 **v3에서 확인한 코드 경로**를 기존 v2 기능표와 구분한 현황이다. 새 MVP 승인·기능 ID를 부여하지 않는다. 현행 [CI 성공](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531421)·[Security 성공](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531323)을 확인했으나 개별 화면 전체·AWS 운영·유료 모델 품질까지 검증한 것은 아니다([v3 QA 범위](testing.md#v3-병합-기준-검증-기록)).
+이 표는 **v3에서 확인한 코드 경로**를 기존 v2 기능표와 구분한 현황이다. 새 MVP 승인·기능 ID를 부여하지 않는다. 현행 [CI 성공](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531421)·[Security 성공](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531323)을 확인했으나 개별 화면 전체·AWS 운영·실제 모델 품질까지 검증한 것은 아니다([v3 QA 범위](testing.md#v3-병합-기준-검증-기록)).
 
 | 영역 | v3 코드에 반영된 동작 | 구현 근거 |
 | --- | --- | --- |
@@ -27,7 +27,7 @@
 | 영속 기한 일 | `jobs` DB와 worker 1분 주기 `sweep_jobs`, 실측·견적·공사 기한 처리 | [jobs/models.py](../backend/app/jobs/models.py) · [worker.py](../backend/app/worker.py) |
 | 대화 · 실시간 | 업체-고객 `thread` 채팅·읽음·차단, Redis 이벤트 `GET /stream` | [thread/router.py](../backend/app/thread/router.py) · [realtime/router.py](../backend/app/realtime/router.py) |
 | 리뷰 · 신고 | 리뷰·업체 답글, 신고·관리자 조치·회원 관리 | [review/router.py](../backend/app/review/router.py) · [report/router.py](../backend/app/report/router.py) |
-| AI 상담 | `/ai/turns`: 규칙·분류기, 무료 카드·키워드 검색 기본; 키+`LLM_LIVE`일 때 일부 재작성. **저장 완료 뒤** 문장·카드·완료 SSE 전송 | [chat/router.py](../backend/app/chat/router.py) · [agent/v3/turn.py](../backend/app/agent/v3/turn.py) · [agent/v3/gate.py](../backend/app/agent/v3/gate.py) |
+| AI 상담 | `/ai/turns`: 규칙·분류기, 카드·키워드 검색 기본; 키+`LLM_LIVE`일 때 일부 재작성. **저장 완료 뒤** 문장·카드·완료 SSE 전송 | [chat/router.py](../backend/app/chat/router.py) · [agent/v3/turn.py](../backend/app/agent/v3/turn.py) · [agent/v3/gate.py](../backend/app/agent/v3/gate.py) |
 | 스키마 · 남은 일 | Alembic 파일 34개(`0001`~`0035`, `0031` 없음). 일정 MCP·예약된 AI 설명/수집 worker는 미구현 | [migrations/versions](../backend/migrations/versions) · [mcp_server.py](../backend/app/mcp_server.py) |
 
 **확인된 한계**: 과거 headed E2E 20건 중 9건 통과·11건 오래된 문구/링크 기대값으로 실패했고, 별도로 PC 4개·360px 휴대폰 3개 흐름이 통과했다. AI 전용 QA DB에 키워드 검색 자료를 적재하고 실제 LLM 재작성 1건을 확인했다. 계좌번호 공백 가림 문제 [#154](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/issues/154)는 현행 코드에 남아 있다(수정 PR #155는 미병합). 자세한 범위는 [테스트와 QA](testing.md#v3-병합-기준-검증-기록)를 따른다.

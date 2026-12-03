@@ -1,4 +1,4 @@
-"""실제 PostgreSQL에서 스냅샷 변경·재개를 검증한다. 유료 API는 사용하지 않는다."""
+"""실제 PostgreSQL에서 스냅샷 변경·재개를 검증한다. 외부 API는 부르지 않는다."""
 
 import asyncio
 import csv

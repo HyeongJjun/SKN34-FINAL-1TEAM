@@ -11,8 +11,8 @@
 | 문맥 해석 | LLM 모드일 때만(`AGENT_CONTEXT=false`면 끔). 이 대화의 지난 줄을 보고 이어진 말을 풀어 쓰고 담당을 고름(작은 모델 한 번, 8초). 고객 사정 메모(식구 · 반려동물 · 예산 · 집 · 고른 것 · 이웃)를 고객 말 인용으로 확인해 전문가에게 넘김. 버튼·실패면 위 입구 관문이 정하고, 인사·불만·대신해 달라는 말은 정해 둔 글로 답함. 기본은 켜짐 | [agent/v3/context.py](../backend/app/agent/v3/context.py) |
 | 조각 함께 부르기 | LLM 모드의 복합 요청만. 문맥 해석이 나눈 물음은 다시 나누지 않고 그대로 조각으로, 조각들을 동시에 돌리고 판단 루프가 있는 공종은 루프로 답함. 합치기는 오케스트레이터 그대로, 앞 조각과 같은 말만 뺌. 한 턴은 45초까지(넘으면 그때까지의 답 · 규칙 흐름 답) | [agent/v3/dispatch.py](../backend/app/agent/v3/dispatch.py) |
 | 위험 안내 | 가스·전기·인화물·붕괴·일산화탄소·석면을 겪는 말이면 담당·모드와 상관없이 코드가 정해 둔 안전 글을 답 맨 앞에 붙임 | [agent/v3/hazard.py](../backend/app/agent/v3/hazard.py) |
-| 기본 답 | `LLM_LIVE=false`가 기본. 무료 카드·키워드 BM25 검색(활성 지식이 있을 때)·정해진 안내·계산 결과를 사용하며, 모르는 것은 모른다고 답함. 도배·목공 계산과 다른 공종의 지식 안내를 구분 | [agent/v3/answer.py](../backend/app/agent/v3/answer.py) · [knowledge/search3.py](../backend/app/knowledge/search3.py) |
-| 선택 LLM | `LLM_LIVE=true`와 `OPENAI_API_KEY`가 모두 있을 때에만 가이드·공종·복합 답의 일부 카드·조각 문장을 재작성. 높은 점수 카드·정해진 글·계산 묶음은 건너뛰고, 실패·출력 검사 탈락 시 무료 답을 유지 | [chat/service.py](../backend/app/chat/service.py) · [agent/v3/turn.py](../backend/app/agent/v3/turn.py) |
+| 기본 답 | `LLM_LIVE=false`가 기본. 카드·키워드 BM25 검색(활성 지식이 있을 때)·정해진 안내·계산 결과를 사용하며, 모르는 것은 모른다고 답함. 도배·목공 계산과 다른 공종의 지식 안내를 구분 | [agent/v3/answer.py](../backend/app/agent/v3/answer.py) · [knowledge/search3.py](../backend/app/knowledge/search3.py) |
+| 선택 LLM | `LLM_LIVE=true`와 `OPENAI_API_KEY`가 모두 있을 때에만 가이드·공종·복합 답의 일부 카드·조각 문장을 재작성. 높은 점수 카드·정해진 글·계산 묶음은 건너뛰고, 실패·출력 검사 탈락 시 LLM 미사용 답을 유지 | [chat/service.py](../backend/app/chat/service.py) · [agent/v3/turn.py](../backend/app/agent/v3/turn.py) |
 | 저장·SSE | **정상 답은** 서버가 계산·검사하고 대화를 **commit한 뒤**, `token`(완성된 문장) → `card`(화면 카드) → `done`(전체 답) SSE를 보낸다. **실시간 모델 토큰 생성 스트리밍은 아니다.** 고객·업체 `/threads` 채팅과도 별도 | [chat/router.py](../backend/app/chat/router.py) · [thread/router.py](../backend/app/thread/router.py) |
 
 계획 문서 [v3 AI 설계](v3/agents.md)의 모든 기능을 구현으로 간주하지 않는다. 실제 [worker](../backend/app/worker.py)는 `ping`·선택적 시연 자동 응답과 실측·견적·공사 기한 `sweep_jobs`를 등록했고, 예약형 AI 답변·지식 수집 LLM 업무는 아직 등록하지 않았다. [`mcp_server.py`](../backend/app/mcp_server.py)는 빈 파일로, 일정 MCP 호출도 미구현이다. [검증 기록](testing.md#v3-병합-기준-검증-기록)은 선택 테스트·별도 AI QA DB 범위를 따른다.
@@ -92,7 +92,7 @@
 
 ## 7. 테스트와 eval
 
-- 현재 상담 코드의 주요 테스트는 `backend/tests/test_v2_ask.py`·`test_v2_ask_chat.py`다. 테스트에 따라 `FakeLLM`으로 `llm.chat_tools`를 바꾸거나 `llm.set_stub` 등 가짜 응답을 사용하며 유료 모델 호출 없이 동작을 확인한다. 후속 `test_agent_<묶음>.py`·역할별 eval 세트는 실제 파일이 만들어진 범위에서만 통과라고 기록한다.
+- 현재 상담 코드의 주요 테스트는 `backend/tests/test_v2_ask.py`·`test_v2_ask_chat.py`다. 테스트에 따라 `FakeLLM`으로 `llm.chat_tools`를 바꾸거나 `llm.set_stub` 등 가짜 응답을 사용하며 실제 모델 호출 없이 동작을 확인한다. 후속 `test_agent_<묶음>.py`·역할별 eval 세트는 실제 파일이 만들어진 범위에서만 통과라고 기록한다.
 - eval 세트는 dev와 held-out을 **2:1**로 나눈다는 팀 원칙을 유지한다. 실제 자료는 `evaluation/intent`·`rag`·`answer`·`trade`·`ask_back`에 있으며, 각 세트의 분할·개수·검증 여부는 실제 파일 기준으로 확인한다.
 - 프롬프트를 바꾸는 PR은 커밋 type `prompt`로 하고 eval 결과를 붙인다.
 

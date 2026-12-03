@@ -1,5 +1,5 @@
-"""v3 한 턴(무료 모드 기본, LLM_LIVE=false): 카드 · 정책 글 · 계산 상자 · 견적 줄 · 실측 초안 · 오케스트레이터 ·
-출력 검사 · 가림 · LLM 모드 층(스텁). 유료 호출 0회, DB 없음."""
+"""v3 한 턴(LLM 미사용 모드 기본, LLM_LIVE=false): 카드 · 정책 글 · 계산 상자 · 견적 줄 · 실측 초안 · 오케스트레이터 ·
+출력 검사 · 가림 · LLM 모드 층(스텁). LLM 호출 없음, DB 없음."""
 
 import asyncio
 import re
@@ -549,7 +549,7 @@ def test_llm_prompt_leak_is_dropped(llm_stub):
 
 def test_free_mode_never_calls_llm(monkeypatch):
     async def boom(*a, **k):
-        raise AssertionError("무료 모드에서 LLM을 불렀어요")
+        raise AssertionError("LLM 미사용 모드에서 LLM을 불렀어요")
 
     monkeypatch.setattr(llm, "structured", boom)
     monkeypatch.setattr(llm, "chat_tools", boom)
