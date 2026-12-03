@@ -1398,6 +1398,10 @@ async def ack_quote(
         raise AppError(404, "not_found", "견적서를 찾을 수 없어요.")
     if q.sent_at is None:
         raise app_error("stale", "아직 보내지 않은 견적서예요.")
+    if await quote_service.newer_sent(s, q):
+        raise app_error(
+            "stale", "업체가 새 견적서를 보냈어요. 새로 고친 뒤 새 견적서를 확인해 주세요."
+        )
     if not await quote_service.ack(s, q.id, now):
         raise app_error("already", "이미 확인한 견적서예요.")
     s.add(
@@ -1642,15 +1646,15 @@ def _lost(mine: list, last: dict) -> dict:
     """업체 쪽에서 닫힌 요청 중 가장 최근 한 건(12/2 6B). 살아 있는 요청이 하나라도 있으면 없음(이미 다른 업체로 감)"""
     if any(v.status in LIVE for v in mine):
         return {}
-    gone = [
-        v
-        for v in mine
-        if v.status in ("no_show", "declined")
-        or (v.status == "expired" and v.expired_reason == "reply")
-    ]
-    if not gone:
+    if not mine:
         return {}
-    v = max(gone, key=lambda x: last.get(x.id) or x.created_at)
+    # 닫힌 요청 중 가장 최근 것이 업체 쪽 일일 때만(그 뒤 고객이 취소 · 기한 지남이면 옛 업체 얘기를 하지 않아요)
+    v = max(mine, key=lambda x: last.get(x.id) or x.created_at)
+    lost = v.status in ("no_show", "declined") or (
+        v.status == "expired" and v.expired_reason == "reply"
+    )
+    if not lost:
+        return {}
     kind = "reply" if v.status == "expired" else v.status
     return {
         "lost_vendor": v.vendor_name,

@@ -16,6 +16,7 @@ from sqlalchemy import column, delete, func, select, table, text, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.auth.models import User
 from app.calc import deadline, dobae, floor, market_quote, mokgong, tile
@@ -1042,18 +1043,37 @@ async def get_quote(s: AsyncSession, quote_id: uuid.UUID) -> VendorQuote | None:
 
 
 async def ack(s: AsyncSession, quote_id: uuid.UUID, now: datetime) -> bool:
-    """고객 확인(= 실측 완료, 12/2 #286): 보낸 버전에 한 번만. 조건부 UPDATE라 동시에 두 번이면 한쪽만 True"""
+    """고객 확인(= 실측 완료, 12/2 #286): 보낸 최신 버전에 한 번만. 조건부 UPDATE라 동시에 두 번이면 한쪽만 True,
+    그 사이 업체가 새 버전을 보냈으면 False"""
+    newer = aliased(VendorQuote)
     q = (
         update(VendorQuote)
         .where(
             VendorQuote.id == quote_id,
             VendorQuote.sent_at.is_not(None),
             VendorQuote.customer_ack_at.is_(None),
+            ~select(newer.id)
+            .where(
+                newer.visit_id == VendorQuote.visit_id,
+                newer.version > VendorQuote.version,
+                newer.sent_at.is_not(None),
+            )
+            .exists(),
         )
         .values(customer_ack_at=now)
         .returning(VendorQuote.id)
     )
     return (await s.execute(q)).first() is not None
+
+
+async def newer_sent(s: AsyncSession, q: VendorQuote) -> bool:
+    """같은 요청에 더 새 버전을 보냈나(옛 버전 확인을 막아요)"""
+    r = select(VendorQuote.id).where(
+        VendorQuote.visit_id == q.visit_id,
+        VendorQuote.version > q.version,
+        VendorQuote.sent_at.is_not(None),
+    )
+    return (await s.execute(r.limit(1))).first() is not None
 
 
 async def has_draft(s: AsyncSession, visit_id: uuid.UUID) -> bool:

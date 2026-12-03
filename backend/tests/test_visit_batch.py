@@ -97,3 +97,41 @@ def test_pick_batch_missing_visit_is_row_error_after_ok_row(api):
     rows = {x["visit_id"]: x for x in r.json()["rows"]}
     assert rows[va]["result"]["status"] == "booked"
     assert rows[ghost]["result"] is None and rows[ghost]["error"]["code"] == "not_found"
+
+
+def test_request_batch_failed_trade_first_still_sends_next(api):
+    """앞 줄이 실패해도(rollback) 다음 줄은 보낸다. 전엔 rollback이 user를 비워 500(12/3 리뷰)"""
+    vid = vendor(api, "maru@mitjip.test", "마루와벽")
+    _, pid = customer(api)
+    assert add(api, pid, vid).status_code == 201
+    r = api.post(
+        f"/projects/{pid}/visits/batch",
+        json={"items": [_item("mokgong", [vid]), _item("dobae", [vid])]},
+    )
+    assert r.status_code == 200, r.text
+    rows = {x["trade"]: x for x in r.json()["rows"]}
+    assert rows["mokgong"]["error"]["code"]
+    assert [v["vendor_id"] for v in rows["dobae"]["created"]] == [vid]
+
+
+def test_pick_batch_failed_row_first_still_books_next(api):
+    a = vendor(api, "maru@mitjip.test", "마루와벽")
+    b = vendor(api, "solo@mitjip.test", "솔로도배")
+    token, pid = customer(api)
+    for v in (a, b):
+        assert add(api, pid, v).status_code == 201
+    assert api.post(f"/projects/{pid}/visits", json=_item("dobae", [a, b])).status_code == 201
+    va, vb = visit_of(pid, a), visit_of(pid, b)
+    login(api, "maru@mitjip.test")
+    assert answer(api, va).status_code == 200  # b는 아직 답 없음 → b 줄이 실패
+    use(api, token)
+    body = {
+        "items": [
+            {"visit_id": vb, "day": d(6), "half": "pm"},
+            {"visit_id": va, "day": d(6), "half": "am"},
+        ]
+    }
+    r = api.post(f"/projects/{pid}/visits/pick-batch", json=body)
+    assert r.status_code == 200, r.text
+    rows = {x["visit_id"]: x for x in r.json()["rows"]}
+    assert rows[vb]["error"]["code"] and rows[va]["result"]["status"] == "booked"

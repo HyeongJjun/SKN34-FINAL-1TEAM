@@ -1,6 +1,6 @@
 """업체가 안 옴 · 기한까지 답 없음 · 못 받음 → 재재가 먼저 말하고 새 업체로(12/2 6B)."""
 
-from datetime import date
+from datetime import UTC, date
 
 from app.calc.progress import flow, progress
 from app.schedule.service import _flow_text
@@ -54,3 +54,19 @@ def test_declined_visit_is_said_in_overview_flow(api):
     lost = [x for x in lines if x["kind"] == "visit_lost"]
     assert len(lost) == 1 and lost[0]["who"] == "마루와벽" and lost[0]["trade"] == "dobae"
     assert "다른 도배 업체를 담아" in lost[0]["text"]
+
+
+def test_lost_is_only_the_newest_closed_visit():
+    """A가 거절 → B에 다시 요청 → B는 고객이 날짜를 안 골라 기한 지남: 옛 A 얘기를 하지 않는다(12/3 리뷰)"""
+    from datetime import datetime
+    from types import SimpleNamespace as V
+
+    from app.visit.service import _lost
+
+    t = lambda h: datetime(2026, 12, 1, h, tzinfo=UTC)
+    a = V(id=1, status="declined", expired_reason=None, vendor_name="A", created_at=t(1))
+    b = V(id=2, status="expired", expired_reason="pick", vendor_name="B", created_at=t(2))
+    assert _lost([a, b], {1: t(3), 2: t(5)}) == {}
+    # A가 더 나중에 닫혔으면 A를 말한다
+    got = _lost([a, b], {1: t(6), 2: t(5)})
+    assert got["lost_vendor"] == "A" and got["lost_kind"] == "declined"

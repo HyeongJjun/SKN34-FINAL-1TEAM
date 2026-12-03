@@ -1386,6 +1386,8 @@ async def request_batch(
             rows.append(VisitBatchRowOut(trade=item.trade, created=r.created, failed=r.failed))
         except AppError as e:
             await s.rollback()
+            # rollback은 세션에 읽은 user까지 비워요. 다음 줄이 user.id를 읽다 500이 나지 않게 다시 읽어요
+            await s.refresh(user)
             if e.status in (401, 403):
                 raise
             rows.append(VisitBatchRowOut(trade=item.trade, error=_row_error(e)))
@@ -1407,6 +1409,8 @@ async def pick_batch(
             rows.append(PickBatchRowOut(visit_id=item.visit_id, result=out))
         except AppError as e:
             await s.rollback()
+            # rollback은 세션에 읽은 user까지 비워요. 다음 줄이 user.id를 읽다 500이 나지 않게 다시 읽어요
+            await s.refresh(user)
             if e.status in (401, 403):
                 raise
             rows.append(PickBatchRowOut(visit_id=item.visit_id, error=_row_error(e)))

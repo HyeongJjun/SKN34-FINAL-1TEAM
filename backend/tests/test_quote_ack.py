@@ -76,3 +76,17 @@ def test_ack_twice_at_once_only_one_wins(api):
         return await asyncio.gather(one(), one())
 
     assert sorted(asyncio.run(both())) == [False, True]
+
+
+def test_old_version_cannot_be_acked_after_new_one_is_sent(api):
+    """업체가 v2를 보낸 뒤 옛 탭에서 v1을 확인하면 409, v2는 확인됨(12/3 리뷰)"""
+    customer, p, va, _, _ = three(api)
+    login(api, "maru@mitjip.test")
+    v1 = quote(api, va, 3_080_000)["sent"][0]
+    v2 = quote(api, va, 3_150_000, name="견적2.pdf")["sent"][0]
+    assert v2["version"] == v1["version"] + 1
+    use(api, customer)
+    base = f"/projects/{p['id']}/quotes"
+    old = api.post(f"{base}/{v1['id']}/ack")
+    assert old.status_code == 409 and old.json()["error"]["code"] == "stale"
+    assert api.post(f"{base}/{v2['id']}/ack").status_code == 200
