@@ -1,13 +1,13 @@
 # 에이전트 작업 협약
 
-**현행 v3 `dev` `344f6dc`**의 AI 경로와 **기존 v2 C안(#110)**을 구분한다. 아래 1~8절의 `chat_v4`·Jev·`/v2/ask`·`living_said`·평가 데이터 2:1 규칙은 계속 남아 있는 **v2 구현·설계 기록**이다. 현행 v3 호출은 [v3 구조](v3/architecture.md)와 코드, 기존 v2 호출은 [v2 구조](v2/structure.md)·[v2 ERD](v2/erd.md)를 따른다. 후속 설계를 구현 완료로 해석하지 않는다.
+**현행 v3 `dev` `344f6dc`**의 AI 경로와 **기존 v2 C안(#110)**을 구분한다. 아래 1~8절의 `chat_v4`·`/v2/ask`·`living_said`·평가 데이터 2:1 규칙은 계속 남아 있는 **v2 구현·설계 기록**이다. 현행 v3 호출은 [v3 구조](v3/architecture.md)와 코드, 기존 v2 호출은 [v2 구조](v2/structure.md)·[v2 ERD](v2/erd.md)를 따른다. 후속 설계를 구현 완료로 해석하지 않는다.
 
 ## 현행 v3 AI 상담 (`/ai/turns`)
 
 | 단계 | 구현과 책임 | 근거 |
 | --- | --- | --- |
 | 질문·인증 | 로그인 고객이 `POST /ai/turns`로 질문. 세션 소유 대화·공사만 사용하고, 새 대화는 첫 성공 턴에 저장. 다른 공사에 묶인 대화로 이어 물으면 404, 같은 대화(새 대화면 같은 `client_key`)의 답을 만드는 중이면 409 `in_progress`, 같은 대화 `rev` 충돌은 409, `client_key` 재전송은 짧은 캐시로 같은 답 사용 | [chat/router.py](../backend/app/chat/router.py) · [chat/service.py](../backend/app/chat/service.py) |
-| 입구 관문 | 버튼·대기 역할, 정책, 12공종 낱말, 학습 분류기, 규칙, 화면 문맥으로 역할·범위를 정함. **v3는 Jev 호출 없음**. 단일 담당은 바로 답하고 복합 요청은 코드 오케스트레이터가 조각을 합침 | [agent/v3/gate.py](../backend/app/agent/v3/gate.py) · [orchestrator.py](../backend/app/agent/v3/orchestrator.py) |
+| 입구 관문 | 버튼·대기 역할, 정책, 12공종 낱말, 학습 분류기, 규칙, 화면 문맥으로 역할·범위를 정함. 단일 담당은 바로 답하고 복합 요청은 코드 오케스트레이터가 조각을 합침 | [agent/v3/gate.py](../backend/app/agent/v3/gate.py) · [orchestrator.py](../backend/app/agent/v3/orchestrator.py) |
 | 문맥 해석(선택) | `AGENT_CONTEXT=true`이고 LLM 모드일 때만. 이 대화의 지난 줄을 보고 이어진 말을 풀어 쓰고 담당을 고름(작은 모델 한 번, 8초). 고객 사정 메모(식구 · 반려동물 · 예산 · 집 · 고른 것 · 이웃)를 고객 말 인용으로 확인해 전문가에게 넘김. 버튼·실패면 위 입구 관문이 정하고, 인사·불만·대신해 달라는 말은 정해 둔 글로 답함. 기본은 꺼짐 | [agent/v3/context.py](../backend/app/agent/v3/context.py) |
 | 조각 함께 부르기 | LLM 모드의 복합 요청만. 문맥 해석이 나눈 물음은 다시 나누지 않고 그대로 조각으로, 조각들을 동시에 돌리고 판단 루프가 있는 공종은 루프로 답함. 합치기는 오케스트레이터 그대로, 앞 조각과 같은 말만 뺌. 한 턴은 45초까지(넘으면 그때까지의 답 · 규칙 흐름 답) | [agent/v3/dispatch.py](../backend/app/agent/v3/dispatch.py) |
 | 위험 안내 | 가스·전기·인화물·붕괴·일산화탄소·석면을 겪는 말이면 담당·모드와 상관없이 코드가 정해 둔 안전 글을 답 맨 앞에 붙임 | [agent/v3/hazard.py](../backend/app/agent/v3/hazard.py) |
@@ -92,7 +92,7 @@
 
 ## 7. 테스트와 eval
 
-- 현재 상담 코드의 주요 테스트는 `backend/tests/test_v2_ask.py`·`test_v2_ask_chat.py`다. 테스트에 따라 `FakeLLM`으로 `llm.chat_tools`를 바꾸거나 `llm.set_stub`·`set_jev_stub` 등 가짜 응답을 사용하며 유료 모델 호출 없이 동작을 확인한다. 후속 `test_agent_<묶음>.py`·역할별 eval 세트는 실제 파일이 만들어진 범위에서만 통과라고 기록한다.
+- 현재 상담 코드의 주요 테스트는 `backend/tests/test_v2_ask.py`·`test_v2_ask_chat.py`다. 테스트에 따라 `FakeLLM`으로 `llm.chat_tools`를 바꾸거나 `llm.set_stub` 등 가짜 응답을 사용하며 유료 모델 호출 없이 동작을 확인한다. 후속 `test_agent_<묶음>.py`·역할별 eval 세트는 실제 파일이 만들어진 범위에서만 통과라고 기록한다.
 - eval 세트는 dev와 held-out을 **2:1**로 나눈다는 팀 원칙을 유지한다. 실제 자료는 `evaluation/intent`·`rag`·`answer`·`trade`·`ask_back`에 있으며, 각 세트의 분할·개수·검증 여부는 실제 파일 기준으로 확인한다.
 - 프롬프트를 바꾸는 PR은 커밋 type `prompt`로 하고 eval 결과를 붙인다.
 
@@ -103,7 +103,7 @@
 | 순서 | 하는 일 | DB 세션 |
 | --- | --- | --- |
 | 1. 열기 | `ask_chat.start`. 일반 상담(`kind=chat`)이고 `chat_id`가 있을 때만 내 대화를 연다(`get_for`). 남의 대화 · 없는 대화는 404. `rev` · `waiting` · 지난 대화(`recent`)를 들고 간다. 새 대화는 여기서 만들지 않는다 | 짧은 세션, 닫고 나온다 |
-| 2. 관문 | `ask.start`: **`kind=chat` · 이미지 없음**인 경우, 무문자 질문("?" · "ㅠㅠ")은 고정 안내로 끝내고 저장하지 않는다. **같은 조건에서 낱말이 있는 경우에만** `gate.classify(message, waiting)`를 실행한다(학습 모델 → waiting 유지 → 저신뢰 시 Jev → 범위 밖 재검사). 분류 뒤 [agent/route.py의 `keep_in_scope`](../backend/app/agent/route.py)는 결과가 `None`이거나 `out_of_scope`가 아니면 그대로 두고, `out_of_scope`이면서 도배·목공 `symptom_words`가 있을 때만 `trade` / `source=rule` / `confidence=0`으로 바꾼다. 일상어 `실크`·`낙서`·`테두리`만으로는 바꾸지 않고 범위 밖이면 고정 안내(미저장). 기다리던 역할(출처 `rule`)은 신뢰도와 무관하게 역할 힌트를 붙인다. 이미지 있는 채팅·견적·공정표 설명은 무문자 검사와 의도 분류를 모두 건너뛴다([이슈 #147](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/issues/147)·[PR #148](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/pull/148)) | 없음 |
+| 2. 관문 | `ask.start`: **`kind=chat` · 이미지 없음**인 경우, 무문자 질문("?" · "ㅠㅠ")은 고정 안내로 끝내고 저장하지 않는다. **같은 조건에서 낱말이 있는 경우에만** `gate.classify(message, waiting)`를 실행한다(학습 모델 → waiting 유지 → 저신뢰면 되묻기 → 범위 밖 재검사). 분류 뒤 [agent/route.py의 `keep_in_scope`](../backend/app/agent/route.py)는 결과가 `None`이거나 `out_of_scope`가 아니면 그대로 두고, `out_of_scope`이면서 도배·목공 `symptom_words`가 있을 때만 `trade` / `source=rule` / `confidence=0`으로 바꾼다. 일상어 `실크`·`낙서`·`테두리`만으로는 바꾸지 않고 범위 밖이면 고정 안내(미저장). 기다리던 역할(출처 `rule`)은 신뢰도와 무관하게 역할 힌트를 붙인다. 이미지 있는 채팅·견적·공정표 설명은 무문자 검사와 의도 분류를 모두 건너뛴다([이슈 #147](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/issues/147)·[PR #148](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/pull/148)) | 없음 |
 | 3. 실행 | 지시문(`chat_v4` 등) + 지난 대화 + 이번 질문으로 LLM ↔ 도구. 서버 도구는 바로 실행한다. 화면 도구를 부르면 턴을 Redis에 두고 `done=false` · `turn` · `tool_calls`로 응답한다 | 쥐지 않는다 |
 | 3-1. 재개 | 브라우저가 `/v2/ask/{turn}`로 결과를 보낸다 → `ask_chat.resume` → `ask.take` → `ask.resume`으로 3을 이어 간다 | 쥐지 않는다 |
 | 4. 검사 | 출력 검사(`v2/guard.py`): 숫자 · 근거 · 금지 표현 · 가림. 남은 글이 없으면 실패 | 없음 |
@@ -180,6 +180,6 @@
 - 공종 에이전트 하위 호출
 - 화면 도구 결과를 숫자 근거에서 빼기(#124)
 - 범위 밖 고정 안내 미저장은 반영됨(#128·PR #129). 이후 로직을 바꾸면 실패·되물음·`rev`에 대한 회귀 검사가 필요하다.
-- 의도를 못 정하면(Jev 실패) 선택지로 되묻기(#123)
+- 의도를 못 정하면 선택지로 되묻기(#123)
 - `waiting` 만료(지금은 다음 턴에 덮어쓸 때까지 남는다)
 - 가이드 · 공정 상담 지시문을 `chat_v4.md`에서 나누는 시점

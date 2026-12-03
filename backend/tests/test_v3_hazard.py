@@ -83,7 +83,7 @@ def test_any_desk_starts_with_the_safety_text(monkeypatch, trades):
         g = GateResult(route="trade" if trades else "guide", trades=trades, source="model")
         return context.Read(text, g)
 
-    for name in ("structured", "chat_tools", "jev_choice", "embed_query"):
+    for name in ("structured", "chat_tools", "embed_query"):
         monkeypatch.setattr(llm, name, down)
     monkeypatch.setattr(settings, "agent_context", True)
     monkeypatch.setattr(context, "read", read)

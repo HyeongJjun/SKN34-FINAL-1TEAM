@@ -70,7 +70,7 @@ API 계약은 FastAPI `/openapi.json`의 **메서드·경로와 입력/성공 �
 | 대상 | 실행 위치와 명령 | 제한 |
 | --- | --- | --- |
 | 의도 분류 기준선 | 루트에서 `python evaluation/run.py intent --split dev --clf all_orchestrator` | 실제 학습 모델 성능과 다름 |
-| 의도 분류 모델 | `backend/`에서 `uv run python ../evaluation/run.py intent --split dev --clf intent_lr` | backend 의존성 필요. Jev를 포함한 관문 전체 평가는 아님 |
+| 의도 분류 모델 | `backend/`에서 `uv run python ../evaluation/run.py intent --split dev --clf intent_lr` | backend 의존성 필요. 관문 전체 평가는 아님 |
 | 의도 평가 코드 검사 | 루트에서 `python -m unittest discover -s evaluation/tests -v` | 분류 품질을 검증하는 테스트는 아님 |
 | 검색 | [RAG 평가 안내](../evaluation/rag/README.md)의 자료 구성과 명령 | 로컬 전용 CSV가 필요한 실험은 자료 없이 재현했다고 적지 않음 |
 | 답변 | backend에서 `uv run python ../evaluation/answer/run.py --cap 2.0` | 실제 모델·활성 지식 DB 필요, 유료 |

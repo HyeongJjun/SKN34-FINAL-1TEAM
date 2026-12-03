@@ -36,7 +36,6 @@ STANDARD_TOTAL_Q = re.compile(
     r"(?:[이가은는을를]|요)?(?:\s*[?？.!]?\s*$|\s*(?:얼마|알려|보여|확인해))"
 )
 VAT_Q = re.compile(r"부가세|공급가|VAT", re.IGNORECASE)
-ASK_QUOTE_TARGET = "표준견적서 전체 금액과 개별 항목 중 어떤 부분을 확인하고 싶으세요?"
 FLOOR_Q = re.compile(r"바닥|마루|장판|데코타일")
 FLOOR_QUOTE_CARD = "floor.price.quote-check"
 # 줄 이름에 없는 말 → 줄 이름 낱말 (화면 말 그대로)
@@ -105,8 +104,7 @@ def run(task: Task, kb: KB) -> Part:
     allowed: list[str] = []
     trade = task.trades[0] if task.trades else None
     floor_check = None  # 바닥 실측 견적서 비교일 때 본답 뒤에 붙일 카드
-    target = kb.interpretations.get(("quote_explanation", q))
-    if target in (None, "other") and ESTIMATE_Q.search(q) and f.estimates:
+    if ESTIMATE_Q.search(q) and f.estimates:
         lines.append(templates.ESTIMATE_GAP)
         for e in f.estimates[:3]:
             pct = e.vs_standard
@@ -146,7 +144,7 @@ def run(task: Task, kb: KB) -> Part:
         part.cards.append(
             UiCard(kind="next_step", choices=[Choice(text="업체 보기", action="vendors")])
         )
-    elif target in (None, "other") and VENDOR_QUOTE_Q.search(q) and "실측" in q:
+    elif VENDOR_QUOTE_Q.search(q) and "실측" in q:
         lines.append(templates.QUOTE_COMPARE)
         part.cards.append(
             UiCard(kind="next_step", choices=[Choice(text="실측 견적서 비교", action="quotes")])
@@ -155,20 +153,9 @@ def run(task: Task, kb: KB) -> Part:
         if "floor" in task.trades or FLOOR_Q.search(q):
             floor_check = kb.cards.by_id.get(FLOOR_QUOTE_CARD)
     else:
-        if target in ("other", "unclear"):
-            part.unknown.append(ASK_QUOTE_TARGET)
-            return part
-        wants_total = (
-            target == "standard_total" if target is not None else STANDARD_TOTAL_Q.search(q)
-        )
-        totals, missing, whole = (
-            _trade_totals(task, q) if target in (None, "standard_total") else ([], [], False)
-        )
-        wants_total = wants_total or whole
+        totals, missing, whole = _trade_totals(task, q)
+        wants_total = bool(STANDARD_TOTAL_Q.search(q)) or whole
         ln = None if wants_total or totals or missing else match_line(q, st.lines)
-        if target == "standard_line" and ln is None:
-            part.unknown.append("견적서의 어떤 항목인지 이름을 조금 더 알려 주세요.")
-            return part
         if totals:
             for t in totals:
                 total = templates.won(t.total)

@@ -33,7 +33,6 @@ from app.agent.v3.schemas import (
     AgentAnswer,
     Button,
     Choice,
-    GateResult,
     ProjectFacts,
     Route,
     Trace,
@@ -42,7 +41,7 @@ from app.agent.v3.schemas import (
     UiCard,
 )
 from app.agent.v3.specialists import registered
-from app.agent.v3.trades import BY_CODE, TRADE_CODES, trades_in
+from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
 
 TURN_SECONDS = 45  # 한 턴 마감(chat.service 잠금은 두 배)
@@ -301,26 +300,6 @@ async def _interpret(
 ) -> KB:
     results: dict[tuple[str, str], object | None] = {}
     for task in tasks:
-        if (
-            task.route == "quote_explanation"
-            and button is None
-            and settings.jev_enabled
-            and task.facts
-            and task.facts.standard
-        ):
-            choice, _ = await _route_choice(
-                task.text,
-                "견적 질문 전체에서 고객이 마지막으로 확인하려는 금액의 범위를 고르세요. "
-                "특정 항목을 언급해도 여러 항목을 합산한 값이나 전체 계산 근거를 물으면 standard_total, "
-                "그 항목 한 줄 자체를 물으면 standard_line입니다. 금액은 계산하지 마세요.",
-                {
-                    "standard_total": "표준견적서의 여러 항목을 모두 합한 값 또는 전체 합계의 근거",
-                    "standard_line": "표준견적서에서 특정 항목 한 줄만의 금액 또는 포함 여부",
-                    "other": "업체 가견적 차이 또는 실측 견적서 비교",
-                    "unclear": "어떤 금액이나 비교를 원하는지 불명확함",
-                },
-            )
-            results["quote_explanation", task.text] = choice or "unclear"
         if task.route != "trade" or not task.trades:
             continue
         code = task.trades[0]
@@ -386,16 +365,6 @@ async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB
     return replace(kb, vector_rids=vectors) if vectors else kb
 
 
-async def _route_choice(
-    text: str, instructions: str, criteria: dict[str, str]
-) -> tuple[str | None, float]:
-    try:
-        choice, confidence = await llm.jev_choice(text, instructions, criteria)
-    except llm.LLMError:
-        return None, 0.0
-    return (choice if confidence >= settings.intent_confidence_threshold else None), confidence
-
-
 async def run_turn(
     text: str,
     ctx: TurnContext,
@@ -440,81 +409,6 @@ async def run_turn(
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
-    if ctx.mode == "llm" and button is None and settings.jev_enabled and read is None:
-        if g.source == "waiting" and waiting and waiting.get("slot"):
-            spec = BY_CODE.get(waiting.get("trade"))
-            slot = next((s for s in spec.slots if s.key == waiting["slot"]), None) if spec else None
-            previous = check.mask(waiting.get("q") or "")[:TEXT_MAX]
-            choice, confidence = await _route_choice(
-                masked,
-                "입력된 현재 메시지만 분류하세요. 다음 이전 대화는 현재 메시지가 어디에 이어지는지 판단하는 문맥입니다. "
-                f"이전 요청: {previous}\n확인 중인 질문: {slot.question if slot else ''}",
-                {
-                    "followup": "현재 메시지가 앞선 확인에 답하거나, 같은 증상에 대한 정정 또는 확인 방법을 물음",
-                    "new": "현재 메시지가 별개의 집 공사·견적·일정·업체 상담을 요청함",
-                    "outside": "현재 메시지가 별개의 주제로 바뀌었고 집 공사·견적·일정·업체 상담 범위 밖임",
-                    "unclear": "앞선 질문과 현재 메시지의 관계를 알 수 없음",
-                },
-            )
-            if choice in ("new", "outside"):
-                waiting = None
-                g = (
-                    GateResult(
-                        route="out_of_scope", source="model", policy=g.policy, confidence=confidence
-                    )
-                    if choice == "outside"
-                    else gate_mod.gate(
-                        masked, view=ctx.view, has_project=has_project, ignore=ignored
-                    )
-                )
-        if g.route == "schedule" and g.source == "rule":
-            choice, confidence = await _route_choice(
-                masked,
-                "현재 메시지가 이 프로젝트의 공사·실측 일정에 관한지 판단하세요.",
-                {
-                    "project": "프로젝트의 공사·실측 일정이나 공정표에 관한 요청",
-                    "outside": "공사·실측과 관계없는 별개의 일정 요청",
-                    "unclear": "어떤 일정인지 질문만으로 판단하기 어려움",
-                },
-            )
-            if choice != "project":
-                if choice == "outside":
-                    g = GateResult(
-                        route="out_of_scope", source="model", policy=g.policy, confidence=confidence
-                    )
-                else:
-                    g = GateResult(
-                        route="ask_back", source="model", policy=g.policy, confidence=confidence
-                    )
-                    ask_prompt = (
-                        "어떤 일정인지 조금 더 알려 주세요. 우리 집 공사나 실측 일정인가요?"
-                    )
-    if (
-        ctx.mode == "llm"
-        and button is None
-        and g.source != "waiting"
-        and g.route == "trade"
-        and not g.trades
-        and settings.jev_enabled
-    ):
-        criteria = {
-            code: f"{BY_CODE[code].ko} 공사의 자재·시공 방법·상태에 관한 질문"
-            for code in TRADE_CODES
-        }
-        criteria["unclear"] = "어느 한 공종인지 판단하기 어렵거나 특정 공종 상담이 아님"
-        try:
-            code, confidence = await llm.jev_choice(
-                masked,
-                "표현에 쓰인 단어보다 질문 전체의 뜻으로 담당 공종 하나를 고르세요. "
-                "공종 하나를 확실히 고르기 어렵다면 unclear를 선택하세요.",
-                criteria,
-            )
-        except llm.LLMError:
-            code, confidence = "unclear", 0.0
-        if code in TRADE_CODES and confidence >= settings.intent_confidence_threshold:
-            g = g.model_copy(update={"trades": [code], "source": "model", "confidence": confidence})
-        else:
-            g = g.model_copy(update={"route": "ask_back", "candidates": []})
     before_split: dict[TradeCode, object | None] = {}
     excluded_trades: set[TradeCode] = set()
     if ctx.mode == "llm" and button is None:

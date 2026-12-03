@@ -1,6 +1,6 @@
 # agent-06 LLM 공급자: OpenAI 하나 유지(키 있을 때만), 입구 관문의 Jev(OpenRouter)는 뺌
 
-- 상태: **사용자 확인 필요** (공급자 · 계정 · 비용은 사용자가 정해요)
+- 상태: 고름 · 저장소 반영함(2026-12-03: Jev 뺌)
 - 날짜: 2026-11-18 · 쓴 역할: 에이전트 설계
 - 관련 코드: `backend/app/agent/llm.py`, `backend/app/agent/gate.py`(Jev), `backend/app/config.py`(`OPENAI_*` · `OPENROUTER_API_KEY` · `JEV_*`), `rag_chunks`(1536차원 임베딩)
 

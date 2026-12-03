@@ -92,56 +92,6 @@ def test_guide_onboarding_paraphrases_use_first_steps_without_stealing_diy_tasks
     assert tag not in diy.trace.cards
 
 
-@pytest.mark.parametrize(
-    ("choice", "expected_trade"),
-    [
-        (("dobae", 0.95), True),
-        (("dobae", 0.2), False),
-        (("unclear", 0.95), False),
-        (None, False),
-    ],
-)
-def test_live_turn_resolves_only_missing_trade(monkeypatch, choice, expected_trade):
-    from app.agent.v3 import gate
-
-    question = "벽에 발라 놓은 종이가 가운데만 풍선처럼 부풀어 올랐어요."
-    result = gate.gate(question)
-    assert result.route == "trade" and not result.trades
-    calls = []
-
-    async def classify(text, instructions, criteria):
-        calls.append(text)
-        assert {"dobae", "mokgong", "unclear"} <= criteria.keys()
-        assert "common" not in criteria
-        if choice is None:
-            raise llm.LLMError("test")
-        return choice
-
-    async def interpret(role, schema, messages):
-        return schema.model_validate(
-            {
-                "facts": [{"field": "lifting", "value": True, "quote": "부풀어 올랐어요"}],
-                "request": None,
-            }
-        )
-
-    monkeypatch.setattr(llm, "jev_choice", classify)
-    monkeypatch.setattr(llm, "structured", interpret)
-    result = turn(question, mode="llm")
-    assert calls == [question]
-    if expected_trade:
-        assert result.answer.trace.trades == ["dobae"]
-        assert result.answer.ask and result.answer.ask.slot == "dobae.mold"
-    else:
-        assert result.answer.trace.route == "ask_back"
-        assert "어떤 공사나 자재" in words(result.answer)
-
-    turn(question)
-    turn("벽지가 부풀어 올랐어요.", mode="llm")
-    turn(question, mode="llm", button=Button(route="guide"))
-    assert calls == [question]
-
-
 def test_slot_answer_is_taken_by_waiting_agent_and_not_asked_again():
     first = turn("합지랑 실크 중에 뭐로 해야 해요?")
     r = turn("세 놓을 집", waiting=first.waiting,
@@ -771,95 +721,6 @@ def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention()
     assert all(card.kind != "house" for card in a.cards)
 
 
-@pytest.mark.parametrize(
-    ("text", "decision", "ref"),
-    [
-        (
-            "표준견적서 안에 적힌 도배 인건비까지 전부 더한 값은 얼마예요?",
-            "standard_total",
-            "standard.total",
-        ),
-        (
-            "표준견적서에서 전체 중 기존 벽지 철거 한 줄은 얼마예요?",
-            "standard_line",
-            "standard.lines.demolish",
-        ),
-        ("이 표준견적서의 도배 금액을 설명해 주세요.", None, None),
-    ],
-)
-def test_live_standard_quote_uses_meaning_to_choose_scope(monkeypatch, text, decision, ref):
-    async def choose(question, instructions, criteria):
-        assert question == text
-        assert {"standard_total", "standard_line"} <= criteria.keys()
-        return decision, 0.98 if decision else 0.0
-
-    monkeypatch.setattr(llm, "jev_choice", choose)
-    result = turn(text, facts=FACTS, view="standard", mode="llm").answer
-
-    assert result.trace.route == "quote_explanation"
-    assert [calc.ref for calc in result.calc] == ([ref] if ref else [])
-    if ref != "standard.lines.demolish":
-        assert all(card.kind != "house" for card in result.cards)
-
-
-@pytest.mark.parametrize(
-    ("text", "decision", "confidence", "route"),
-    [
-        ("서울에서 부산까지 당일치기 여행 일정 짜줘.", "outside", 0.95, "out_of_scope"),
-        ("일정 알려 주세요.", "unclear", 0.96, "ask_back"),
-        ("일정 알려 주세요.", "outside", 0.2, "ask_back"),
-        ("공사 일정 알려 주세요.", "project", 0.97, "schedule"),
-    ],
-)
-def test_live_rule_schedule_checks_project_context(monkeypatch, text, decision, confidence, route):
-    monkeypatch.setattr("app.agent.v3.gate.clf.probs", lambda _: {"schedule": 0.4})
-    monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", True)
-
-    async def classify(question, instructions, criteria):
-        assert question == text and decision in criteria
-        return decision, confidence
-
-    monkeypatch.setattr(llm, "jev_choice", classify)
-    a = turn(text, facts=FACTS, mode="llm").answer
-    assert a.trace.route == route
-    assert bool(a.calc) == (route == "schedule")
-    if route == "ask_back":
-        assert "우리 집 공사나 실측 일정인가요?" in words(a)
-
-
-@pytest.mark.parametrize(
-    ("text", "decision", "route"),
-    [
-        ("그건 됐고, 영어로 자기소개 쓰는 거 도와줘.", "outside", "out_of_scope"),
-        ("이 집 표준견적서 총액이 얼마예요?", "new", "quote_explanation"),
-        ("잘 모르겠어요", "followup", "trade"),
-    ],
-)
-def test_live_waiting_distinguishes_a_followup_from_a_new_request(
-    monkeypatch, text, decision, route
-):
-    waiting = turn("벽지가 들떠요").waiting
-    assert waiting and waiting["slot"] == "dobae.mold"
-    monkeypatch.setattr("app.agent.v3.gate.clf.probs", lambda _: {"quote_explanation": 0.4})
-    monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", True)
-
-    async def classify(question, instructions, criteria):
-        assert question == text
-        if "standard_total" in criteria:
-            assert decision == "new" and route == "quote_explanation"
-            assert waiting["q"] not in instructions
-            return "standard_total", 0.95
-        assert waiting["q"] in instructions and decision in criteria
-        return decision, 0.95
-
-    monkeypatch.setattr(llm, "jev_choice", classify)
-    result = turn(text, waiting=waiting, facts=FACTS, mode="llm")
-    assert result.answer.trace.route == route
-    assert (result.source == "waiting") == (decision == "followup")
-    if decision == "outside":
-        assert result.waiting is None
-
-
 def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(monkeypatch):
     from types import SimpleNamespace
 
@@ -890,7 +751,6 @@ def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(
         for code in ("dobae", "mokgong")
     }
     monkeypatch.setattr(gate_mod.clf, "probs", lambda _: {"trade": 0.99})
-    monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", False)
     monkeypatch.setattr("app.agent.v3.turn.registered", lambda: specialists)
     monkeypatch.setitem(
         orchestrator.AGENTS,

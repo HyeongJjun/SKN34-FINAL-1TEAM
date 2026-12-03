@@ -1137,7 +1137,6 @@ def test_mold_correction_asks_about_unconfirmed_water_mark_without_generic_moist
         )
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     answer = asyncio.run(run_turn(question, ctx, kb=repo_kb(), waiting=waiting)).answer
@@ -1159,7 +1158,6 @@ def test_explicit_mold_denial_does_not_depend_on_model_symptom_extraction(monkey
         return schema.model_validate({"facts": [], "symptom_groups": [], "request": None})
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     result = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))
@@ -1195,7 +1193,6 @@ def test_water_mark_followup_uses_its_question_slot(monkeypatch, use_button, mod
         )
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": mode, "view": "thread"})
     original_wait = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=original_wait))
@@ -1242,7 +1239,6 @@ def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypat
         )
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))

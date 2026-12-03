@@ -303,7 +303,7 @@ def no_llm(monkeypatch):
     async def down(*a, **k):
         raise llm.LLMError("시험: 호출 없음")
 
-    for name in ("structured", "chat_tools", "jev_choice", "embed_query"):
+    for name in ("structured", "chat_tools", "embed_query"):
         monkeypatch.setattr(llm, name, down)
 
 
