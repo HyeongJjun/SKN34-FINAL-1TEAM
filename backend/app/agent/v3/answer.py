@@ -176,11 +176,14 @@ def knowledge(
     facts: ProjectFacts | None = None,
     allow_extract: bool = True,
     policy: list[PolicyFlag] | tuple = (),
+    named: tuple[TradeCode, ...] = (),
 ) -> str:
-    """카드 → 조각 문장 → 모름 순서로 part에 담는다. 어느 길로 답했는지 돌려준다(card · extract · unknown)."""
+    """카드 → 조각 문장 → 모름 순서로 part에 담는다. 어느 길로 답했는지 돌려준다(card · extract · unknown).
+    named: 질문에 나온 공종. 공통(trade="common")일 때 그 공종 카드도 후보로 본다."""
     hits = search(kb, q, trade)
     top = [h.ref for h in hits.hits[:8]]
-    want = [trade] if trade and trade != "common" else None
+    # 공통 질문은 질문에 나온 공종 카드까지만 본다(입주 청소에 벽지 청소 카드가 붙지 않게)
+    want = [trade, *named] if trade else None
     method_goal = False
     if trade == "mokgong":
         from app.agent.v3.specialists.mokgong import topics

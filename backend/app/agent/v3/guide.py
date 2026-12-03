@@ -1,7 +1,7 @@
 """가이드: 처음 고객의 궁금증 · 시작 순서 · 서비스 · 공통 지식(계약 · 하자 · 관리사무소). 프로젝트 없이도 돈다.
 
 - 일반 금액 · 기간은 숫자 대신 표준견적서 · 예상 공정표(계산 엔진)로 안내한다(프로젝트가 있으면 계산 상자).
-- 답: 정책 글 → 서비스 카드 · 공통 카드(없으면 다른 공종 카드도) → 조각 문장 → 모름 + 단계별 다음 할 일.
+- 답: 정책 글 → 서비스 카드 · 공통 카드(질문에 나온 공종 카드까지만) → 조각 문장 → 모름 + 단계별 다음 할 일.
 """
 
 import re
@@ -91,8 +91,9 @@ def run(task: Task, kb: KB) -> Part:
         how = "plan"  # 하자담보 '기간' 같은 자료 검색 글은 붙이지 않는다
     else:
         how = knowledge(
-            part, kb, task.text, trade="common", route="guide", facts=f, policy=task.policy
-        )
+            part, kb, task.text, trade="common", route="guide", facts=f, policy=task.policy,
+            named=tuple(task.trades),
+        )  # fmt: skip
     if how == "unknown" and lines:
         # 정해 둔 글로 이미 답했다. 공통 확인처(관리사무소 · 1372) 꼬리는 금액 답에 어긋나 뺀다
         part.unknown = []

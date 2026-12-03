@@ -1193,6 +1193,23 @@ def test_guide_price_answer_has_no_unrelated_where_to_ask_tail():
         assert "일반 시세" not in words(a)
 
 
+def _card_trades(a: AgentAnswer) -> set[str]:
+    return {KB.cards.by_id[t.removeprefix("card:").split("@")[0]].trade for t in a.trace.cards}
+
+
+def test_guide_uses_common_cards_and_only_trades_named_in_question():
+    for q in ("입주 청소는 언제 해요?", "공사 끝나고 뭘 확인해야 해요?"):
+        a = turn(q).answer
+        assert a.trace.route == "guide" and _card_trades(a) <= {"common"}, q
+    vat = turn("견적서에 '부가세 별도'라고 쓰여 있으면 무슨 뜻이에요?").answer
+    assert vat.trace.route == "guide" and _card_trades(vat) == {"common"}
+    assert vat.ask is None  # 목공 카드의 되묻기가 붙지 않음
+    # 질문에 나온 공종 카드는 쓴다
+    long = turn("도배 작업을 열흘이나 잡아 달라는데 원래 그렇게 오래 걸려요?").answer
+    assert long.trace.route == "guide" and long.trace.trades == ["dobae"]
+    assert _card_trades(long) == {"dobae"}
+
+
 def test_flow_question_without_an_answer_points_to_what_to_do_now():
     a = turn("실측 언제 와요?", facts=FACTS).answer
     assert a.trace.route == "guide" and templates.NOW["standard"] in a.unknown
