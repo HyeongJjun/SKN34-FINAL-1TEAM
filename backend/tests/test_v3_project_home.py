@@ -55,6 +55,8 @@ def test_v3_body_creates_a_member_project_with_home(api):
         "mokgong_scope": "full",
         "mokgong_spaces": [],
         "floor": None,
+        "floor_scope": "full",
+        "floor_spaces": [],
         "tile": [],
         "title": None,
     }
