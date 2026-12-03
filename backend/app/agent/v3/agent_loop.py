@@ -51,6 +51,10 @@ MAX_SECONDS = 45  # 한 턴 전체(잰 값은 평균 10초 · 최대 19초). 넘
 UNTIL: ContextVar[float | None] = ContextVar("agent_loop_until", default=None)
 MAX_SENTENCES = 5
 SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
+# 고지 한 문장의 두 글자 묶음이 에이전트 문장 하나에 이만큼 있으면 말만 바꿔 이미 한 것으로 봐요(숫자가 다르면 아니에요)
+NEAR = 0.6
+ENDS = re.compile(r"(?<=[.!?])\s+")
+DIGITS = re.compile(r"\d[\d,.]*")
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 # 문장의 두 글자 묶음 중 근거 글에 있는 몫. 카드 문장으로 재면 사람이 쓴 문장의 99.2%가 넘고 엉뚱한 글은 0.8%만 넘어요
@@ -184,16 +188,30 @@ def notices(free: Part) -> list[str]:
 
 
 def missing(notes: list[str], sents: list[Sentence]) -> list[str]:
-    """에이전트 글에 뜻이 없는 고지만. 뜻을 볼 말(COVER)이 없는 고지는 늘 남겨요."""
-    text = " ".join(x.text for x in sents)
+    """에이전트 글에 뜻이 없는 고지만. 뜻을 볼 말(COVER)이 없는 고지는 남기되,
+    고지의 문장 가운데 에이전트가 말만 바꿔 이미 한 문장은 빼요(같은 안내를 두 번 하지 않게)."""
+    said = [x.text for x in sents]
+    text = " ".join(said)
     out = []
     for n in notes:
         if n in text:
             continue
         rule = next((pat for key, pat in COVER if key in n), None)
-        if rule is None or not rule.search(text):
-            out.append(n)
+        if rule is not None and rule.search(text):
+            continue
+        parts = [p for p in ENDS.split(n) if p.strip()]
+        left = [p for p in parts if not any(_says(x, p) for x in said)]
+        if left:
+            out.append(n if len(left) == len(parts) else " ".join(left))
     return out
+
+
+def _says(x: str, p: str) -> bool:
+    """에이전트 문장 x가 고지 문장 p를 말만 바꿔 이미 했는지."""
+    g = set(bm25.grams(p))
+    if not g or not set(DIGITS.findall(p)) <= set(DIGITS.findall(x)):
+        return False
+    return len(g & set(bm25.grams(x))) / len(g) >= NEAR
 
 
 def parse(text: str) -> list[Sentence] | None:

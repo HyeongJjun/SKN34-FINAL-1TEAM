@@ -452,6 +452,31 @@ def test_check_drops_made_up_numbers_and_ai_actions():
     assert len(dropped) == 2
 
 
+def test_final_keeps_a_repeated_sentence_only_once():
+    told = "강화마루 금액은 업체 견적서로 확인해야 해요."
+    rest = "제가 바로 계산해 드리는 바닥재는 강마루 · 장판이에요."
+    ans = check.final(AgentAnswer(sections=[
+        Section(sentences=[Sentence(text=told)]),
+        Section(sentences=[Sentence(text=f"{told} {rest}")]),
+        Section(sentences=[Sentence(text="강화마루 금액은 업체 견적서로 확인해야 해요")]),
+    ]))  # fmt: skip
+    assert [x.text for s in ans.sections for x in s.sentences] == [told, rest]
+    assert ans.trace.dropped.count("같은 말 되풀이") == 2
+
+
+def test_final_keeps_sentences_about_other_things_or_numbers():
+    texts = [
+        "도배 금액은 실측 뒤 업체 견적서로 정해져요.",
+        "목공 금액은 실측 뒤 업체 견적서로 정해져요.",
+        "강마루는 3일 걸려요.",
+        "강마루는 4일 걸려요.",
+        "견적서로 확인해요.",
+    ]
+    ans = check.final(AgentAnswer(sections=[Section(sentences=[Sentence(text=t)]) for t in texts]))
+    assert [x.text for s in ans.sections for x in s.sentences] == texts
+    assert "같은 말 되풀이" not in ans.trace.dropped
+
+
 def test_mask_covers_email_rrn_account_but_not_dates():
     t = check.mask("메일 a@b.kr, 900101-1234567, 국민 123456-78-901234, 날짜 2026-11-18")
     assert "a@b.kr" not in t and "900101-1234567" not in t and "123456-78-901234" not in t

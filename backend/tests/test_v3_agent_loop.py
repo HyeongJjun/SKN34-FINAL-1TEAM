@@ -239,6 +239,30 @@ def test_notice_copied_word_for_word_is_not_added_again():
     assert agent_loop.missing([note], [other]) == [note]
 
 
+def test_notice_sentence_said_in_other_words_is_not_added_again():
+    from app.agent.v3.schemas import Sentence
+
+    note = price.NO_PRICE.format(names="강화마루")
+    rest = "제가 바로 계산해 드리는 바닥재는 강마루 · 장판이에요."
+    said = [Sentence(text="강화마루 가격은 업체 견적서로 확인해 주셔야 해요.")]
+    assert agent_loop.missing([note], said) == [rest]
+    assert (
+        agent_loop.missing(
+            [note], [*said, Sentence(text="바로 계산해 드리는 바닥재는 강마루와 장판이에요.")]
+        )
+        == []
+    )
+
+
+def test_notice_sentence_with_other_numbers_is_kept():
+    from app.agent.v3.schemas import Sentence
+
+    note = "계산하는 장판 두께는 2.2T · 2.7~3.2T · 4.5~5T예요."
+    assert agent_loop.missing([note], [Sentence(text="계산하는 장판 두께는 2.2T예요.")]) == [note]
+    full = Sentence(text="계산하는 장판 두께는 2.2T · 2.7~3.2T · 4.5~5T 세 가지예요.")
+    assert agent_loop.missing([note], [full]) == []
+
+
 def test_answer_does_not_carry_the_handed_trade_unknown(monkeypatch):
     from app.agent.v3 import agent_desk, templates
 
@@ -424,6 +448,22 @@ def test_notice_already_in_agent_answer_is_not_repeated(monkeypatch):
     # 뜻이 이미 있으니 그 고지는 덧붙이지 않음
     tail = [x.text for s in res.part.sections if s.source == "template" for x in s.sentences]
     assert price.CHECK not in tail and price.LEFT_OUT in tail
+
+
+def test_budget_floor_answer_says_the_no_price_notice_once(monkeypatch):
+    said = ("강화마루 가격은 업체 견적서로 확인해 주셔야 해요.", False)
+    _judge(monkeypatch, {})
+    task = _price_task()
+    task.text = "예산 500만 원인데 강화마루로 깔면 얼마 나와요?"
+    res, free = _run(task, _one_search([said]), monkeypatch)
+    rule = [x.text for s in free.sections for x in s.sentences]
+    assert any(
+        t.startswith("강화마루 금액은 업체 견적서로") for t in rule
+    )  # 규칙 흐름은 그 안내를 냈어요
+    texts = [x.text for s in res.part.sections for x in s.sentences]
+    assert said[0] in texts
+    assert sum("견적서로 확인" in t for t in texts) == 1
+    assert sum("강마루 · 장판이에요" in t for t in texts) == 1
 
 
 def test_ask_comes_before_notice(monkeypatch):
