@@ -1,4 +1,4 @@
-"""지금 위험한 일을 겪는 말이면 담당 · 모드와 상관없이 몸을 지키는 글이 맨 앞에 온다. LLM 호출 없음."""
+"""지금 위험한 일을 겪는 말이면 담당 · 모드와 상관없이 몸을 지키는 정해 둔 글만 답한다. LLM 호출 없음."""
 
 import asyncio
 import uuid
@@ -13,7 +13,7 @@ from app.agent.v3.schemas import GateResult, TurnContext
 from app.config import settings
 
 KB = repo_kb()
-GAS, ELEC, FUEL, FALL, CO, ASB = (h.text for h in hazard.HAZARDS)
+GAS, ELEC, FUEL, FALL, CO, ASB, FIRE = (h.text for h in hazard.HAZARDS)
 
 
 @pytest.mark.parametrize(
@@ -31,10 +31,13 @@ GAS, ELEC, FUEL, FALL, CO, ASB = (h.text for h in hazard.HAZARDS)
         ("보일러 켜니까 머리가 아프고 어지러워요", CO),
         ("석면 텍스 뜯어도 되나요", ASB),
         ("90년에 지은 집인데 옛날 아스타일을 그라인더로 갈아도 돼요?", ASB),
+        ("주방에서 불이 났어요", FIRE),
+        ("벽지에 불이 붙었어요 어떡해요", FIRE),
+        ("안방에서 연기가 나요", FIRE),
     ],
 )
 def test_danger_words_get_a_fixed_text(said, want):
-    assert hazard.notices(said, "") == [want]
+    assert hazard.notices(said) == [want]
 
 
 @pytest.mark.parametrize(
@@ -51,18 +54,15 @@ def test_danger_words_get_a_fixed_text(said, want):
         "벽지가 들떠서 떨어질 것 같아요",
         "강마루 스크래치는 어떻게 고쳐요?",
         "타일을 깨고 새로 붙여야 하나요",
+        "거실 불이 나갔어요",
+        "불을 켜도 돼요?",
+        "화재보험도 들어야 해요?",
+        "공사가 연기됐어요",
+        "윗집 담배 연기가 나요",
     ],
 )
 def test_ordinary_questions_get_nothing(said):
-    assert hazard.notices(said, "") == []
-
-
-def test_text_is_not_added_when_the_answer_already_says_it():
-    told = (
-        "밸브를 잠그고 창문을 열어 환기하세요. 전기 스위치는 만지지 말고 밖에서 119에 연락하세요."
-    )
-    assert hazard.notices("가스 냄새가 나요", told) == []
-    assert hazard.notices("가스 냄새가 나요", "설비 업체에 물어보세요.") == [GAS]
+    assert hazard.notices(said) == []
 
 
 def _run(text, mode="free"):
@@ -70,38 +70,75 @@ def _run(text, mode="free"):
     return asyncio.run(turn.run_turn(text, ctx, kb=KB)).answer
 
 
-def _first(ans):
-    return ans.lead or ans.sections[0].sentences[0].text
+def _only(ans, *texts):
+    """위험 안내와 끝 줄만 있고, 담당 글 · 카드 · 금액 · 되묻기 · 추천 질문은 없다."""
+    assert [x.text for s in ans.sections for x in s.sentences] == [*texts, templates.SAFETY_AFTER]
+    assert not (ans.lead or ans.cards or ans.calc or ans.ask or ans.unknown or ans.suggest)
 
 
-@pytest.mark.parametrize("trades", [["plumbing"], ["floor"], ["electric", "floor"], []])
-def test_any_desk_starts_with_the_safety_text(monkeypatch, trades):
+@pytest.fixture
+def no_llm(monkeypatch):
+    """LLM · 문맥 해석을 부르면 기록한다(부르면 안 돼요)."""
+    calls = []
+
     async def down(*a, **k):
+        calls.append(a)
         raise llm.LLMError("시험: 호출 없음")
-
-    async def read(text, history, **k):
-        g = GateResult(route="trade" if trades else "guide", trades=trades, source="model")
-        return context.Read(text, g)
 
     for name in ("structured", "chat_tools", "embed_query"):
         monkeypatch.setattr(llm, name, down)
+    monkeypatch.setattr(context, "read", down)
     monkeypatch.setattr(settings, "agent_context", True)
-    monkeypatch.setattr(context, "read", read)
-    assert _first(_run("장판 걷다가 가스 호스를 건드렸어요 냄새가 나요", "llm")) == GAS
+    return calls
 
 
-def test_free_mode_starts_with_the_safety_text():
-    ans = _run("콘센트에서 지직거리고 탄 냄새가 나요")
-    assert _first(ans) == ELEC and templates.UNKNOWN not in ans.unknown
+REPRO = "주방 쪽에서 가스 냄새가 나요. 어떻게 해야 해요?"
 
 
-def test_social_words_still_get_the_safety_text(monkeypatch):
+@pytest.mark.parametrize("mode", ["free", "llm"])
+def test_gas_smell_gets_only_the_safety_text(no_llm, mode):
+    ans = _run(REPRO, mode)
+    _only(ans, GAS)
+    assert no_llm == []
+    assert "보일러" not in " ".join(x.text for s in ans.sections for x in s.sentences)
+
+
+@pytest.mark.parametrize(
+    ("said", "want"),
+    [
+        ("콘센트에서 지직거리고 탄 냄새가 나요", (ELEC,)),
+        ("주방에서 불이 났어요 어떻게 해요?", (FIRE,)),
+        ("천장이 내려앉을 것 같아요 도배는 언제 해요?", (FALL,)),
+        ("바닥에 시너를 쏟았어요 장판 괜찮아요?", (FUEL,)),
+        ("보일러 켜니까 머리가 아프고 어지러워요", (CO,)),
+        ("석면 텍스 뜯어도 되나요", (ASB,)),
+        ("콘센트에서 불꽃이 튀고 연기가 나요", (ELEC, FIRE)),
+    ],
+)
+@pytest.mark.parametrize("mode", ["free", "llm"])
+def test_every_danger_gets_only_the_safety_text(no_llm, said, want, mode):
+    _only(_run(said, mode), *want)
+    assert no_llm == []
+
+
+def test_follow_up_read_as_danger_gets_only_the_safety_text(monkeypatch, no_llm):
     async def read(text, history, **k):
-        return context.Read(text, GateResult(route="guide", source="model"), "upset")
+        return context.Read(
+            "주방 가스 냄새가 아직도 나요 어떡해요", GateResult(route="guide", source="model")
+        )
 
-    monkeypatch.setattr(settings, "agent_context", True)
     monkeypatch.setattr(context, "read", read)
-    assert _first(_run("콘센트에서 불꽃이 튀어서 무서워요", "llm")) == ELEC
+    _only(_run("아직도 냄새가 나는데 어떡해요", "llm"), GAS)
+    assert no_llm == []
+
+
+def test_social_words_still_get_only_the_safety_text(no_llm):
+    _only(_run("콘센트에서 불꽃이 튀어서 무서워요", "llm"), ELEC)
+
+
+def test_ordinary_question_still_gets_the_desk_answer():
+    ans = _run("보일러는 며칠 꺼야 해요?")
+    assert templates.SAFETY_AFTER not in [x.text for s in ans.sections for x in s.sentences]
 
 
 def test_warning_sentence_survives_the_scope_check():

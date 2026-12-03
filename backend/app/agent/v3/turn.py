@@ -33,6 +33,7 @@ from app.agent.v3.schemas import (
     AgentAnswer,
     Button,
     Choice,
+    GateResult,
     ProjectFacts,
     Route,
     Trace,
@@ -365,6 +366,18 @@ async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB
     return replace(kb, vector_rids=vectors) if vectors else kb
 
 
+def _safety(warn: list[str], g: GateResult, ctx: TurnContext, brief: tuple[str, ...]) -> TurnResult:
+    """위험 안내만 답한다. 담당 · LLM을 부르지 않고 카드 · 금액 · 되묻기도 붙이지 않는다."""
+    ans = AgentAnswer(
+        sections=[templates.section([*warn, templates.SAFETY_AFTER], route="guide")],
+        trace=Trace(
+            route=g.route, source=g.source, confidence=g.confidence, trades=g.trades,
+            policy=g.policy, mode=ctx.mode, parts=["safety"],
+        ),
+    )  # fmt: skip
+    return TurnResult(check.final(ans), None, g.label, g.confidence, g.source, brief)
+
+
 async def run_turn(
     text: str,
     ctx: TurnContext,
@@ -384,7 +397,8 @@ async def run_turn(
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
     read = None  # 문맥 해석. 못 하면 관문이 정한다
-    if settings.agent_context and ctx.mode == "llm" and button is None and masked:
+    hurry = bool(hazard.notices(customer))  # 위험한 말이면 문맥 해석(LLM)도 기다리지 않아요
+    if settings.agent_context and ctx.mode == "llm" and button is None and masked and not hurry:
         read = await context.read(
             masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
             memo=memo,
@@ -408,6 +422,9 @@ async def run_turn(
                 else ()
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
+    if warn := hazard.notices(f"{customer} {masked}"):
+        # 지금 위험한 일을 겪는 말이면 몸을 지키는 정해 둔 글만(담당 · LLM 글과 섞지 않아요)
+        return _safety(warn, g, ctx, brief)
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
     before_split: dict[TradeCode, object | None] = {}
     excluded_trades: set[TradeCode] = set()
@@ -579,12 +596,6 @@ async def run_turn(
         if looped:
             prompts = [agent_loop.VERSION, agent_verify.VERSION, *prompts]
             leak = "\n".join([*(agent_loop.system(c) for c in dict.fromkeys(looped)), leak])
-    warn = hazard.notices(
-        f"{customer} {masked}", " ".join(x.text for s in part.sections for x in s.sentences)
-    )
-    if warn:
-        part.sections.insert(0, templates.section(warn, route=part.route, trade=part.trade))
-        part.unknown = [u for u in part.unknown if u != templates.UNKNOWN]
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],
