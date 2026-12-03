@@ -1,0 +1,6 @@
+# 시연 조종 점검용(커밋 안 함): 다른 worktree 이미지와 안 겹치게
+services:
+  migrate: {image: mitjip-democtl/api:dev}
+  api: {image: mitjip-democtl/api:dev}
+  worker: {image: mitjip-democtl/api:dev}
+  web: {image: mitjip-democtl/web:dev}

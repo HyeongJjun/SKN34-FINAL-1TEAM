@@ -26,13 +26,13 @@ test("공정이 늘어도(장판) 같은 규칙: 도배 → 장판 넘겨주기"
 
 test("날짜 없는 말 · 넘겨주는 말 · 끝 알림은 먼저 알려 드려요", () => {
   const out = flowCards([
-    { kind: "standard", trade: null, on: "2026-12-01", text: "표준견적서를 받았어요" },
+    { kind: "standard", trade: null, on: "2026-12-01", text: "시장견적서를 받았어요" },
     { kind: "handoff_done", trade: "dobae", prev: "mokgong", on: "2026-12-10", text: "목공 공사가 끝났어요. 이제 도배 차례예요" },
     { kind: "together", trade: "dobae", prev: "mokgong", on: null, text: "…" },
   ], T, L);
   assert.deepEqual(out.map((c) => c.alert), [false, true, true]);
   assert.equal(new Set(out.map((c) => c.key)).size, 3);
-  assert.equal(out[0].text, "표준견적서를 받았어요");
+  assert.equal(out[0].text, "시장견적서를 받았어요");
 });
 
 test("업체가 안 옴 · 답 없음(12/2 6B)은 먼저 알리고 그 공정 업체 칸으로", () => {

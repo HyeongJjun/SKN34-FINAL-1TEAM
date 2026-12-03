@@ -72,7 +72,7 @@ OTHERS = (
 )
 
 CHECK = "금액은 실측 뒤 업체 견적서에서 확인해요."
-INTRO = "시장 단가로 낸 참고 금액이라 우리 집 표준견적서 합계에는 안 들어가요."
+INTRO = "시장 단가로 낸 참고 금액이라 우리 집 시장견적서 합계에는 안 들어가요."
 MARU_KANG = "마루는 강마루 기준으로 계산했어요."
 LEFT_OUT = "운송비와 이윤까지 넣었고, 걷어내기 · 걸레받이 · 현관과 발코니 타일은 빠졌어요."
 OWN_AREA = "말씀하신 평수가 아니라 이 공사에 넣은 면적으로 계산했어요."
@@ -299,7 +299,7 @@ def apply(task: Task, part: Part, knowledge_line: str) -> Part:
 
 
 def estimate(task: Task, brief: dict[str, str]) -> dict | None:
-    """floor_estimate 도구가 돌려줄 금액 값. 표준견적서에 바닥 줄이 있으면 그 줄을 쓰게 None.
+    """floor_estimate 도구가 돌려줄 금액 값. 시장견적서에 바닥 줄이 있으면 그 줄을 쓰게 None.
     금액을 묻지 않았으면(기간 질문 등) 금액 상자 · 종류 되묻기를 붙이지 않아요."""
     f = task.facts
     if f and f.standard and any(ln.trade == "floor" for ln in f.standard.lines):

@@ -1,0 +1,88 @@
+<!doctype html><meta charset=utf-8>
+<style>
+@page { size: A4 portrait; margin: 9mm; }
+body { font-family: 'Malgun Gothic', sans-serif; font-size: 10.5px; color: #111827; margin: 0; line-height: 1.45; }
+h1 { font-size: 18px; margin: 0 0 2px; } .sub { color: #6b7280; margin: 0 0 8px; }
+h2 { font-size: 12.5px; margin: 10px 0 4px; padding-left: 6px; border-left: 3px solid #1d64db; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 3px 6px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; font-weight: 700; } td.k { font-weight: 700; white-space: nowrap; }
+.ok { color: #15803d; font-weight: 700; } .no { color: #b91c1c; font-weight: 700; } .mid { color: #b45309; font-weight: 700; }
+.row { display: flex; gap: 10px; } .row > div { flex: 1; }
+.box { border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 8px; }
+.wf { font-size: 9.5px; } .wf .card { border: 1px solid #1d64db; border-radius: 6px; padding: 4px 6px; margin: 4px 0; }
+.wf .card.off { border-color: #d1d5db; color: #4b5563; } .wf .bar { display: inline-block; width: 70px; height: 5px; background: linear-gradient(90deg, #1d64db 37%, #e5e7eb 37%); border-radius: 3px; vertical-align: middle; }
+.wf .slot { display: inline-block; border: 1px dashed #9ca3af; border-radius: 4px; padding: 0 4px; margin: 2px 2px 0 0; } .wf .slot.on { border: 1px solid #1d64db; color: #1d64db; }
+.wf .now { background: #e8f0fe; color: #1d64db; border-radius: 4px; padding: 2px 5px; margin-top: 3px; }
+.wf .btn { background: #1d64db; color: #fff; border-radius: 4px; padding: 1px 6px; display: inline-block; margin-top: 3px; }
+.bot { background: #f3f4f6; border-radius: 6px; padding: 4px 6px; margin: 4px 0; } .me { background: #e8f0fe; border-radius: 6px; padding: 4px 6px; margin: 4px 0 4px 30%; }
+ul { margin: 2px 0; padding-left: 16px; } li { margin: 1px 0; }
+</style>
+
+<h1>오른쪽 패널 · 대화 역할 한 장 (AI 채팅 흐름 기준)</h1>
+<p class=sub>12/3 · 기준: 팀 정리 'AI 채팅 플로우' · 대조 대상: fix-bugs-design-1203(3800) 코드</p>
+
+<h2>1. 원칙</h2>
+<ul>
+  <li><b>패널 = 손으로 하는 곳</b>: 공정별 상태 확인 · 업체 고르기(공정당 3곳) · 실측 요청 · 날짜 고르기 · 확정</li>
+  <li><b>대화 = 재재가 말하는 곳</b>: 공사 순서 정리 · 요청 뒤 리액션 · 날짜 확인(겹침 · 공사 순서) · 다음 할 일 안내 · 질문 답</li>
+  <li>같은 정보를 두 곳에 두지 않음. '지금 할 일'은 패널 공정 카드 한 곳, 대화는 그 카드를 가리키는 한마디만</li>
+</ul>
+
+<div class=row>
+<div>
+<h2>2. 패널 모양(위 → 아래)</h2>
+<div class="box wf">
+  <b>공사 플랜</b> · 목공 → 마루 → 도배
+  <div class=card><b>목공</b> 실측 요청 · 3/8 <span class=bar></span>
+    <div><span class="slot on">한값목공 ✓ 요청함</span><span class="slot on">새솜목공 ✓</span><span class=slot>+ 업체 담기</span></div>
+    <div class=now><b>지금</b> 실측 날짜 고르기 ›</div>
+  </div>
+  <div class="card off"><b>마루</b> 고르는 중 · 3/8 <span class=bar></span>
+    <div><span class=slot>+ 업체 담기</span><span class=slot>+</span><span class=slot>+</span></div></div>
+  <div class="card off"><b>도배</b> 고르는 중 · 3/8 <span class=bar></span>
+    <div><span class=slot>+ 업체 담기</span><span class=slot>+</span><span class=slot>+</span></div></div>
+  <div class="card off">미니 공정표 · 공정별 실측일 · 공사일 막대</div>
+  <div class="card off">시장견적서 1,068만 원 · 서류 · 결정 기록</div>
+</div>
+<ul>
+  <li>'+ 업체 담기' → 패널 안에서 업체 목록(정렬 · 필터 · 가견적) 펼침, 담으면 칸에 이름</li>
+  <li>담은 칸이 생기면 공정 카드 안 <span class=wf><span class=btn>실측 요청 보내기</span></span> (여러 공정이면 한 표에서)</li>
+</ul>
+</div>
+<div>
+<h2>3. 대화 모양(재재 리액션 예)</h2>
+<div class="box wf">
+  <div class=bot>공사 순서는 <b>목공 → 마루 → 도배</b>예요. 공정마다 3곳까지 담아 실측을 물어봐요.</div>
+  <div class=me>(패널에서 실측 요청 보내기)</div>
+  <div class=bot>목공 2곳 · 도배 1곳에 실측을 물어봤어요. 업체가 되는 날을 보내면 공정 순서와 겹치는 날을 확인해 드릴게요.</div>
+  <div class=bot>✓ 확인: 한값목공 12.8 오전 · 알뜰도배 12.9 오전. <b>겹침 없음</b>, 목공이 먼저라 순서도 맞아요.</div>
+  <div class=bot>⚠ 마루 업체가 낸 12.8 오전은 목공 실측과 같은 반나절이에요. 패널에서 다른 날을 골라 주세요.</div>
+</div>
+<ul>
+  <li>리액션은 계산 · 서버 값(겹침 · 순서)으로 만들고, 재재는 설명만</li>
+  <li>대화에서 고르기 · 확정 단추는 두지 않음(패널로 안내)</li>
+</ul>
+</div>
+</div>
+
+<h2>4. 단계별 정의 · 지금 상태</h2>
+<table>
+<tr><th>단계</th><th>정의(팀 정리)</th><th>패널</th><th>대화</th><th>지금 코드</th></tr>
+<tr><td class=k>공사 순서</td><td>고른 공정으로 순서 정리</td><td>공정 카드 순서</td><td>순서 카드 한 번</td><td><span class=ok>됨</span></td></tr>
+<tr><td class=k>업체 고르기</td><td>공정당 3곳, 패널에서 선택</td><td>업체 3칸 · 담기</td><td>—</td><td><span class=mid>3곳 됨 · 고르기는 대화 카드</span></td></tr>
+<tr><td class=k>실측 요청</td><td>요청 뒤 재재 리액션 · 날짜 체크</td><td>요청 단추 · 한 표 날짜</td><td>요청 리액션 · 겹침 · 순서 확인</td><td><span class=mid>✓ 한 줄만, 겹침은 표에서만 막음</span></td></tr>
+<tr><td class=k>실측 완료</td><td>업체가 실측 견적서 보낼 때</td><td>상태 '견적 옴'</td><td>"견적서 왔어요 · 비교"</td><td><span class=mid>견적서 보내면 견적 옴 됨 · 고객 '실측 받았어요' 단추가 따로 있음</span></td></tr>
+<tr><td class=k>견적서 보내기</td><td>업체가 어떻게 보낼지</td><td>—</td><td>—</td><td><span class=ok>업체 화면: 파일 + 낼 금액 · 부가세 · 기간 · 유효기간</span></td></tr>
+<tr><td class=k>공사 일정</td><td>실측과 같은 흐름</td><td>업체가 된다는 기간 → 고객이 고름</td><td>겹침 · 순서 확인</td><td><span class=no>다름: 업체가 기간 하나 제안 → 수락 · 다른 날 요청</span></td></tr>
+<tr><td class=k>공사 완료</td><td>최종견적서 보내면 끝</td><td>상태 '완료'</td><td>최종 금액 · 리뷰 안내</td><td><span class=no>다름: 업체 '공사 끝' → 고객 확인(최종견적서는 상태 안 바꿈)</span></td></tr>
+<tr><td class=k>새 업체 추가</td><td>추가로 알아보기</td><td>빈 칸 '+ 업체 담기' 늘 열림(3곳 안)</td><td>거절 · 안 옴이면 한마디</td><td><span class=mid>'다른 업체 둘러보기' · '다시 고르기' 흩어짐</span></td></tr>
+</table>
+
+<h2>5. 정할 것 · 순서</h2>
+<ul>
+  <li><b>정할 것 ①</b> 실측 완료: 고객 '실측 받았어요' 단추를 없앨지(견적서 = 완료로 하나만) → 백엔드 상태 흐름 영향</li>
+  <li><b>정할 것 ②</b> 공사 일정을 실측처럼(업체가 되는 기간 여러 개 → 고객이 고름)으로 바꿀지 → 백엔드 일정 API 변경</li>
+  <li><b>정할 것 ③</b> 공사 완료를 최종견적서로 할지('공사 끝 확인' 단계 없앰) → 하자 확인 · 리뷰 시점도 같이</li>
+  <li><b>순서</b> ① 패널에서 업체 고르기 · 요청(화면만) → ② 요청 뒤 재재 리액션 · 날짜 확인 카드(서버 값) → ③ 정할 것 ①~③ 결정 뒤 백엔드</li>
+  <li>우측 패널 세션(Asana식 진행 패널)은 이 2절 모양 기준으로 맞춤</li>
+</ul>

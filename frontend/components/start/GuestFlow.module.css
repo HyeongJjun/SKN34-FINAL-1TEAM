@@ -3,9 +3,9 @@
 .loading { padding: 24px 16px; color: var(--mj-text-mute); }
 .side { display: none; }
 .chat { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: var(--mj-surface); }
-.head { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--mj-line); }
+.head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--mj-line); }
 .head b { font-size: var(--mj-type-title-s); }
-.head span { color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
+.head > span { color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
 .noteBar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--mj-line); background: var(--mj-surface-sub); font: inherit; cursor: pointer; }
 .log { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
 .turn { display: flex; flex-direction: column; gap: 14px; }
@@ -121,10 +121,23 @@ button.fin { cursor: pointer; }
   .ck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) {
-  .page { display: grid; grid-template-columns: 240px minmax(0, 1fr) 340px; }
-  .page:has(> .chat:first-child) { grid-template-columns: minmax(0, 1fr) 340px; }
+  /* 내 공사 화면과 같은 틀(12/3 성민 피드백): 대화 + 오른쪽 380px */
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
   .side { display: flex; flex-direction: column; gap: 10px; padding: 16px 12px; border-right: 1px solid var(--mj-line); background: var(--mj-surface-sub); }
   .noteBar { display: none; }
-  .right, .rightOpen { display: flex; order: 0; max-height: none; margin: 16px; border: 0; border-radius: var(--mj-radius-group); background: var(--mj-surface-sub); }
-  .log { padding: 20px 32px; }
+  .right, .rightOpen { display: flex; order: 0; max-height: none; border: 0; border-left: 1px solid var(--mj-line); background: var(--mj-bg); }
+  .log { padding: 20px max(28px, calc((100% - 760px) / 2)); }
 }
+.joinBtn { margin-left: auto; }
+/* 진행 중 공사로 이어서 하기(로그인 고객) */
+.going { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: var(--mj-radius-field); background: var(--mj-primary-weak); color: var(--mj-primary); font-size: var(--mj-type-caption); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+.head .going b { font-size: inherit; font-weight: var(--mj-weight-bold); overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1024px) {
+  /* 입력 칸 · 머리도 대화 줄과 같은 폭(내 공사 화면과 같게) */
+  .input { padding: 10px max(28px, calc((100% - 760px) / 2)) 14px; }
+  .head { padding-inline: max(28px, calc((100% - 760px) / 2)); }
+}
+
+/* 보내기: 파란 동그라미 ↑, 쓸 말이 없으면 회색 */
+.sendBtn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; align-self: flex-end; border: 0; border-radius: 50%; background: var(--mj-primary); color: var(--mj-on-primary); cursor: pointer; }
+.sendBtn:disabled { background: var(--mj-fill); color: var(--mj-text-mute); cursor: default; }

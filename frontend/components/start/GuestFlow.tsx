@@ -5,8 +5,8 @@
 // - 손님은 서버 AI를 부르지 않아요. 아래 입력 칸 말은 규칙(readLine)으로 값만 읽어요. 금액은 POST /guest/standard(계산 엔진) 값 그대로예요.
 // - 손님: 답은 이 기기에만(mj_guest_v3). 시장견적서는 줄 2개만 열고 나머지는 흐리게 → '가입하고 업체 보기'(가입하면 같은 답으로 내 공사).
 //   로그인한 고객: 같은 카드, 마지막 단추가 '이대로 내 공사 만들기'(POST /projects) → 재재 화면.
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { JoinDialog } from "@/components/auth/JoinDialog";
 import { Jaejae } from "@/components/secretary/Jaejae";
@@ -61,7 +61,9 @@ function tradeAnswer(d: InfoDraft, k: TradeKey): string {
   return [d.grade === "economy" ? "합지" : d.grade === "basic" ? "실크" : "", d.scope === "partial" ? "부분" : "전체"].filter(Boolean).join(" · ");
 }
 
-export function GuestFlow({ regions, today, member, mock }: { regions: Region[]; today: string; member: boolean; mock: boolean }) {
+export function GuestFlow({ regions, today, member, mock, going = null }: { regions: Region[]; today: string; member: boolean; mock: boolean;
+  /** 진행 중인 공사(로그인 고객): 머리에 '이어서 하기'를 둬요(새 공사는 그대로 시작) */
+  going?: { name: string; href: string } | null }) {
   const router = useRouter();
   const [d, setD] = useState<InfoDraft>(EMPTY_DRAFT);
   const [intro, setIntro] = useState<StartIntro | null>(null);
@@ -81,6 +83,8 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
   const [unit, setUnit] = useState<"m2" | "py">("m2");
   const [py, setPy] = useState("");
   const [tried, setTried] = useState(false);
+  // '아직 몰라요'를 누른 것(날짜가 원래 비어 있어 값만으로는 골랐는지 알 수 없어요)
+  const [noStart, setNoStart] = useState(false);
   const [quote, setQuote] = useState<QuoteState>({ kind: "loading" });
   const [qTry, setQTry] = useState(0);
   const [join, setJoin] = useState(false);
@@ -162,8 +166,9 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
       <h2 className={s.noteT}>재재 노트</h2>
       <p className={s.sd}>{["원하는 공사", "우리 집", "시장견적서"].map((t, i) => <span key={t}>{i ? " → " : ""}{i === phase ? <b>{i + 1} {t}</b> : `${i + 1} ${t}`}</span>)}</p>
       <div className={s.qp} aria-hidden="true"><i style={{ width: `${Math.round((filled / rows.length) * 100)}%` }} /></div>
+      {/* 답한 칸과 지금 묻는 칸만 보여요(빈 '—' 줄이 늘어서지 않게) */}
       <ul className={s.nt}>
-        {rows.map((r) => {
+        {rows.filter((r) => r.v || asking(r)).map((r) => {
           const now = asking(r);
           return (
             <li key={r.k}>
@@ -174,6 +179,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           );
         })}
       </ul>
+      {rows.length - rows.filter((r) => r.v || asking(r)).length ? <p className={s.sd}>남은 칸 {rows.length - rows.filter((r) => r.v || asking(r)).length}개 · 답하면 하나씩 채워져요</p> : null}
       <p className={s.sd}>{stage === "quote" ? "✓ 다 적었어요 · 가입하면 이 노트가 '내 공사'로 저장돼요" : ks.length > 1 ? `항목을 누르면 고칠 수 있어요 · ${ks.map(tradeLabel).join(" · ")}는 아무 순서로` : "항목을 누르면 고칠 수 있어요"}</p>
     </div>
   );
@@ -310,7 +316,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           <div className={s.ch}><span className={s.chip}>우리 집</span></div>
           {qHead({ id: "start", title: "공사는 언제 시작하고 싶으세요?" })}
           {opts([{ key: "none", label: "아직 몰라요", sub: "업체와 이야기하며 정해요" }, { key: "day", label: d.start ? dateLong(d.start, today) : "날짜 고르기", sub: d.start ? "달력에서 골랐어요" : "달력에서 골라요" }],
-            done.includes("start") || d.start ? [d.start ? "day" : "none"] : [], (k) => (k === "none" ? set({ start: null }) : setSheet("date")), true, "시작 희망")}
+            done.includes("start") || d.start || noStart ? [d.start ? "day" : "none"] : [], (k) => { if (k === "none") { setNoStart(true); set({ start: null }); } else setSheet("date"); }, true, "시작 희망")}
           <div className={s.nav}><span className={s.cnt} /><Button onClick={() => finish("start")}>다음</Button></div>
         </div>
       );
@@ -488,17 +494,8 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
   const botOf = (st: Stage) => (greet && st === firstBot && order[0] !== "trades" ? <>{greet}{BOT[st]}</> : BOT[st]);
   return (
     <div className={s.page}>
-      {member ? null : (
-        <aside className={s.side} aria-label="손님 안내">
-          <div className={s.gbox}><b>손님으로 보는 중</b>가입하면 적은 것이 &apos;내 공사&apos;로 저장되고 업체를 고를 수 있어요.<Button size="sm" block onClick={() => setJoin(true)}>가입 · 로그인</Button></div>
-          <nav className={s.links} aria-label="도움">
-            <a href="/guide" target="_blank" rel="noopener noreferrer">📖 백과 ↗</a>
-            <Link href="/faq">❓ 자주 묻는 질문</Link>
-          </nav>
-        </aside>
-      )}
       <section className={s.chat} aria-label="재재와 대화">
-        <header className={s.head}><b>새 공사</b><span>{member ? "내 공사 만들기 전" : "손님 · 가입 전"}</span></header>
+        <header className={s.head}><b>새 공사</b><span>{member ? "내 공사 만들기 전" : "손님 · 가입 전"}</span>{member ? (going ? <Link className={s.going} href={going.href}>진행 중 <b>{going.name}</b> 이어서 하기 ›</Link> : null) : <Button size="sm" className={s.joinBtn} onClick={() => setJoin(true)}>가입 · 로그인</Button>}</header>
         <button type="button" className={s.noteBar} aria-expanded={noteOpen} aria-controls="gf-note" onClick={() => setNoteOpen((x) => !x)}>
           <b>재재 노트 · {filled}/{rows.length}</b><span>{noteOpen ? "접기" : "보기"}</span>
         </button>
@@ -526,9 +523,9 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           <label className="mj-sr" htmlFor="gf-in">재재에게 보낼 말</label>
           <textarea id="gf-in" rows={1} maxLength={300} value={text} placeholder="재재에게 부탁하거나 물어보세요"
             onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) { ev.preventDefault(); send(); } }} />
-          <Button type="submit" disabled={!text.trim()}>보내기</Button>
+          {/* 보내기는 재재 화면과 같은 파란 동그라미 ↑(12/3) */}
+          <button type="submit" className={s.sendBtn} disabled={!text.trim()} aria-label="보내기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </form>
-        <p className={s.rule}>재재는 고르기 · 초안까지 해요. 보내기 · 수락 · 확정은 직접 눌러요.</p>
       </section>
       <aside id="gf-note" className={`${s.right} ${noteOpen ? s.rightOpen : ""}`} aria-label={term ? `백과 · ${term.term}` : "재재 노트"}>
         {termView ?? note}

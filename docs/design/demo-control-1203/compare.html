@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시연 조종 · 시연 데이터 전후 (12/3, 멘토 #22 · #23)</title>
+<style>
+@page { size: A3 landscape; margin: 12mm; }
+body { font-family: "Malgun Gothic", sans-serif; color: #1b1f24; margin: 0; }
+h1 { font-size: 22px; margin: 0 0 6px; } h2 { font-size: 18px; margin: 0 0 8px; }
+p, li { font-size: 13px; line-height: 1.6; margin: 0; }
+.page { page-break-after: always; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; align-items: start; }
+.row.m { grid-template-columns: repeat(4, 1fr); }
+.cap { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+img { width: 100%; border: 1px solid #d5dbe3; }
+.tall img { max-height: 235mm; width: auto; max-width: 100%; }
+</style></head><body>
+<div class="page">
+<h1>시연 조종 화면 · 시연 데이터 전후 (멘토 #22 · #23)</h1>
+<ul>
+<li>시연 조종(/admin/demo, 새 화면): 업체 쪽 행동(실측 날짜 보냄 · 실측 수락 · 실측함 · 안 옴 · 답 없음 · 실측 견적서 보냄 · 공사 날짜 제안 · 최종견적서 보냄)을 단추로 일으킴. 관리자만, DEMO_CONTROL=true일 때만, production은 늘 404</li>
+<li>단추는 그 줄의 지금 상태에서 업체가 할 수 있는 것만. 누르면 업체 service 함수를 그 업체 계정으로 부름(상태 전이 · 이력 · 알림 · 금액 계산은 기존 그대로, 두 번 누르면 409)</li>
+<li>시연 데이터(python -m app.demo_scenarios): 시연 고객에게 시나리오 3개 + 단계 카드 공사 3개. 업체는 서대문구 도배 · 목공 · 마루 각 4곳(app.demo_vendors)</li>
+<li>/demo: 위에 시나리오 3개(설명 · 조종 순서 · 공사 열기), 아래 단계 6칸이 모두 채워짐(전: 6칸 모두 '공사가 없어요')</li>
+</ul>
+<h2 style="margin-top:14px">시연 조종 (웹 1440)</h2>
+<div class="row">
+<div><div class="cap">전: 없는 화면</div><img src="before/control-web.png"></div>
+<div><div class="cap">후: 시나리오1 첫 상태(업체 수락 기다림 3곳)</div><img src="after/control-web.png"></div>
+</div>
+</div>
+<div class="page">
+<h2>시연 조종: 단추를 누른 뒤 (알뜰도배 실측 수락 → 실측함)</h2>
+<div class="row">
+<div><div class="cap">누르기 전</div><img src="after/control-web.png"></div>
+<div><div class="cap">누른 뒤: 실측 확정 · 실측 날 지남 → '실측 견적서 보냄'만 남음</div><img src="after/control-clicked-web.png"></div>
+</div>
+</div>
+<div class="page tall">
+<h2>/demo 시연 순서 (웹 1440)</h2>
+<div class="row">
+<div><div class="cap">전: 6단계 모두 '이 단계에 맞는 공사가 없어요'</div><img src="before/demo-web.png"></div>
+<div><div class="cap">후: 시나리오 3개 + 단계 6칸 채움</div><img src="after/demo-web.png"></div>
+</div>
+</div>
+<div class="page tall">
+<h2>폰 너비 360 (가로 넘침 없음, 단추 40px 이상)</h2>
+<div class="row m">
+<div><div class="cap">조종 전</div><img src="before/control-m360.png"></div>
+<div><div class="cap">조종 후</div><img src="after/control-m360.png"></div>
+<div><div class="cap">/demo 전</div><img src="before/demo-m360.png"></div>
+<div><div class="cap">/demo 후</div><img src="after/demo-m360.png"></div>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,31 @@
+/* 실측 날짜 주간 표(12/1 B안 시안). 색 · 글자는 공용 토큰만 */
+.wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.top { display: flex; align-items: center; gap: 8px; }
+.nav { display: inline-flex; gap: 4px; margin-left: auto; }
+.nav button { min-width: 40px; min-height: 40px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-field); background: var(--mj-surface); color: var(--mj-text-sub); font: inherit; cursor: pointer; }
+.nav button:disabled { opacity: 0.4; cursor: default; }
+.scroll { overflow-x: auto; }
+.table { width: 100%; min-width: 600px; border-collapse: collapse; table-layout: fixed; font-size: var(--mj-type-label); }
+.table th, .table td { padding: 6px 4px; border-bottom: 1px solid var(--mj-line); text-align: center; vertical-align: middle; }
+.table thead th { font-weight: var(--mj-weight-semibold); }
+.table thead th small { display: block; font-size: var(--mj-type-caption); color: var(--mj-text-sub); font-weight: var(--mj-weight-regular); }
+.table thead th:first-child, .table tbody th { width: 110px; text-align: left; }
+.table tbody th b { display: block; font-size: var(--mj-type-label); }
+.table tbody th small { display: block; font-size: var(--mj-type-caption); color: var(--mj-text-sub); font-weight: var(--mj-weight-regular); }
+.we { background: var(--mj-surface-sub); }
+.slot { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 40px; margin: 2px 0; padding: 2px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-field); background: var(--mj-surface); font: inherit; font-size: var(--mj-type-caption); color: var(--mj-text); cursor: pointer; }
+.slot small { font-size: var(--mj-type-caption); line-height: 1.2; }
+.slot:hover { border-color: var(--mj-primary); }
+.on { border-color: var(--mj-primary); background: var(--mj-primary); color: var(--mj-text-inverse); font-weight: var(--mj-weight-semibold); }
+.clash { border-color: var(--mj-danger); background: var(--mj-danger-weak); color: var(--mj-danger); }
+.none { display: block; height: 40px; border-radius: var(--mj-radius-field); background: var(--mj-surface-sub); }
+.bad { color: var(--mj-danger); }
+.note { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-sub); }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-sub); }
+.legend b { margin-left: auto; color: var(--mj-text); }
+.legend span { display: inline-block; width: 12px; height: 12px; margin-right: -6px; border-radius: 3px; vertical-align: middle; }
+.lOn { background: var(--mj-primary); }
+.lBad { background: var(--mj-danger-weak); border: 1px solid var(--mj-danger); }
+.lNone { background: var(--mj-surface-sub); }
+.rowNote { text-align: left !important; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.slot small { white-space: nowrap; letter-spacing: -0.3px; }

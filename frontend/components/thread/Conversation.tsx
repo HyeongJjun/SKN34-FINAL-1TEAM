@@ -194,6 +194,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
             <b>{thread.title}</b>
             <span className="mj-num">{visit?.areaLabel ?? thread.area_label ?? ""}</span>
           </p>
+          {/* 업체: 실측 뒤에는 채팅에서 바로 견적서 올리기(11/30 멘토) */}
+          {quote && visit && (visit.status === "visited" || visit.status === "booked") ? <Button size="sm" href={quote}>견적서 올리기</Button> : null}
           <div className={s.bandMenu}><MoreMenu thread={thread} visit={visit} role={role} /></div>
         </div>
       ) : (
@@ -231,6 +233,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
           onDrop={(k) => setPending((list) => list.filter((x) => x.key !== k))}
           onMore={msgs[0] && msgs[0].seq > 1 ? loadOlder : undefined}
           moreBusy={moreBusy}
+          quoteHref={quote}
+          projectHref={thread.project_id ? `/projects/${enc(thread.project_id)}/assistant` : null}
         />
       </div>
 

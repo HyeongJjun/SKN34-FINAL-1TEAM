@@ -496,7 +496,8 @@ async def _reply_quote(s, vendor: User, visit_id, today: date) -> None:
     await _quote(s, vendor, visit_id, today)
 
 
-async def _reply_dates(s, vendor: User, deal_id, today: date) -> None:
+async def reply_dates(s, vendor: User, deal_id, today: date) -> bool:
+    """업체가 공사 날짜를 낸다(처음 · 고객이 다른 날 요청 · 바꾸기 요청). 낼 것이 없으면 False (시연 조종도 쓴다)"""
     job = await schedule_service.job_for(s, vendor, deal_id, today)
     weekend = () if job.weekend_work else WEEKEND
     tomorrow = today + timedelta(days=1)
@@ -525,8 +526,9 @@ async def _reply_dates(s, vendor: User, deal_id, today: date) -> None:
             request_id=job.request.id,
         )
     else:
-        return
+        return False
     await schedule_service.propose_dates(s, vendor, deal_id, data, today)
+    return True
 
 
 async def _todo(s, vendor_ids: list) -> list[tuple]:
@@ -558,7 +560,7 @@ async def _todo(s, vendor_ids: list) -> list[tuple]:
     return out + [("dates", i, vid, r) for i, vid, r in (await s.execute(deals)).all()]
 
 
-REPLY = {"quote": _reply_quote, "dates": _reply_dates}
+REPLY = {"quote": _reply_quote, "dates": reply_dates}
 
 
 async def auto_reply(today: date, skip: set) -> int:

@@ -698,7 +698,7 @@ def test_molding_types_card_explains_the_seam_in_plain_words():
     assert "일반 몰딩은 이음매를" not in " ".join(s.text for s in c.answer)
 
 
-# ---- 표준견적서 계산 기준 안내 (PR #164 리뷰): 시장 단가로 계산했으면 공공 기준이라고 말하지 않는다 ----
+# ---- 시장견적서 계산 기준 안내 (PR #164 리뷰): 시장 단가로 계산했으면 공공 기준이라고 말하지 않는다 ----
 MARKET = FACTS.model_copy(
     update={
         "standard": StandardFacts(
@@ -721,7 +721,7 @@ MARKET = FACTS.model_copy(
     ("text", "view"),
     [
         ("도배 비용이 얼마나 나와요?", None),
-        ("이 표준견적서 금액은 어떻게 나온 거예요?", "standard"),
+        ("이 시장견적서 금액은 어떻게 나온 거예요?", "standard"),
     ],
 )
 def test_market_standard_says_market_price_not_public(text, view):
@@ -739,8 +739,8 @@ def test_public_standard_still_says_public():
 @pytest.mark.parametrize(
     "text",
     [
-        "지금 이 집 도배 표준견적서 총액이 얼마예요?",
-        "도배 표준견적서에 적힌 전체 금액을 알려 주세요.",
+        "지금 이 집 도배 시장견적서 총액이 얼마예요?",
+        "도배 시장견적서에 적힌 전체 금액을 알려 주세요.",
     ],
 )
 def test_standard_quote_total_takes_priority_over_trade_line(text):
@@ -750,7 +750,7 @@ def test_standard_quote_total_takes_priority_over_trade_line(text):
 
 
 def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention():
-    text = "실크 벽지로 시공하는 표준견적서 전체 금액을 알려 주세요."
+    text = "실크 벽지로 시공하는 시장견적서 전체 금액을 알려 주세요."
     a = turn(text, facts=MARKET, view="standard").answer
     assert [(c.ref, c.amount) for c in a.calc] == [("standard.total", 4070000)]
     assert all(card.kind != "house" for card in a.cards)
@@ -760,16 +760,16 @@ def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention()
     ("text", "decision", "ref"),
     [
         (
-            "표준견적서 안에 적힌 도배 인건비까지 전부 더한 값은 얼마예요?",
+            "시장견적서 안에 적힌 도배 인건비까지 전부 더한 값은 얼마예요?",
             "standard_total",
             "standard.total",
         ),
         (
-            "표준견적서에서 전체 중 기존 벽지 철거 한 줄은 얼마예요?",
+            "시장견적서에서 전체 중 기존 벽지 철거 한 줄은 얼마예요?",
             "standard_line",
             "standard.lines.demolish",
         ),
-        ("이 표준견적서의 도배 금액을 설명해 주세요.", None, None),
+        ("이 시장견적서의 도배 금액을 설명해 주세요.", None, None),
     ],
 )
 def test_live_standard_quote_uses_meaning_to_choose_scope(monkeypatch, text, decision, ref):
@@ -816,7 +816,7 @@ def test_live_rule_schedule_checks_project_context(monkeypatch, text, decision, 
     ("text", "decision", "route"),
     [
         ("그건 됐고, 영어로 자기소개 쓰는 거 도와줘.", "outside", "out_of_scope"),
-        ("이 집 표준견적서 총액이 얼마예요?", "new", "quote_explanation"),
+        ("이 집 시장견적서 총액이 얼마예요?", "new", "quote_explanation"),
         ("잘 모르겠어요", "followup", "trade"),
     ],
 )
