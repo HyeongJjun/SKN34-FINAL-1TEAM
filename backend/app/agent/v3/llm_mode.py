@@ -69,7 +69,7 @@ async def rewrite(
     system = prompt(route, sec.trade)
     data = {
         "근거": [{"ref": k, "글": _data(v)} for k, v in evidence.items()],
-        "지금 답(무료 모드)": [x.text for x in sec.sentences],
+        "지금 답(LLM 미사용 모드)": [x.text for x in sec.sentences],
         "계산 결과": _data(calc),
     }
     messages = [
