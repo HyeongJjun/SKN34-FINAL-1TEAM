@@ -41,7 +41,8 @@ export function flowCards(lines: readonly FlowLine[], trades: readonly string[],
 
 /** 공사 끝 확인이 남은 다른 공정(완료 확인은 공정마다 따로예요). 순서는 받은 그대로 */
 export function checkLeft(deals: readonly { trade: string; status: string }[], active: string): string[] {
-  return deals.filter((d) => d.trade !== active && d.status === "checking").map((d) => d.trade);
+  // 고칠 곳이 있어 업체가 고치는 중(fixing)인 공정도 끝 확인이 남았어요
+  return deals.filter((d) => d.trade !== active && (d.status === "checking" || d.status === "fixing")).map((d) => d.trade);
 }
 
 type Money = { all_confirmed: boolean; total: number; by_trade: readonly { trade: string; total: number }[] };
@@ -51,4 +52,9 @@ export function finalSum(fq: Finals | null | undefined, money: Money): { kind: "
   if (fq?.final_total != null) return { kind: "final", total: fq.final_total, parts: fq.rows.map((r) => ({ trade: r.trade, total: r.final?.total ?? 0 })), confirmed: fq.confirmed_total };
   if (money.all_confirmed) return { kind: "confirmed", total: money.total, parts: money.by_trade.map((m) => ({ trade: m.trade, total: m.total })), confirmed: money.total };
   return null;
+}
+
+/** 묶음으로 보낼 실측 날짜에 같은 날 같은 반나절이 둘 넘나(한 집에 반나절마다 한 업체). 겹치면 보내기를 막아요 */
+export function sameHalf(items: readonly { day: string; half: string }[]): boolean {
+  return new Set(items.map((x) => `${x.day}/${x.half}`)).size !== items.length;
 }

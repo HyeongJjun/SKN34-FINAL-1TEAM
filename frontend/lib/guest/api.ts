@@ -17,6 +17,8 @@ export function guestBody(): { key: string; body: HomeInfo } | null {
   const g = readGuest();
   if (!g) return null;
   const d = draftOf(g);
+  // 공정을 하나도 안 골랐으면 옮기지 않아요(서버가 422로 막아요). 공사 고르기부터 다시 해요(12/3 리뷰)
+  if (!d.dobae && !d.mok && !d.flo) return null;
   return Object.keys(checkDraft(d)).length ? null : { key: g.key, body: toHomeInfo(d) };
 }
 

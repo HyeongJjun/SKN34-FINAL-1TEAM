@@ -85,7 +85,7 @@ export function HomeStart({ regions, today, sample }: { regions: Region[]; today
           <button type="submit" className={s.go}>{picked.length ? `시작하기 · ${picked.length}개` : "시작하기"}</button>
         </form>
         {got.length ? <p className={s.read} role="status">✓ 재재가 읽었어요: {got.join(" · ")}</p> : null}
-        <p className={s.trust}><span>가입 없이 1분</span><span>업체 견적 {parts[0]?.quote.quotes ?? 235}건 시장 단가</span><span>연락처는 동의할 때만</span></p>
+        <p className={s.trust}><span>가입 없이 1분</span>{parts[0]?.quote.quotes != null ? <span>업체 견적 {parts[0].quote.quotes}건 시장 단가</span> : null}<span>연락처는 동의할 때만</span></p>
       </section>
       <div className={s.right}>
         {sample && parts.length ? (

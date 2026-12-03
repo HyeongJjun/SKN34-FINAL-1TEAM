@@ -1,7 +1,7 @@
 // 재재 '전체' 탭 흐름 말풍선 시험: pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkLeft, finalSum, flowCards, flowGo } from "./flowAll.ts";
+import { checkLeft, finalSum, flowCards, flowGo, sameHalf } from "./flowAll.ts";
 
 const T = ["mokgong", "dobae", "jangpan"];
 const L = (t: string) => ({ dobae: "도배", mokgong: "목공", jangpan: "장판", floor: "마루" })[t] ?? t;
@@ -48,6 +48,8 @@ test("완료 확인이 남은 공정: 지금 공정 · 완료 · 공사 중은 �
   assert.deepEqual(checkLeft(deals, "mokgong"), ["floor", "dobae"]);
   assert.deepEqual(checkLeft(deals, "floor"), ["dobae"]);
   assert.deepEqual(checkLeft([{ trade: "dobae", status: "done" }], "mokgong"), []);
+  // 고치는 중(fixing)도 끝 확인이 남은 공정(12/3 리뷰)
+  assert.deepEqual(checkLeft([{ trade: "floor", status: "fixing" }], "mokgong"), ["floor"]);
 });
 
 test("합계 한 줄: 최종견적서가 다 오면 최종 합계, 아니면 확정 합계(12/3 시연 1,067만 → 1,079만)", () => {
@@ -58,4 +60,11 @@ test("합계 한 줄: 최종견적서가 다 오면 최종 합계, 아니면 확
   assert.equal(finalSum({ final_total: null, confirmed_total: 10_670_000, rows: [rows[0]] }, money)?.kind, "confirmed");
   assert.equal(finalSum(null, money)?.total, 10_670_000);
   assert.equal(finalSum(null, { ...money, all_confirmed: false }), null);
+});
+
+test("실측 날짜 묶음: 같은 날 같은 반나절이 둘이면 겹침(보내기 막음)", () => {
+  assert.equal(sameHalf([{ day: "2026-12-08", half: "am" }, { day: "2026-12-08", half: "pm" }]), false);
+  assert.equal(sameHalf([{ day: "2026-12-08", half: "am" }, { day: "2026-12-09", half: "am" }]), false);
+  assert.equal(sameHalf([{ day: "2026-12-08", half: "am" }, { day: "2026-12-08", half: "am" }]), true);
+  assert.equal(sameHalf([]), false);
 });

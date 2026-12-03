@@ -17,6 +17,8 @@ import s from "./jobs.module.css";
 
 const DOC_OK = /\.(pdf|xlsx?|jpe?g|png|webp|heic)$/i;
 type Doc = { id: string; filename: string };
+// 견적서 칸과 같은 규칙: 숫자만 남겨 칸에 그대로 보여요('405만'을 쳐도 보이는 값이 보낼 값이에요)
+const amountDigits = (v: string) => v.replace(/\D/g, "").slice(0, 10);
 
 export function FinalQuoteForm({ job, base }: { job: JobV3; base: string }) {
   const router = useRouter();
@@ -32,6 +34,7 @@ export function FinalQuoteForm({ job, base }: { job: JobV3; base: string }) {
   const [uploading, setUploading] = useState(false);
 
   async function pick(list: File[]) {
+    if (uploading) return; // 올리는 중에 또 고르면 10개 한도를 넘어요
     const bad = list.find((f) => !DOC_OK.test(f.name));
     if (bad) { setErr(`${bad.name} · PDF · 엑셀 · 사진만 올릴 수 있어요.`); return; }
     setErr(null);
@@ -52,11 +55,9 @@ export function FinalQuoteForm({ job, base }: { job: JobV3; base: string }) {
 
   async function go() {
     if (busy || uploading) return;
-    const digits = amount.replace(/[^0-9]/g, "");
-    const won = Number(digits);
+    const won = Number(amount);
     if (!files.length) { setErr("최종견적서 파일을 올려 주세요."); return; }
-    if (!amount.trim()) { setErr("낼 금액을 적어 주세요."); return; }
-    if (!digits) { setErr("낼 금액은 숫자로 적어 주세요. 예: 4050000"); return; }
+    if (!amount) { setErr("낼 금액을 원 단위 숫자로 적어 주세요. 예: 4050000"); return; }
     if (!doneOn) { setErr("끝난 날을 골라 주세요."); return; }
     setBusy(true);
     setErr(null);
@@ -74,11 +75,11 @@ export function FinalQuoteForm({ job, base }: { job: JobV3; base: string }) {
     <div className={s.embed}>
       <section className={s.embedCard} aria-label="최종견적서 파일과 칸">
         <label className={s.fileBtn}>
-          <input type="file" multiple accept=".pdf,.xls,.xlsx,image/*" hidden onChange={(e) => { void pick([...(e.target.files ?? [])]); e.target.value = ""; }} />
+          <input type="file" multiple accept=".pdf,.xls,.xlsx,image/*" hidden disabled={uploading} onChange={(e) => { void pick([...(e.target.files ?? [])]); e.target.value = ""; }} />
           <Icon name="upload" size={16} />{uploading ? "올리는 중…" : "최종견적서 파일 올리기(업체 양식 그대로)"}
         </label>
         {files.map((f) => <p key={f.id} className={s.fileRow}>{f.filename} <button type="button" onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))} aria-label={`${f.filename} 빼기`}>빼기</button></p>)}
-        <Field label="낼 금액(원)" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="예: 4050000" />
+        <Field label="낼 금액(원)" inputMode="numeric" value={amount} onChange={(e) => setAmount(amountDigits(e.target.value))} placeholder="예: 4050000" />
         <Segmented legend="적은 금액의 부가세" options={(["included", "excluded", "exempt"] as const).map((v) => ({ value: v, label: `부가세 ${VAT_MODE_LABEL[v]}` }))} value={mode} onChange={(v) => setMode(v as typeof mode)} full />
         {days.length ? <SelectField label="끝난 날" options={days.map((d) => ({ value: d, label: dateLong(d) }))} value={doneOn} onChange={(e) => setDoneOn(e.target.value)} /> : null}
         <TextArea label="남길 말" optional rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />

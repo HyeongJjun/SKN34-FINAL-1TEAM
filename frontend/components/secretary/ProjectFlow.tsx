@@ -37,7 +37,7 @@ import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
 import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
 import { FILTERS, SORTS, passes, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
-import { checkLeft, finalSum, flowCards } from "./flowAll";
+import { checkLeft, finalSum, flowCards, sameHalf } from "./flowAll";
 import { Jaejae } from "./Jaejae";
 import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
 import { OrderCard } from "./OrderCard";
@@ -833,11 +833,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <PickCard pid={pid} visitId={v.id} name={v.vendor_name} proposal={v.status === "proposed"} busy={busy} act={act} onSel={v.status === "offered" ? (x) => setDaySel((d) => ({ ...d, [v.id]: x })) : undefined} />
           </div>
         ))}
-        {dayItems.length > 1 || (offered.length > 1 && dayItems.length) ? (
-          <Button size="lg" block busy={busy === "pick-all"} onClick={() => act("pick-all", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: dayItems }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: toPick.find((v) => v.id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>
+        {dayItems.length > 1 || (offered.length > 1 && dayItems.length) ? (<>
+          {sameHalf(dayItems) ? <p className={s.note} role="status">같은 반나절을 두 곳에 골랐어요. 한 집에는 반나절마다 한 업체만 와요.</p> : null}
+          <Button size="lg" block disabled={sameHalf(dayItems)} busy={busy === "pick-all"} onClick={() => act("pick-all", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: dayItems }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: toPick.find((v) => v.id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>
             고른 {dayItems.length}곳 실측 날짜 한 번에 보내기
           </Button>
-        ) : null}
+        </>) : null}
         {/* 업체마다 카드 하나: 상태 · 큰 채팅 단추 · 취소(정석 피드백 10: 채팅 단추가 작아 찾기 어려움) */}
         {both.map((v) => {
           const on = !!v.vendor_id && hi.includes(v.vendor_id);
@@ -882,7 +883,14 @@ export function ProjectFlow({ data }: { data: FlowData }) {
                     <b className="mj-num">{r.latest!.total != null ? won(r.latest!.total) : "—"}</b>
                   </div>
                 ))}
-                <Button size="sm" busy={busy === "ack"} onClick={() => act("ack", () => Promise.all(unacked.map((r) => send("POST", `/projects/${pid}/quotes/${enc(r.latest!.id)}/ack`))), `견적서 ${unacked.length}개를 확인했어요 · 실측 완료`)}>확인했어요 · 비교에 넣기</Button>
+                <Button size="sm" busy={busy === "ack"} onClick={() => act("ack", async () => {
+                  // 하나가 안 돼도 된 것은 화면에 보이게 다시 불러와요(다시 눌러 같은 걸 또 보내지 않게)
+                  try {
+                    const rs = await Promise.allSettled(unacked.map((r) => send("POST", `/projects/${pid}/quotes/${enc(r.latest!.id)}/ack`)));
+                    const bad = rs.find((x): x is PromiseRejectedResult => x.status === "rejected");
+                    if (bad) throw bad.reason;
+                  } finally { startRefresh(() => router.refresh()); }
+                }, `견적서 ${unacked.length}개를 확인했어요 · 실측 완료`)}>확인했어요 · 비교에 넣기</Button>
               </div>
             ) : null}
             {soon.length ? <p className={s.why}>유효기간이 다가오면 {soon.map((x) => dateShort(x)).join(" · ")}에 알려 드려요. 지나면 확정할 수 없고 견적서를 다시 요청해요.</p> : null}
@@ -1073,7 +1081,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
 function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades: Trade[]; open: boolean; stepOf: (t: Trade) => number; onTab: (t: Trade) => void }) {
   // 표준견적서는 서버 개요 금액의 공정별 값 · 합계 그대로(공정 탭 · 비교 · 서류와 같은 한 출처)
   const std = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null;
-  // 최종견적서는 확정한 공정만(서버 overview.money의 확정 금액). 합계는 모든 공정을 확정했을 때 서버 합계 그대로
+  // 확정 견적은 확정한 공정만(서버 overview.money의 확정 금액). 합계는 모든 공정을 확정했을 때 서버 합계 그대로
   const final = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t && m.source === "deal")?.total ?? null;
   return (
     <aside id="jj-board" className={open ? `${s.plan} ${s.planOpen}` : s.plan} aria-label="공정별 진행">
@@ -1096,8 +1104,8 @@ function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades
         <div className={s.card}>
           <h4>공종별 금액</h4>
           <table className={s.money}>
-            <caption className="mj-sr">공종별 표준견적서와 최종견적서 금액(부가세 포함)</caption>
-            <thead><tr><th scope="col">공종</th><th scope="col">표준견적서</th><th scope="col">최종견적서</th></tr></thead>
+            <caption className="mj-sr">공종별 표준견적서와 확정 견적 금액(부가세 포함)</caption>
+            <thead><tr><th scope="col">공종</th><th scope="col">표준견적서</th><th scope="col">확정 견적</th></tr></thead>
             <tbody>
               {trades.map((t) => {
                 const f = final(t);
@@ -1119,7 +1127,7 @@ function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades
               </tr>
             </tfoot>
           </table>
-          <p className={s.note}>부가세 포함이에요. 표준견적서는 믿집이 계산한 참고 금액이고, 최종견적서는 확정한 업체 견적서예요.{ov.money.all_confirmed ? "" : " 최종 합계는 모든 공종을 확정하면 보여요."}</p>
+          <p className={s.note}>부가세 포함이에요. 표준견적서는 믿집이 계산한 참고 금액이고, 확정 견적은 확정한 업체 견적서예요. 공사 뒤 업체 최종견적서는 공정을 열면 보여요.{ov.money.all_confirmed ? "" : " 확정 합계는 모든 공종을 확정하면 보여요."}</p>
         </div>
       </div>
     </aside>

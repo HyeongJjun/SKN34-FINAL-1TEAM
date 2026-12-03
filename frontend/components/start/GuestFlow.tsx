@@ -150,7 +150,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
     { k: "지역", v: place.split(" ").at(-1) ?? "", st: "home" },
     { k: "공사할 때 집", v: d.occupied == null ? "" : d.occupied ? "살면서 공사" : "빈 집", st: "home" },
     { k: "공사 이름", v: done.includes("name") ? d.title || DEFAULT_TITLE : "", st: "name" },
-    { k: "넓이", v: done.includes("area") && d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡ · ${pyText(d.area)}평` : "", st: "area" },
+    { k: "넓이", v: done.includes("area") && d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡${pyText(d.area) ? ` · ${pyText(d.area)}평` : ""}` : "", st: "area" },
     ...ks.map((t) => ({ k: tradeLabel(t), v: tdone.includes(t) ? tradeAnswer(d, t) : "", st: "work" as Stage, t })),
     { k: "시작 희망", v: done.includes("start") ? (d.start ? dateLong(d.start, today) : "아직 몰라요") : "", st: "start" },
   ];
@@ -297,7 +297,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
               setUnit(next);
             }} options={[{ value: "m2", label: "㎡" }, { value: "py", label: "평" }]} />
           </div>
-          <p className={s.fnote}>{areaM2 && d.area ? `믿집 계산 ${py.trim()}평 × ${PYEONG_M2} ≈ ${d.area}㎡` : pt ? `약 ${pt}평이에요 · ${d.basis === "exclusive" ? "전용" : "공급"} 기준` : " "}</p>
+          <p className={s.fnote}>{areaM2 && d.area ? `${py.trim()}평 × ${PYEONG_M2} ≈ ${d.area}㎡` : pt ? `약 ${pt}평이에요 · ${d.basis === "exclusive" ? "전용" : "공급"} 기준` : " "}</p>
           {tried ? errLine(e.area) : null}
           <div className={s.nav}><span className={s.cnt} /><Button onClick={() => { if (e.area) { setTried(true); return; } finish("area"); }}>다음</Button></div>
         </div>
