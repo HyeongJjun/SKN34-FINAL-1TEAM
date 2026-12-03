@@ -333,10 +333,13 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
     ];
     const next = () => {
       if (tradeErrors(d, t).length) { setTried(true); return; }
-      setTried(false);
       setTips([]);
-      const nd = tdone.includes(t) ? tdone : [...tdone, t];
+      // 다 적은 탭도 다시 검사해요: 돌아가 공간을 다 지웠으면 ✓를 풀고 그 탭으로(#309 리뷰)
+      const nd = (tdone.includes(t) ? tdone : [...tdone, t]).filter((x) => !tradeErrors(d, x).length);
       setTdone(nd);
+      const bad = ks.find((x) => tdone.includes(x) && !nd.includes(x));
+      if (bad) { setTried(true); setTab(bad); return; }
+      setTried(false);
       const left = ks.find((x) => !nd.includes(x));
       if (left) setTab(left);
       else finish("work");
