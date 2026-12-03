@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from app.calc import dobae, floor, market_quote, mokgong, tile
 from app.calc.common import FORMULA_VERSION, Line, sum_days, sum_won
 from app.calc.quote_diff import budget_fit
-from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
+from app.calc.space_share import FLOOR_SHARE_2026_12, SPACE_SHARE_2026_11, rooms_in, share_of
 from app.calc.standard_quote import house_pyeong
 from app.guest.schemas import GuestLineOut, GuestPartOut, GuestStandardOut, GuestSumOut
 from app.project.schemas import HomeInfoIn, check_home
@@ -97,7 +97,13 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
             trades=trades,
             mok_items=list(data.mokgong) or None,
             part=market_basis.partial_input(
-                data.scope, data.spaces, data.faces, data.mokgong_scope, data.mokgong_spaces
+                data.scope,
+                data.spaces,
+                data.faces,
+                data.mokgong_scope,
+                data.mokgong_spaces,
+                data.floor_scope,
+                data.floor_spaces,
             ),
         )
     )
@@ -126,6 +132,13 @@ async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
     )
 
 
+def _floor_share(data: HomeInfoIn) -> Decimal | None:
+    """부분 마루(#276) 바닥 몫. 가입 뒤 표준견적서(quote.service.calc_trades)와 같은 표"""
+    if data.floor_scope != "partial" or not data.floor_spaces:
+        return None
+    return share_of(data.floor_spaces, FLOOR_SHARE_2026_12)
+
+
 def _others(data: HomeInfoIn, pyeong: Decimal) -> list:
     """도배 밖 공정 계산(목공 → 마루, 타일은 standard가 사이에 넣는다). 방문 개수 · 공간 몫은
     가입 뒤 표준견적서(quote.service.mok_doors_share)와 같은 규칙"""
@@ -152,7 +165,9 @@ def _others(data: HomeInfoIn, pyeong: Decimal) -> list:
         others.append(("mokgong", m))
     if data.floor:
         f = floor.quote(
-            floor.FloorInput(data.area_m2, data.area_basis, data.floor, data.occupied),
+            floor.FloorInput(
+                data.area_m2, data.area_basis, data.floor, data.occupied, share=_floor_share(data)
+            ),
             FLOOR_2026H2,
         )
         others.append(("floor", f))
@@ -185,7 +200,13 @@ def _without_dobae(data: HomeInfoIn) -> GuestStandardOut:
             trades=trades,
             mok_items=list(data.mokgong) or None,
             part=market_basis.partial_input(
-                "full", [], ["wall", "ceiling"], data.mokgong_scope, data.mokgong_spaces
+                "full",
+                [],
+                ["wall", "ceiling"],
+                data.mokgong_scope,
+                data.mokgong_spaces,
+                data.floor_scope,
+                data.floor_spaces,
             ),
         )
     )

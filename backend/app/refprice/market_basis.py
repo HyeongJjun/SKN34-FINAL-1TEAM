@@ -8,7 +8,7 @@
 from decimal import Decimal
 
 from app.calc import market_quote
-from app.calc.space_share import SPACE_SHARE_2026_11, rooms_in, share_of
+from app.calc.space_share import FLOOR_SHARE_2026_12, SPACE_SHARE_2026_11, rooms_in, share_of
 from app.refprice import floor_book, market_book
 from app.refprice.book import MOKGONG_2026H2
 
@@ -50,8 +50,10 @@ def partial_input(
     dobae_faces: list[str] | tuple[str, ...] = (),
     mok_scope: str | None = None,
     mok_spaces: list[str] | tuple[str, ...] = (),
+    floor_scope: str | None = None,
+    floor_spaces: list[str] | tuple[str, ...] = (),
 ) -> dict:
-    """부분 공사 → 시장 단가 견적 입력(고른 공간 몫 · 도배 면 · 목공 방문 수). 전체 공사면 빈 dict"""
+    """부분 공사 → 시장 단가 견적 입력(고른 공간 몫 · 도배 면 · 목공 방문 수 · 마루 바닥 몫). 전체 공사면 빈 dict"""
     out: dict = {}
     if (dobae_scope or "full") == "partial" and dobae_spaces:
         out["dobae_share"] = share_of(dobae_spaces, SPACE_SHARE_2026_11)
@@ -59,11 +61,14 @@ def partial_input(
     if (mok_scope or "full") == "partial" and mok_spaces:
         out["mok_share"] = share_of(mok_spaces, SPACE_SHARE_2026_11)
         out["mok_doors"] = rooms_in(mok_spaces)
+    if (floor_scope or "full") == "partial" and floor_spaces:
+        out["floor_share"] = share_of(floor_spaces, FLOOR_SHARE_2026_12)
     return out
 
 
 _DOBAE_PART = ("dobae_share", "dobae_faces")
 _MOK_PART = ("mok_share", "mok_doors")
+_FLOOR_PART = ("floor_share",)
 
 
 def trade_input(
@@ -72,7 +77,8 @@ def trade_input(
     """그 공정 하나만 하는 시장 단가 견적의 공정 입력(가견적 % 기준 · 공정 탭 표준견적서가 같은 값).
     part는 partial_input 결과(부분 공사면 그 공정 몫만 넣어요)"""
     if trade in FLOOR_MARKET:
-        return {"dobae": False, "mokgong": False, "floor": FLOOR_MARKET[trade]}
+        own = {k: v for k, v in (part or {}).items() if k in _FLOOR_PART}
+        return {"dobae": False, "mokgong": False, "floor": FLOOR_MARKET[trade], **own}
     mok = trade == "mokgong"
     keys = _MOK_PART if mok else _DOBAE_PART
     return {

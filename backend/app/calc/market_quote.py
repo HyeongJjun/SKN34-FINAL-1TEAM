@@ -117,6 +117,7 @@ class Input:
     dobae_faces: frozenset[str] = FULL_FACES
     mok_share: Decimal | None = None
     mok_doors: int | None = None
+    floor_share: Decimal | None = None  # 마루 부분 공사: 고른 공간 바닥 몫(#276)
 
 
 @dataclass(frozen=True)
@@ -374,10 +375,17 @@ def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], list[QLine
     floor: list[QLine] = []
     if inp.floor is not None:
         key = "바닥_강마루" if inp.floor == "kang" else "바닥_장판"
-        area = _r(c[key] * py)
-        area_why = f"{pyn}평 × {_num(c[key])} = {_num(area)}평 (반올림, 고른 견적 중앙값 비율)"
-        crew = max(Decimal(1), _up(c["품_바닥"] * py * 2) / 2)
-        crew_why = f"{pyn}평 × {_num(c['품_바닥'])} = {_num(crew)}품 (0.5 단위 올림, 적어도 1품)"
+        fs = inp.floor_share if inp.floor_share is not None else Decimal(1)
+        part = "" if fs == 1 else f" × 고른 곳 {_pct(fs)}"
+        # 부분은 소수 한 자리(표준견적서 calc.floor와 같은 자리). 작은 방을 정수로 올리면 몫보다 커져요
+        area = _r(c[key] * py * fs, 0 if fs == 1 else 1)
+        area_why = (
+            f"{pyn}평 × {_num(c[key])}{part} = {_num(area)}평 (반올림, 고른 견적 중앙값 비율)"
+        )
+        crew = max(Decimal(1), _up(c["품_바닥"] * py * fs * 2) / 2)
+        crew_why = (
+            f"{pyn}평 × {_num(c['품_바닥'])}{part} = {_num(crew)}품 (0.5 단위 올림, 적어도 1품)"
+        )
         floor = [
             line(FLOOR_ITEM[inp.floor], "base", area, f"욕실 · 현관 · 발코니를 뺀 바닥 {area_why}"),
             line("1109", "base", crew, crew_why),
@@ -448,7 +456,7 @@ def build(inp: Input, book: Book) -> Quote:
         raise ValueError("바닥재를 다시 골라 주세요")
     if inp.options is not None and not inp.options <= OPTION_KEYS:
         raise ValueError("목공 선택 항목을 다시 골라 주세요")
-    for s in (inp.dobae_share, inp.mok_share):
+    for s in (inp.dobae_share, inp.mok_share, inp.floor_share):
         if s is not None and not Decimal(0) < s <= 1:
             raise ValueError("고른 공간 몫은 0보다 크고 1 이하여야 해요")
     if not inp.dobae_faces or not inp.dobae_faces <= FULL_FACES:

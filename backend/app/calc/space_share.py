@@ -40,6 +40,22 @@ SPACE_SHARE_2026_11 = SpaceShares(
     source="팀 가정값 · 공개 평면도 20곳 공간별 도배 면적 비율 가운뎃값 (plans-2026.11-v9)",
 )
 
+# 마루 부분 공사(#276): 고른 공간이 마루 까는 바닥(욕실 · 현관 · 발코니 · 다용도실 뺌)에서 차지하는 비율.
+# 도배 표와 같은 평면도 20곳 · 같은 공간 나누기로 바닥 면적을 셌어요. 현관은 타일이라 없어요.
+FLOOR_SHARE_2026_12 = SpaceShares(
+    version="floor-share-2026.12",
+    share={
+        "living": D("0.26"),
+        "kitchen": D("0.17"),
+        "master": D("0.18"),
+        "room1": D("0.15"),
+        "room2": D("0.13"),
+        "hall": D("0.09"),
+        "dress": D("0.04"),
+    },
+    source="팀 가정값 · 공개 평면도 20곳 공간별 바닥 면적 비율 가운뎃값 (plans-2026.11-v9)",
+)
+
 
 def share_of(kinds: Iterable[str], t: SpaceShares) -> Decimal:
     """고른 공간 몫의 합 (1을 넘으면 1). 모르는 공간 종류는 KeyError, 아무것도 안 고르면 ValueError."""
