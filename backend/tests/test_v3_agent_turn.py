@@ -739,7 +739,15 @@ def test_pointer_only_quote_question_asks_back_instead_of_the_total(monkeypatch,
     monkeypatch.setattr(llm, "structured", down)
     a = turn(text, facts=FACTS, view="standard", mode=mode).answer
     assert a.trace.route == "quote_explanation"
-    assert a.unknown == [ask] and a.calc == [] and a.sections == []
+    assert [x.text for s in a.sections for x in s.sentences] == [ask]
+    assert a.calc == [] and a.unknown == []
+
+
+def test_quote_ask_back_in_a_mixed_question_is_not_a_failed_part():
+    a = turn("이 줄은 뭐예요? 그리고 도배는 며칠 걸려요?", facts=FACTS, view="standard").answer
+    assert a.trace.route == "multi" and a.trace.failed_parts == 0
+    w = words(a)
+    assert quote_explain.ASK_QUOTE_LINE in w and templates.PART_FAILED not in w
 
 
 @pytest.mark.parametrize(
@@ -756,7 +764,8 @@ def test_quote_question_that_names_the_total_is_not_asked_back(text, refs):
     a = turn(text, facts=FACTS, view="standard").answer
     assert a.trace.route == "quote_explanation"
     assert set(refs) <= {c.ref for c in a.calc}
-    assert not {quote_explain.ASK_QUOTE_TARGET, quote_explain.ASK_QUOTE_LINE} & set(a.unknown)
+    w = words(a)
+    assert quote_explain.ASK_QUOTE_TARGET not in w and quote_explain.ASK_QUOTE_LINE not in w
 
 
 def test_follow_up_pointer_resolved_by_the_reading_gets_the_line(monkeypatch):
@@ -777,7 +786,7 @@ def test_follow_up_pointer_resolved_by_the_reading_gets_the_line(monkeypatch):
     a = turn("그건 얼마예요?", facts=FACTS, view="standard", mode="llm").answer
     assert a.trace.route == "quote_explanation"
     assert [c.ref for c in a.calc] == ["standard.lines.demolish"]
-    assert quote_explain.ASK_QUOTE_TARGET not in a.unknown
+    assert quote_explain.ASK_QUOTE_TARGET not in words(a)
 
 
 def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(monkeypatch):

@@ -172,7 +172,7 @@ def run(task: Task, kb: KB) -> Part:
         wants_total = bool(STANDARD_TOTAL_Q.search(q)) or whole
         ln = None if wants_total or totals or missing else match_line(q, st.lines)
         if not (wants_total or totals or missing or ln) and (ask := _ask_target(q)):
-            part.unknown.append(ask)
+            part.add(templates.section([ask], route="quote_explanation"), ask)
             return part
         if totals:
             for t in totals:
