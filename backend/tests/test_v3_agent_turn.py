@@ -10,7 +10,7 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import check, llm_mode, orchestrator, templates
+from app.agent.v3 import check, llm_mode, orchestrator, quote_explain, templates
 from app.agent.v3 import gate as gate_mod
 from app.agent.v3.schemas import (
     AgentAnswer,
@@ -721,6 +721,63 @@ def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention()
     a = turn(text, facts=MARKET, view="standard").answer
     assert [(c.ref, c.amount) for c in a.calc] == [("standard.total", 4070000)]
     assert all(card.kind != "house" for card in a.cards)
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("text", "ask"),
+    [
+        ("이거 왜 이래요?", quote_explain.ASK_QUOTE_TARGET),
+        ("여기 이상해요", quote_explain.ASK_QUOTE_TARGET),
+        ("이 줄은 뭐예요?", quote_explain.ASK_QUOTE_LINE),
+    ],
+)
+def test_pointer_only_quote_question_asks_back_instead_of_the_total(monkeypatch, text, ask, mode):
+    async def down(*a, **k):
+        raise llm.LLMError("시험: 호출 없음")
+
+    monkeypatch.setattr(llm, "structured", down)
+    a = turn(text, facts=FACTS, view="standard", mode=mode).answer
+    assert a.trace.route == "quote_explanation"
+    assert a.unknown == [ask] and a.calc == [] and a.sections == []
+
+
+@pytest.mark.parametrize(
+    ("text", "refs"),
+    [
+        ("왜 이렇게 비싸요?", ["standard.total"]),
+        ("금액이 왜 이래요?", ["standard.total"]),
+        ("이거 합계 얼마예요?", ["standard.total"]),
+        ("이게 표준견적서예요?", ["standard.total"]),
+        ("이거 부가세 포함이에요?", ["standard.supply", "standard.vat"]),
+    ],
+)
+def test_quote_question_that_names_the_total_is_not_asked_back(text, refs):
+    a = turn(text, facts=FACTS, view="standard").answer
+    assert a.trace.route == "quote_explanation"
+    assert set(refs) <= {c.ref for c in a.calc}
+    assert not {quote_explain.ASK_QUOTE_TARGET, quote_explain.ASK_QUOTE_LINE} & set(a.unknown)
+
+
+def test_follow_up_pointer_resolved_by_the_reading_gets_the_line(monkeypatch):
+    from app.agent.v3 import context
+    from app.agent.v3.schemas import GateResult
+    from app.config import settings
+
+    async def down(*a, **k):
+        raise llm.LLMError("시험: 호출 없음")
+
+    async def read(text, history, **k):
+        g = GateResult(route="quote_explanation", confidence=None, source="context")
+        return context.Read("기존 벽지 철거는 얼마예요?", g)
+
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(llm, "structured", down)
+    monkeypatch.setattr(context, "read", read)
+    a = turn("그건 얼마예요?", facts=FACTS, view="standard", mode="llm").answer
+    assert a.trace.route == "quote_explanation"
+    assert [c.ref for c in a.calc] == ["standard.lines.demolish"]
+    assert quote_explain.ASK_QUOTE_TARGET not in a.unknown
 
 
 def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(monkeypatch):

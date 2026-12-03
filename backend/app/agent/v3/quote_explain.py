@@ -10,6 +10,7 @@ from app.agent.v3 import templates
 from app.agent.v3.answer import (
     KB,
     TOTAL_Q,
+    WHOLE_Q,
     Part,
     Task,
     calc_box,
@@ -36,6 +37,11 @@ STANDARD_TOTAL_Q = re.compile(
     r"(?:[이가은는을를]|요)?(?:\s*[?？.!]?\s*$|\s*(?:얼마|알려|보여|확인해))"
 )
 VAT_Q = re.compile(r"부가세|공급가|VAT", re.IGNORECASE)
+# 가리키는 말만 있고 무엇을 묻는지 이름이 없으면 되묻는다(이어진 말은 LLM 사용일 때 문맥 해석이 먼저 풀어 씀)
+POINTER_Q = re.compile(r"(?<!\S)(?:[이그저](?:거|건|게|걸|것)|여기|[이그저]\s*(?:금액|부분))")
+LINE_POINTER_Q = re.compile(r"(?<!\S)[이그저]\s*(?:줄|항목|칸)")
+ASK_QUOTE_TARGET = "표준견적서 전체 금액과 개별 항목 중 어떤 부분을 확인하고 싶으세요?"
+ASK_QUOTE_LINE = "견적서의 어떤 항목인지 이름을 조금 더 알려 주세요."
 FLOOR_Q = re.compile(r"바닥|마루|장판|데코타일")
 FLOOR_QUOTE_CARD = "floor.price.quote-check"
 # 줄 이름에 없는 말 → 줄 이름 낱말 (화면 말 그대로)
@@ -86,6 +92,15 @@ def _trade_totals(task: Task, q: str) -> tuple[list, list[str], bool]:
     if len(st.trades) < 2:
         return [], missing, any(c in have for c in named)
     return [t for c in named if (t := own_total(task.facts, c)) is not None], missing, False
+
+
+def _ask_target(q: str) -> str:
+    """줄 · 공종 · 합계 · 부가세 · 견적서 이름 없이 가리키는 말만 있으면 되물을 말."""
+    if TOTAL_Q.search(q) or WHOLE_Q.search(q) or VAT_Q.search(q) or trades_in(q) or "견적서" in q:
+        return ""
+    if LINE_POINTER_Q.search(q):
+        return ASK_QUOTE_LINE
+    return ASK_QUOTE_TARGET if POINTER_Q.search(q) else ""
 
 
 def run(task: Task, kb: KB) -> Part:
@@ -156,6 +171,9 @@ def run(task: Task, kb: KB) -> Part:
         totals, missing, whole = _trade_totals(task, q)
         wants_total = bool(STANDARD_TOTAL_Q.search(q)) or whole
         ln = None if wants_total or totals or missing else match_line(q, st.lines)
+        if not (wants_total or totals or missing or ln) and (ask := _ask_target(q)):
+            part.unknown.append(ask)
+            return part
         if totals:
             for t in totals:
                 total = templates.won(t.total)
