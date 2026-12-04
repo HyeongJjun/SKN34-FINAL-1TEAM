@@ -39,16 +39,6 @@ _WATER_MARK = r"물\s*(?:자국|얼룩)"
 _MOISTURE = rf"곰팡이|{_WATER_MARK}|결로|누수|젖(?:은|었|어)"
 _MOISTURE_GROUP = re.compile(rf"(?:{_MOISTURE})(?:(?:이나|나|와|과|랑|하고)\s*(?:{_MOISTURE}))*")
 _ABSENT = re.compile(r"\s{0,16}(?:(?:은|는|이|가|도)\s{0,16})?(?:없|안\s{0,16}보|보이지\s{0,16}않)")
-_WET_OBSERVED = re.compile(
-    r"젖(?:은|었|어)|축축(?:해|하|했|한)|습기(?:가|는|도)?\s*(?:남아|있|차|느껴)"
-)
-_WET_NEGATED = re.compile(
-    r"안\s*(?:젖(?:은|었|어)?|축축(?:해|하|했|한)?)|"
-    r"젖지\s*않|젖(?:은|었|어)?\s*적(?:이)?\s*없|축축하지(?:는)?\s*않|"
-    r"습기(?:가|는|도)?\s*(?:남아\s*)?있지\s*않|습기(?:가|는|도)?\s*없|"
-    r"말랐|말라\s*있|건조(?:됐|되었|완료)"
-)
-_WET_UNCERTAIN = re.compile(r"(?:습기|축축|젖).{0,16}(?:있는지|있나요|한지|었는지|모르|의심)")
 
 
 ComparisonCriterion = Literal["care", "price", "texture", "durability", "other"]
@@ -778,7 +768,9 @@ def read_conditions(question: str) -> Conditions:
     other_moisture = False
     observed_moisture = None
     uncertain = set()
-    for clause in _CLAUSE.split(question):
+    for raw_clause in _CLAUSE.split(question):
+        # 연속 공백을 한 칸으로 줄여 선택적 조사 주변의 정규식 역추적을 제한한다.
+        clause = " ".join(raw_clause.split())
         wallpaper = _WALLPAPER.search(clause)
         if wallpaper and not lifting:
             # '떨어지다'는 가구 등에도 쓰이므로 벽지가 떨어지는 문장만 받는다.
@@ -811,7 +803,8 @@ def read_conditions(question: str) -> Conditions:
                 uncertain.discard("moisture")
 
     furniture = FURNITURE.search(question) if _LIVING.search(question) else None
-    one_wall = ONE_WALL.search(question)
+    normalized = " ".join(question.split())
+    one_wall = ONE_WALL.search(normalized)
     return Conditions(
         lifting=lifting,
         water_mark=water_mark,
@@ -822,9 +815,9 @@ def read_conditions(question: str) -> Conditions:
         furniture=furniture[0] if furniture else None,
         one_wall=bool(
             one_wall
-            and re.match(r"\s{0,16}만(?!\s{0,16}(?:말고|아니라|빼고))", question[one_wall.end() :])
+            and re.match(r"\s{0,16}만(?!\s{0,16}(?:말고|아니라|빼고))", normalized[one_wall.end() :])
         ),
-        ceiling_excluded=bool(_CEILING_EXCLUDED.search(question)),
+        ceiling_excluded=bool(_CEILING_EXCLUDED.search(normalized)),
         small_room=bool(re.search(r"작은\s*방", question)),
         tile_surface=bool(TILE_SURFACE.search(question)),
     )
