@@ -3306,6 +3306,9 @@ async def my_projects(s: AsyncSession, user: User, today: date) -> list[MyProjec
         nexts = [
             _next(pr.trade, d, ctx["request"], ctx["proposal"], today) for pr, d, ctx, _ in rows
         ]
+        place = (
+            await s.execute(select(Project.emd, Project.apt_name).where(Project.id == p.id))
+        ).one()
         out.append(
             MyProjectOut(
                 **item.model_dump(),
@@ -3327,7 +3330,8 @@ async def my_projects(s: AsyncSession, user: User, today: date) -> list[MyProjec
                 next=_soonest(nexts),
                 updated_at=await _updated_at(s, p, deals, [f for *_, f in rows]),
                 grades={t: getattr(getattr(p.trades, t), "grade", None) for t in item.trades},
-                emd=await s.scalar(select(Project.emd).where(Project.id == p.id)),
+                emd=place.emd,
+                apt_name=place.apt_name,
                 vendors=await _vendor_steps(s, p.id, now, live_only=True),
             )
         )
