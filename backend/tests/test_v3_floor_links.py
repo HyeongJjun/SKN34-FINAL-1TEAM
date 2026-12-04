@@ -5,7 +5,7 @@ from test_v3_agent_turn import FACTS, KB, turn, words
 
 from app.agent.v3 import agent_loop, house, quote_explain, templates
 from app.agent.v3.answer import Part, Task
-from app.agent.v3.schemas import Sentence, StandardLineFact
+from app.agent.v3.schemas import StandardLineFact
 from app.agent.v3.specialists.floor import agent as floor_agent
 
 
@@ -73,13 +73,10 @@ def test_house_state_turn_shows_floor_survey():
     assert words(a).count("실측 때 업체가") == 1
 
 
-def test_survey_notice_counts_only_when_items_are_said():
+def test_survey_notice_repeated_by_the_agent_is_an_echo():
     survey = floor_agent.with_survey(_survey_part()).sections[0].sentences[-1].text
-    assert agent_loop.missing([templates.MY_HOUSE], [Sentence(text=survey)]) == []
-    said = [Sentence(text="실측 때 업체가 확인해요.")]  # 집 상태 고지만 바꿔 쓴 글
-    assert agent_loop.missing([survey], said) == [survey]
-    listed = [Sentence(text="실측 때 바닥 수평과 습기를 업체가 봐요.")]
-    assert agent_loop.missing([survey], listed) == []
+    assert agent_loop.echoes("실측 때 바닥 수평과 습기를 업체가 봐요.", [survey])
+    assert not agent_loop.echoes("강마루는 바닥에 붙여 시공해서 들뜸이 적어요.", [survey])
 
 
 def _survey_part():

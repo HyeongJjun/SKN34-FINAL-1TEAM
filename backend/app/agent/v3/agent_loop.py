@@ -9,8 +9,9 @@
   말하지 않는 문장(할 일 안내 · 단정하지 않는 말 · 몸을 지키는 말 · 고지)만 남겨요. 판정을 못 받으면 낱말 겹침
   (OVERLAP)으로 봐요. 걸린 문장이 있으면 한 번만 고쳐 쓰라고 하고, 그래도 걸리면 빼요.
 - 범위 검사: 공종 도구 모음의 scope가 정해 둔 글을 돌려주면 그 문장을 정해 둔 글로 바꿔요.
-- 답 먼저: 에이전트 글이 맨 앞이라 첫 문장부터 답해요. 규칙 흐름의 정해 둔 고지(정책 · 주의)는 <고지> 칸으로
-  넘겨 답 안에 넣게 하고, 코드는 뜻이 빠졌는지만 봐서(COVER) 빠진 고지만 답 뒤에 붙여요.
+- 답 먼저: 에이전트 글이 맨 앞이라 첫 문장부터 답해요. 규칙 흐름의 정해 둔 고지(정책 · 주의)는 코드 글 그대로
+  늘 답 뒤에 붙여요. 에이전트에게는 <고지> 칸으로 보여 주되 다시 쓰지 말라고 하고, 그래도 고지를 되풀이한 문장은
+  빼요(echoes). 첫 문장이 고지 되풀이였으면 고지를 앞에 둬요.
 - 공종 도구 모음(Toolbox)의 상태는 hits(보인 근거) · cards(보인 카드) · calc_refs(계산 상자 번호) · ask · handoff를
   가져야 해요.
 """
@@ -41,7 +42,7 @@ from app.agent.v3.trades import BY_CODE
 from app.knowledge import bm25
 
 log = logging.getLogger(__name__)
-VERSION = "trade_agent_v5"
+VERSION = "trade_agent_v6"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_TOOL_ROUNDS = 4
 MAX_CALLS = 6
@@ -51,9 +52,9 @@ MAX_SECONDS = 45  # 한 턴 전체(잰 값은 평균 10초 · 최대 19초). 넘
 UNTIL: ContextVar[float | None] = ContextVar("agent_loop_until", default=None)
 MAX_SENTENCES = 5
 SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
-# 고지 한 문장의 두 글자 묶음이 에이전트 문장 하나에 이만큼 있으면 말만 바꿔 이미 한 것으로 봐요(숫자가 다르면 아니에요)
-NEAR = 0.6
-ENDS = re.compile(r"(?<=[.!?])\s+")
+# 에이전트 문장의 두 글자 묶음 중 고지 글에 있는 몫. 이 이상이면 고지를 되풀이한 문장으로 보고 빼요(새 숫자가 있으면 남겨요).
+# 되풀이 문장은 0.42 이상, 새 내용 문장은 0.32 이하였어요. 잘못 봐도 고지는 코드 글 그대로 남아요
+ECHO = 0.4
 DIGITS = re.compile(r"\d[\d,.]*")
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
@@ -73,62 +74,6 @@ FIX_CITES = (
 )
 # 앞 문장이 검사에서 빠진 뒤 남은 첫 문장 앞의 이음말은 떼요
 LEAD = re.compile(r"^(?:다만|또한|그리고|그래서|따라서|하지만|그러나|게다가|특히)\s*,?\s*")
-# 정해 둔 고지(templates 정책 글)와, 그 뜻이 에이전트 글에 이미 들었는지 보는 말. 짝이 없는 고지는 늘 뒤에 붙여요
-COVER = (
-    # '표준견적서'는 믿집 양식이라 업체 견적서에서 확인하라는 말이 아니에요
-    (
-        "금액은 실측 뒤 업체 견적서",
-        re.compile(r"(?<!표준)(?<!표준 )(?:견적서|견적.{0,12}(?:확인|비교|받))"),
-    ),
-    (
-        "표준견적서 합계에는 안 들어",
-        re.compile(
-            r"표준\s*견적서.{0,24}(?:안\s*들|들어가지\s*않|포함되지|포함하지|따로|별도|빠|제외)"
-        ),
-    ),
-    ("바닥재로 하실지 먼저 골라", re.compile(r"(?:바닥재|마루|장판)[^.]{0,20}골라")),
-    ("마루는 강마루 기준", re.compile(r"강마루\s*(?:를\s*)?(?:기준|로\s*(?:계산|보|본))")),
-    (
-        "걸레받이 · 현관과 발코니 타일은",
-        re.compile(
-            r"걷어내기.{0,40}(?:포함되지|포함하지|들어\s*있지|안\s*들어|빠져|빠졌|빠진|제외|빼)"
-        ),
-    ),
-    ("말씀하신 평수가 아니라", re.compile(r"평이?\s*아니라|이\s*공사에\s*넣은|공사\s*면적")),
-    (
-        "바로 계산해 드리는",
-        re.compile(
-            r"계산하지\s*(?:않|못)|만\s*계산|바로\s*계산해\s*드리는|계산해\s*드리지\s*(?:않|못)"
-            r"|(?:금액|가격|비용).{0,20}(?:없어|안내하기\s*어려|말하기\s*어려)"
-        ),
-    ),
-    (
-        "바로 계산해 드리지 못해요",
-        re.compile(
-            r"계산하지\s*(?:않|못)|계산해\s*드리지\s*(?:않|못)|계산(?:이|은)?\s*(?:없|안\s)"
-        ),
-    ),
-    ("기간은 집을 본 뒤", re.compile(r"기간.{0,24}(?:업체|실측|집을 본)|(?:업체|실측).{0,24}기간")),
-    (
-        "하자인지는 제가 판정",
-        re.compile(
-            r"(?:판정|단정|판단).{0,40}(?:사진|기록)|(?:사진|기록).{0,40}(?:업체|상담|1372)"
-        ),
-    ),
-    (
-        "콕 집어",
-        re.compile(
-            r"추천(?:하지|은\s*하지|드리지|은\s*어려|하기\s*어려)|콕\s*집어"
-            r"|(?:골라|권해)\s*드리(?:진|지)\s*않|권하(?:진|지)\s*않"
-        ),
-    ),
-    ("전문 업체에 맡기는 게 안전", re.compile(r"전문\s*업체")),
-    (
-        "실측 때 업체가 바닥",
-        re.compile(r"실측.{0,40}(?:수평|습기|문턱|배관)|(?:수평|습기|문턱|배관).{0,40}실측"),
-    ),
-    ("직접 봐야 정확히", re.compile(r"실측|직접\s*(?:보|확인)")),
-)
 
 
 @dataclass(frozen=True)
@@ -177,7 +122,7 @@ def user_message(task: Task, notes: list[str] | None = None) -> str:
             "</고객 사정>",
         ]
     if notes:
-        out += ["<고지>", "첫 문장은 질문의 답으로 두고, 이 뜻을 답 안에 자연스럽게 넣어:"]
+        out += ["<고지>", "이 글은 답 뒤에 그대로 붙어요. 다시 쓰지 말고, 어긋나는 말도 쓰지 마:"]
         out += [*(f"- {n}" for n in notes), "</고지>"]
     return "\n".join(out)
 
@@ -187,31 +132,13 @@ def notices(free: Part) -> list[str]:
     return [x.text for sec in free.sections if sec.source == "template" for x in sec.sentences]
 
 
-def missing(notes: list[str], sents: list[Sentence]) -> list[str]:
-    """에이전트 글에 뜻이 없는 고지만. 뜻을 볼 말(COVER)이 없는 고지는 남기되,
-    고지의 문장 가운데 에이전트가 말만 바꿔 이미 한 문장은 빼요(같은 안내를 두 번 하지 않게)."""
-    said = [x.text for x in sents]
-    text = " ".join(said)
-    out = []
-    for n in notes:
-        if n in text:
-            continue
-        rule = next((pat for key, pat in COVER if key in n), None)
-        if rule is not None and rule.search(text):
-            continue
-        parts = [p for p in ENDS.split(n) if p.strip()]
-        left = [p for p in parts if not any(_says(x, p) for x in said)]
-        if left:
-            out.append(n if len(left) == len(parts) else " ".join(left))
-    return out
-
-
-def _says(x: str, p: str) -> bool:
-    """에이전트 문장 x가 고지 문장 p를 말만 바꿔 이미 했는지."""
-    g = set(bm25.grams(p))
-    if not g or not set(DIGITS.findall(p)) <= set(DIGITS.findall(x)):
+def echoes(x: str, notes: list[str]) -> bool:
+    """에이전트 문장 x가 고지를 되풀이할 뿐인지(새 숫자가 없고 낱말 대부분이 고지에 있음)."""
+    text = " ".join(notes)
+    g = set(bm25.grams(x))
+    if not g or not set(DIGITS.findall(x)) <= set(DIGITS.findall(text)):
         return False
-    return len(g & set(bm25.grams(x))) / len(g) >= NEAR
+    return len(g & set(bm25.grams(text))) / len(g) >= ECHO
 
 
 def parse(text: str) -> list[Sentence] | None:
@@ -415,6 +342,13 @@ def build(
             removed += gone
     if kept is None:
         return None, dropped
+    # 고지를 되풀이한 문장은 빼요(고지는 코드 글 그대로 붙여요). 첫 문장이 그랬으면 고지가 답이라 앞에 둬요.
+    # 근거와 안 맞는 문장이 아니라서 다시 쓰게 하지 않아요(removed에 넣지 않음)
+    echo = [i for i, x in enumerate(kept.sentences) if notes and echoes(x.text, notes)]
+    notes_first = 0 in echo
+    if echo:
+        kept.sentences = [x for i, x in enumerate(kept.sentences) if i not in echo]
+        dropped.append("고지를 되풀이한 문장")
     cited = list(dict.fromkeys(c for x in kept.sentences for c in x.cites if c in hits))
     tags = list(dict.fromkeys(c for x in kept.sentences for c in x.cites if c in cards))
     kept.sources = [
@@ -434,10 +368,9 @@ def build(
             once.append(x)
     kept.sentences = once
     part = Part(route="trade", trade=code)  # type: ignore[arg-type]
-    part.sections = [kept]
-    tail = missing(notes, kept.sentences)
-    if tail:  # 에이전트 글에 뜻이 빠진 고지만 답 뒤에(제목 없이)
-        part.sections.append(templates.section(tail, route="trade", trade=code))
+    body = [kept] if kept.sentences else []
+    tail = [templates.section(notes, route="trade", trade=code)] if notes else []  # 제목 없이
+    part.sections = [*tail, *body] if notes_first else [*body, *tail]
     part.calc = boxes
     part.cards = [c for c in free.cards if c.kind == "next_step"]
     part.suggest = list(free.suggest)  # 규칙 흐름이 고른 추천 질문 칩은 그대로

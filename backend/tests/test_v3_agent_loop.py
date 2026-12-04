@@ -230,37 +230,62 @@ def test_ask_after_handoff_keeps_handed_answer(monkeypatch):
     assert want and all(w in got for w in want)  # 맡긴 공종 답이 버려지지 않아요
 
 
-def test_notice_copied_word_for_word_is_not_added_again():
-    from app.agent.v3.schemas import Sentence
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        (
+            "강화마루 가격은 업체 견적서로 확인해 주셔야 해요.",
+            price.NO_PRICE.format(names="강화마루"),
+        ),
+        (
+            "바로 계산해 드리는 바닥재는 강마루와 장판이에요.",
+            price.NO_PRICE.format(names="강화마루"),
+        ),
+        (
+            "데코타일 금액은 제가 바로 계산해 드리지 못해요.",
+            price.NO_PRICE.format(names="데코타일"),
+        ),
+        ("실측 뒤 업체 견적서에서 확인해 보세요.", price.CHECK),
+        # 고지를 줄이거나 뒤집은 말도 고지 쪽 글이라 빼요(고지는 그대로 보여요)
+        (
+            "강마루와 장판 중 강마루만 계산해 드릴 수 있어요.",
+            price.NO_PRICE.format(names="강화마루"),
+        ),
+        (
+            "2.2T, 2.7~3.2T, 4.5~5T 중 2.2T만 계산해 드릴 수 있어요.",
+            price.NO_THICK.format(names="1.8T 장판"),
+        ),
+        (
+            "데코타일 금액은 업체 견적서로 확인해야 하는 건 아니에요.",
+            price.NO_PRICE.format(names="데코타일"),
+        ),
+        (
+            "제가 계산해 드리는 건 바닥을 새로 까는 금액이 아니에요.",
+            price.NO_WORK.format(names="걸레받이"),
+        ),
+    ],
+)
+def test_sentence_repeating_a_notice_is_an_echo(said, note):
+    assert agent_loop.echoes(said, [note])
 
-    note = "기본 정보에 집 면적을 넣어 두면 강마루 · 장판 금액을 계산해 드려요."
-    other = Sentence(text="강마루 금액은 아직 없어요.")
-    assert agent_loop.missing([note], [other, Sentence(text=note)]) == []
-    assert agent_loop.missing([note], [other]) == [note]
 
-
-def test_notice_sentence_said_in_other_words_is_not_added_again():
-    from app.agent.v3.schemas import Sentence
-
-    note = price.NO_PRICE.format(names="강화마루")
-    rest = "제가 바로 계산해 드리는 바닥재는 강마루 · 장판이에요."
-    said = [Sentence(text="강화마루 가격은 업체 견적서로 확인해 주셔야 해요.")]
-    assert agent_loop.missing([note], said) == [rest]
-    assert (
-        agent_loop.missing(
-            [note], [*said, Sentence(text="바로 계산해 드리는 바닥재는 강마루와 장판이에요.")]
-        )
-        == []
-    )
-
-
-def test_notice_sentence_with_other_numbers_is_kept():
-    from app.agent.v3.schemas import Sentence
-
-    note = "계산하는 장판 두께는 2.2T · 2.7~3.2T · 4.5~5T예요."
-    assert agent_loop.missing([note], [Sentence(text="계산하는 장판 두께는 2.2T예요.")]) == [note]
-    full = Sentence(text="계산하는 장판 두께는 2.2T · 2.7~3.2T · 4.5~5T 세 가지예요.")
-    assert agent_loop.missing([note], [full]) == []
+@pytest.mark.parametrize(
+    "said",
+    [
+        "강화마루는 끼워 맞추는 방식이라 강마루보다 소음에 약한 편이에요.",
+        "강마루는 25평 기준 부가세 포함 약 320만 원이에요.",  # 고지에 없는 숫자
+        "걸레받이는 보통 바닥재와 함께 바꾸는 경우가 많아요.",
+        "장판은 두께가 두꺼울수록 층간 소음과 발 느낌이 나아져요.",
+    ],
+)
+def test_sentence_with_its_own_content_is_not_an_echo(said):
+    notes = [
+        price.NO_PRICE.format(names="강화마루"),
+        price.NO_WORK.format(names="걸레받이"),
+        price.CHECK,
+    ]
+    assert not agent_loop.echoes(said, notes)
+    assert not agent_loop.echoes(said, [])
 
 
 def test_answer_does_not_carry_the_handed_trade_unknown(monkeypatch):
@@ -444,10 +469,12 @@ def test_notice_already_in_agent_answer_is_not_repeated(monkeypatch):
         return _reply(json.dumps(body, ensure_ascii=False))
 
     script = Script([_reply(calls=[_call("search_knowledge", {"query": "강마루 시공비"})]), answer])
-    res, _ = _run(_price_task(), script, monkeypatch)
-    # 뜻이 이미 있으니 그 고지는 덧붙이지 않음
+    res, free = _run(_price_task(), script, monkeypatch)
+    # 고지는 코드 글 그대로 다 붙이고, 고지를 되풀이한 에이전트 문장은 뺌
     tail = [x.text for s in res.part.sections if s.source == "template" for x in s.sentences]
-    assert price.CHECK not in tail and price.LEFT_OUT in tail
+    assert tail == agent_loop.notices(free) and price.CHECK in tail
+    assert "바닥 금액은 실측 뒤 업체 견적서에서 확인해 보세요." not in _texts(res)
+    assert "고지를 되풀이한 문장" in res.dropped
 
 
 def test_budget_floor_answer_says_the_no_price_notice_once(monkeypatch):
@@ -461,7 +488,7 @@ def test_budget_floor_answer_says_the_no_price_notice_once(monkeypatch):
         t.startswith("강화마루 금액은 업체 견적서로") for t in rule
     )  # 규칙 흐름은 그 안내를 냈어요
     texts = [x.text for s in res.part.sections for x in s.sentences]
-    assert said[0] in texts
+    assert said[0] not in texts  # 되풀이한 에이전트 문장 대신 고지 글 그대로
     assert sum("견적서로 확인" in t for t in texts) == 1
     assert sum("강마루 · 장판이에요" in t for t in texts) == 1
 
@@ -596,11 +623,31 @@ def test_supported_sentence_far_from_every_shown_text_is_dropped(monkeypatch):
     assert odd[0] not in _texts(res)
 
 
-def test_notice_in_other_words_stays_when_judged_supported(monkeypatch):
+def test_notice_in_other_words_gives_way_to_the_notice(monkeypatch):
     same = ("바닥 금액은 실측 뒤에 받는 업체 견적서로 확인할 수 있어요.", False)
     _judge(monkeypatch, {})
     res, _ = _run(_price_task(), _one_search([same]), monkeypatch)
-    assert same[0] in [x.text for x in res.part.sections[0].sentences]
+    texts = _texts(res)
+    assert same[0] not in texts and price.CHECK in texts
+
+
+def test_notice_goes_first_when_the_first_sentence_was_the_notice(monkeypatch):
+    def answer(m):
+        r, _ = _answer_from_last_tool(m)
+        body = json.loads(r["text"])
+        body["sentences"].insert(
+            0, {"text": "바닥 금액은 실측 뒤 업체 견적서로 확인해요.", "cites": []}
+        )
+        return _reply(json.dumps(body, ensure_ascii=False))
+
+    _judge(monkeypatch, {})
+    script = Script([_reply(calls=[_call("search_knowledge", {"query": "강마루"})]), answer])
+    res, free = _run(_price_task(), script, monkeypatch)
+    first, last = res.part.sections[0], res.part.sections[-1]
+    assert first.source == "template" and [x.text for x in first.sentences] == agent_loop.notices(
+        free
+    )
+    assert last.source == "llm"  # 에이전트의 나머지 글은 고지 뒤에
 
 
 def test_judge_failure_falls_back_to_word_overlap(monkeypatch):

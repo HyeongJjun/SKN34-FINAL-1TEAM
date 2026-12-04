@@ -20,7 +20,6 @@ from app.agent.v3.schemas import (
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
-    Sentence,
     StandardFacts,
     StandardLineFact,
     TradeTotalFact,
@@ -511,7 +510,8 @@ def test_llm_answer_without_the_tool_still_carries_the_price_boxes(monkeypatch):
     monkeypatch.setattr(llm, "structured", _down)
     monkeypatch.setattr(llm, "chat_tools", Script(_say("금액은 실측 뒤 견적서에서 확인해 보세요.")))
     a = _ask("강마루 얼마예요?", mode="llm")
-    assert any(s.source == "llm" for s in a.sections)
+    assert "금액은 실측 뒤 견적서에서 확인해 보세요." not in _words(a)  # 고지 되풀이라 빼고
+    assert _words(a).count(price.CHECK) == 1  # 고지 글 그대로 한 번
     assert a.calc[-1].ref == "floor.kang.total"
 
 
@@ -557,22 +557,18 @@ def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
     assert "3,333,000" not in _words(a) and a.calc[-1].amount == FLOOR[0].total
 
 
-def test_notices_already_said_by_the_llm_are_not_repeated():
+def test_price_notices_said_again_by_the_llm_are_echoes():
     notes = [price.INTRO, price.MARU_KANG, price.OWN_AREA, price.LEFT_OUT, price.CHECK]
     said = [
         "참고 금액이고 표준견적서 합계에는 포함되지 않아요.",
         "강마루 기준이에요.",
-        "말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.",
         "걷어내기·걸레받이·현관과 발코니 타일은 이 금액에 포함되지 않아요.",
         "실측 뒤 업체 견적서에서 확인해 보세요.",
+        *notes,  # 고지 글을 그대로 옮긴 말
     ]
-    assert agent_loop.missing(notes, [Sentence(text=x) for x in said]) == []
-    assert agent_loop.missing(notes, []) == notes
-    for n in notes:  # 고지 글을 그대로 옮겨 말해도 되풀이하지 않아요
-        assert agent_loop.missing([n], [Sentence(text=n)]) == []
-    for i, n in enumerate(notes):  # 하나만 빠지면 그 고지만
-        rest = [Sentence(text=x) for k, x in enumerate(said) if k != i]
-        assert agent_loop.missing(notes, rest) == [n]
+    assert all(agent_loop.echoes(x, notes) for x in said)
+    # 고지에 없는 숫자가 들면 새 말이라 남겨요
+    assert not agent_loop.echoes("말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.", notes)
 
 
 def test_notices_the_llm_left_out_are_added(monkeypatch):
@@ -747,14 +743,14 @@ def test_no_price_text_says_what_is_calculated(q, lines):
     assert "강마루 · 장판" in price.NO_PRICE and "2.2T · 2.7~3.2T · 4.5~5T" in price.NO_THICK
 
 
-def test_no_price_notice_already_said_by_the_llm_is_not_repeated():
-    long = price.NO_PRICE.format(names="데코타일")
-    short = price.NO_PRICE_TOO.format(names="데코타일")
-    work = price.NO_WORK.format(names="걸레받이")
-    said = [Sentence(text="데코타일 금액은 제가 바로 계산해 드리지 못해요.")]
-    assert agent_loop.missing([long, short, work], said) == []
-    check = [Sentence(text="금액은 실측 뒤 업체 견적서에서 확인해 보세요.")]
-    assert agent_loop.missing([long, short, work], check) == [long, short, work]
+def test_no_price_notice_said_again_by_the_llm_is_an_echo():
+    notes = [
+        price.NO_PRICE.format(names="데코타일"),
+        price.NO_PRICE_TOO.format(names="데코타일"),
+        price.NO_WORK.format(names="걸레받이"),
+    ]
+    assert agent_loop.echoes("데코타일 금액은 제가 바로 계산해 드리지 못해요.", notes)
+    assert not agent_loop.echoes("데코타일은 한 장씩 붙이는 바닥재라 부분 보수가 쉬워요.", notes)
 
 
 # ---- 예산 ----
