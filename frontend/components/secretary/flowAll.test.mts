@@ -1,7 +1,7 @@
 // 재재 '전체' 탭 흐름 말풍선 시험: pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkLeft, finalSum, flowCards, flowGo, sameHalf } from "./flowAll.ts";
+import { checkLeft, finalSum, flowCards, flowGo, freeHalf, sameHalf } from "./flowAll.ts";
 
 const T = ["mokgong", "dobae", "jangpan"];
 const L = (t: string) => ({ dobae: "도배", mokgong: "목공", jangpan: "장판", floor: "마루" })[t] ?? t;
@@ -60,6 +60,13 @@ test("합계 한 줄: 최종견적서가 다 오면 최종 합계, 아니면 확
   assert.equal(finalSum({ final_total: null, confirmed_total: 10_670_000, rows: [rows[0]] }, money)?.kind, "confirmed");
   assert.equal(finalSum(null, money)?.total, 10_670_000);
   assert.equal(finalSum(null, { ...money, all_confirmed: false }), null);
+});
+
+test("날짜만 고르기: 그날 다른 업체가 안 쓴 반나절을 함께 보내요", () => {
+  assert.equal(freeHalf(["am", "pm"], []), "am");
+  assert.equal(freeHalf(["am", "pm"], ["am"]), "pm");
+  assert.equal(freeHalf(["am"], ["am"]), null);
+  assert.equal(freeHalf(["pm"], []), "pm");
 });
 
 test("실측 날짜 묶음: 같은 날 같은 반나절이 둘이면 겹침(보내기 막음)", () => {

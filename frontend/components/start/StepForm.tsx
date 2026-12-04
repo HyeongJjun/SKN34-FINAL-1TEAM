@@ -276,9 +276,9 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
             {d.flo ? (
               <section className={s.detail} aria-labelledby="sf-d-floor">
                 <h3 id="sf-d-floor">마루</h3>
-                {/* 데코타일은 시장 자료가 없어 '준비 중'(눌리지 않아요). 예전에 고른 데코타일은 다시 고르게 해요(checkDraft) */}
+                {/* 강화마루는 시장 자료가 없어 '준비 중'(눌리지 않아요, 피드백 12/4). 예전에 고른 데코타일은 다시 고르게 해요(checkDraft) */}
                 <Row id={ERROR_ID.floor} label="마루 종류" help={<Tip label="마루 종류" terms={["마루"]} note="강마루는 합판 위에 얇은 원목 무늬판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요." />} error={eWork.floor}>
-                  <ChoiceChips legend="마루 종류" hideLegend value={d.floor} onChange={(v) => set({ floor: v as FloorKind })} options={[...FLOOR_KINDS.map((x) => ({ value: x.key, label: x.label })), { value: "deco", label: "데코타일", soon: true }]} />
+                  <ChoiceChips legend="마루 종류" hideLegend value={d.floor} onChange={(v) => set({ floor: v as FloorKind })} options={[...FLOOR_KINDS.map((x) => ({ value: x.key, label: x.label })), { value: "laminate", label: "강화마루", soon: true }]} />
                 </Row>
                 {/* #276: 마루도 전체 · 부분. 부분이면 고른 곳 바닥 몫만큼 세요(현관은 타일이라 빼요) */}
                 <Row id={ERROR_ID.floSpaces} label="마루 범위" help={<Tip label="마루 범위" terms={[]} note="전체는 욕실 · 현관 · 발코니를 뺀 집 안 바닥이에요. 방이나 거실만 바꾸려면 부분을 골라요." />}>

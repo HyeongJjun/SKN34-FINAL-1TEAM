@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import s from "./flow.module.css";
 
 export const PLAN_STEPS = ["집", "견적", "업체", "실측", "비교", "일정", "공사", "완료"] as const;
-const TODO: Record<number, string[]> = {
+export const TODO: Record<number, string[]> = {
   0: ["벽지를 손으로 만져 보기(실크 · 합지)", "창문 둘레 · 모서리 곰팡이 보기", "도배할 방 사진 찍어 두기"],
   1: ["시장견적서 줄을 한 번 읽어 보기", "직접 할 일(반셀프) 정하기"],
   2: ["가견적만 보지 말고 후기 · 시공 수도 보기", "전체 업체 목록도 한 번 보기"],

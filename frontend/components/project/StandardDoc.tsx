@@ -57,7 +57,6 @@ export function StandardDoc({ p, q, title }: { p: ApiProject; q: ApiStandard; ti
           <h1 id="doc-t" className={s.docTitle}>시장견적서</h1>
         </div>
         <dl className={s.meta}>
-          <dt>공사 번호</dt><dd className="mj-code">{q.code}</dd>
           <dt>계산</dt><dd className="mj-code">{dotDate(dateSeoul(q.computed_at))}</dd>
         </dl>
       </header>
