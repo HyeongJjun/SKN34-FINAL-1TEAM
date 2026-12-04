@@ -2901,7 +2901,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
     prev = LABEL.get(e.prev or "", "")
     d = deals.get(e.trade or "")
     if e.kind == "standard":
-        return "표준견적서를 받았어요"
+        return "시장견적서를 받았어요"
     if e.kind == "asked":
         return f"{label} 업체 {e.count}곳에 실측을 요청했어요. 업체가 되는 날을 보내면 먼저 알려 드릴게요"
     if e.kind == "visit_offered" and e.day:
@@ -2935,7 +2935,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
             f"{_check_text(e)}"
         )
     if e.kind == "quoted":
-        return f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 표준견적서와 견줘 보고 확정해 주세요"
+        return f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 시장견적서와 견줘 보고 확정해 주세요"
     if e.kind == "deal":
         return (
             f"{label} 업체 확정"
@@ -3110,7 +3110,7 @@ async def overview_for(
     trades = [_trade_out(p.id, pr, d, ctx, today) for pr, d, ctx, _ in rows]
     top = first_todo([pr for pr, *_ in rows])
     quotes = await quote_service.briefs_by_id(s, [d.quote_id for d in deals.values()])
-    # 표준견적서는 공정마다 standard_basis 한 출처(전체 탭 · 공정 탭 · 비교 · 서류가 같은 값)
+    # 시장견적서는 공정마다 standard_basis 한 출처(전체 탭 · 공정 탭 · 비교 · 서류가 같은 값)
     basis = {t: quote_service.standard_basis(x, p) for t, x in std.items()}
     by_trade = [
         TradeMoneyOut(
@@ -3374,7 +3374,7 @@ async def plan_ics(s: AsyncSession, user: User, project_id: uuid.UUID, today: da
 
 
 async def docs_for(s: AsyncSession, user: User, project_id: uuid.UUID, today: date) -> DocsOut:
-    """GET /projects/{id}/docs: 표준견적서 · 예상 · 확정 공정표 버전, 받은 실측 견적서 버전(닫힌 것도
+    """GET /projects/{id}/docs: 시장견적서 · 예상 · 확정 공정표 버전, 받은 실측 견적서 버전(닫힌 것도
     기록으로), 확정한 버전, 추가 금액 기록. 각 줄에 여는 화면 · 파일 주소."""
     p = await project_service.get_for(s, user, project_id)
     latest_std = await quote_service.ensure_standard(s, p)
@@ -3428,7 +3428,7 @@ async def docs_for(s: AsyncSession, user: User, project_id: uuid.UUID, today: da
             StandardDocOut(
                 trade=x.trade,
                 version=x.version,
-                total=quote_service.standard_basis(x, p),  # 표준견적서 화면 · 개요와 같은 금액
+                total=quote_service.standard_basis(x, p),  # 시장견적서 화면 · 개요와 같은 금액
                 computed_at=x.created_at,
                 latest=latest_std.get(x.trade) is not None and latest_std[x.trade].id == x.id,
                 link=f"{base}/standard?trade={x.trade}",

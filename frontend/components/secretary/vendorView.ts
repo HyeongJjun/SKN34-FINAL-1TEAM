@@ -11,7 +11,7 @@ type Card = {
   reply_hours?: number | null;
   visit_fee?: number | null;
   shortlisted?: boolean;
-  /** 표준견적서 대비 %(서버 값, 음수면 적어요) · 카드 상태(ok면 고른 일 가견적이 있어요) */
+  /** 시장견적서 대비 %(서버 값, 음수면 적어요) · 카드 상태(ok면 고른 일 가견적이 있어요) */
   vs_standard_pct?: number | string | null;
   state?: string;
 };
@@ -54,10 +54,10 @@ export function viewCards<T extends Card>(list: readonly T[], sort: SortKey, on:
 // 공정별 체크리스트(12/2 3C, 있는 데이터로 먼저): 공정마다 볼 3가지. 값은 업체 목록 API 그대로이고 여기서는 맞는지만 봐요.
 // 철거 · 폐기물 · 걸레받이 포함 같은 항목은 업체 입력 칸이 생기면 더해요.
 export type TradeCheckKey = "estimate" | "near" | "fast" | "many" | "free";
-/** 표준견적서와 차이가 이 % 안이면 '비슷함' */
+/** 시장견적서와 차이가 이 % 안이면 '비슷함' */
 export const NEAR_PCT = 10;
 const LABEL: Record<TradeCheckKey, string> = {
-  estimate: "고른 일 가견적 있음", near: `표준견적서와 ±${NEAR_PCT}% 안`, fast: "답 1시간 안", many: "리뷰 30개 넘게", free: "실측비 없음",
+  estimate: "고른 일 가견적 있음", near: `시장견적서와 ±${NEAR_PCT}% 안`, fast: "답 1시간 안", many: "리뷰 30개 넘게", free: "실측비 없음",
 };
 const BY_TRADE: Record<string, { keys: TradeCheckKey[]; why?: string }> = {
   dobae: { keys: ["estimate", "near", "many"] },

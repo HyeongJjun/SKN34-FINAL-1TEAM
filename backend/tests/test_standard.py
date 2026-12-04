@@ -1,4 +1,4 @@
-"""표준견적서: 처음 볼 때 계산해 저장하고, 집 정보를 고치면 새 버전을 쌓는다."""
+"""시장견적서: 처음 볼 때 계산해 저장하고, 집 정보를 고치면 새 버전을 쌓는다."""
 
 from tests.conftest import query
 from tests.helpers import signup, vendor_signup
@@ -53,7 +53,7 @@ def test_only_owner_sees_the_standard(api):
 
 
 def test_lost_save_race_keeps_my_projects_working(api, monkeypatch):
-    """같은 집을 동시에 열어 표준견적서 저장이 겹쳐도(버전 충돌) 내 공사 목록은 500이 아니다."""
+    """같은 집을 동시에 열어 시장견적서 저장이 겹쳐도(버전 충돌) 내 공사 목록은 500이 아니다."""
     from app.quote import service as quote_service
 
     signup(api)

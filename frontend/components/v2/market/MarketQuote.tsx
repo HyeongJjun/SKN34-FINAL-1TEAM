@@ -1,7 +1,7 @@
 "use client";
-// 도배 · 목공(문 포함) 표준견적서: 업체 견적서 235건 시장 단가로 계산한다. 평형(또는 면적)만 넣어도 바로 나오고,
+// 도배 · 목공(문 포함) 시장견적서: 업체 견적서 235건 시장 단가로 계산한다. 평형(또는 면적)만 넣어도 바로 나오고,
 // 목공 선택 항목을 켜고 끄면 총액이 얼마 바뀌는지 보여 준다.
-// 화면 틀은 내 공사 표준견적서(/projects/{id}/standard)와 같다: 큰 합계 → 줄 표(공급가 + 부가세) · 옆 AI 칸.
+// 화면 틀은 내 공사 시장견적서(/projects/{id}/standard)와 같다: 큰 합계 → 줄 표(공급가 + 부가세) · 옆 AI 칸.
 // 숫자는 모두 POST /v2/market-quote(계산 엔진) 응답을 보이기만 한다. 공급가 · 부가세를 나눠 보이는 곳은 합계 표 하나다.
 import { useEffect, useId, useRef, useState } from "react";
 import { GuestAsk } from "@/components/ai/GuestAsk";
@@ -86,11 +86,11 @@ function body(f: Form): In | null {
   } as In;
 }
 
-/** 큰 합계 카드(+ 조건 바꾸기). 내 공사 표준견적서와 같은 모양 */
+/** 큰 합계 카드(+ 조건 바꾸기). 내 공사 시장견적서와 같은 모양 */
 export function MarketTotal({ q, changeHref, caption, onChange, locked }: { q: Out; changeHref: string; caption?: string; /** 재재 화면 창: 옮기지 않고 그 자리에서 고치기 */ onChange?: () => void; /** 실측 요청 뒤 잠긴 공사: 고치기 대신 넣은 조건 보기 */ locked?: boolean }) {
   const act = locked ? "조건 보기" : "조건 바꾸기";
   return (
-    <section className={s.group} aria-label="표준견적서 합계">
+    <section className={s.group} aria-label="시장견적서 합계">
       <div className={s.totalRow}>
         <BigFigure
           value={q.total}
@@ -220,9 +220,9 @@ function Conditions({ f, q, set, err, busy }: { f: Form; q: Out | null; set: (p:
 }
 
 /** 줄 표: 공종마다 줄(수량 · 단가 · 금액) → 합계 표(순공사비 · 요율 · 공급가 + 부가세).
- *  title: 한 화면에 공정별로 여러 장을 놓을 때 제목(예: '목공 표준견적서 줄') */
+ *  title: 한 화면에 공정별로 여러 장을 놓을 때 제목(예: '목공 시장견적서 줄') */
 /** peek: 가입 전(12/2 2B) 공정마다 앞 줄 몇 개만 열고 나머지는 흐리게(합계는 그대로). 흐린 줄은 화면 읽기에서도 빼요 */
-export function MarketSheet({ q, title = "표준견적서 줄", peek }: { q: Out; title?: string; peek?: number }) {
+export function MarketSheet({ q, title = "시장견적서 줄", peek }: { q: Out; title?: string; peek?: number }) {
   const hid = useId();
   return (
     <section className={s.group} aria-labelledby={hid}>
@@ -265,7 +265,7 @@ export function MarketSheet({ q, title = "표준견적서 줄", peek }: { q: Out
       ))}
       <div className={s.trade}>
         <h3 className={s.tradeHead}><span>합계</span></h3>
-        <QuoteLines lines={sumLines(q)} totals={{ supply: q.supply, vat: q.vat, total: q.total }} vatSplit caption="표준견적서 합계" />
+        <QuoteLines lines={sumLines(q)} totals={{ supply: q.supply, vat: q.vat, total: q.total }} vatSplit caption="시장견적서 합계" />
       </div>
     </section>
   );

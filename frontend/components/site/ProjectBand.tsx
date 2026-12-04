@@ -76,7 +76,7 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
   const nowLabel = steps[current]?.label ?? "";
   const subNow = sub ? sub.steps[sub.current]?.label : null;
   const multi = tracks.length > 1;
-  // 공정 탭: 고른 공정은 주소(?trade=)에 둬요. 재재 화면이 같은 값으로 대화 · 보드 · 표준견적서를 바꿔요
+  // 공정 탭: 고른 공정은 주소(?trade=)에 둬요. 재재 화면이 같은 값으로 대화 · 보드 · 시장견적서를 바꿔요
   const want = useSearchParams().get("trade");
   const picked = tracks.find((t) => t.trade === want) ?? tracks.find((t) => t.trade === "dobae") ?? tracks[0];
   // 재재 화면은 맨 앞에 전체 탭(공정끼리 흐름, 2026-11-30). 공정을 고르지 않고 들어오면 전체예요. 다른 화면은 공정 탭만
