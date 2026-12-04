@@ -280,10 +280,11 @@ class HomeInfoIn(BaseModel):
         description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)",
     )
 
-    @field_validator("emd", "title")
+    @field_validator("emd", "title", mode="before")
     @classmethod
-    def _emd(cls, v: str | None) -> str | None:
-        return (v or "").strip() or None
+    def _emd(cls, v: object) -> object:
+        # 20자 검사 전에 앞뒤 공백을 잘라요(공백이 붙은 20자 이름이 422가 되지 않게)
+        return (v.strip() or None) if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def _scope(self) -> "HomeInfoIn":
