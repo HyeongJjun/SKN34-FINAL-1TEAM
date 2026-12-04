@@ -242,10 +242,10 @@ def test_one_kind_shows_lines_and_total_outside_the_standard_total():
     ]
     assert a.calc[-1].amount == kang.total
     assert a.calc[-1].label == "강마루 참고 금액(부가세 포함)" and a.calc[-1].note == ""
-    # 줄은 이 바닥재 합계에 들어가고(화면에 '합계 밖'이 되풀이되지 않게), 합계만 표준견적서 밖이에요
+    # 줄은 이 바닥재 합계에 들어가고(화면에 '합계 밖'이 되풀이되지 않게), 합계만 시장견적서 밖이에요
     assert [c.in_total for c in a.calc] == [True] * len(kang.lines) + [False]
     words = _words(a)
-    assert words.count("표준견적서 합계에는 안 들어가요") == 1 and words.count("부가세") == 1
+    assert words.count("시장견적서 합계에는 안 들어가요") == 1 and words.count("부가세") == 1
     assert "1.2" not in words and "평형" not in words
     assert price.INTRO in _words(a) and price.LEFT_OUT in _words(a)
     assert "도배 · 목공" not in _words(a)
@@ -430,7 +430,7 @@ def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
 def test_notices_already_said_by_the_llm_are_not_repeated():
     notes = [price.INTRO, price.MARU_KANG, price.OWN_AREA, price.LEFT_OUT, price.CHECK]
     said = [
-        "참고 금액이고 표준견적서 합계에는 포함되지 않아요.",
+        "참고 금액이고 시장견적서 합계에는 포함되지 않아요.",
         "강마루 기준이에요.",
         "말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.",
         "걷어내기·걸레받이·현관과 발코니 타일은 이 금액에 포함되지 않아요.",
