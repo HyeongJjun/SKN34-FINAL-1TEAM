@@ -379,7 +379,7 @@ async def block_for_report(s: AsyncSession, user: User, thread_id: uuid.UUID) ->
 # ---- 화면 API ----
 
 
-_TRADE_WORD = {"dobae": "도배", "mokgong": "목공"}
+_TRADE_WORD = {"dobae": "도배", "mokgong": "목공", "floor": "마루", "tile": "타일"}
 
 
 def _project_label(sgg: str | None, trade: str | None) -> str | None:

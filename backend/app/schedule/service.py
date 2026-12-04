@@ -351,13 +351,17 @@ async def _save(
         work_days=plan.work_days,
         weekend_work=weekend_work,
     )
-    s.add(row)
     try:
-        await s.flush()
-        _add_parts(s, row, plan, man_days)
-        await s.commit()
+        # 충돌하면 이 저장(savepoint)만 되돌린다. 세션 전체를 되돌리면 읽어 둔 시장견적서까지 만료돼
+        # 다음 읽기가 MissingGreenlet으로 깨진다(가입 직후 overview 500)
+        async with s.begin_nested():
+            s.add(row)
+            await s.flush()
+            _add_parts(s, row, plan, man_days)
     except IntegrityError:  # 동시에 두 번 만들면 먼저 저장한 버전을 쓴다
-        await s.rollback()
+        pass
+    else:
+        await s.commit()
 
 
 async def ensure_expected(s: AsyncSession, p: ProjectOut, today: date) -> Plan:
