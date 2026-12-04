@@ -82,10 +82,10 @@ def _other(t: Thread, side: Side) -> uuid.UUID | None:
 
 
 def visit_label(status: str | None, day: date | None, half: str | None) -> str | None:
-    """'실측 12.15(화) 오전' (확정한 반나절이 있을 때만)"""
+    """'실측 12.15(화)' (확정한 날이 있을 때만. 12/4: 반나절은 글에 넣지 않아요)"""
     if status not in BOOKED_LIKE or day is None or half is None:
         return None
-    return f"실측 {day:%m.%d}({WEEKDAYS[day.weekday()]}) {'오전' if half == 'am' else '오후'}"
+    return f"실측 {day:%m.%d}({WEEKDAYS[day.weekday()]})"
 
 
 def _preview(m: ThreadMessage) -> str | None:

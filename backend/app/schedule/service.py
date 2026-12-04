@@ -2913,7 +2913,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
         who = i_ga(e.who) if e.who else "업체가"
         return f"{who} {label} 실측 날짜를 보냈어요 · {span}. {_check_text(e)}"
     if e.kind == "visit_booked" and e.day:
-        when = {"am": " 오전으로", "pm": " 오후로"}.get(e.half or "", "로")
+        when = "로"  # 12/4: 반나절은 글에 넣지 않아요
         who = f" · {e.who}" if e.who else ""
         return f"{label} 실측이 {_md(e.day)}{when} 잡혔어요{who}. {_check_text(e)}"
     if e.kind == "visit_lost":
