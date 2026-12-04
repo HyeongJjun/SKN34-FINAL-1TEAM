@@ -1,4 +1,7 @@
-"""지금 위험한 일을 겪는 말이면 담당 · 모드와 상관없이 몸을 지키는 정해 둔 글만 답한다. LLM 호출 없음."""
+"""지금 위험한 일을 겪는 말이면 몸을 지키는 정해 둔 글만 답한다. LLM 호출 없음.
+
+지금 겪는 일인지는 문맥 해석이 정하고, 해석을 못 했을 때(LLM 미사용 · 실패)만 낱말로 본다.
+"""
 
 import asyncio
 import uuid
@@ -78,18 +81,30 @@ def _only(ans, *texts):
 
 @pytest.fixture
 def no_llm(monkeypatch):
-    """LLM · 문맥 해석을 부르면 기록한다(부르면 안 돼요)."""
+    """담당 LLM을 부르면 기록한다(부르면 안 돼요). 문맥 해석은 못 한 것(None)으로 둔다."""
     calls = []
 
     async def down(*a, **k):
         calls.append(a)
         raise llm.LLMError("시험: 호출 없음")
 
+    async def unread(*a, **k):
+        return None
+
     for name in ("structured", "chat_tools", "embed_query"):
         monkeypatch.setattr(llm, name, down)
-    monkeypatch.setattr(context, "read", down)
+    monkeypatch.setattr(context, "read", unread)
     monkeypatch.setattr(settings, "agent_context", True)
     return calls
+
+
+def _reads(monkeypatch, *danger, route="guide"):
+    """문맥 해석이 고른 위험을 정한다."""
+
+    async def read(text, history, **k):
+        return context.Read(text, GateResult(route=route, source="context"), danger=danger)
+
+    monkeypatch.setattr(context, "read", read)
 
 
 REPRO = "주방 쪽에서 가스 냄새가 나요. 어떻게 해야 해요?"
@@ -122,14 +137,39 @@ def test_every_danger_gets_only_the_safety_text(no_llm, said, want, mode):
 
 
 def test_follow_up_read_as_danger_gets_only_the_safety_text(monkeypatch, no_llm):
-    async def read(text, history, **k):
-        return context.Read(
-            "주방 가스 냄새가 아직도 나요 어떡해요", GateResult(route="guide", source="model")
-        )
-
-    monkeypatch.setattr(context, "read", read)
+    _reads(monkeypatch, "gas")
     _only(_run("아직도 냄새가 나는데 어떡해요", "llm"), GAS)
     assert no_llm == []
+
+
+@pytest.mark.parametrize(
+    ("said", "danger", "want"),
+    [
+        ("가스레인지에서 쉭 소리가 계속 나요", ("gas",), (GAS,)),
+        ("두꺼비집이 계속 내려가고 콘센트가 뜨거워요", ("electric",), (ELEC,)),
+        ("콘센트에서 불꽃이 튀고 연기가 나요", ("fire", "electric"), (ELEC, FIRE)),
+    ],
+)
+def test_reading_finds_danger_the_words_miss(monkeypatch, no_llm, said, danger, want):
+    _reads(monkeypatch, *danger)
+    _only(_run(said, "llm"), *want)
+    assert no_llm == []
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "일산화탄소 감지기는 어디에 설치해야 해요?",
+        "가스 누출을 예방하려면 어떻게 해요?",
+        "가스 배관 건드리면 안 되는 거죠?",
+        "천장 무너지지 않게 하려면 뭘 봐야 해요?",
+    ],
+)
+def test_question_about_danger_is_answered_when_the_reading_says_so(monkeypatch, no_llm, said):
+    assert hazard.notices(said)  # 낱말만 보면 위험이지만
+    _reads(monkeypatch)  # 문맥 해석은 지금 겪는 일이 아니라고 봤어요
+    ans = _run(said, "llm")
+    assert templates.SAFETY_AFTER not in [x.text for s in ans.sections for x in s.sentences]
 
 
 def test_social_words_still_get_only_the_safety_text(no_llm):

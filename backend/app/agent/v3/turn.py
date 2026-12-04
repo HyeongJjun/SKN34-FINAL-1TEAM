@@ -397,8 +397,7 @@ async def run_turn(
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
     read = None  # 문맥 해석. 못 하면 관문이 정한다
-    hurry = bool(hazard.notices(customer))  # 위험한 말이면 문맥 해석(LLM)도 기다리지 않아요
-    if settings.agent_context and ctx.mode == "llm" and button is None and masked and not hurry:
+    if settings.agent_context and ctx.mode == "llm" and button is None and masked:
         read = await context.read(
             masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
             memo=memo,
@@ -422,8 +421,10 @@ async def run_turn(
                 else ()
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
-    if warn := hazard.notices(f"{customer} {masked}"):
-        # 지금 위험한 일을 겪는 말이면 몸을 지키는 정해 둔 글만(담당 · LLM 글과 섞지 않아요)
+    # 지금 위험한 일을 겪는 말이면 몸을 지키는 정해 둔 글만(담당 · LLM 글과 섞지 않아요).
+    # 지금 겪는 일인지는 문맥 해석이 정하고, 해석을 못 했을 때만 낱말로 봐요
+    warn = hazard.texts(read.danger) if read is not None else hazard.notices(customer)
+    if warn:
         return _safety(warn, g, ctx, brief)
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
     before_split: dict[TradeCode, object | None] = {}

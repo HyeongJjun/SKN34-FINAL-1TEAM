@@ -25,7 +25,7 @@ from app.agent.v3.schemas import TEXT_MAX, GateResult, PolicyFlag, Route, View
 from app.agent.v3.trades import BY_CODE, TRADE_CODES
 from app.knowledge import bm25
 
-VERSION = "context_v4"
+VERSION = "context_v5"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_SECONDS = 8  # 작은 모델이 느리면 3~6초. 넘으면 관문이 정한다
 # 지난 줄 상한. 고객 말은 모두, 답은 마지막 ANSWERS개만 ANSWER_TEXT자 · 그 앞은 ANSWER_HEAD자
@@ -39,6 +39,8 @@ Social = Literal[
     "none", "greet", "thanks", "ok", "about", "human", "complaint", "upset", "note", "recall"
 ]  # fmt: skip
 MEMO_SOCIAL = ("note", "recall")  # 금액 낱말이 있어도 메모로 답하는 사람 말
+# 고객이 지금 겪는 위험(hazard.KEYS와 같음). 예방 · 설치 같은 정보 질문은 고르지 않는다
+Danger = Literal["gas", "electric", "fuel", "collapse", "co", "asbestos", "fire"]
 
 
 class Ask(BaseModel):
@@ -67,6 +69,7 @@ class Note(BaseModel):
 class Reading(BaseModel):
     kind: Literal["new", "followup", "answer", "correction", "social"]
     social: Social
+    danger: list[Danger]
     standalone: str
     asks: list[Ask]
     brief: list[Note]
@@ -80,6 +83,7 @@ class Read:
     asks: tuple[Ask, ...] = ()  # multi일 때 나눠 답할 물음. 다시 나누지 않는다
     brief: tuple[str, ...] = ()  # 고객 사정 메모(고객 말로 확인한 줄만)
     own: bool = False  # asks가 고객 말 그대로인지(새 질문)
+    danger: tuple[str, ...] = ()  # 지금 겪는 위험. 있으면 안전 글만 답한다
 
 
 @cache
@@ -217,6 +221,9 @@ async def read(
     flags = policy.policy_of(text)
     # 인사와 함께 한 사정도 메모에 남긴다
     brief = _brief(out.brief, [text, *(t.text for t in history if t.role == "user")], memo)
+    if out.danger:  # 길 · 물음과 상관없이 안전 글만 답한다
+        g = GateResult(route="guide", policy=flags, confidence=None, source="context")
+        return Read(text, g, brief=brief, danger=tuple(dict.fromkeys(out.danger)))
     if fixed := _fixed(out, flags):
         route: Route = "out_of_scope" if fixed == "do_for_me" else "guide"
         g = GateResult(route=route, policy=flags, confidence=None, source="context")

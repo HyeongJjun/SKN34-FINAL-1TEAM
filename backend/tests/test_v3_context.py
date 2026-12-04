@@ -31,11 +31,13 @@ def out(
     *asks,
     social="none",
     brief=(),
+    danger=(),
 ):
     asks = asks or (("trade", ["floor"]),)
     return context.Reading(
         kind=kind,
         social=social,
+        danger=list(danger),
         standalone=said,
         asks=[context.Ask(text=said, route=r, trades=t) for r, t in asks],
         brief=[context.Note(kind=k, text=t, quote=q) for k, t, q in brief],
@@ -114,11 +116,32 @@ def test_new_question_while_waiting_is_not_taken_as_the_answer(reads):
         TimeoutError(),
         out("social", "고마워요", ("guide", [])),
         out("new", "이거 어때요", ("ask_back", [])),
-        context.Reading(kind="new", social="none", standalone="", asks=[], brief=[]),
+        context.Reading(kind="new", social="none", danger=[], standalone="", asks=[], brief=[]),
     ],
 )
 def test_gate_decides_when_the_reading_cannot(reads, got):
     assert reads(got) is None
+
+
+@pytest.mark.parametrize(
+    "got",
+    [
+        out("new", "주방에서 가스 냄새가 나요", danger=("gas", "gas")),
+        out("social", "가스 냄새가 나서 무서워요", ("guide", []), social="upset", danger=("gas",)),
+        context.Reading(
+            kind="new", social="none", danger=["gas"], standalone="", asks=[], brief=[]
+        ),
+    ],
+)
+def test_danger_is_kept_even_without_a_question(reads, got):
+    r = reads(got, text="주방에서 가스 냄새가 나요")
+    assert (r.danger, r.social, r.gate.source) == (("gas",), "", "context")
+
+
+def test_danger_names_match_the_safety_texts():
+    from app.agent.v3 import hazard
+
+    assert set(get_args(context.Danger)) == set(hazard.KEYS)
 
 
 @pytest.mark.parametrize(
@@ -154,7 +177,7 @@ def test_asks_are_kept_for_the_desks_only_when_split(reads):
 
 def test_ask_with_numbers_never_said_uses_the_whole_question(reads):
     got = context.Reading(
-        kind="followup", social="none", standalone="아이 키우는 집 강마루와 도배는요?",
+        kind="followup", social="none", danger=[], standalone="아이 키우는 집 강마루와 도배는요?",
         asks=[
             context.Ask(text="30평 강마루 금액은요?", route="trade", trades=["floor"]),
             context.Ask(text="도배는 언제 해요?", route="trade", trades=["dobae"]),
@@ -167,7 +190,7 @@ def test_ask_with_numbers_never_said_uses_the_whole_question(reads):
 
 def test_new_question_asks_keep_the_customer_words(reads):
     got = context.Reading(
-        kind="new", social="none", standalone="",
+        kind="new", social="none", danger=[], standalone="",
         asks=[
             context.Ask(text="강마루 시공 비용은 얼마인가요?", route="trade", trades=["floor"]),
             context.Ask(text="도배 공사는 언제 하나요?", route="schedule", trades=["dobae"]),
@@ -177,7 +200,7 @@ def test_new_question_asks_keep_the_customer_words(reads):
     r = reads(got, text="강마루 얼마예요? 그리고 도배는 언제 해요?")
     assert [a.text for a in r.asks] == ["강마루 얼마예요?", "도배는 언제 해요?"] and r.own
     one = context.Reading(
-        kind="new", social="none", standalone="",
+        kind="new", social="none", danger=[], standalone="",
         asks=[
             context.Ask(text="실크 도배지와 합지 도배지의 차이는 무엇인가요?", route="trade",
                         trades=["dobae"]),
