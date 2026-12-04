@@ -226,7 +226,7 @@ def home_label(f: Facts) -> str:
 
 
 def _slot(v: Visit) -> str:
-    return f"{_md(v.booked_day)} {HALF[v.booked_half]}" if v.booked_day and v.booked_half else ""
+    return _md(v.booked_day) if v.booked_day and v.booked_half else ""
 
 
 def _visit_over(v: Visit, now: datetime) -> bool:

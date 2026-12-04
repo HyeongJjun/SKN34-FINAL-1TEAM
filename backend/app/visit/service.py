@@ -1720,13 +1720,13 @@ def today_of(now: datetime) -> date:
 
 
 def slot_text(day: date, half: str) -> str:
-    """12.15(화) 오전"""
-    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]}) {HALF_LABEL[half]}"
+    """12.15(화) — 12/4: 반나절은 글에 넣지 않아요(시각은 채팅으로 맞춰요)"""
+    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]})"
 
 
 def slot_to(day: date, half: str) -> str:
-    """12.15(화) 오전으로 · 12.15(화) 오후로"""
-    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]}) {HALF_TO[half]}"
+    """12.15(화)로 — 12/4: 반나절은 글에 넣지 않아요"""
+    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]})로"
 
 
 def work_start(p: ProjectOut) -> date | None:
