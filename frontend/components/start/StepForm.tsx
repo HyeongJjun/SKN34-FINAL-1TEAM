@@ -1,6 +1,6 @@
 "use client";
 // 인테리어 받기 · 기본 정보 고치기(#192, 2026-11-25 회의 · 멘토 피드백): 채팅 없는 단계 카드 화면(성민 v4 폼 카드 모양).
-// - 단계 띠: 우리 집 → 원하는 공사 → 표준견적서. 카드 하나씩 [다음]으로 넘기고, 지난 카드는 한 줄 요약 + [고치기].
+// - 단계 띠: 우리 집 → 원하는 공사 → 시장견적서. 카드 하나씩 [다음]으로 넘기고, 지난 카드는 한 줄 요약 + [고치기].
 // - 칸은 dev 백엔드에 있는 것만: 지역 · 면적(공급 | 전용, ㎡ | 평) · 공사할 때 집 · 벽지 · 도배 범위 · 희망 시기.
 //   방 개수 · 철거 범위는 DB 칸이 없어 두지 않아요. 예산은 고치기에서 저장된 값을 그대로 넘겨요(이 화면에서 묻지 않아요).
 // - 원하는 공사(#193, 2026-11-30 사용자: 탭 대신 필터 칩): 위 '하고 싶은 공사' 체크 칩 한 줄(목공 · 도배 · 마루)에서 여러 개 고르면,
@@ -38,7 +38,7 @@ import s from "./StepForm.module.css";
 
 export type StepMode = "guest" | "member" | "edit";
 type Step = "home" | "work";
-const STEPS = ["우리 집", "원하는 공사", "표준견적서"] as const;
+const STEPS = ["우리 집", "원하는 공사", "시장견적서"] as const;
 /** 12/1 시안: 공사는 목공 · 도배 · 마루 세 개만 칩으로 보여요(장판 · 타일 칩은 숨겨요) */
 const KEYS: Record<Step, (keyof InfoErrors)[]> = { home: ["region", "area", "occupied"], work: ["grade", "spaces", "faces", "mokgong", "mokSpaces", "floor", "floSpaces"] };
 /** '하고 싶은 공사' 칩 이름 */
@@ -182,8 +182,8 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
       }
       const p = await call<Schemas["ProjectOut"]>("POST", "/projects", toHomeInfo(d), { "Idempotency-Key": g.key });
       clearGuest();
-      // 기본 정보를 받은 뒤부터 재재와 대화해요(2026-11-25 회의). 표준견적서는 그 화면에서 바로 열려요
-      // 12/1 시안: 처음 들어갈 때 창(표준견적서)을 자동으로 열지 않고 재재 첫 말부터 보여요
+      // 기본 정보를 받은 뒤부터 재재와 대화해요(2026-11-25 회의). 시장견적서는 그 화면에서 바로 열려요
+      // 12/1 시안: 처음 들어갈 때 창(시장견적서)을 자동으로 열지 않고 재재 첫 말부터 보여요
       router.push(`/projects/${encodeURIComponent(p.id)}/assistant`);
     } catch (er) {
       setFormErr(errorText(er));
@@ -192,7 +192,7 @@ export function StepForm({ regions, today, mode, projectId, initial, mock, crumb
   }
 
   const homeLine = [place || "지역", d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡` : null, d.occupied === null ? null : d.occupied ? "살면서 공사" : "빈 집"].filter(Boolean).join(" · ");
-  const doneLabel = mode === "edit" ? "저장하고 돌아가기" : busy ? "내 공사를 만들고 있어요" : "표준견적서 보기";
+  const doneLabel = mode === "edit" ? "저장하고 돌아가기" : busy ? "내 공사를 만들고 있어요" : "시장견적서 보기";
   const nWork = Object.keys(eWork).length;
   /** '하고 싶은 공사' 칩에서 고른 값(공정 키) */
   const picked = [d.mok && "mokgong", dobae && "dobae", d.flo && "floor"].filter((x): x is string => !!x);

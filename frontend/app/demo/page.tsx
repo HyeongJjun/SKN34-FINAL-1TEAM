@@ -11,11 +11,11 @@ export const metadata = { title: "시연 순서", robots: { index: false } };
 
 type Step = { code: string; title: string; desc: string; go: string };
 
-// 1단계(견적 받기)는 업체 고르기 전 공사의 표준견적서 · 예상 공정표를 함께 보여 준다
+// 1단계(견적 받기)는 업체 고르기 전 공사의 시장견적서 · 예상 공정표를 함께 보여 준다
 const STEPS: Step[] = [
   { code: "pick", title: "업체 고르기", desc: "업체마다 가견적을 보고 3곳까지 담아 실측을 요청해요.", go: "업체 고르기" },
   { code: "visit_requested", title: "실측 요청", desc: "요청한 업체와 업체가 정한 연락 방법이 보여요. 방문 날짜는 업체와 직접 정해요.", go: "실측 요청 보기" },
-  { code: "quotes_arrived", title: "견적서 비교 · 업체 확정", desc: "업체가 올린 실측 견적서를 표준견적서와 비교하고 한 곳을 확정해요.", go: "견적서 비교" },
+  { code: "quotes_arrived", title: "견적서 비교 · 업체 확정", desc: "업체가 올린 실측 견적서를 시장견적서와 비교하고 한 곳을 확정해요.", go: "견적서 비교" },
   { code: "dates_received", title: "공사 날짜 수락", desc: "확정한 업체가 올린 공사 날짜를 내 공정표에 얹어 보고 수락해요.", go: "공사 날짜 보기" },
   { code: "before_work", title: "확정 공정표", desc: "수락한 날짜로 공정별 일정이 하루 단위로 잡혀요. 목공 다음에 도배를 해요.", go: "확정 공정표 보기" },
 ];
@@ -63,12 +63,12 @@ export default async function DemoPage() {
               <span className={s.no} aria-hidden="true">1</span>
               <div className={s.main}>
                 <h2 className={s.t}><span className="mj-sr">1단계 </span>견적 받기</h2>
-                <p>집 정보와 공정을 넣으면 표준견적서와 예상 공정표가 바로 나와요. 질문 화면 맨 위 &lsquo;예시 값 채우기&rsquo;로 한 번에 채울 수 있어요.</p>
+                <p>집 정보와 공정을 넣으면 시장견적서와 예상 공정표가 바로 나와요. 질문 화면 맨 위 &lsquo;예시 값 채우기&rsquo;로 한 번에 채울 수 있어요.</p>
                 <div className={s.acts}>
                   <Link className="mj-btn mj-btn-pri" href="/start">견적 받기 시작</Link>
                   {first ? (
                     <>
-                      <Link className="mj-btn mj-btn-sec" href={`/projects/${first.id}/standard`}>표준견적서 보기</Link>
+                      <Link className="mj-btn mj-btn-sec" href={`/projects/${first.id}/standard`}>시장견적서 보기</Link>
                       <Link className="mj-btn mj-btn-sec" href={`/projects/${first.id}/plan`}>예상 공정표 보기</Link>
                     </>
                   ) : null}

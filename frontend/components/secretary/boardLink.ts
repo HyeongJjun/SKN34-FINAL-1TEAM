@@ -265,7 +265,7 @@ export function withQuery(path: string, search: string, set: Record<string, stri
   return s ? `${path}?${s}` : path;
 }
 
-/** 표준견적서 금액의 출처를 한 곳에서 정해요(#234 리뷰: 공정별 금액 · 전체 금액 · 창이 같은 기준).
+/** 시장견적서 금액의 출처를 한 곳에서 정해요(#234 리뷰: 공정별 금액 · 전체 금액 · 창이 같은 기준).
  *  - 공정이 둘 이상(view.parts가 있음): 모든 공정의 공정별 시장 단가가 왔을 때만 시장 단가("parts"), 하나라도 없으면 공공 기준("public").
  *    전체 시장 단가(market)는 쓰지 않아요(공정별 값과 기준이 섞이지 않게)
  *  - 공정이 하나: 시장 단가가 있으면 그 값("market"), 없으면 공공 기준
@@ -293,9 +293,9 @@ export function stdSource(d: {
 /** 보드 칸마다 '재재가 챙긴 일'(#234 리뷰): 고른 공정 상태로만 채우고, 그 공정 보드에 없는 칸(maxTab 넘음)은 비워요 */
 export function autoDone(st: { asked: boolean; quoted: boolean; deal: boolean; maxTab: number }): Record<number, string[]> {
   const all: Record<number, string[]> = {
-    0: ["집 정보 정리"], 1: ["표준견적서 계산"],
+    0: ["집 정보 정리"], 1: ["시장견적서 계산"],
     2: st.asked ? ["업체에 실측 날짜 물어보기"] : [],
-    4: st.quoted ? ["견적서를 표준견적서와 비교"] : [],
+    4: st.quoted ? ["견적서를 시장견적서와 비교"] : [],
     5: st.deal ? ["확정 공정표 만들기"] : [],
   };
   return Object.fromEntries(Object.entries(all).filter(([k]) => Number(k) <= st.maxTab));

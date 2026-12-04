@@ -1,7 +1,7 @@
 "use client";
 // /projects/{id}/assistant(시연 영상 11~48장면): 서버 상태를 읽어 왼쪽 대화에 지금 단계를 알리고, 고르기 · 단추는 오른쪽 보드(내 공정 플랜)에 둬요.
 // #196(멘토 피드백 · 2026-11-25 회의 '채팅에 폼 없음'): 대화에는 글과 '플랜에서 보기' 링크만(폰은 플랜이 대화 위에 열려서 '오른쪽'이라 하지 않아요), 입력은 글뿐이에요.
-//   보드에서 처리하면 대화에 결과 한 줄이 붙어요. 표준견적서는 페이지를 옮기지 않고 큰 창(StandardDialog)으로 바로 열려요.
+//   보드에서 처리하면 대화에 결과 한 줄이 붙어요. 시장견적서는 페이지를 옮기지 않고 큰 창(StandardDialog)으로 바로 열려요.
 // 보드 단추가 부르는 API(그대로예요):
 // - 업체 담기 POST · DELETE /projects/{id}/shortlist · 반나절 고르기 POST …/visits/{vid}/pick(제안이면 proposal/pick)
 // - 견적서 확정 POST …/quotes/{vid}/confirm · 공사 날짜 수락 POST …/deals/{did}/dates/{pid}/accept · 추가 금액 POST …/extras/{eid}/answer
@@ -11,8 +11,8 @@
 //   AI 카드 모양은 그대로예요. 강조는 답 글 · 표 · 초안에 나온 이름을 이 공사 업체 목록과 맞춰 봐요(화면에서만).
 // 2026-11-26 팀 피드백: 위 칩 줄을 빼고(결정 기록 · 서류는 플랜 머리로), 실측 반나절은 달력으로, 실측을 기다리는 동안 할 거리 카드,
 //   목공도 담은 업체에 실측을 요청해요. 견적서 비교 · 확정 · 공사 날짜도 공정 탭마다 같은 칸으로 해요(#206). 마루 · 타일 탭도 목공 탭과 같은 길이에요.
-// 2026-11-26 사용자: 업체 담기 · 실측 요청 · 표준견적서도 이 화면 안에서. 업체 보기 · 실측 요청 · 표준견적서 화면은 여기로 넘어와요
-//   (보드 업체 칸 · 실측 칸(BoardVisitRequest) · 표준견적서 창). 업체 이름을 누르면 업체 자세히(리뷰 · 사례) 화면이에요.
+// 2026-11-26 사용자: 업체 담기 · 실측 요청 · 시장견적서도 이 화면 안에서. 업체 보기 · 실측 요청 · 시장견적서 화면은 여기로 넘어와요
+//   (보드 업체 칸 · 실측 칸(BoardVisitRequest) · 시장견적서 창). 업체 이름을 누르면 업체 자세히(리뷰 · 사례) 화면이에요.
 // - 질문은 POST /ai/turns(로그인한 고객 AI). 금액 · 날짜는 API 값 그대로이고, 저장 · 확정 · 승인은 사람이 보드 단추를 눌러요.
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -116,9 +116,9 @@ export type FlowData = {
   tileVendors?: ProjectVendors | null;
   /** 목공 실측 요청(목공을 고른 공사만, 담기 · 빼기 막을 때 봐요) */
   today: string;
-  /** 표준견적서 창 값(서버가 읽어 넘겨요). 못 읽으면 표준견적서 화면 링크로 가요 */
+  /** 시장견적서 창 값(서버가 읽어 넘겨요). 못 읽으면 시장견적서 화면 링크로 가요 */
   std: StdData | null;
-  /** 만든 바로 뒤(?open=standard)면 표준견적서 창을 열고 시작해요 */
+  /** 만든 바로 뒤(?open=standard)면 시장견적서 창을 열고 시작해요 */
   openStd: boolean;
   /** 옛 화면 주소에서 넘어오면 처음에 열 창(#236) */
   openWin?: "plan" | "schedule" | "docs" | "review" | "log" | null;
@@ -164,7 +164,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const tileVendors = data.tileVendors ?? null;
   const tileDraft = data.tileDraft ?? null;
   const pid = enc(p.id);
-  // 공정 탭(2026-11-27 사용자): 공정이 둘 이상이면 탭마다 대화 · 보드 · 표준견적서를 따로 보여요. 고른 탭은 주소(?trade=)에 둬서 위 띠와 같이 써요
+  // 공정 탭(2026-11-27 사용자): 공정이 둘 이상이면 탭마다 대화 · 보드 · 시장견적서를 따로 보여요. 고른 탭은 주소(?trade=)에 둬서 위 띠와 같이 써요
   const sp = useSearchParams();
   const pathname = usePathname();
   // 탭 순서는 공사 순서 목록 하나(lib/labels TRADE_ORDER)를 따라요
@@ -451,7 +451,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     return to.tab;
   }
 
-  /** AI 답 버튼(표준견적서 · 공정표 · 업체 · 실측 · 견적서)을 이 화면 창 · 보드로 열어요. '?동작'은 열 수 있는지만 물어요 */
+  /** AI 답 버튼(시장견적서 · 공정표 · 업체 · 실측 · 견적서)을 이 화면 창 · 보드로 열어요. '?동작'은 열 수 있는지만 물어요 */
   function onAiAction(a: string): boolean {
     const dry = a.startsWith("?");
     const k = dry ? a.slice(1) : a;
@@ -514,10 +514,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const cmp = isOther ? compareOf(oTrade) : compare;
   const myDeal = schedule?.trades.find((t) => t.deal.trade === active) ?? null;
   const plan = `내 ${TRADE_WORD[active]} 플랜`;
-  // 공정별 표준견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
-  // 표준견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
+  // 공정별 시장견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
+  // 시장견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
   const stdSrc = std ? stdSource(std) : null;
-  // 공정이 둘 이상이면 서버 개요 금액의 공정별 표준견적서(standard_basis 한 출처). 시장 단가 줄이 없는 공정(데코타일)이 섞여도 비교 · 서류와 같은 값
+  // 공정이 둘 이상이면 서버 개요 금액의 공정별 시장견적서(standard_basis 한 출처). 시장 단가 줄이 없는 공정(데코타일)이 섞여도 비교 · 서류와 같은 값
   const ovStd = ov.money.by_trade.find((m) => m.trade === active)?.standard ?? null;
   const tradeStd = multi ? ovStd ?? stdSrc?.per?.[active] ?? null : null;
   // 담은 업체는 상태와 상관없이 담은 곳으로 세고, 그중 지금 요청할 수 없는 곳(stuck)은 따로 알려요(#291 리뷰: 탭 숫자 · 업체 칸과 대화가 같게)
@@ -532,9 +532,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const quoted = (cmp?.vendors ?? []).filter((r) => r.latest && r.status === "quoted")
     .sort((a, b) => Number(!!b.vendor_id && hi.includes(b.vendor_id)) - Number(!!a.vendor_id && hi.includes(a.vendor_id)));
   const extras = myDeal ? myDeal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
-  // 표준견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207 · 부분 공사는 고른 공간 몫). 시장 단가가 오지 않을 때만 기존 표준견적서
-  // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
-  const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
+  // 시장견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207 · 부분 공사는 고른 공간 몫). 시장 단가가 오지 않을 때만 기존 시장견적서
+  // 전체 시장견적서 금액(stdSource가 고른 한 출처의 합계)
+  const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 시장견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
   const reqItems = Object.values(reqSel).filter((x): x is ReqBody => !!x);
   const offered = toPick.filter((v) => v.status === "offered");
@@ -769,7 +769,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     );
     if (step === 1) return (
       <>
-        {std ? <Button size="sm" onClick={() => setStdOpen(true)}>{tradeStd != null ? `${TRADE_WORD[active]} 표준견적서 보기 · ${won(tradeStd)}` : `표준견적서 보기 · ${won(stdTotal ?? std.view.total)}`}</Button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>표준견적서 보기 · {stdTotal != null ? won(stdTotal) : "—"}</Link>}
+        {std ? <Button size="sm" onClick={() => setStdOpen(true)}>{tradeStd != null ? `${TRADE_WORD[active]} 시장견적서 보기 · ${won(tradeStd)}` : `시장견적서 보기 · ${won(stdTotal ?? std.view.total)}`}</Button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>시장견적서 보기 · {stdTotal != null ? won(stdTotal) : "—"}</Link>}
         <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "plan" })}>예상 공정표 보기</Button>
       </>
     );
@@ -904,7 +904,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
               <div key={r.visit_id} data-hi={on ? "1" : undefined} className={on ? `${s.card} ${s.vrowHi}` : s.card}>
                 <h4>{r.vendor_name}{said ? <span className={s.hiTag}>재재가 말한 업체</span> : null}{r.expired ? <> <Badge tone="bad">유효기간 지남</Badge></> : null}</h4>
                 <b className="mj-num">{q.total != null ? won(q.total) : "—"}</b>
-                <span className={s.note}>실측 견적서 · 확정 전 금액{r.vs_direction !== "same" && vsPct(r.vs_standard, r.vs_direction) ? ` · 표준견적서보다 ${vsPct(r.vs_standard, r.vs_direction)}` : ""}</span>
+                <span className={s.note}>실측 견적서 · 확정 전 금액{r.vs_direction !== "same" && vsPct(r.vs_standard, r.vs_direction) ? ` · 시장견적서보다 ${vsPct(r.vs_standard, r.vs_direction)}` : ""}</span>
                 {r.estimate_total != null ? <span className={s.note}>가견적(실측 전) {won(r.estimate_total)}</span> : null}
                 {q.entered_amount != null && q.entered_amount !== q.total ? <span className={s.note}>업체가 적은 금액 {won(q.entered_amount)} · {vatText(q.vat_mode)}</span> : null}
                 <span className={s.note}>{r.expired ? `${q.valid_until ? `${dateShort(q.valid_until)}까지 유효 · ` : ""}지났어요 · 확정할 수 없어요` : termText(q)}</span>
@@ -935,7 +935,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <p className={s.why}>확정은 직접 눌러요. 확정하면 다른 업체 견적서는 닫혀요.</p>
           </>
         ) : null}
-        {!quoted.length && !deal ? <p className={s.note}>실측 뒤 업체가 견적서를 보내면 여기서 표준견적서와 견줘 확정해요.</p> : null}
+        {!quoted.length && !deal ? <p className={s.note}>실측 뒤 업체가 견적서를 보내면 여기서 시장견적서와 견줘 확정해요.</p> : null}
         {/* 확정 전 다시 고르기(UC-QUO-03): 이 공정 실측 요청을 모두 닫고 업체 칸에서 다시 골라요 */}
         {both.length && !deal ? <Reselect projectId={p.id} trade={active} title="업체를 다시 고를까요?" body="지금 요청한 실측과 받은 견적서가 모두 닫혀요. 업체 칸에서 다시 골라요." /> : null}
       </>

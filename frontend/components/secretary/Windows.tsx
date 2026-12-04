@@ -1,6 +1,6 @@
 "use client";
 // 재재 화면 창들(2026-11-26 사용자: 재재와 대화에서 다 해결, 다른 화면으로 옮기지 않기).
-// 표준견적서 · 업체 자세히 창과 같은 틀(StandardDialog.module.css)에 기본 정보 고치기 · 공정표 · 업체 채팅 · 리뷰 · 공사 일정 · 용어 · 결정 기록을 띄워요.
+// 시장견적서 · 업체 자세히 창과 같은 틀(StandardDialog.module.css)에 기본 정보 고치기 · 공정표 · 업체 채팅 · 리뷰 · 공사 일정 · 용어 · 결정 기록을 띄워요.
 // 금액 · 날짜는 모두 API 값 그대로예요. 쓰기는 각 조각이 원래 부르던 API 그대로(StepForm PATCH · ReviewForm · DatesActions …).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ExpectedPlan } from "@/components/plan/ExpectedPlan";
@@ -43,7 +43,7 @@ export type Win =
   | { kind: "docs" }
   | null;
 
-/** 창 한 개 틀(표준견적서 창과 같아요) */
+/** 창 한 개 틀(시장견적서 창과 같아요) */
 export function JjWindow({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();

@@ -206,7 +206,7 @@ def _md(d: date) -> str:
 
 def area_label(f: Facts) -> str:
     """노원구 상계동 · 공급 69.4㎡ (calc.visit_view.area_label, 동이 없는 옛 공사는 구까지).
-    면적 · 기준은 집 정보, 없으면(평형만 고른 옛 공사) 표준견적서 값."""
+    면적 · 기준은 집 정보, 없으면(평형만 고른 옛 공사) 시장견적서 값."""
     if f.p.area_m2 is not None:
         m2, basis = f.p.area_m2, f.p.area_basis
     elif f.std is not None:

@@ -46,7 +46,7 @@ test("공정별 체크리스트(3C): 공정마다 3가지 · 맞춘 수", () => 
   assert.deepEqual(tradeChecklist("mokgong").items.map((i) => i.key), ["estimate", "near", "fast"]);
   assert.ok(tradeChecklist("mokgong").why);
   assert.deepEqual(tradeChecklist("floor").items.map((i) => i.key), ["estimate", "near", "free"]);
-  // 가견적 있음 · 표준견적서 −8% · 답 1시간 → 목공 3/3
+  // 가견적 있음 · 시장견적서 −8% · 답 1시간 → 목공 3/3
   const a = tradeChecks("mokgong", { ...A, state: "ok", vs_standard_pct: "-8.0" });
   assert.equal(a.n, 3);
   // 가견적 없음(no_estimate) · 차이 모름 · 답 느림 → 0/3

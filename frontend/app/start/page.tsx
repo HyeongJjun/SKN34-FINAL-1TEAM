@@ -1,6 +1,6 @@
 // /start — 도배 기본 정보(C02 · C03 · D11). ?edit={id}면 그 공사를 고쳐요(만든 고객만, 남의 것은 404). 첫 실측 요청 뒤면 잠김(C50).
 // 새로 시작은 재재 채팅 틀(GuestFlow, 12/2 시안), 고치기는 단계 카드 화면(StepForm, 채팅 없음, #192). 로그인한 고객은 만든 뒤 재재 화면(/projects/{id}/assistant)으로 가요.
-// 손님은 답을 이 기기에 두고 가입 없이 표준견적서로 가요(N1 A). 로그인한 고객은 같은 답으로 내 공사를 만들어요.
+// 손님은 답을 이 기기에 두고 가입 없이 시장견적서로 가요(N1 A). 로그인한 고객은 같은 답으로 내 공사를 만들어요.
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/site/AppHeader";
 import { Main, PageHead } from "@/components/site/Frame";
