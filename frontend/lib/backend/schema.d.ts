@@ -158,6 +158,74 @@ export interface paths {
         patch: operations["patch_me_me_patch"];
         trace?: never;
     };
+    "/admin/demo/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 조종할 공사 (최근 순) */
+        get: operations["projects_admin_demo_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demo/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 공사의 업체별 줄과 누를 단추 */
+        get: operations["board_admin_demo_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demo/visits/{visit_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 실측 요청에 업체 행동 (실측 날짜 보냄 · 수락 · 실측함 · 안 옴 · 답 없음 · 견적서 보냄) */
+        post: operations["act_visit_admin_demo_visits__visit_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demo/deals/{deal_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 확정 건에 업체 행동 (공사 날짜 제안 · 최종견적서 보냄) */
+        post: operations["act_deal_admin_demo_deals__deal_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files": {
         parameters: {
             query?: never;
@@ -3718,6 +3786,106 @@ export interface components {
              */
             note?: string | null;
         };
+        /** DemoActOut */
+        DemoActOut: {
+            /**
+             * Message
+             * @description 한 일 · 고객 화면에서 이어서 할 일
+             */
+            message: string;
+            board: components["schemas"]["DemoBoardOut"];
+        };
+        /** DemoActionOut */
+        DemoActionOut: {
+            /**
+             * Key
+             * @description 단추 열쇠 (POST 주소 끝)
+             */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Hint
+             * @description 누르면 무엇이 바뀌는지 한 줄
+             */
+            hint: string;
+        };
+        /** DemoBoardOut */
+        DemoBoardOut: {
+            project: components["schemas"]["DemoProjectOut"];
+            /** Rows */
+            rows: components["schemas"]["DemoRowOut"][];
+        };
+        /**
+         * DemoProjectOut
+         * @description 조종할 공사 한 줄
+         */
+        DemoProjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Title */
+            title: string | null;
+            /** Owner Email */
+            owner_email: string;
+            /** Owner Name */
+            owner_name: string;
+            /** Trades */
+            trades: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * DemoRowOut
+         * @description 업체 한 곳의 실측 요청 또는 확정 건
+         */
+        DemoRowOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "visit" | "deal";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Trade */
+            trade: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Email */
+            vendor_email: string | null;
+            /**
+             * State
+             * @description 지금 상태 (한국어)
+             */
+            state: string;
+            /**
+             * Day
+             * @description 실측 날 · 공사 시작일
+             */
+            day?: string | null;
+            /**
+             * Half
+             * @description 실측 반나절 (오전 · 오후)
+             */
+            half?: string | null;
+            /**
+             * End
+             * @description 공사 끝나는 날
+             */
+            end?: string | null;
+            /** Actions */
+            actions: components["schemas"]["DemoActionOut"][];
+        };
         /** DobaeIn */
         DobaeIn: {
             /** Spaces */
@@ -5465,6 +5633,11 @@ export interface components {
              * @description 읍면동
              */
             emd?: string | null;
+            /**
+             * Apt Name
+             * @description 아파트 이름 (실측 요청 때 적은 값, 목록 구분용)
+             */
+            apt_name?: string | null;
             /**
              * Vendors
              * @description 업체별 요약 + 기한
@@ -8393,7 +8566,7 @@ export interface components {
             project_label?: string | null;
             /**
              * Visit Label
-             * @description 실측 12.15(화) 오전 (화면 말)
+             * @description 실측 12.15(화) (화면 말)
              */
             visit_label: string | null;
             last: components["schemas"]["ThreadLastOut"] | null;
@@ -12622,6 +12795,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    projects_admin_demo_projects_get: {
+        parameters: {
+            query?: {
+                /** @description 고객 이메일로 거르기 */
+                email?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoProjectOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_admin_demo_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoBoardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_visit_admin_demo_visits__visit_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+                action: "window" | "accept" | "visited" | "no_show" | "no_reply" | "quote";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoActOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_deal_admin_demo_deals__deal_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+                action: "dates" | "final";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoActOut"];
                 };
             };
             /** @description Validation Error */

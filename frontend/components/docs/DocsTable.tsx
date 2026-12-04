@@ -72,7 +72,8 @@ function extraRows(g: ExtraGroup) {
   ));
 }
 
-export function DocsTable({ docs, trades, deals }: { docs: ApiDocs; trades: string[]; deals: ApiDeal[] }) {
+/** onStd · onPlan을 주면 페이지를 옮기지 않고 창으로 열어요(재재 화면 서류 창, 12/3 성민 피드백) */
+export function DocsTable({ docs, trades, deals, onStd, onPlan }: { docs: ApiDocs; trades: string[]; deals: ApiDeal[]; onStd?: () => void; onPlan?: () => void }) {
   const rows: ReactNode[] = [];
   let count = 0;
 
@@ -85,7 +86,7 @@ export function DocsTable({ docs, trades, deals }: { docs: ApiDocs; trades: stri
     rows.push(
       <tr key="standard">
         <th scope="row">
-          <Link className={s.doc} href={std[0].link}>표준견적서</Link>
+          {onStd ? <button type="button" className={s.doc} onClick={onStd}>시장견적서</button> : <Link className={s.doc} href={std[0].link}>시장견적서</Link>}
           <span className={s.sub}>{std.map((x) => tradeLabel(x.trade)).join(" · ")}</span>
           {old.length ? (
             <Past n={old.length} what="시장견적서">
@@ -109,7 +110,7 @@ export function DocsTable({ docs, trades, deals }: { docs: ApiDocs; trades: stri
     rows.push(
       <tr key={kind}>
         <th scope="row">
-          <Link className={s.doc} href={cur.link}>{PLAN_NAME[kind]}</Link>
+          {onPlan ? <button type="button" className={s.doc} onClick={onPlan}>{PLAN_NAME[kind]}</button> : <Link className={s.doc} href={cur.link}>{PLAN_NAME[kind]}</Link>}
           {sub ? <span className={s.sub}>{sub}</span> : null}
           {old.length ? (
             <Past n={old.length} what="공정표">

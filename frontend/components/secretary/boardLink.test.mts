@@ -523,14 +523,14 @@ test("담은 업체의 못 하는 까닭 · 실측 칸에 보낼 곳", () => {
 });
 
 test("실측 칸 단추: 요청할 수 있는 업체가 없으면 단추 대신 안내(#292)", () => {
-  // 담은 업체가 모두 지금 요청할 수 없음(안 해요 · 가견적 준비 중 · 두 번 답 없음): 날짜 칸이 없으니 '반나절을 골라 주세요' 대신 안내
+  // 담은 업체가 모두 지금 요청할 수 없음(안 해요 · 가견적 준비 중 · 두 번 답 없음): 날짜 칸이 없으니 '날짜를 골라 주세요' 대신 안내
   for (const word of ["도배", "목공"]) {
     const none = requestButton(0, 0, word);
     assert.equal(none.show, false);
     assert.ok(!none.show && none.note.includes("요청할 수 있는 업체가 없어요"));
   }
   // 요청할 수 있는 업체가 섞여 있으면 기존 동작: 고르기 전 · 고른 뒤
-  assert.deepEqual(requestButton(2, 0, "목공"), { show: true, label: "반나절을 골라 주세요" });
+  assert.deepEqual(requestButton(2, 0, "목공"), { show: true, label: "날짜를 골라 주세요" });
   assert.deepEqual(requestButton(2, 1, "목공"), { show: true, label: "목공 1곳에 실측 요청 보내기" });
   // 보내는 업체는 요청할 수 있는 곳만(sendable)
   assert.deepEqual(sendable([{ vendor_id: "a" }, { vendor_id: "b" }], [{ vendor_id: "a" }]), [{ vendor_id: "b" }]);

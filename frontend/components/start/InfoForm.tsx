@@ -123,7 +123,7 @@ export function InfoForm({ regions, today, mode, projectId, initial, mock, crumb
 
   const errKeys = ERROR_ORDER.filter((k) => errors[k]);
   const place = placeText(regions, d);
-  const cta = d.scope === "partial" ? "부분 표준견적서 보기" : "표준견적서 보기";
+  const cta = d.scope === "partial" ? "시장견적서 보기" : "시장견적서 보기";
   const ctaLabel = busy ? "저장하는 중" : cta;
 
   return (

@@ -9,9 +9,9 @@ import { GuestFlow } from "@/components/start/GuestFlow";
 import { StepForm } from "@/components/start/StepForm";
 import { BottomBar } from "@/components/ui/BottomBar";
 import { Button } from "@/components/ui/Button";
-import { getMyProject, getProjectShell, getRegions, type ApiProject } from "@/lib/api/project";
+import { getMyProject, getProjectShell, getRegions, listMyProjects, type ApiProject } from "@/lib/api/project";
 import { decText, todaySeoul } from "@/lib/format";
-import { EMPTY_DRAFT, fromSaved, placeText, type InfoDraft } from "@/lib/guest/info";
+import { EMPTY_DRAFT, fromSaved, placeText, projectName, type InfoDraft } from "@/lib/guest/info";
 import { MOCK_V3A, mockKeyOf } from "@/lib/mock/v3a/mode";
 import { getSession, requireRole } from "@/lib/session";
 
@@ -65,11 +65,14 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  // 진행 중인 공사가 있으면 새로 시작 화면 머리에 '이어서 하기'를 둬요(메뉴 '인테리어 시작'이 빈 새 공사만 여는 것처럼 보이지 않게)
+  const member = session?.role === "customer";
+  const going = member ? (await listMyProjects().catch(() => [])).find((x) => x.phase !== "done") ?? null : null;
   // 12/2 시안: 새로 시작은 재재 채팅 틀(카드로 하나씩 · 오른쪽 재재 노트). 고치기(?edit=)는 단계 카드 그대로
   return (
     <>
       <AppHeader phone={{ title: "인테리어 시작", back: "/" }} />
-      <GuestFlow regions={regions} today={today} member={session?.role === "customer"} mock={MOCK_V3A} />
+      <GuestFlow regions={regions} today={today} member={member} mock={MOCK_V3A} going={going ? { name: projectName(going.emd, going.region, going.trades, going.title), href: `/projects/${encodeURIComponent(going.id)}/assistant` } : null} />
     </>
   );
 }
