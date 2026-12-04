@@ -1,9 +1,10 @@
 // 시연 순서: 고객 흐름(견적 받기 → 확정 공정표)을 단계마다 미리 준비한 공사로 잇는 안내 화면. 메뉴에는 없다.
-// 시연 데이터는 backend app/demo.py가 만든다. 단계마다 '지금 할 일'이 그 단계인 가장 최근 공사를 쓴다.
+// 시연 데이터는 backend app/demo_scenarios.py가 만든다. 단계마다 '지금 할 일'이 그 단계인 가장 최근 공사를 쓴다.
+// 시나리오 3개(lib/demo.ts SCENARIOS)는 위에 따로 보이고, 업체 쪽 행동은 관리자 시연 조종(/admin/demo)에서 누른다.
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { listMyProjects, type ApiProjectItem } from "@/lib/api/project";
-import { DEMO_EMAIL } from "@/lib/demo";
+import { DEMO_EMAIL, SCENARIOS } from "@/lib/demo";
 import { getSession } from "@/lib/session";
 import s from "./page.module.css";
 
@@ -36,6 +37,7 @@ export default async function DemoPage() {
   const customer = session?.role === "customer";
   const items = customer ? await listMyProjects() : [];
   const first = latest(items, "pick");
+  const scenarios = SCENARIOS.map((sc) => ({ ...sc, p: items.filter((p) => p.title === sc.title).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] }));
 
   return (
     <>
@@ -58,6 +60,32 @@ export default async function DemoPage() {
             </section>
           ) : null}
 
+          {customer ? (
+            <section className={s.scen} aria-labelledby="dm-scen">
+              <h2 id="dm-scen" className={s.loginT}>시나리오</h2>
+              <p className="mj-small">업체가 할 일(실측 수락 · 견적서 · 공사 날짜 · 최종견적서)은 다른 창의 관리자 <b>시연 조종</b>(/admin/demo)에서 단추로 일으켜요. 이 창은 새로 보면 바뀐 것이 보여요.</p>
+              <ol className={s.steps}>
+                {scenarios.map((sc, i) => (
+                  <li key={sc.title} className={s.step}>
+                    <span className={s.no} aria-hidden="true">{i + 1}</span>
+                    <div className={s.main}>
+                      <h3 className={s.t}>{sc.title.replace(/^시나리오\d\s*/, "")}</h3>
+                      <p>{sc.desc}</p>
+                      <p className={`mj-small ${s.ctl}`}>조종 순서: {sc.ctl}</p>
+                      {sc.p ? (
+                        <>
+                          <div className={s.acts}><Link className="mj-btn mj-btn-pri" href={sc.p.todo?.link ?? `/projects/${sc.p.id}`}>이 공사 열기</Link></div>
+                          <p className="mj-small mj-num">{sc.p.code} · {sc.p.region}</p>
+                        </>
+                      ) : <p className={`mj-small ${s.none}`}>이 시나리오 공사가 없어요. 시연 데이터를 다시 만들어 주세요.</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          <h2 className={s.loginT}>단계별로 보기</h2>
           <ol className={s.steps}>
             <li className={s.step}>
               <span className={s.no} aria-hidden="true">1</span>
@@ -92,7 +120,7 @@ export default async function DemoPage() {
             })}
           </ol>
 
-          <p className="mj-small">업체가 할 일(견적서 보내기 · 공사 날짜 내기)은 미리 해 두었어요. 한 단계에서 버튼을 누르면 그 공사는 다음 단계로 넘어가니, 다음 단계는 아래 카드의 공사로 이어서 봐요.</p>
+          <p className="mj-small">단계 카드의 공사는 업체가 할 일까지 미리 해 두었어요. 한 단계에서 버튼을 누르면 그 공사는 다음 단계로 넘어가니, 다음 단계는 아래 카드의 공사로 이어서 봐요.</p>
         </div>
       </main>
     </>
