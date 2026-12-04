@@ -819,6 +819,9 @@ class MyProjectOut(ProjectListItem):
     grades: dict[str, str | None] = Field(description="공정마다 도배 유형")
     # ---- v3 (C40 · C42, 1단계에서 채움) ----
     emd: str | None = Field(default=None, description="읍면동")
+    apt_name: str | None = Field(
+        default=None, description="아파트 이름 (실측 요청 때 적은 값, 목록 구분용)"
+    )
     vendors: list[VendorStepOut] = Field(default=[], description="업체별 요약 + 기한")
 
 
