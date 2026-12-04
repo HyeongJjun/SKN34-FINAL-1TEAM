@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    ARRAY,
     CheckConstraint,
     DateTime,
     Float,
@@ -29,6 +30,7 @@ class Chat(Base):
     __tablename__ = "chats"
     __table_args__ = (
         CheckConstraint("rev >= 1", name="rev"),
+        CheckConstraint("cardinality(memo) <= 8", name="memo"),
         CheckConstraint(
             "waiting is null or waiting in ('orchestrator', 'trade', 'quote_explanation', 'schedule')",
             name="waiting",
@@ -47,6 +49,8 @@ class Chat(Base):
     )
     rev: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     waiting: Mapped[str | None] = mapped_column(String(30))  # 고객 답을 기다리는 담당
+    # v3 (0045): 고객 말로 확인한 사정 메모. 지난 대화가 잘려도 남는다
+    memo: Mapped[list[str]] = mapped_column(ARRAY(String(80)), default=list, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -55,6 +59,7 @@ class ChatMessage(Base):
     """주고받은 말 한 줄. 한 번 저장할 때 고객 질문 · 답 두 줄이 같은 turn으로 쌓인다.
 
     관문 결과(라벨 · 신뢰도 · 출처)는 고객 질문 줄에만 남긴다. 의도 분류 재평가 재료.
+    신뢰도는 분류기가 잰 값만 적고, 문맥 해석(context)처럼 재지 않은 길은 비운다.
     """
 
     __tablename__ = "chat_messages"
@@ -73,7 +78,7 @@ class ChatMessage(Base):
             name="intent_confidence",
         ),
         CheckConstraint(
-            "intent_source is null or intent_source in ('rule', 'model', 'jev', 'button')",
+            "intent_source is null or intent_source in ('rule', 'model', 'jev', 'button', 'context')",
             name="intent_source",
         ),
     )

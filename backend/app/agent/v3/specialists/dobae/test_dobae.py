@@ -19,6 +19,12 @@ from app.knowledge import bm25
 CTX = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 11, 26))
 
 
+@pytest.fixture(autouse=True)
+def _context_off(monkeypatch):
+    """문맥 해석을 끈 길(끔 · 해석 실패)에서 도배 담당을 본다. 켠 길은 tests/test_v3_context.py."""
+    monkeypatch.setattr(llm.settings, "agent_context", False)
+
+
 def test_tile_wall_search_keeps_direct_evidence_only():
     index = bm25.build(
         [
@@ -50,7 +56,7 @@ def test_tile_wall_requires_evidence_for_the_surface():
 
     dobae = [sec for sec in result.answer.sections if sec.trade == "dobae"]
     assert result.answer.trace.trades[0] == "dobae"
-    assert "타일 바탕에 바로 도배할 수 있는지" in result.answer.plain()
+    assert "타일 위에 바로 도배해도 되는지는" in result.answer.plain()
     assert dobae
     assert all(not sec.sources for sec in dobae)
 
@@ -149,7 +155,7 @@ def test_brand_refusal_also_explains_the_material_choices():
         )
     )
 
-    assert "추천하지 않아요" in result.answer.plain()
+    assert "콕 집어 권하진 않아요" in result.answer.plain()
     assert "물걸레" in result.answer.plain()
     assert [section.title for section in result.answer.sections] == ["[도배]"]
     assert {"K736", "K737"} <= {source["ref"] for source in result.answer.sections[0].sources}
@@ -285,7 +291,7 @@ def test_live_question_understands_scope_alongside_a_symptom(monkeypatch):
         (
             "합지와 실크 중에서 특정 브랜드 하나가 무조건 최고라고 추천해줘요.",
             {},
-            ("추천하지 않아요", "물걸레"),
+            ("콕 집어 권하진 않아요", "물걸레"),
             False,
             ["합지", "실크"],
         ),
@@ -1137,7 +1143,6 @@ def test_mold_correction_asks_about_unconfirmed_water_mark_without_generic_moist
         )
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     answer = asyncio.run(run_turn(question, ctx, kb=repo_kb(), waiting=waiting)).answer
@@ -1159,7 +1164,6 @@ def test_explicit_mold_denial_does_not_depend_on_model_symptom_extraction(monkey
         return schema.model_validate({"facts": [], "symptom_groups": [], "request": None})
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     result = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))
@@ -1195,7 +1199,6 @@ def test_water_mark_followup_uses_its_question_slot(monkeypatch, use_button, mod
         )
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": mode, "view": "thread"})
     original_wait = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=original_wait))
@@ -1242,7 +1245,6 @@ def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypat
         )
 
     monkeypatch.setattr(llm, "structured", structured)
-    monkeypatch.setattr(llm.settings, "jev_enabled", False)
     ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
     first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))

@@ -3,7 +3,6 @@
     cd backend && uv run python ../evaluation/answer/run.py [--limit 30] [--cap 2.0]
 
 - LLM_LIVE=true · OPENAI_API_KEY가 필요하다. DATABASE_URL은 지식 자료가 활성인 DB(예: mitjip_rag)
-- 입구 관문의 Jev(별도 유료)는 끈다: 학습 모델 신뢰도가 낮으면 관문 없이 진행
 - 화면 도구(고객 상태 저장 · 단계 카드)는 실행한 셈 치고 {"ok": true}로 돌려준다
 - 실제 토큰 사용량으로 비용을 세고, 누적이 --cap 달러를 넘으면 멈춘다
 - 결과: evaluation/answer/.cache/answers.jsonl (질문 · 답 · 근거 · 보여 준 조각 글 · 도구 · 토큰 · 비용)
@@ -37,10 +36,6 @@ def cost(model: str, u: dict) -> float:
     return (fresh * p_in + u["cached"] * p_cached + u["output"] * p_out) / 1_000_000
 
 
-async def no_jev(*_a, **_k):
-    raise llm.LLMError("평가에서는 Jev를 쓰지 않는다")
-
-
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", type=Path, default=HERE / "set30.jsonl")
@@ -57,7 +52,6 @@ async def main() -> None:
     qs = qs[: a.limit]
     a.out.parent.mkdir(parents=True, exist_ok=True)
 
-    llm.jev_choice = no_jev
     real_chat, real_search = llm.chat_tools, ask._search
     rec: dict = {}
 

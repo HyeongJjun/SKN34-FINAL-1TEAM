@@ -27,7 +27,8 @@ PolicyFlag = Literal[
     "price", "period", "vendor_reco", "brand_reco", "defect_judgement", "legal_case", "diy",
     "safety", "my_house",
 ]  # fmt: skip
-GateSource = Literal["button", "waiting", "rule", "model"]
+# model: 분류기가 잰 길, context: 문맥 해석(LLM)이 정한 길
+GateSource = Literal["button", "waiting", "rule", "model", "context"]
 View = Literal[
     "home", "start", "standard", "standard_guest", "vendors", "vendor", "visits", "visit_request",
     "pick", "quotes", "plan", "schedule", "thread",
@@ -65,11 +66,22 @@ class StandardLineFact(BaseModel):
     trade: TradeCode = "dobae"
 
 
+class TradeTotalFact(BaseModel):
+    """표준견적서 공종 하나의 합계."""
+
+    trade: TradeCode
+    name: str = ""  # 화면 공정별 견적 이름. 비면 공종 이름
+    supply: int
+    vat: int
+    total: int  # 부가세 포함
+
+
 class StandardFacts(BaseModel):
     total: int
     supply: int
     vat: int
     lines: list[StandardLineFact] = []
+    trades: list[TradeTotalFact] = []
     days: int | None = None  # 계산 엔진 공정 일수(있을 때만)
     # 계산 기준: market = 업체 견적서 중앙값(시장 단가, 전체 도배), public = 공공 기준 단가(그 밖)
     basis: Literal["market", "public"] = "public"
@@ -90,6 +102,7 @@ class PlanBlockFact(BaseModel):
     ko: str
     start: date
     end: date
+    days: int | None = None  # 일하는 날 수
 
 
 class PlanFacts(BaseModel):
@@ -174,7 +187,7 @@ class GateResult(BaseModel):
     route: Route
     trades: list[TradeCode] = []
     policy: list[PolicyFlag] = []
-    confidence: float = Field(default=0.0, ge=0, le=1)
+    confidence: float | None = Field(default=0.0, ge=0, le=1)  # 분류기 확률. 재지 않았으면 None
     source: GateSource = "rule"
     label: str | None = None  # 분류기 라벨(평가 · 기록용)
     candidates: list[Choice] = []  # ask_back일 때 버튼 2~3개
@@ -269,7 +282,7 @@ class Trace(BaseModel):
 
     route: Route = "guide"
     source: GateSource = "rule"
-    confidence: float = 0.0
+    confidence: float | None = 0.0
     trades: list[TradeCode] = []
     policy: list[PolicyFlag] = []
     mode: Mode = "free"

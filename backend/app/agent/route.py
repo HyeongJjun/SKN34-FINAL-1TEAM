@@ -1,4 +1,4 @@
-"""코드 라우터: 학습 모델 · Jev보다 먼저 또는 뒤에 코드로 정하는 세 가지 (AGENTS.md 4절)."""
+"""코드 라우터: 학습 모델보다 먼저 또는 뒤에 코드로 정하는 세 가지 (AGENTS.md 4절)."""
 
 from app.agent.schemas import Intent, IntentLabel, TurnContext
 from app.agent.trades import has_trade_word
@@ -11,7 +11,7 @@ def keep_waiting(
 ) -> Intent | None:
     """담당이 고객 답을 기다리면, 학습 모델이 다른 의도를 확실히 말할 때만 옮긴다. 아니면 그대로 둔다.
 
-    "네", "두 개요" 같은 짧은 답은 신뢰도가 낮아 기다리던 담당이 받는다. 이때 Jev는 부르지 않는다.
+    "네", "두 개요" 같은 짧은 답은 신뢰도가 낮아 기다리던 담당이 받는다.
     """
     if waiting is None:
         return None

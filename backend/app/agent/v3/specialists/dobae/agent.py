@@ -280,7 +280,7 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
                 )
             return part
         lines = [
-            "믿집 자료만으로는 이 타일 바탕에 바로 도배할 수 있는지 확인하기 어려워요.",
+            "타일 위에 바로 도배해도 되는지는 집을 직접 봐야 알 수 있어요.",
             "실측 때 타일이 단단히 붙어 있는지, 표면과 줄눈에 어떤 바탕 작업이 필요한지 확인해 주세요.",
         ]
     else:

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -18,7 +19,26 @@ if TYPE_CHECKING:
 SURVEY = "집 상태는 직접 봐야 정확히 알 수 있어요. 실측 때 업체가 {items} 확인해요."
 
 
+# 깐 뒤 기다리는 날수('며칠 뒤에 가구 놓아요')는 공사 기간이 아니라 자료가 답해요
+WAIT = re.compile(
+    r"보일러|난방|건조|말려|말리|마르|마를|굳|양생|환기|냄새"
+    r"|(?:며칠|얼마|몇\s*일|언제)[^.?!]{0,8}(?:뒤|후|지나|있다|부터)[^.?!]{0,16}(?:밟|걸어|가구|입주|물걸레|왁스|청소)"
+)
+WORK_DAYS = re.compile(
+    r"공사\s*(?:기간|일정)|시공\s*기간|(?:공사|시공|까는|깔)[^.?!]{0,10}(?:며칠|얼마나|몇\s*일)\s*걸"
+)
+
+
+def own_period(task: Task) -> Task:
+    """공사 기간을 묻는 말이 아니면 기간 표시를 떼요(기간 고지가 붙고 자료의 기간이 빠지지 않게)."""
+    text = task.search_text
+    if "period" not in task.policy or not WAIT.search(text) or WORK_DAYS.search(text):
+        return task
+    return replace(task, policy=[p for p in task.policy if p != "period"])
+
+
 def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
+    task = own_period(task)
     return with_price(task, with_survey(run_common(task, kb)))
 
 
@@ -61,6 +81,7 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     from app.agent.v3.specialists import registered
     from app.agent.v3.specialists.floor import desk, price
 
+    task = own_period(task)
     tile = registered().get("tile")
     if desk.tile_only(task) and tile is not None and tile.run_llm is not None:
         task = replace(task, trades=["tile", *(t for t in task.trades if t != "tile")])
@@ -69,11 +90,16 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     part = (await loop(task, kb, without(free, got.head))).part
     if part is not None and part.ask is None:
         # 에이전트가 계산 도구를 안 불러도 금액 상자 · 첫 줄 금액 · 종류 되묻기는 빠지지 않아요
-        part.calc = part.calc or list(free.calc)
-        if free.ask is not None and free.ask.slot == "floor.kind" and not part.calc:
+        # 이 집 견적서 줄로 답하면 그 줄 상자만 붙여요
+        refs = set(got.refs)
+        if not (mine := [c for c in part.calc if c.ref.startswith("floor.") or c.ref in refs]):
+            mine = [c for c in free.calc if c.ref.startswith("floor.") or c.ref in refs]
+            part.calc = [*mine, *part.calc]
+        if free.ask is not None and free.ask.slot == "floor.kind" and not mine:
             part.ask = free.ask
         first = part.sections[0]
-        if got.head and not price.said(task, got, [x.text for x in first.sentences]):
+        said = [x.text for x in first.sentences]
+        if got.head and not price.said(task, got, said):
             first.sentences.insert(0, Sentence(text=got.head))
     return part
 

@@ -7,8 +7,21 @@
 import re
 
 from app.agent.v3 import templates
-from app.agent.v3.answer import KB, Part, Task, calc_box, knowledge, line_box, use_card
+from app.agent.v3.answer import (
+    KB,
+    TOTAL_Q,
+    WHOLE_Q,
+    Part,
+    Task,
+    calc_box,
+    knowledge,
+    line_box,
+    own_total,
+    trade_name,
+    use_card,
+)
 from app.agent.v3.schemas import CalcBox, Choice, StandardLineFact, UiCard
+from app.agent.v3.trades import BY_CODE, trades_in
 from app.knowledge import bm25
 from app.knowledge.suggest import COMMON
 
@@ -24,7 +37,11 @@ STANDARD_TOTAL_Q = re.compile(
     r"(?:[이가은는을를]|요)?(?:\s*[?？.!]?\s*$|\s*(?:얼마|알려|보여|확인해))"
 )
 VAT_Q = re.compile(r"부가세|공급가|VAT", re.IGNORECASE)
+# 가리키는 말만 있고 무엇을 묻는지 이름이 없으면 되묻는다(이어진 말은 LLM 사용일 때 문맥 해석이 먼저 풀어 씀)
+POINTER_Q = re.compile(r"(?<!\S)(?:[이그저](?:거|건|게|걸|것)|여기|[이그저]\s*(?:금액|부분))")
+LINE_POINTER_Q = re.compile(r"(?<!\S)[이그저]\s*(?:줄|항목|칸)")
 ASK_QUOTE_TARGET = "표준견적서 전체 금액과 개별 항목 중 어떤 부분을 확인하고 싶으세요?"
+ASK_QUOTE_LINE = "견적서의 어떤 항목인지 이름을 조금 더 알려 주세요."
 FLOOR_Q = re.compile(r"바닥|마루|장판|데코타일")
 FLOOR_QUOTE_CARD = "floor.price.quote-check"
 # 줄 이름에 없는 말 → 줄 이름 낱말 (화면 말 그대로)
@@ -59,6 +76,33 @@ def match_line(q: str, lines: list[StandardLineFact]) -> StandardLineFact | None
     return best[1] if best and best[0] >= 0.3 else None
 
 
+# 바꾸거나 뺀 뒤의 합계를 묻는 말은 공종 합계 하나로 답하지 않는다
+CHANGE_Q = re.compile(r"바꾸|바꿔|빼면|빼고|줄어|늘어|차이|대신")
+
+
+def _trade_totals(task: Task, q: str) -> tuple[list, list[str], bool]:
+    """질문에 든 공종의 표준견적서 합계 · 견적서에 없는 공종 · 전체 합계로 답할지.
+    공종이 하나뿐인 견적서면 전체 합계로 답한다."""
+    st = task.facts.standard if task.facts else None
+    if st is None or not st.trades or not TOTAL_Q.search(q) or CHANGE_Q.search(q):
+        return [], [], False
+    have = {t.trade for t in st.trades}
+    named = [c for c in trades_in(q) if c in BY_CODE]
+    missing = [c for c in named if c not in have]
+    if len(st.trades) < 2:
+        return [], missing, any(c in have for c in named)
+    return [t for c in named if (t := own_total(task.facts, c)) is not None], missing, False
+
+
+def _ask_target(q: str) -> str:
+    """줄 · 공종 · 합계 · 부가세 · 견적서 이름 없이 가리키는 말만 있으면 되물을 말."""
+    if TOTAL_Q.search(q) or WHOLE_Q.search(q) or VAT_Q.search(q) or trades_in(q) or "견적서" in q:
+        return ""
+    if LINE_POINTER_Q.search(q):
+        return ASK_QUOTE_LINE
+    return ASK_QUOTE_TARGET if POINTER_Q.search(q) else ""
+
+
 def run(task: Task, kb: KB) -> Part:
     part = Part(route="quote_explanation")
     f = task.facts
@@ -75,8 +119,7 @@ def run(task: Task, kb: KB) -> Part:
     allowed: list[str] = []
     trade = task.trades[0] if task.trades else None
     floor_check = None  # 바닥 실측 견적서 비교일 때 본답 뒤에 붙일 카드
-    target = kb.interpretations.get(("quote_explanation", q))
-    if target in (None, "other") and ESTIMATE_Q.search(q) and f.estimates:
+    if ESTIMATE_Q.search(q) and f.estimates:
         lines.append(templates.ESTIMATE_GAP)
         for e in f.estimates[:3]:
             pct = e.vs_standard
@@ -116,7 +159,7 @@ def run(task: Task, kb: KB) -> Part:
         part.cards.append(
             UiCard(kind="next_step", choices=[Choice(text="업체 보기", action="vendors")])
         )
-    elif target in (None, "other") and VENDOR_QUOTE_Q.search(q) and "실측" in q:
+    elif VENDOR_QUOTE_Q.search(q) and "실측" in q:
         lines.append(templates.QUOTE_COMPARE)
         part.cards.append(
             UiCard(kind="next_step", choices=[Choice(text="실측 견적서 비교", action="quotes")])
@@ -125,17 +168,21 @@ def run(task: Task, kb: KB) -> Part:
         if "floor" in task.trades or FLOOR_Q.search(q):
             floor_check = kb.cards.by_id.get(FLOOR_QUOTE_CARD)
     else:
-        if target in ("other", "unclear"):
-            part.unknown.append(ASK_QUOTE_TARGET)
+        totals, missing, whole = _trade_totals(task, q)
+        wants_total = bool(STANDARD_TOTAL_Q.search(q)) or whole
+        ln = None if wants_total or totals or missing else match_line(q, st.lines)
+        if not (wants_total or totals or missing or ln) and (ask := _ask_target(q)):
+            part.add(templates.section([ask], route="quote_explanation"), ask)
             return part
-        wants_total = (
-            target == "standard_total" if target is not None else STANDARD_TOTAL_Q.search(q)
-        )
-        ln = None if wants_total else match_line(q, st.lines)
-        if target == "standard_line" and ln is None:
-            part.unknown.append("견적서의 어떤 항목인지 이름을 조금 더 알려 주세요.")
-            return part
-        if ln is not None:
+        if totals:
+            for t in totals:
+                total = templates.won(t.total)
+                name = trade_name(t, short=True)
+                lines.append(templates.TRADE_TOTAL.format(trade=name, total=total))
+                if box := calc_box(f"standard.trades.{t.trade}", f):
+                    part.calc.append(box)
+            trade = trade or totals[0].trade
+        elif ln is not None:
             key = (ln.key, ln.state)
             text = templates.LINE_STATE_SPECIAL.get(key) or templates.LINE_STATE[ln.state].format(
                 name=ln.name, name_eun=templates.josa(ln.name, "은", "는")
@@ -144,11 +191,12 @@ def run(task: Task, kb: KB) -> Part:
             part.calc.append(line_box(ln))
             trade = trade or ln.trade
             allowed.append(ln.name)
-        else:
+        elif wants_total or not missing:
             lines.append(templates.STANDARD_IS[st.basis])
             box = calc_box("standard.total", f)
             if box:
                 part.calc.append(box)
+        lines += [templates.NOT_IN_ESTIMATE.format(ko=BY_CODE[c].ko) for c in missing]
         if VAT_Q.search(q):
             part.calc.append(CalcBox(label="공급가", ref="standard.supply", amount=st.supply))
             part.calc.append(CalcBox(label="부가세", ref="standard.vat", amount=st.vat))

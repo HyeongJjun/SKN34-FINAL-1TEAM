@@ -3,6 +3,7 @@
 import asyncio
 import json
 import uuid
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -19,16 +20,16 @@ from app.agent.v3.schemas import (
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
-    Sentence,
     StandardFacts,
     StandardLineFact,
+    TradeTotalFact,
     TurnContext,
 )
 from app.agent.v3.specialists.floor import agent as floor_agent
 from app.agent.v3.specialists.floor import desk, price
 from app.agent.v3.trades import BY_CODE
 from app.agent.v3.turn import run_turn
-from app.chat.tools import floor_facts
+from app.chat.tools import floor_facts, market_facts
 from app.quote import service as quote_service
 
 ALL = ("kang", "sheet22", "sheet32", "sheet50")
@@ -144,9 +145,7 @@ def test_pick(text, brief, keys, others, ask):
 def test_work_that_is_not_new_flooring_is_named(text, work):
     assert price.pick(text, {"floor.kind": "장판"}) == price.Pick(work=work)
     got = price.answer(_task(text), {})
-    assert got == price.Answer(
-        lines=[f"{work} 금액은 업체 견적서에서 확인해요. 믿집은 바닥을 새로 까는 금액만 계산해요."]
-    )
+    assert got == price.Answer(lines=[price.NO_WORK.format(names=work)])
 
 
 @pytest.mark.parametrize(
@@ -212,6 +211,15 @@ def test_thickness_buttons_are_the_keys_the_price_reads():
         ("강마루가 장판보다 비싸요?", True),
         ("강마루 깔면 비용이 비싸지나요?", False),
         ("강마루가 장판보다 비싸지 않아요?", True),
+        # 금액 낱말 없이 견적을 내 달라는 말
+        ("강마루 견적 좀 뽑아 주세요", True),
+        ("장판으로도 뽑아 주세요", True),
+        ("장판 견적 내줘", True),
+        ("강마루 견적 산출해 주세요", True),
+        ("마루 견적 산출은 어떻게 해요?", False),
+        ("견적 받을 때 뭘 봐요?", False),
+        ("견적 비교는 어떻게 해요?", False),
+        ("장판에 박힌 못 뽑아 주세요", False),
     ],
 )
 def test_only_price_questions_get_prices(text, want):
@@ -265,7 +273,7 @@ def test_several_kinds_show_totals_only():
 @pytest.mark.parametrize("q", ["데코타일 얼마예요?", "강화마루 비용은요?", "장판 6T 얼마예요?"])
 def test_materials_without_quotes_have_no_price(q):
     a = _ask(q)
-    assert not a.calc and "금액은 업체 견적서에서 확인해요. " in _words(a)
+    assert not a.calc and "금액은 업체 견적서로 확인해야 해요. " in _words(a)
     assert price.CHECK not in _words(a)  # 같은 말을 두 번 하지 않아요
     assert not any("물어보시면" in u for u in a.unknown)
 
@@ -295,8 +303,8 @@ def test_price_and_no_price_materials_are_both_told():
     a = _ask("원목마루랑 강마루 가격 차이가 얼마예요?")
     assert a.calc[-1].ref == "floor.kang.total"
     words = _words(a)
-    assert "원목마루 금액은 믿집이 계산하지 않아요." in words
-    assert words.count("업체 견적서에서 확인해요") == 1  # 확인할 곳은 CHECK 한 번
+    assert "원목마루 금액은 제가 바로 계산해 드리지 못해요." in words
+    assert words.count("업체 견적서") == 1  # 확인할 곳은 CHECK 한 번
 
 
 def test_other_size_in_the_question_is_told():
@@ -324,7 +332,7 @@ def test_asking_back_then_button_gives_the_price():
     a = asyncio.run(
         run_turn("데코타일", _ctx(), kb=kb, facts=FACTS, waiting=first.waiting, button=b)
     ).answer
-    assert not a.calc and "데코타일 금액은 업체 견적서에서 확인해요" in _words(a)
+    assert not a.calc and "데코타일 금액은 업체 견적서로 확인해야 해요" in _words(a)
 
 
 @pytest.mark.parametrize("facts", [None, ProjectFacts(trades=["dobae"])])
@@ -368,9 +376,11 @@ def test_tool_returns_engine_values_and_registers_boxes():
         "전용 84.9㎡ 집 전체(욕실 · 현관 · 발코니 빼고), 부가세 포함"
     )
     assert st.calc_refs[-1] == "floor.sheet50.total" and body["ask_first"] is None
+    # 첫 문장 금액은 계산 엔진 합계를 화면과 같은 꼴로
+    assert price.won(FLOOR[3].total) in body["first"]
     body, st = _tool("바닥 얼마예요?")
     assert body["ask_first"] == "floor.kind" and body["quotes"] == agent_desk.NO_CALC
-    assert st.calc_refs == []
+    assert st.calc_refs == [] and body["first"] == ""
     body, st = _tool("데코타일 얼마예요?")
     assert body["quotes"] == agent_desk.NO_CALC and st.calc_refs == []
 
@@ -382,6 +392,101 @@ def test_tool_prefers_floor_lines_of_the_standard_quote():
     )
     body, st = _tool("강마루 얼마예요?", facts=facts)
     assert st.calc_refs == ["standard.lines.floor_kang"] and "quotes" not in body
+
+
+# 이 집 표준견적서에 강마루가 든 공사(이름은 화면처럼 마루)
+_KQ = quote_service.floor_quotes(Decimal("84.9"), "exclusive")[0][2]
+KANG_EST = market_facts(replace(_KQ, trades=[replace(_KQ.trades[0], name="마루")]))
+OWN = FACTS.model_copy(update={"trades": ["dobae", "floor"], "standard": KANG_EST})
+OWN_REFS = [*(f"standard.lines.{ln.key}" for ln in KANG_EST.lines), "standard.trades.floor"]
+OWN_HEAD = f"우리 집 표준견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
+
+
+def _first(a):
+    """답 맨 위 글(이 집 답 모양이 결론 줄로 옮겼으면 그 줄)."""
+    return a.lead or a.sections[0].sentences[0].text
+
+
+@pytest.mark.parametrize("q", ["우리 집 강마루 얼마예요?", "마루 깔면 얼마예요?", "바닥 비용 얼마나 들어요?"])  # fmt: skip
+def test_price_of_the_floor_in_the_estimate_shows_its_estimate_lines(q):
+    a = _ask(q, facts=OWN)
+    assert [c.ref for c in a.calc] == OWN_REFS and a.ask is None
+    # 시장 참고 금액 상자는 같이 안 붙어요
+    assert not any(c.ref.startswith("floor.") for c in a.calc)
+    words = _words(a)
+    # 첫 줄은 마루 합계, 상자 끝은 그 합계
+    assert _first(a) == OWN_HEAD
+    box = a.calc[-1]
+    assert (box.label, box.amount, box.in_total) == ("마루 합계", KANG_EST.total, True)
+    assert price.ESTIMATE_LINES.format(name="강마루") in words and price.CHECK in words
+    assert price.ESTIMATE_VAT not in words
+    assert price.INTRO not in words and price.LEFT_OUT not in words and price.MARU_KANG not in words
+
+
+@pytest.mark.parametrize(
+    ("q", "refs"),
+    [
+        ("장판 얼마예요?", [f"floor.{k}.total" for k in ALL[1:]]),  # 견적서에 없는 바닥재
+        ("강마루랑 장판 가격 차이", [f"floor.{k}.total" for k in ALL]),  # 바닥재끼리 견주기
+        ("예산 400만 원으로 강마루 돼요?", [f"floor.kang.{ln.key}" for ln in FLOOR[0].lines]),
+    ],
+)
+def test_other_kinds_and_budgets_keep_the_market_reference(q, refs):
+    a = _ask(q, facts=OWN)
+    assert [c.ref for c in a.calc][: len(refs)] == refs and price.INTRO in _words(a)
+
+
+def test_deco_tile_in_the_estimate_shows_its_lines_instead_of_asking_a_vendor():
+    deco = StandardLineFact(key="floor-deco-0", name="데코타일 깔기", state="included", qty=70,
+                            unit="㎡", unit_price=1, amount=70, trade="floor")  # fmt: skip
+    st = StandardFacts(total=77, supply=70, vat=7, lines=[deco], basis="market")
+    a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
+    # 공종 합계가 없는 사실이면 줄만 보여요
+    assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0"]
+    assert _first(a) == "우리 집 표준견적서에 든 데코타일 줄이에요."
+    total = TradeTotalFact(trade="floor", name="마루", supply=70, vat=7, total=77)
+    st2 = st.model_copy(update={"trades": [total]})
+    a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st2}))
+    assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0", "standard.trades.floor"]
+    assert _first(a) == "우리 집 표준견적서의 마루 합계는 77원이에요(부가세 포함)."
+    assert price.ESTIMATE_LINES.format(name="데코타일") in _words(a)
+    # 견적서에 없는 강마루는 참고 금액이에요
+    kang = _ask("강마루 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
+    assert kang.calc[-1].ref == "floor.kang.total"
+
+
+def test_tool_gives_the_market_reference_only_for_kinds_not_in_the_estimate():
+    body, st = _tool("강마루 얼마예요?", facts=OWN)
+    assert st.calc_refs == OWN_REFS and "quotes" not in body
+    assert body["total"] == {
+        "ref": "standard.trades.floor",
+        "name": "마루 합계",
+        "total": KANG_EST.total,
+    }
+    body, st = _tool("장판 5T 얼마예요?", facts=OWN)
+    assert st.calc_refs[-1] == "floor.sheet50.total"
+    assert body["quotes"][0]["total"] == FLOOR[3].total
+
+
+@pytest.mark.parametrize(
+    ("tool", "said"), [(True, "강마루는 견적서 줄로 봐요."), (False, "강마루는 견적서 줄로 봐요."),
+                       (True, f"마루 합계는 {price.won(KANG_EST.total)}이에요.")],
+)  # fmt: skip
+def test_llm_answer_from_the_estimate_lines_does_not_add_market_boxes(tool, said, monkeypatch):
+    async def loop(task, kb, free):
+        sec = templates.section([said], trade="floor", source="llm")
+        part = Part(sections=[sec], route="trade", trade="floor")
+        if tool:  # floor_estimate 도구가 견적서 줄 상자를 올렸어요
+            part.calc = [b for r in OWN_REFS if (b := calc_box(r, OWN)) is not None]
+        return Result(part, "ok")
+
+    monkeypatch.setattr(floor_agent, "loop", loop)
+    t = _task("우리 집 강마루 얼마예요?", facts=OWN)
+    part = asyncio.run(floor_agent.run_llm(t, repo_kb(), trade_agent.run(t, repo_kb())))
+    assert [c.ref for c in part.calc] == OWN_REFS
+    # 에이전트가 마루 합계를 말하지 않았으면 첫 줄로 붙여요(말했으면 되풀이하지 않아요)
+    head = [] if price.won(KANG_EST.total).removesuffix("원").strip() in said else [OWN_HEAD]
+    assert [x.text for x in part.sections[0].sentences] == [*head, said]
 
 
 class Script:
@@ -405,7 +510,8 @@ def test_llm_answer_without_the_tool_still_carries_the_price_boxes(monkeypatch):
     monkeypatch.setattr(llm, "structured", _down)
     monkeypatch.setattr(llm, "chat_tools", Script(_say("금액은 실측 뒤 견적서에서 확인해 보세요.")))
     a = _ask("강마루 얼마예요?", mode="llm")
-    assert any(s.source == "llm" for s in a.sections)
+    assert "금액은 실측 뒤 견적서에서 확인해 보세요." not in _words(a)  # 고지 되풀이라 빼고
+    assert _words(a).count(price.CHECK) == 1  # 고지 글 그대로 한 번
     assert a.calc[-1].ref == "floor.kang.total"
 
 
@@ -414,6 +520,30 @@ def test_llm_answer_still_asks_the_kind_first(monkeypatch):
     monkeypatch.setattr(llm, "chat_tools", Script(_say("금액은 실측 뒤 견적서에서 확인해 보세요.")))
     a = _ask("바닥 비용 얼마나 들어요?", mode="llm")
     assert not a.calc and a.ask is not None and a.ask.slot == "floor.kind"
+
+
+def test_kind_is_still_asked_when_a_handed_trade_shows_its_total(monkeypatch):
+    from app.agent.v3 import agent_desk as desk_mod
+    from app.agent.v3.schemas import CalcBox
+
+    real = desk_mod.handoff
+
+    def handed(args, task, kb, st):
+        out = real(args, task, kb, st)
+        st.handoff.calc = [CalcBox(label="표준견적서 합계", ref="standard.total", amount=1)]
+        return out
+
+    monkeypatch.setitem(desk_mod.RUN, "handoff", (handed, {"trade"}))
+    monkeypatch.setattr(llm, "structured", _down)
+    call = {
+        "text": "",
+        "tool_calls": [{"id": "c0", "name": "handoff", "arguments": {"trade": "dobae"}}],
+    }
+    say = _say("금액은 실측 뒤 견적서에서 확인해 보세요.")
+    monkeypatch.setattr(llm, "chat_tools", Script(call, say))
+    a = _ask("바닥 비용 얼마나 들어요?", mode="llm")
+    assert a.ask is not None and a.ask.slot == "floor.kind"
+    assert [c.ref for c in a.calc] == ["standard.total"]
 
 
 def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
@@ -427,22 +557,18 @@ def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
     assert "3,333,000" not in _words(a) and a.calc[-1].amount == FLOOR[0].total
 
 
-def test_notices_already_said_by_the_llm_are_not_repeated():
+def test_price_notices_said_again_by_the_llm_are_echoes():
     notes = [price.INTRO, price.MARU_KANG, price.OWN_AREA, price.LEFT_OUT, price.CHECK]
     said = [
         "참고 금액이고 표준견적서 합계에는 포함되지 않아요.",
         "강마루 기준이에요.",
-        "말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.",
         "걷어내기·걸레받이·현관과 발코니 타일은 이 금액에 포함되지 않아요.",
         "실측 뒤 업체 견적서에서 확인해 보세요.",
+        *notes,  # 고지 글을 그대로 옮긴 말
     ]
-    assert agent_loop.missing(notes, [Sentence(text=x) for x in said]) == []
-    assert agent_loop.missing(notes, []) == notes
-    for n in notes:  # 고지 글을 그대로 옮겨 말해도 되풀이하지 않아요
-        assert agent_loop.missing([n], [Sentence(text=n)]) == []
-    for i, n in enumerate(notes):  # 하나만 빠지면 그 고지만
-        rest = [Sentence(text=x) for k, x in enumerate(said) if k != i]
-        assert agent_loop.missing(notes, rest) == [n]
+    assert all(agent_loop.echoes(x, notes) for x in said)
+    # 고지에 없는 숫자가 들면 새 말이라 남겨요
+    assert not agent_loop.echoes("말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.", notes)
 
 
 def test_notices_the_llm_left_out_are_added(monkeypatch):
@@ -455,7 +581,7 @@ def test_notices_the_llm_left_out_are_added(monkeypatch):
         llm, "chat_tools", Script(_say("업체에 폐기물 처리비가 견적에 들었는지 확인해 보세요."))
     )
     words = _words(_ask("장판 철거 비용 얼마예요?", mode="llm"))
-    assert "기존 바닥 걷어내기 금액은 업체 견적서에서 확인해요" in words
+    assert "기존 바닥 걷어내기 금액은 집을 본 뒤 업체가 알려 줘요" in words
 
 
 PLAN = PlanFacts(
@@ -597,34 +723,70 @@ def test_head_groups_only_all_three_thicknesses():
     [
         (
             "장판 6T 얼마예요?",
-            [
-                "말씀하신 두께의 장판 금액은 업체 견적서에서 확인해요. 장판은 2.2T · 2.7~3.2T · 4.5~5T만 계산해요."
-            ],
+            [price.NO_THICK.format(names=price.OTHER_THICK)],
         ),
         (
             "데코타일이랑 장판 6T 중에 뭐가 싸요?",
             [
-                "데코타일 금액은 업체 견적서에서 확인해요. 바닥재는 강마루 · 장판만 계산해요.",
-                "말씀하신 두께의 장판 금액은 업체 견적서에서 확인해요. 장판은 2.2T · 2.7~3.2T · 4.5~5T만 계산해요.",
+                price.NO_PRICE.format(names="데코타일"),
+                price.NO_THICK.format(names=price.OTHER_THICK),
             ],
         ),
         (
             "원목마루랑 합판마루 얼마예요?",
-            [
-                "원목마루 · 합판마루 금액은 업체 견적서에서 확인해요. 바닥재는 강마루 · 장판만 계산해요."
-            ],
+            [price.NO_PRICE.format(names="원목마루 · 합판마루")],
         ),
     ],
 )
 def test_no_price_text_says_what_is_calculated(q, lines):
     assert price.answer(_task(q), {}).lines == lines
+    assert "강마루 · 장판" in price.NO_PRICE and "2.2T · 2.7~3.2T · 4.5~5T" in price.NO_THICK
 
 
-def test_no_price_notice_already_said_by_the_llm_is_not_repeated():
-    long = price.NO_PRICE.format(names="데코타일")
-    short = price.NO_PRICE_TOO.format(names="데코타일")
-    work = price.NO_WORK.format(names="걸레받이")
-    said = [Sentence(text="데코타일 금액은 믿집이 계산하지 않아요.")]
-    assert agent_loop.missing([long, short, work], said) == []
-    check = [Sentence(text="금액은 실측 뒤 업체 견적서에서 확인해 보세요.")]
-    assert agent_loop.missing([long, short, work], check) == [long, short, work]
+def test_no_price_notice_said_again_by_the_llm_is_an_echo():
+    notes = [
+        price.NO_PRICE.format(names="데코타일"),
+        price.NO_PRICE_TOO.format(names="데코타일"),
+        price.NO_WORK.format(names="걸레받이"),
+    ]
+    assert agent_loop.echoes("데코타일 금액은 제가 바로 계산해 드리지 못해요.", notes)
+    assert not agent_loop.echoes("데코타일은 한 장씩 붙이는 바닥재라 부분 보수가 쉬워요.", notes)
+
+
+# ---- 예산 ----
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("예산은 300만 원이에요. 바닥재 뭐가 나아요?", 3_000_000),
+        ("300만 원으로 바닥 할 수 있어요?", 3_000_000),
+        ("바닥 예산 1,000만원이면 돼요?", 10_000_000),
+        ("300만 원 안에서 장판 되나요?", 3_000_000),
+        # 업체가 부른 값은 예산이 아니에요
+        ("300만 원으로 견적 받았는데 비싼가요?", None),
+        ("강마루 300만 원이라고 하던데 비싼가요?", None),
+        ("바닥 비용 얼마나 들어요?", None),
+    ],
+)
+def test_budget_in_the_customer_words(text, want):
+    assert price.budget_of(text) == want
+
+
+def test_budget_question_compares_instead_of_asking():
+    a = _ask("바닥 예산은 300만 원이에요. 바닥재는 뭘로 할까요?")
+    want = (
+        "우리 집(전용 84.9㎡) 기준으로 예산 300만 원 안에 드는 것은 "
+        "2.2T 장판 268만 4,000원이에요(부가세 포함)."
+    )
+    assert want in _words(a) and a.ask is None
+    assert [c.ref for c in a.calc] == [f"floor.{k}.total" for k in ALL]
+
+
+def test_budget_below_every_price_says_so():
+    words = _words(_ask("바닥 예산은 100만 원이에요. 장판 되나요?"))
+    assert "예산 100만 원 안에 드는 것은 없어요. 가장 적은 것은 2.2T 장판 268만 4,000원" in words
+
+
+def test_budget_head_is_not_added_twice():
+    t = _task("바닥 예산은 300만 원이에요. 뭘로 할까요?")
+    got = price.answer(t, {})
+    assert price.said(t, got, [got.head]) and not price.said(t, got, ["장판이 좋아요."])

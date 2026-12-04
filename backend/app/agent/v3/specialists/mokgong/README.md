@@ -1,6 +1,6 @@
 # 목공 전문 상담
 
-기존 `turn.run_turn → trade_agent.run → registered()["mokgong"].run`에서 목공 하위 상담을 호출합니다. 목공 답변과 출처는 공통 후처리에서 다시 생성하지 않습니다. 무료 모드와 금액·기간 요청은 기존 공통 처리로 넘깁니다.
+기존 `turn.run_turn → trade_agent.run → registered()["mokgong"].run`에서 목공 하위 상담을 호출합니다. 목공 답변과 출처는 공통 후처리에서 다시 생성하지 않습니다. LLM 미사용 모드와 금액·기간 요청은 기존 공통 처리로 넘깁니다.
 
 ## 실행 조건
 

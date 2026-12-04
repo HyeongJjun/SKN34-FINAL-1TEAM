@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from app.agent.v3.agent_loop import Toolbox, card_text
-from app.agent.v3.answer import slot_known
+from app.agent.v3.answer import slot_known, trade_name, trade_total
 from app.agent.v3.check import mask
 from app.agent.v3.schemas import AskSlot
 from app.agent.v3.trades import BY_CODE
@@ -104,7 +104,8 @@ def defs(desk: Desk) -> list[dict]:
             "name": "floor_estimate",
             "description": "계산 엔진 값(강마루 · 장판 참고 금액 · 공정표 바닥 블록)을 읽는다. "
             "금액 · 기간을 물을 때 쓴다. 값이 '아직 계산이 없어요'면 금액 · 기간 숫자를 말하지 않는다. "
-            "say는 꼭 전할 말이고, ask_first가 있으면 금액을 말하지 말고 그 칸부터 되묻는다.",
+            "first는 첫 문장으로 그대로 쓸 금액 글이고 say는 꼭 전할 말이다. ask_first가 있으면 금액을 말하지 "
+            "않는다(바닥재를 고르는 단추는 코드가 붙인다). 같이 물은 순서 · 방법에는 답한다.",
             "parameters": none,
         },
         {
@@ -193,7 +194,7 @@ def search_knowledge(args: dict, task: Task, kb: KB, st: State) -> Out:
         data.insert(
             0, {"ref": c.tag, "source": "믿집 답 카드", "text": mask(card_text(c)[:CARD_TEXT])}
         )
-    return Out(_json({"note": DATA_NOTE, "enough": res.enough, "data": data}))
+    return Out(_json({"note": DATA_NOTE, "data": data}))
 
 
 def project_facts(args: dict, task: Task, kb: KB, st: State) -> Out:
@@ -246,7 +247,14 @@ def floor_estimate(args: dict, task: Task, kb: KB, st: State) -> Out:
         or NO_CALC,
         "plan": plan,
     }
-    for r in out["lines"] if isinstance(out["lines"], list) else []:
+    rows = out["lines"] if isinstance(out["lines"], list) else []
+    if rows and (t := trade_total(f, st.desk.code)) is not None:
+        # 공종 합계는 부가세 포함, 줄 금액은 부가세 별도
+        ref = f"standard.trades.{t.trade}"
+        out["total"] = {"ref": ref, "name": f"{trade_name(t)} 합계", "total": t.total}
+        out["note"] = "줄 금액은 부가세 별도, 합계는 부가세 포함"
+        rows = [*rows, {"ref": ref}]
+    for r in rows:
         if r["ref"] not in st.calc_refs:  # 두 번 불러도 계산 상자는 한 번
             st.calc_refs.append(r["ref"])
     return Out(_json(out))
@@ -281,7 +289,12 @@ def handoff(args: dict, task: Task, kb: KB, st: State) -> Out:
 
     from app.agent.v3 import trade_agent  # trade_agent가 공종 폴더를 읽어서 늦게 불러요
 
-    part = trade_agent.run(replace(task, trades=[code], slot=None, value=None, asked=""), kb)
+    sub = replace(task, trades=[code], slot=None, value=None, asked="")
+    try:
+        part = trade_agent.run(sub, kb)
+    except RuntimeError:
+        # 목공처럼 안에서 따로 LLM을 부르는 공종은 루프 안에서 규칙 흐름 답을 받는다
+        part = trade_agent.run(replace(sub, ctx=sub.ctx.model_copy(update={"mode": "free"})), kb)
     st.handed, st.handoff = code, part
     text = [s.text for sec in part.sections for s in sec.sentences] + list(part.unknown)
     return Out(

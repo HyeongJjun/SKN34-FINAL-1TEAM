@@ -25,6 +25,7 @@ from app.agent.v3.schemas import (
     ProjectFacts,
     StandardFacts,
     StandardLineFact,
+    TradeTotalFact,
     VendorRangeFact,
     VisitDraftFacts,
     VisitRecommendFact,
@@ -147,7 +148,12 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
         for ln in t.lines
         if ln.state in STATES
     ]
-    return StandardFacts(total=st.total, supply=st.supply, vat=st.vat, lines=lines)
+    totals = [
+        TradeTotalFact(trade=t.trade, supply=t.supply, vat=t.vat, total=t.total)  # type: ignore[arg-type]
+        for t in st.trades
+        if t.trade in TRADES
+    ]
+    return StandardFacts(total=st.total, supply=st.supply, vat=st.vat, lines=lines, trades=totals)
 
 
 def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQuoteFact]:
@@ -184,12 +190,13 @@ def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQu
 def parts_facts(quotes: Sequence[market_quote.Quote]) -> StandardFacts:
     """공정별 시장 단가 견적 → 표준견적서 사실. 공정마다 줄 · 간접비 · 단수 정리를 그 공정에 달고,
     공급가 · 부가세 · 합계는 공정별 값을 더한다(화면 합계와 같음)."""
-    lines = [ln for q in quotes for ln in market_facts(q).lines]
+    facts = [market_facts(q) for q in quotes]
     return StandardFacts(
         total=sum_won(q.total for q in quotes),
         supply=sum_won(q.supply for q in quotes),
         vat=sum_won(q.vat for q in quotes),
-        lines=lines,
+        lines=[ln for f in facts for ln in f.lines],
+        trades=[t for f in facts for t in f.trades],
         basis="market",
     )
 
@@ -223,7 +230,18 @@ def market_facts(q: market_quote.Quote) -> StandardFacts:
                 key=f"{trade}-cut", name="단수 정리", state="included", amount=q.cut, trade=trade
             )
         )
-    return StandardFacts(total=q.total, supply=q.supply, vat=q.vat, lines=lines, basis="market")
+    totals = (
+        [
+            TradeTotalFact(
+                trade=trade, name=q.trades[0].name, supply=q.supply, vat=q.vat, total=q.total
+            )
+        ]
+        if q.trades and trade in TRADES
+        else []
+    )
+    return StandardFacts(
+        total=q.total, supply=q.supply, vat=q.vat, lines=lines, trades=totals, basis="market"
+    )
 
 
 async def _plan(
@@ -236,7 +254,7 @@ async def _plan(
     except AppError:
         return None
     blocks = [
-        PlanBlockFact(trade=b.trade, ko=b.label, start=b.start, end=b.end)  # type: ignore[arg-type]
+        PlanBlockFact(trade=b.trade, ko=b.label, start=b.start, end=b.end, days=b.days)  # type: ignore[arg-type]
         for b in p.blocks
         if b.trade in TRADES
     ]

@@ -2,15 +2,16 @@
 
 - LLM은 도구를 고르고 칸만 채워요. 실행 · 결과 · 검사는 코드가 해요. DB에 쓰지 않아요.
 - 상한: 도구 차례 4번 · 글 쓰는 LLM 호출 6번(v2/ask.py와 같음)과 뜻 검사 호출 2번(작은 모델). 도구 차례를 다 쓰면 도구 없이 답만 받아요.
-  한 턴은 45초까지예요(MAX_SECONDS).
+  루프는 45초까지예요(MAX_SECONDS). 부르는 쪽이 한 턴 마감(UNTIL)을 걸면 그보다 일찍 끝나요.
 - 답 꼴: {"sentences": [{"text", "cites"}]}. 꼴이 틀리면 한 번만 다시 쓰라고 해요.
 - LLM 실패 · 상한 초과 · 검사 뒤 남은 문장 없음 → part=None(부르는 쪽이 규칙 흐름 답을 그대로 씀).
 - 근거 검사: 작은 모델이 문장마다 근거 글(조각 · 카드)과 뜻을 견줘 판정해요(agent_verify). 근거에 있는 문장과 사실을
   말하지 않는 문장(할 일 안내 · 단정하지 않는 말 · 몸을 지키는 말 · 고지)만 남겨요. 판정을 못 받으면 낱말 겹침
   (OVERLAP)으로 봐요. 걸린 문장이 있으면 한 번만 고쳐 쓰라고 하고, 그래도 걸리면 빼요.
 - 범위 검사: 공종 도구 모음의 scope가 정해 둔 글을 돌려주면 그 문장을 정해 둔 글로 바꿔요.
-- 답 먼저: 에이전트 글이 맨 앞이라 첫 문장부터 답해요. 규칙 흐름의 정해 둔 고지(정책 · 주의)는 '꼭 알릴 것'으로
-  넘겨 답 안에 넣게 하고, 코드는 뜻이 빠졌는지만 봐서(COVER) 빠진 고지만 답 뒤에 붙여요.
+- 답 먼저: 에이전트 글이 맨 앞이라 첫 문장부터 답해요. 규칙 흐름의 정해 둔 고지(정책 · 주의)는 코드 글 그대로
+  늘 답 뒤에 붙여요. 에이전트에게는 <고지> 칸으로 보여 주되 다시 쓰지 말라고 하고, 그래도 고지를 되풀이한 문장은
+  빼요(echoes). 첫 문장이 고지 되풀이였으면 고지를 앞에 둬요.
 - 공종 도구 모음(Toolbox)의 상태는 hits(보인 근거) · cards(보인 카드) · calc_refs(계산 상자 번호) · ask · handoff를
   가져야 해요.
 """
@@ -23,7 +24,8 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -40,14 +42,20 @@ from app.agent.v3.trades import BY_CODE
 from app.knowledge import bm25
 
 log = logging.getLogger(__name__)
-VERSION = "trade_agent_v4"
+VERSION = "trade_agent_v6"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_TOOL_ROUNDS = 4
 MAX_CALLS = 6
 MAX_CALLS_PER_ROUND = 3
 MAX_SECONDS = 45  # 한 턴 전체(잰 값은 평균 10초 · 최대 19초). 넘으면 앞 답이나 규칙 흐름 답
+# 한 턴 마감(이벤트 루프 시각). 없으면 루프 시작부터 MAX_SECONDS
+UNTIL: ContextVar[float | None] = ContextVar("agent_loop_until", default=None)
 MAX_SENTENCES = 5
 SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
+# 에이전트 문장의 두 글자 묶음 중 고지 글에 있는 몫. 이 이상이면 고지를 되풀이한 문장으로 보고 빼요(새 숫자가 있으면 남겨요).
+# 되풀이 문장은 0.42 이상, 새 내용 문장은 0.32 이하였어요. 잘못 봐도 고지는 코드 글 그대로 남아요
+ECHO = 0.4
+DIGITS = re.compile(r"\d[\d,.]*")
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 # 문장의 두 글자 묶음 중 근거 글에 있는 몫. 카드 문장으로 재면 사람이 쓴 문장의 99.2%가 넘고 엉뚱한 글은 0.8%만 넘어요
@@ -61,54 +69,11 @@ EMERGENCY = re.compile(
 )
 FIX_CITES = (
     "아래 문장은 근거 글과 맞지 않아 고객에게 보이지 않아요. 근거 글의 낱말을 살려 다시 쓰고 맞는 ref를 달아 주세요. "
-    "근거가 없으면 사실을 말하지 말고 '단정하기 어려워요'나 확인할 곳 안내로 바꾸거나 빼 주세요. 첫 문장은 질문의 "
+    "근거가 없으면 사실을 말하지 말고 '…는 믿집 자료에 없어요'나 확인할 곳 안내로 바꾸거나 빼 주세요. 첫 문장은 질문의 "
     "답으로 두고, 나머지 문장은 그대로 넣되 같은 말을 두 번 쓰지 말고 JSON 전체를 다시 써 주세요."
 )
 # 앞 문장이 검사에서 빠진 뒤 남은 첫 문장 앞의 이음말은 떼요
 LEAD = re.compile(r"^(?:다만|또한|그리고|그래서|따라서|하지만|그러나|게다가|특히)\s*,?\s*")
-# 정해 둔 고지(templates 정책 글)와, 그 뜻이 에이전트 글에 이미 들었는지 보는 말. 짝이 없는 고지는 늘 뒤에 붙여요
-COVER = (
-    # '표준견적서'는 믿집 양식이라 업체 견적서에서 확인하라는 말이 아니에요
-    (
-        "금액은 실측 뒤 업체 견적서",
-        re.compile(r"(?<!표준)(?<!표준 )(?:견적서|견적.{0,12}(?:확인|비교|받))"),
-    ),
-    (
-        "표준견적서 합계에는 안 들어",
-        re.compile(
-            r"표준\s*견적서.{0,24}(?:안\s*들|들어가지\s*않|포함되지|포함하지|따로|별도|빠|제외)"
-        ),
-    ),
-    ("마루는 강마루 기준", re.compile(r"강마루\s*(?:를\s*)?(?:기준|로\s*(?:계산|보|본))")),
-    (
-        "걸레받이 · 현관과 발코니 타일은",
-        re.compile(
-            r"걷어내기.{0,40}(?:포함되지|포함하지|들어\s*있지|안\s*들어|빠져|빠졌|빠진|제외|빼)"
-        ),
-    ),
-    ("말씀하신 평수가 아니라", re.compile(r"평이?\s*아니라|이\s*공사에\s*넣은|공사\s*면적")),
-    (
-        "만 계산해요",
-        re.compile(
-            r"계산하지\s*(?:않|못)|만\s*계산|(?:금액|가격|비용).{0,20}(?:없어|안내하기\s*어려|말하기\s*어려)"
-        ),
-    ),
-    ("믿집이 계산하지 않아요", re.compile(r"계산하지\s*(?:않|못)|계산(?:이|은)?\s*(?:없|안\s)")),
-    ("기간은 집을 본 뒤", re.compile(r"기간.{0,24}(?:업체|실측|집을 본)|(?:업체|실측).{0,24}기간")),
-    (
-        "하자인지는 믿집이 판정",
-        re.compile(
-            r"(?:판정|단정|판단).{0,40}(?:사진|기록)|(?:사진|기록).{0,40}(?:업체|상담|1372)"
-        ),
-    ),
-    ("추천하지 않아요", re.compile(r"추천(?:하지|은\s*하지|드리지|은\s*어려|하기\s*어려)")),
-    ("전문 업체에 맡기는 게 안전", re.compile(r"전문\s*업체")),
-    (
-        "실측 때 업체가 바닥",
-        re.compile(r"실측.{0,40}(?:수평|습기|문턱|배관)|(?:수평|습기|문턱|배관).{0,40}실측"),
-    ),
-    ("직접 봐야 정확히", re.compile(r"실측|직접\s*(?:보|확인)")),
-)
 
 
 @dataclass(frozen=True)
@@ -140,16 +105,26 @@ def system(code: str) -> str:
 
 
 def user_message(task: Task, notes: list[str] | None = None) -> str:
-    lines = [f"고객 질문: {check.mask(task.text)}"]
+    """고객 글과 고지를 다른 칸에 넣는다. 고객 글의 칸 표시는 떼어 고지를 흉내 내지 못하게 한다."""
+
+    def said(x: str) -> str:
+        return data_text(check.mask(x))
+
+    out = ["<고객>", f"고객 질문: {said(task.text)}"]
     if task.slot and task.value:
-        lines += [
-            f"앞에서 물은 것: {check.mask(task.asked)}",
-            f"고객이 고른 답: {check.mask(task.value)}",
+        out += [f"앞에서 물은 것: {said(task.asked)}", f"고객이 고른 답: {said(task.value)}"]
+    out.append("</고객>")
+    if task.brief:  # 메모도 고객 글이라 칸 표시를 떼요
+        out += [
+            "<고객 사정>",
+            "물음과 관련 있을 때만 답에 반영해:",
+            *(f"- {said(b)}" for b in task.brief),
+            "</고객 사정>",
         ]
     if notes:
-        lines.append("꼭 알릴 것(첫 문장은 질문의 답으로 두고, 이 뜻을 답 안에 자연스럽게 넣어):")
-        lines += [f"- {n}" for n in notes]
-    return "\n".join(lines)
+        out += ["<고지>", "이 글은 답 뒤에 그대로 붙어요. 다시 쓰지 말고, 어긋나는 말도 쓰지 마:"]
+        out += [*(f"- {n}" for n in notes), "</고지>"]
+    return "\n".join(out)
 
 
 def notices(free: Part) -> list[str]:
@@ -157,15 +132,13 @@ def notices(free: Part) -> list[str]:
     return [x.text for sec in free.sections if sec.source == "template" for x in sec.sentences]
 
 
-def missing(notes: list[str], sents: list[Sentence]) -> list[str]:
-    """에이전트 글에 뜻이 없는 고지만. 뜻을 볼 말(COVER)이 없는 고지는 늘 남겨요."""
-    text = " ".join(x.text for x in sents)
-    out = []
-    for n in notes:
-        rule = next((pat for key, pat in COVER if key in n), None)
-        if rule is None or not rule.search(text):
-            out.append(n)
-    return out
+def echoes(x: str, notes: list[str]) -> bool:
+    """에이전트 문장 x가 고지를 되풀이할 뿐인지(새 숫자가 없고 낱말 대부분이 고지에 있음)."""
+    text = " ".join(notes)
+    g = set(bm25.grams(x))
+    if not g or not set(DIGITS.findall(x)) <= set(DIGITS.findall(text)):
+        return False
+    return len(g & set(bm25.grams(text))) / len(g) >= ECHO
 
 
 def parse(text: str) -> list[Sentence] | None:
@@ -185,6 +158,10 @@ def card_text(c: Any) -> str:
     if c.compare:
         xs += [" · ".join(r.cells) for r in c.compare.rows]
     return " ".join(xs)
+
+
+# 직접 손대지 말라는 문장은 범위 검사에서 빼지 않아요
+WARN = re.compile(r"(?:뜯|깨|갈|자르|만지|건드리|부수|떼)[가-힣]{0,3}지\s*(?:말|마|않)")
 
 
 def _have(refs: list[str], kb: KB, cards: dict[str, Any] | None = None) -> set[str]:
@@ -240,7 +217,7 @@ def ground(
                 out.append(Sentence(text=fixed))
             dropped.append("범위 밖 말을 정해 둔 글로 바꿈")
             continue
-        if fixed:
+        if fixed and not WARN.search(x.text):
             dropped.append("묻지 않은 범위 밖 말")
             removed.append(x.text)
             continue
@@ -342,12 +319,17 @@ def build(
             task.text,
             task.asked,
             task.value or "",
+            *task.brief,
             calc_text,
             *(n for x in sents for n in EMERGENCY.findall(x.text)),
         ]
     )
     shown = set(hits) | set(cards)
-    kept, dropped = check.section(sec, allowed, calc_text=calc_text, shown=shown, prompt=prompt)
+    # 공사 기간을 물은 답에는 근거 글의 기간 대신 계산 엔진 값만 써요
+    spans = [] if "period" in task.policy else [*evidence, *map(card_text, cards.values())]
+    kept, dropped = check.section(
+        sec, allowed, calc_text="\n".join([calc_text, *spans]), shown=shown, prompt=prompt
+    )
     if removed is not None:  # 숫자 · 표현 검사에서 빠진 문장도 남겨요(고쳐 쓰기 · 평가 기록)
         left = {x.text for x in kept.sentences} if kept else set()
         removed += [x.text for x in sents if check.mask(x.text).strip() not in left]
@@ -360,6 +342,13 @@ def build(
             removed += gone
     if kept is None:
         return None, dropped
+    # 고지를 되풀이한 문장은 빼요(고지는 코드 글 그대로 붙여요). 첫 문장이 그랬으면 고지가 답이라 앞에 둬요.
+    # 근거와 안 맞는 문장이 아니라서 다시 쓰게 하지 않아요(removed에 넣지 않음)
+    echo = [i for i, x in enumerate(kept.sentences) if notes and echoes(x.text, notes)]
+    notes_first = 0 in echo
+    if echo:
+        kept.sentences = [x for i, x in enumerate(kept.sentences) if i not in echo]
+        dropped.append("고지를 되풀이한 문장")
     cited = list(dict.fromkeys(c for x in kept.sentences for c in x.cites if c in hits))
     tags = list(dict.fromkeys(c for x in kept.sentences for c in x.cites if c in cards))
     kept.sources = [
@@ -379,18 +368,17 @@ def build(
             once.append(x)
     kept.sentences = once
     part = Part(route="trade", trade=code)  # type: ignore[arg-type]
-    part.sections = [kept]
-    tail = missing(notes, kept.sentences)
-    if tail:  # 에이전트 글에 뜻이 빠진 고지만 답 뒤에(제목 없이)
-        part.sections.append(templates.section(tail, route="trade", trade=code))
+    body = [kept] if kept.sentences else []
+    tail = [templates.section(notes, route="trade", trade=code)] if notes else []  # 제목 없이
+    part.sections = [*tail, *body] if notes_first else [*body, *tail]
     part.calc = boxes
     part.cards = [c for c in free.cards if c.kind == "next_step"]
     part.suggest = list(free.suggest)  # 규칙 흐름이 고른 추천 질문 칩은 그대로
     part.used_cards = tags
     part.used_chunks = cited
     part.dropped = dropped
-    if st.handoff is not None:
-        _merge(part, st.handoff)
+    if st.handoff is not None:  # 맡긴 공종의 '확인하지 못했어요'는 붙이지 않아요
+        _merge(part, replace(st.handoff, unknown=[]))
     return part, dropped
 
 
@@ -430,6 +418,8 @@ async def run(task: Task, kb: KB, free: Part, box: Toolbox) -> Result:
     retried = False
     before: tuple[Part | None, list[str], list[str]] | None = None  # 고쳐 쓰기 전 답
     deadline = asyncio.get_running_loop().time() + MAX_SECONDS
+    if (until := UNTIL.get()) is not None:
+        deadline = min(deadline, until)
     while res.calls < MAX_CALLS:
         offer = box.defs if res.rounds < MAX_TOOL_ROUNDS and before is None else []
         try:

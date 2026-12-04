@@ -1,4 +1,4 @@
-"""에이전트 뼈대: 고정 응답(범위 밖 · 되묻기), 공정 고르기, LLM 스텁 (LLM_LIVE=false, 유료 호출 0회)."""
+"""에이전트 뼈대: 고정 응답(범위 밖 · 되묻기), 공정 고르기, LLM 스텁 (LLM_LIVE=false, LLM 호출 없음)."""
 
 import asyncio
 import uuid

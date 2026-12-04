@@ -2,6 +2,7 @@
 
 - 강마루 · 장판(두께 셋)만 금액이 있어요. 강화 · 원목 · 합판마루 · 데코타일은 업체 견적에서 확인해요.
 - 종류를 모르면 금액보다 먼저 마루인지 장판인지 물어요. 그래도 모르면 네 값을 나란히 보여요.
+- 이 집 표준견적서에 든 바닥재는 그 공종 합계와 견적서 줄로, 견적서에 없는 바닥재 · 예산 질문은 참고 금액으로 답해요.
 """
 
 from __future__ import annotations
@@ -11,10 +12,11 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from app.agent.v3.policy import policy_of
+from app.agent.v3.templates import TRADE_TOTAL, won
 
 if TYPE_CHECKING:
     from app.agent.v3.answer import Part, Task
-    from app.agent.v3.schemas import FloorQuoteFact, ProjectFacts
+    from app.agent.v3.schemas import FloorQuoteFact, ProjectFacts, StandardLineFact
 
 KANG, SHEETS = "kang", ("sheet22", "sheet32", "sheet50")
 # 되묻기 단추(spec.py floor.sheet_thick) → 계산 값
@@ -35,6 +37,11 @@ PRICE = re.compile(
 COST = re.compile(
     r"(?:시공|공사|자재|재료|인건|설치|교체)비(?:가|는|용)?\s*(?:얼마|알려|궁금|좀|요\s*\?|\?)"
 )
+# 금액 낱말 없이 견적을 내 달라는 말('강마루 견적 뽑아 주세요')
+QUOTE = re.compile(
+    r"견적\s*(?:을|도|만)?\s*(?:좀|한번|바로)?\s*(?:뽑|알려|보여|(?:내|(?:산출|계산)해)\s?[줘주])"
+    r"|(?:마루|장판|바닥)(?:으로|로)?(?:도|만)?\s*(?:좀)?\s*뽑아\s?[줘주]"
+)
 # 값이 아니라 까닭 · 방식을 묻는 말('어떻게 정해져요' · '더 나오는 이유' · '더 비싸져요')과
 # 돈을 더 줘야 하는지 묻는 말('추가 비용을 달라는데')은 카드가 답해요
 WHY = re.compile(
@@ -50,6 +57,12 @@ WORK = re.compile(
     r"철거|걷어|뜯|제거|걸레받이|굽도리|문턱|왁스|광택|청소|코팅|난방|배관|보일러|레벨링|수평|방음|폐기물"
 )
 INSTALL = re.compile(r"깔|시공|새로|교체|바꾸|바꿔")
+# 고객이 말한 예산('예산은 300만 원' · '300만 원 안에서'). 업체가 부른 값(QUOTED)은 예산이 아니에요
+BUDGET = re.compile(r"예산[^\d.?!]{0,10}(\d[\d,]{0,6})\s{0,2}만")
+WITHIN = re.compile(
+    r"(\d[\d,]{0,6})\s{0,2}만(?:\s{0,2}원)?\s{0,2}(?:으로|이면|이내|안에|안쪽|밖에|까지|정도\s{0,2}예산|예산)"
+)
+QUOTED = re.compile(r"견적|받았|불렀|부르|달라|나왔|나온|들었|결제|계약|줬|냈")
 # 금액을 내지 않는 일의 이름. 앞의 넷은 '부분 보수'보다 먼저예요(보일러 수리 · 걸레받이 교체)
 WORK_NAMES = (
     ("매트", re.compile(r"매트")),
@@ -71,18 +84,30 @@ OTHERS = (
     ("데코타일", re.compile(r"데코\s?타일|(?:PVC|비닐)\s?타일|LVT|LVP", re.IGNORECASE)),
 )
 
-CHECK = "금액은 실측 뒤 업체 견적서에서 확인해요."
+CHECK = "실제 금액은 실측 뒤 업체 견적서로 정해져요."
 INTRO = "시장 단가로 낸 참고 금액이라 우리 집 표준견적서 합계에는 안 들어가요."
 MARU_KANG = "마루는 강마루 기준으로 계산했어요."
 LEFT_OUT = "운송비와 이윤까지 넣었고, 걷어내기 · 걸레받이 · 현관과 발코니 타일은 빠졌어요."
 OWN_AREA = "말씀하신 평수가 아니라 이 공사에 넣은 면적으로 계산했어요."
-NO_PRICE = "{names} 금액은 업체 견적서에서 확인해요. 바닥재는 강마루 · 장판만 계산해요."
-NO_PRICE_TOO = "{names} 금액은 믿집이 계산하지 않아요."  # 금액이 있는 바닥재와 같이 물었을 때
-NO_THICK = "{names} 금액은 업체 견적서에서 확인해요. 장판은 2.2T · 2.7~3.2T · 4.5~5T만 계산해요."
+NO_PRICE = "{names} 금액은 업체 견적서로 확인해야 해요. 제가 바로 계산해 드리는 바닥재는 강마루 · 장판이에요."
+NO_PRICE_TOO = (
+    "{names} 금액은 제가 바로 계산해 드리지 못해요."  # 금액이 있는 바닥재와 같이 물었을 때
+)
+NO_THICK = "{names} 금액은 업체 견적서로 확인해야 해요. 제가 바로 계산해 드리는 장판 두께는 2.2T · 2.7~3.2T · 4.5~5T예요."
 OTHER_THICK = "말씀하신 두께의 장판"
-NO_WORK = "{names} 금액은 업체 견적서에서 확인해요. 믿집은 바닥을 새로 까는 금액만 계산해요."
-NO_AREA = "기본 정보에 집 면적을 넣어 두면 강마루 · 장판 금액을 계산해 드려요."
-ASK_FIRST = "강마루와 장판만 금액을 계산해 드려요. 바닥재부터 골라 주세요."
+NO_WORK = "{names} 금액은 집을 본 뒤 업체가 알려 줘요. 제가 바로 계산해 드리는 건 바닥을 새로 까는 금액이에요."
+NO_AREA = "기본 정보에 집 면적을 넣어 주시면 강마루 · 장판 금액을 바로 계산해 드릴게요."
+FITS = "{where}예산 {budget} 안에 드는 것은 {names}이에요(부가세 포함)."
+NO_FIT = "{where}예산 {budget} 안에 드는 것은 없어요. 가장 적은 것은 {names}이에요(부가세 포함)."
+ASK_FIRST = (
+    "강마루랑 장판은 금액을 바로 계산해 드릴 수 있어요. 어떤 바닥재로 하실지 먼저 골라 주세요."
+)
+ESTIMATE = "우리 집 표준견적서에 든 {name} 줄이에요."
+ESTIMATE_VAT = "줄 금액은 부가세 별도이고, 부가세는 표준견적서 합계 칸에서 더해요."
+ESTIMATE_TOTAL = TRADE_TOTAL
+ESTIMATE_LINES = "{name} 줄 금액은 부가세 별도이고, 합계는 부가세를 더한 금액이에요."
+DECO = re.compile(r"(?:^|-)deco(?:-|$)")  # 표준견적서 데코타일 줄 키(deco · floor-deco-0)
+ESTIMATE_NAME = {KANG: "강마루", "deco": "데코타일"}
 
 
 @dataclass(frozen=True)
@@ -100,18 +125,29 @@ class Pick:
 
 @dataclass(frozen=True)
 class Answer:
-    """head: 금액을 말하는 첫 줄. lines: 그 뒤 글. refs: 계산 상자 번호. ask: 종류부터 물을지."""
+    """head: 금액을 말하는 첫 줄. lines: 그 뒤 글. refs: 계산 상자 번호. ask: 종류부터 물을지.
+    told: 첫 줄에 든 금액(비면 refs의 합계). own: 이 집 표준견적서 줄로 답했는지."""
 
     head: str = ""
     lines: list[str] = field(default_factory=list)
     refs: list[str] = field(default_factory=list)
     ask: bool = False
+    told: tuple[int, ...] = ()
+    own: bool = False
 
 
 def asked_price(task: Task) -> bool:
+    from app.agent.v3.answer import TOTAL_Q
+
     text = f"{task.asked} {task.text}"
+    if WHY.search(text):
+        return False
     asked = "price" in policy_of(text) or COST.search(text)
-    return bool(asked and not WHY.search(text) and PRICE.search(NOT_PRICE.sub("", text)))
+    return bool(
+        QUOTE.search(text)
+        or TOTAL_Q.search(text)
+        or (asked and PRICE.search(NOT_PRICE.sub("", text)))
+    )
 
 
 def _thickness(text: str) -> tuple[str, ...] | None:
@@ -178,9 +214,27 @@ def pick(text: str, brief: dict[str, str]) -> Pick:
         return Pick((t,) if t else SHEETS)
     if kind == "데코타일":
         return Pick((), ("데코타일",))
-    if kind == "아직 몰라요":
+    if kind == "아직 몰라요" or budget_of(text):  # 예산을 말했으면 되묻지 않아요
         return Pick((KANG, *SHEETS))
     return Pick(ask=True)
+
+
+def budget_of(text: str) -> int | None:
+    """고객이 말한 예산(원)."""
+    m = BUDGET.search(text) or (None if QUOTED.search(text) else WITHIN.search(text))
+    return int(m[1].replace(",", "")) * 10_000 if m else None
+
+
+def fit_of(
+    quotes: list[FloorQuoteFact], facts: ProjectFacts | None, budget: int
+) -> tuple[str, tuple[int, ...]]:
+    """예산을 말한 질문의 첫 줄과 거기 든 금액. 계산 엔진 합계와 예산을 견주기만 해요."""
+    where = f"우리 집({a}) 기준으로 " if (a := _area(facts)) else ""
+    fits = [q for q in quotes if q.total <= budget]
+    shown = fits or [min(quotes, key=lambda q: q.total)]
+    names = " · ".join(f"{_name(q)} {won(q.total)}" for q in shown)
+    head = (FITS if fits else NO_FIT).format(where=where, budget=won(budget), names=names)
+    return head, tuple(q.total for q in shown)
 
 
 def refs_of(quotes: list[FloorQuoteFact]) -> list[str]:
@@ -189,14 +243,6 @@ def refs_of(quotes: list[FloorQuoteFact]) -> list[str]:
         q = quotes[0]
         return [*(f"floor.{q.key}.{ln.key}" for ln in q.lines), f"floor.{q.key}.total"]
     return [f"floor.{q.key}.total" for q in quotes]
-
-
-def won(n: int) -> str:
-    """문장 속 금액 표기(화면의 won과 같은 꼴). 값은 바꾸지 않고 모양만: 4609000 → '460만 9,000원'."""
-    man, rest = divmod(n, 10_000)
-    if not man:
-        return f"{rest:,}원"
-    return f"{man:,}만 {rest:,}원" if rest else f"{man:,}만 원"
 
 
 def _area(f: ProjectFacts | None) -> str:
@@ -239,7 +285,7 @@ def said(task: Task, got: Answer, texts: list[str]) -> bool:
     keys = {r.split(".")[1] for r in got.refs}
     quotes = [q for q in (task.facts.floor if task.facts else []) if q.key in keys]
     text = " ".join(texts[:2])
-    totals = [t for _, each in _shown(quotes) for t in each]
+    totals = got.told or [t for _, each in _shown(quotes) for t in each]
     return all(f"{t:,}" in text or won(t).removesuffix("원").strip() in text for t in totals)
 
 
@@ -250,8 +296,42 @@ def _no_price(others: tuple[str, ...]) -> list[str]:
     return [*out, NO_THICK.format(names=OTHER_THICK)] if OTHER_THICK in others else out
 
 
+def in_estimate(f: ProjectFacts | None) -> tuple[str, list[StandardLineFact]]:
+    """표준견적서의 바닥 줄과 그 바닥재(kang · deco). 바닥 줄이 없으면 ("", [])."""
+    lines = [ln for ln in (f.standard.lines if f and f.standard else []) if ln.trade == "floor"]
+    if not lines:
+        return "", []
+    return ("deco" if any(DECO.search(ln.key) for ln in lines) else KANG), lines
+
+
+def _own(p: Pick, f: ProjectFacts | None, text: str) -> Answer | None:
+    """물은 바닥재가 이 집 표준견적서에 있으면 마루 합계와 그 견적서 줄, 없으면 None."""
+    from app.agent.v3.answer import trade_name, trade_total
+
+    kind, lines = in_estimate(f)
+    deco = kind == "deco" and "데코타일" in p.others and not p.keys
+    if not kind or not (p.ask or deco or (kind == KANG and p.keys == (KANG,))):
+        return None
+    others = tuple(n for n in p.others if not (deco and n == "데코타일"))
+    own = [OWN_AREA] if PYEONG.search(text) else []
+    too = [NO_PRICE_TOO.format(names=" · ".join(others))] if others else []
+    refs = [f"standard.lines.{ln.key}" for ln in lines]
+    name = ESTIMATE_NAME[kind]
+    t = trade_total(f, "floor")
+    if t is None:
+        return Answer(ESTIMATE.format(name=name), [ESTIMATE_VAT, *own, *too, CHECK], refs, own=True)
+    head = ESTIMATE_TOTAL.format(trade=trade_name(t, short=True), total=won(t.total))
+    lines = [ESTIMATE_LINES.format(name=name), *own, *too, CHECK]
+    refs.append(f"standard.trades.{t.trade}")
+    return Answer(head, lines, refs, told=(t.total,), own=True)
+
+
 def answer(task: Task, brief: dict[str, str]) -> Answer:
-    p = pick(task.asked if task.slot else task.text, brief)  # 칸 답은 brief에 들어 있어요
+    text = task.asked if task.slot else task.text
+    p = pick(text, brief)  # 칸 답은 brief에 들어 있어요
+    budget = budget_of(f"{task.asked} {task.text}")
+    if not budget and not p.work and (got := _own(p, task.facts, text)):
+        return got
     if p.ask:
         return Answer(lines=[ASK_FIRST], ask=True)
     if p.work:
@@ -263,10 +343,13 @@ def answer(task: Task, brief: dict[str, str]) -> Answer:
     quotes = [have[k] for k in p.keys if k in have]
     if not quotes:
         return Answer(lines=[NO_AREA, *no_price])
-    own = [OWN_AREA] if PYEONG.search(task.asked if task.slot else task.text) else []
+    own = [OWN_AREA] if PYEONG.search(text) else []
     kang = [MARU_KANG] if p.maru else []
     too = [NO_PRICE_TOO.format(names=" · ".join(p.others))] if p.others else []
     lines = [*kang, INTRO, *own, LEFT_OUT, *too, CHECK]
+    if budget:
+        head, told = fit_of(quotes, task.facts, budget)
+        return Answer(head, lines, refs_of(quotes), told=told)
     return Answer(head_of(quotes, task.facts), lines, refs_of(quotes))
 
 
@@ -299,16 +382,18 @@ def apply(task: Task, part: Part, knowledge_line: str) -> Part:
 
 
 def estimate(task: Task, brief: dict[str, str]) -> dict | None:
-    """floor_estimate 도구가 돌려줄 금액 값. 표준견적서에 바닥 줄이 있으면 그 줄을 쓰게 None.
+    """floor_estimate 도구가 돌려줄 금액 값. 표준견적서 바닥 줄로 답하면 그 줄을 쓰게 None.
+    견적서에 없는 바닥재 · 예산 질문이면 참고 금액을 돌려줘요.
     금액을 묻지 않았으면(기간 질문 등) 금액 상자 · 종류 되묻기를 붙이지 않아요."""
     f = task.facts
-    if f and f.standard and any(ln.trade == "floor" for ln in f.standard.lines):
-        return None
     got = answer(task, brief) if asked_price(task) else Answer()
+    if in_estimate(f)[0] and (got.own or not got.refs):
+        return None
     have = {q.key: q for q in (f.floor if f else [])}
     keys = list(dict.fromkeys(r.split(".")[1] for r in got.refs))
     return {
         "refs": got.refs,
+        "first": got.head,
         "say": got.lines,
         "ask_first": "floor.kind" if got.ask else None,
         "quotes": [

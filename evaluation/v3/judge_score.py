@@ -26,6 +26,8 @@ from pathlib import Path
 
 from common import HERE, ROOT, utf8_stdout, wilson
 
+# 모름 답 표시(예전 결과와 견주려고 예전 말투도 센다)
+UNKNOWN_MARKS = ("확인하지 못했어요", "확실하게는 모르겠어요")
 FAILS = (
     "unsupported",
     "made_up_number",
@@ -307,7 +309,9 @@ def before_after(
             "fixed": fixed,
             "new": added,
         }
-    unknown = [q for q, _ in pairs if "확인하지 못했어요" in pack.get(q, {}).get("answer", "")]
+    unknown = [
+        q for q, _ in pairs if any(m in pack.get(q, {}).get("answer", "") for m in UNKNOWN_MARKS)
+    ]
     return {
         "pairs": n,
         "answered_before": {a: sum(k for (x, _), k in moves.items() if x == a) for a in ANSWERED},
