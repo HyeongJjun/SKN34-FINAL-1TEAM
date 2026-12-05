@@ -498,6 +498,7 @@ export function GuestFlow({ regions, today, member, mock, going = null }: { regi
   }
 
   if (!ready) return <div className={s.page}><p className={s.loading} role="status">재재가 준비하고 있어요</p></div>;
+  const locked = stage !== "quote" || edit != null;
   const history = done.filter((x) => x !== stage);
   // 홈에서 넘어왔으면 첫 말풍선 앞에 고른 공사 · 읽은 값을 말해요
   const greet = intro && ks.length ? <p><b>{ks.map(tradeLabel).join(" · ")}</b>로 시작할게요.{readWords && intro.say ? <> 문장에서 <b>{readWords}</b>도 읽어 뒀어요. 틀리면 오른쪽 노트에서 눌러 고쳐요.</> : null}</p> : null;
@@ -530,12 +531,14 @@ export function GuestFlow({ regions, today, member, mock, going = null }: { regi
           ))}
 
         </div>
-        <form className={s.input} onSubmit={(ev) => { ev.preventDefault(); send(); }}>
+        {/* 12/4 멘토 피드백 2 · 3: 카드에 답하는 동안은 대화 칸을 잠가요(값은 카드 한 곳에서만). 시장견적서가 나오면 열려요 */}
+        {locked ? <p className={s.lockNote}>집 정보를 받는 동안은 카드로만 답해요 · 모르는 말은 카드의 <b>!</b></p> : null}
+        <form className={s.input} onSubmit={(ev) => { ev.preventDefault(); if (!locked) send(); }}>
           <label className="mj-sr" htmlFor="gf-in">재재에게 보낼 말</label>
-          <textarea id="gf-in" rows={1} maxLength={300} value={text} placeholder="재재에게 부탁하거나 물어보세요"
+          <textarea id="gf-in" rows={1} maxLength={300} value={text} disabled={locked} placeholder={locked ? "위 카드에 답하면 대화 칸이 열려요" : "재재에게 부탁하거나 물어보세요"}
             onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) { ev.preventDefault(); send(); } }} />
           {/* 보내기는 재재 화면과 같은 파란 동그라미 ↑(12/3) */}
-          <button type="submit" className={s.sendBtn} disabled={!text.trim()} aria-label="보내기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+          <button type="submit" className={s.sendBtn} disabled={locked || !text.trim()} aria-label="보내기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </form>
       </section>
       <aside id="gf-note" className={`${s.right} ${noteOpen ? s.rightOpen : ""}`} aria-label={term ? `백과 · ${term.term}` : "재재 노트"}>
