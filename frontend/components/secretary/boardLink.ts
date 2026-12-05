@@ -346,3 +346,15 @@ export function quoteAction(r: { visit_id: string; expired?: boolean | null; req
   if (r.expired) return r.requote_at ? "requoted" : "requote";
   return r.seen_ver != null ? "confirm" : "wait";
 }
+
+/** 실측 묶음 표의 줄 식별자(#321 리뷰 1): 같은 업체가 공정 둘에 담겨도 공정마다 줄 · 고른 날이 따로예요 */
+export const visitRowKey = (trade: string, vendorId: string): string => `${trade}:${vendorId}`;
+
+/** 묶음 실측 요청(/visits/batch) 결과를 공정 + 업체로 고른 날과 맞춰요(#321 리뷰 2).
+ *  done: 만들어진 요청과 그 줄에서 고른 날 · errors: 통째로 안 된 공정 · lost: 업체 단위로 못 보낸 수 */
+export function batchOutcome<P extends { trade: string; vendor_id: string }, V extends { vendor_id: string | null }>(
+  rows: { trade: string; created: V[]; failed: unknown[]; error?: { message: string } | null }[], picks: P[],
+): { done: { visit: V; pick: P }[]; errors: { trade: string; message: string }[]; lost: number } {
+  const done = rows.flatMap((r) => r.created.flatMap((c) => { const x = picks.find((p) => p.trade === r.trade && p.vendor_id === c.vendor_id); return x ? [{ visit: c, pick: x }] : []; }));
+  return { done, errors: rows.flatMap((r) => (r.error ? [{ trade: r.trade, message: r.error.message }] : [])), lost: rows.reduce((n, r) => n + r.failed.length, 0) };
+}
