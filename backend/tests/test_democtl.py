@@ -85,6 +85,13 @@ def test_scenarios_then_vendor_actions(api, control_on):
     _act(api, a, "accept")
     _act(api, a, "accept", 409)  # 두 번 누르면 막힘
     _act(api, a, "visited")
+    # 업체 화면은 잡아 둔 칸의 날짜로 견적서 폼을 연다: 실측 날과 같이 지난 날로 옮겨져야 한다
+    (h,) = query(
+        "select h.day, v.booked_day from visit_holds h join visits v on v.id = h.visit_id"
+        " where h.visit_id = $1 and h.status = 'active'",
+        a["id"],
+    )
+    assert h["day"] == h["booked_day"]
     out = _act(api, a, "quote")
     assert out["board"]["rows"][0]["state"] == "실측 견적서 보냄"
     _act(api, b, "no_reply")  # 업체가 수락하지 않음 → 잡아 둔 날이 풀려 고객이 다시 고름
