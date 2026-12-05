@@ -309,7 +309,11 @@
 .reqbOn { background: var(--mj-primary); color: var(--mj-text-inverse); }
 .reqb:disabled { border-color: var(--mj-line); background: var(--mj-surface-sub); color: var(--mj-text-mute); cursor: default; }
 /* 12/4 멘토 피드백 8 · 10: 지금 할 일 고정 줄(입력 칸 위) */
-.pin { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border-top: 1px solid var(--mj-line); background: var(--mj-surface); }
+.pinWrap { border-top: 1px solid var(--mj-line); background: var(--mj-surface); }
+.pinWrapOpen { box-shadow: 0 -6px 18px rgba(27, 34, 44, 0.08); }
+.pin { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; }
+.pinBody { max-height: min(52vh, 460px); overflow: auto; padding: 0 16px 12px; }
+.pinBody .live { margin-top: 0; }
 .pin b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinTag { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--mj-primary); color: var(--mj-text-inverse); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); }
 .pinGo { flex: none; margin-left: auto; min-height: 40px; padding: 0 16px; border: 1px solid var(--mj-line-control); border-radius: 999px; background: var(--mj-surface); font: inherit; font-weight: var(--mj-weight-bold); cursor: pointer; }

@@ -208,6 +208,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [open, setOpen] = useState(data.step != null || !!data.openVendor);
   // #321 재리뷰 1: 실측 요청에서 일부가 안 됐을 때의 안내. 요청 표가 사라져도(성공한 공정이 목록에서 빠져도) 남아요
   const [visitFail, setVisitFail] = useState<string | null>(null);
+  // 지금 할 일 카드를 입력 칸 위 고정 칸에서 펼쳤는지(12/4 멘토 피드백 8 · 10)
+  const [pinOpen, setPinOpen] = useState(false);
   const [tab, setTab] = useState(data.step ?? Math.min(now, 7));
   const [stdOpen, setStdOpen] = useState(data.openStd && !!std);
   // 보드 업체 · 실측 칸 공정: 공정 탭이 있으면 늘 고른 탭 공정(#234 리뷰: 탭과 보드가 어긋나지 않게), 하나면 보드 안 전환 단추로 골라요
@@ -1073,6 +1075,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
                   </div>
                 ) : null}
                 <button type="button" className={s.textBtn} onClick={() => setWin({ kind: "chat", vendorName: r.vendor_name, visitId: r.visit_id })}>채팅으로 더 묻기</button>
+                {!pickOf(active).locked && pickOf(active).left > 0 ? <button type="button" className={s.textBtn} onClick={() => toBoard(2, active)}>다른 업체도 받아 보기</button> : null}
               </div>
               );
             })}
@@ -1309,7 +1312,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
                 ) : null}
                 <div className={s.bot}>
                   <div className={s.face}><Jaejae mouth="smile" /></div>
-                  <div className={`${s.bubble} ${s.liveBubble}`}><p>{liveSay}</p>{live}</div>
+                  <div className={`${s.bubble} ${s.liveBubble}`}><p>{liveSay}</p>{pinOpen ? <p className={s.note}>지금 할 일 카드는 아래 고정 칸에 펼쳐 놨어요.</p> : live}</div>
                 </div>
               </>
             ) : null}
@@ -1325,10 +1328,14 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </div>
           </AiActionContext.Provider>
           {/* 12/4 멘토 피드백 8 · 10: 대화가 쌓여도 지금 할 일은 입력 칸 위에 고정. 누르면 그 카드로 가요 */}
+          <div className={pinOpen ? `${s.pinWrap} ${s.pinWrapOpen}` : s.pinWrap}>
           <div className={s.pin}>
             <span className={s.pinTag}>지금 할 일</span>
             <b>{leadStep >= 8 ? "공사가 모두 끝났어요" : `${TRADE_WORD[leadT]} · ${waitOf(leadT) ? "업체 답 기다리는 중" : NOW_TASK[leadStep]?.[0] ?? PLAN_STEPS[leadStep]}`}</b>
-            <button type="button" className={s.pinGo} onClick={() => toBoard(Math.min(leadStep, 7), leadT)}>카드 보기 ∧</button>
+            {/* 펼치면 대화는 그대로 두고 이 자리에서 카드를 써요. 접으면 카드는 대화 맨 아래로 돌아가요 */}
+            <button type="button" className={s.pinGo} aria-expanded={pinOpen} onClick={() => { if (!pinOpen) toBoard(Math.min(leadStep, 7), leadT); setPinOpen((x) => !x); }}>{pinOpen ? "접기 ∨" : "펼치기 ∧"}</button>
+          </div>
+          {pinOpen ? <div className={s.pinBody}>{live}</div> : null}
           </div>
           <div className={s.dock}>
             {restoreFail ? <p className="mj-error" role="alert">이전 대화를 불러오지 못했어요. <Button size="sm" variant="secondary" onClick={() => { setRestoreFail(false); setRestoreTry((n) => n + 1); }}>다시 불러오기</Button></p> : null}

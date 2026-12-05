@@ -18,6 +18,7 @@ import { gwaWa, slotText } from "@/components/visit/text";
 import { ChangeSheet } from "./ChangeSheet";
 import { Composer } from "./Composer";
 import { MessageList, type Pending } from "./MessageList";
+import { ProposalCard } from "./ProposalCard";
 import { inner, MoreMenu } from "./MoreMenu";
 import { readOnlyText } from "./text";
 import s from "./thread.module.css";
@@ -239,6 +240,10 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
         />
       </div>
 
+      {/* 업체가 다른 날을 제안하면 입력 칸 위에 수락 카드(12/4 멘토 피드백 9) */}
+      {role === "customer" && thread.project_id && thread.visit_id ? (
+        <ProposalCard projectId={thread.project_id} visitId={thread.visit_id} vendor={thread.title} tick={msgs.length} />
+      ) : null}
       {writable ? (
         <Composer onSend={sendText} onPhoto={sendPhoto} scheduleHref={scheduleHref} quick={quick} vendor={role === "vendor"} />
       ) : (
