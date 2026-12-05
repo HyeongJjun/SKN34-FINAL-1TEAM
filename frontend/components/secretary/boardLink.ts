@@ -358,3 +358,10 @@ export function batchOutcome<P extends { trade: string; vendor_id: string }, V e
   const done = rows.flatMap((r) => r.created.flatMap((c) => { const x = picks.find((p) => p.trade === r.trade && p.vendor_id === c.vendor_id); return x ? [{ visit: c, pick: x }] : []; }));
   return { done, errors: rows.flatMap((r) => (r.error ? [{ trade: r.trade, message: r.error.message }] : [])), lost: rows.reduce((n, r) => n + r.failed.length, 0) };
 }
+
+/** 묶음 실측 요청에서 안 된 것의 안내 글(#321 재리뷰 1). 없으면 null. 화면을 다시 불러와도 남게 부모가 들고 있어요 */
+export function batchFailText(errors: { trade: string; message: string }[], lost: number, wordOf: (trade: string) => string): string | null {
+  const bad = errors.map((x) => `${wordOf(x.trade)} 요청은 보내지 못했어요(${x.message})`);
+  if (lost) bad.push(`${lost}곳에는 보내지 못했어요. 업체 단계에서 다시 확인해 주세요.`);
+  return bad.length ? bad.join(" ") : null;
+}

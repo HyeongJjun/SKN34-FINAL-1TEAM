@@ -11,18 +11,20 @@ import type { DayPick } from "@/components/visit/OpenDayPicker";
 import type { VisitDraft } from "@/lib/api/visit";
 import { call, type Schemas } from "@/lib/backend/client";
 import { dateShort, won } from "@/lib/format";
-import { batchOutcome, requestButton, requestSaid, sendable, stuckWhy, visitRowKey } from "./boardLink";
+import { batchFailText, batchOutcome, requestButton, requestSaid, sendable, stuckWhy, visitRowKey } from "./boardLink";
 import { WeekPick } from "./WeekPick";
 import { sendTimes, timeWord } from "@/components/visit/TimePop";
 import s from "./flow.module.css";
 
 type Created = Schemas["VisitCreateOut"];
-type Act = (key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)) => Promise<void>;
+type Act = (key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)) => Promise<boolean>;
 
 /** 보낸 뒤 부르는 것: 만들어진 요청(업체 채팅 열기용) */
 type OnSent = (sent: { visitId: string; vendorName: string }[]) => void;
+/** 일부가 안 됐을 때의 안내를 부모에 넘겨요(#321 재리뷰 1): 요청 표가 화면에서 빠져도 남게. null이면 지움 */
+type OnFail = (text: string | null) => void;
 
-export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, act, onSent }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile"; draft: VisitDraft; stuck?: { vendor_id: string; state?: string | null }[]; today: string; busy: string | null; act: Act; onSent?: OnSent }) {
+export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, act, onSent, onFail }: { pid: string; trade: "dobae" | "mokgong" | "floor" | "tile"; draft: VisitDraft; stuck?: { vendor_id: string; state?: string | null }[]; today: string; busy: string | null; act: Act; onSent?: OnSent; onFail?: OnFail }) {
   const word = trade === "dobae" ? "도배" : trade === "floor" ? "마루" : trade === "tile" ? "타일" : "목공";
   const [days, setDays] = useState<Record<string, DayPick | null>>({});
   const [failed, setFailed] = useState<string | null>(null);
@@ -38,8 +40,9 @@ export function BoardVisitRequest({ pid, trade, draft, stuck = [], today, busy, 
   const btn = requestButton(open.length, picks.length, word);
   const send = () => act(`visit-req-${trade}`, async () => {
     setFailed(null);
+    onFail?.(null);
     const out = await call<Created>("POST", `/projects/${pid}/visits`, { trade, vendor_ids: picks.map((x) => x.vendor_id), picks: picks.map(({ vendor_id, day, half }) => ({ vendor_id, day, half })) });
-    if (out.failed.length) setFailed(`${out.failed.length}곳에는 보내지 못했어요. 업체 칸에서 다시 확인해 주세요.`);
+    if (out.failed.length) { const text = `${word} ${out.failed.length}곳에는 보내지 못했어요. 업체 칸에서 다시 확인해 주세요.`; if (onFail) onFail(text); else setFailed(text); }
     await sendTimes(pid, out.created.flatMap((c) => { const x = picks.find((p) => p.vendor_id === c.vendor_id); return x ? [{ visit_id: c.id, day: x.day, time: x.time }] : []; }));
     onSent?.(out.created.flatMap((c) => { const x = picks.find((p) => p.vendor_id === c.vendor_id); return x ? [{ visitId: c.id, vendorName: x.name }] : []; }));
     return out;
@@ -66,7 +69,7 @@ type Group = { trade: "dobae" | "mokgong" | "floor" | "tile"; word: string; draf
 
 /** 실측 날짜 한 번에 맞추기(12/1 B안 시안 d126): 공정 여럿의 담은 업체를 한 표(업체 줄 × 날짜 칸)에 모아 고르고,
  *  한 번 누르면 공정마다 POST /projects/{id}/visits로 보내요. 같은 반나절 두 곳은 '시간 겹침'(서버도 409) */
-export function AllVisitRequest({ pid, groups, today, busy, act, onSent }: { pid: string; groups: Group[]; today: string; busy: string | null; act: Act; onSent?: OnSent }) {
+export function AllVisitRequest({ pid, groups, today, busy, act, onSent, onFail }: { pid: string; groups: Group[]; today: string; busy: string | null; act: Act; onSent?: OnSent; onFail?: OnFail }) {
   // 줄 식별자는 공정 + 업체(#321 리뷰 1): 같은 업체를 두 공정에 담아도 공정마다 날짜를 따로 골라요
   const [days, setDays] = useState<Record<string, DayPick | null>>({});
   const [failed, setFailed] = useState<string | null>(null);
@@ -80,15 +83,16 @@ export function AllVisitRequest({ pid, groups, today, busy, act, onSent }: { pid
   // 안 된 공정은 까닭을 보여요. 일부만 됐어도 던지지 않아서 act가 화면을 서버 상태로 다시 불러와요
   const send = () => act("visit-req-all", async () => {
     setFailed(null);
+    onFail?.(null);
     const items = groups.flatMap((g) => {
       const mine = picks.filter((x) => x.trade === g.trade);
       return mine.length ? [{ trade: g.trade, vendor_ids: mine.map((x) => x.vendor_id), picks: mine.map(({ vendor_id, day, half }) => ({ vendor_id, day, half })) }] : [];
     });
     const out = await call<Schemas["VisitBatchOut"]>("POST", `/projects/${pid}/visits/batch`, { items });
     const { done, errors, lost } = batchOutcome(out.rows, picks);
-    const bad = errors.map((x) => `${groups.find((g) => g.trade === x.trade)?.word ?? ""} 요청은 보내지 못했어요(${x.message})`);
-    if (lost) bad.push(`${lost}곳에는 보내지 못했어요. 업체 단계에서 다시 확인해 주세요.`);
-    if (bad.length) setFailed(bad.join(" "));
+    // 성공한 공정이 목록에서 빠지면 이 표가 사라져서, 안내는 부모가 들고 있어요(#321 재리뷰 1)
+    const bad = batchFailText(errors, lost, (t) => groups.find((g) => g.trade === t)?.word ?? "");
+    if (bad) { if (onFail) onFail(bad); else setFailed(bad); }
     await sendTimes(pid, done.map(({ visit, pick }) => ({ visit_id: visit.id, day: pick.day, time: pick.time })));
     onSent?.(done.map(({ visit, pick }) => ({ visitId: visit.id, vendorName: pick.name })));
     return done.map(({ pick }) => `${pick.word} ${pick.name} ${dateShort(pick.day)}${pick.time ? ` ${timeWord(pick.time)}` : ""}`);

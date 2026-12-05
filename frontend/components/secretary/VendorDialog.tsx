@@ -29,7 +29,7 @@ import s from "./flow.module.css";
 
 type Detail = Schemas["VendorDetailOut"];
 type Reviews = Schemas["ReviewPageOut"];
-type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
+type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<boolean>;
 /** grade: 벽지(도배만, ?grade=) · photo: 처음 크게 볼 시공 사례(1부터, ?photo=). 옛 업체 화면 주소에서 넘어와요(#237 리뷰) */
 export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong" | "floor" | "tile"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
 const TRADE_WORD = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" } as const;

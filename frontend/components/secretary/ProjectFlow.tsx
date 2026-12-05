@@ -206,6 +206,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const now = stepOf(data, active);
   // 보드 칸(?step) · 업체 자세히(?vendor)로 넘어오면 폰에서도 플랜을 펼쳐 그 칸을 바로 보여요(#237 리뷰)
   const [open, setOpen] = useState(data.step != null || !!data.openVendor);
+  // #321 재리뷰 1: 실측 요청에서 일부가 안 됐을 때의 안내. 요청 표가 사라져도(성공한 공정이 목록에서 빠져도) 남아요
+  const [visitFail, setVisitFail] = useState<string | null>(null);
   const [tab, setTab] = useState(data.step ?? Math.min(now, 7));
   const [stdOpen, setStdOpen] = useState(data.openStd && !!std);
   // 보드 업체 · 실측 칸 공정: 공정 탭이 있으면 늘 고른 탭 공정(#234 리뷰: 탭과 보드가 어긋나지 않게), 하나면 보드 안 전환 단추로 골라요
@@ -551,8 +553,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
 
   /** said: 처리 결과 한 줄. 서버 결과를 보고 정해야 하면 함수로 줘요(null이면 안 붙여요, 예: 실측 요청 일부 실패) */
-  async function act(key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)) {
-    if (busy) return;
+  // 돌려주는 값: 요청이 실제로 됐는지(#321 재리뷰 2). 막혔거나(다른 요청 중) 실패하면 false라서, 부른 쪽이 다음 화면으로 넘어가지 않아요
+  async function act(key: string, fn: () => Promise<unknown>, said?: string | ((out: unknown) => string | null)): Promise<boolean> {
+    if (busy) return false;
     setBusy(key);
     setErr(null);
     try {
@@ -561,10 +564,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       if (line) setDone((x) => [...x, line]);
       setNudgeOff(false);
       startRefresh(() => router.refresh());
+      return true; // #321 재리뷰 2
     } catch (e) {
       setErr(errorText(e));
       // 요청 중간에 끊겨도 이미 저장된 것이 있을 수 있어서, 화면을 서버 상태로 다시 불러와요(#321 리뷰 2)
       startRefresh(() => router.refresh());
+      return false; // #321 재리뷰 2
     } finally { setBusy(null); }
   }
 
@@ -932,19 +937,19 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     );
     if (step === 3) return (
       <>
-        {oneTable ? <AllVisitRequest pid={pid} groups={visitGroups} today={today} busy={busy} act={act} onSent={openChatAfter} /> : null}
+        {oneTable ? <AllVisitRequest pid={pid} groups={visitGroups} today={today} busy={busy} act={act} onSent={openChatAfter} onFail={setVisitFail /* #321 재리뷰 1 */} /> : null}
         {/* 아직 요청하지 않은 담은 업체(draft)에는 실측 요청 뒤에도 보낼 수 있어요 */}
         {!oneTable && showDobae && !deal && draft?.vendors.length ? (
           <>
             {vs.length && dSend.length ? <p className={s.note}>아직 요청하지 않은 도배 업체 {dSend.length}곳에도 보낼 수 있어요.</p> : null}
-            <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} onSent={openChatAfter} />
+            <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} onSent={openChatAfter} onFail={setVisitFail /* #321 재리뷰 1 */} />
           </>
         ) : null}
         {showDobae && !vs.length && !deal && !draft?.vendors.length ? <p className={s.note}>먼저 업체 칸에서 도배 업체를 담아 주세요. <button type="button" className={s.boardLink} onClick={() => { setTrade("dobae"); setTab(2); }}>업체 칸으로</button></p> : null}
         {!oneTable && showMok && otherVendors && otherDraft?.vendors.length ? (
           <>
             {mvs.length && oSend.length ? <p className={s.note}>아직 요청하지 않은 {TRADE_WORD[oTrade]} 업체 {oSend.length}곳에도 보낼 수 있어요.</p> : null}
-            <BoardVisitRequest pid={pid} trade={oTrade} draft={otherDraft} stuck={mokPick.stuck} today={today} busy={busy} act={act} onSent={openChatAfter} />
+            <BoardVisitRequest pid={pid} trade={oTrade} draft={otherDraft} stuck={mokPick.stuck} today={today} busy={busy} act={act} onSent={openChatAfter} onFail={setVisitFail /* #321 재리뷰 1 */} />
           </>
         ) : null}
         {showMok && otherVendors && !mvs.length && !otherDraft?.vendors.length ? <p className={s.note}>{TRADE_WORD[oTrade]} 업체를 담으면 여기서 {TRADE_WORD[oTrade]} 실측 날짜도 골라요. <button type="button" className={s.boardLink} onClick={() => { setTrade(oTrade); setTab(2); }}>{TRADE_WORD[oTrade]} 업체 칸으로</button></p> : null}
@@ -1310,6 +1315,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             ) : null}
             {done.map((t, i) => <p key={`d${i}`} className={s.done} role="status">✓ {t}</p>)}
             {err ? <p className="mj-error" role="alert">{err}</p> : null}
+            {/* #321 재리뷰 1 */}
+            {visitFail ? <p className="mj-error" role="alert">{visitFail} <button type="button" className={s.inlineLink} onClick={() => setVisitFail(null)}>닫기</button></p> : null}
             {asks.map((a, i) => (a.past == null ? askView(a, i) : null))}
             {/* 담기 · 실측 요청 뒤 안내는 가장 새 말이라 맨 아래에(새로 물으면 사라져요) */}
             {nudgeView}
@@ -1363,7 +1370,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   );
 }
 
-type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
+// #321 재리뷰 2: 성공 여부를 돌려줘요
+type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<boolean>;
 const VISIT_WORD: Record<string, string> = { requested: "날짜 묻는 중", picked: "고른 날 보냄 · 업체 수락 기다림", booked: "실측 예정", visited: "다녀감 · 견적서 기다림", quoted: "견적서 옴" };
 
 type Card = ProjectVendors["local"][number];
@@ -1373,11 +1381,12 @@ function PickButton({ v, trade, pick, pid, busy, act, hint, round, onPicked }: {
   if (pick.live.has(v.vendor_id)) return <span className={s.note}>요청함 ✓</span>;
   const rule = pickRule(v, pick);
   const can = v.state === "ok" ? rule : { add: false, remove: rule.remove };
-  const go = async () => (can.add || can.remove) && act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 담았어요"}`);
+  // #321 재리뷰 2: 담기가 실제로 됐을 때만 true
+  const go = async (): Promise<boolean> => (can.add || can.remove) ? act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 담았어요"}`) : false;
   // 12/4 멘토 피드백 7 · 9: '+' 대신 글 단추 '실측 요청'. 누르면 그 업체 날짜 줄이 바로 열려요(onPicked). 보내기 전에는 '날짜 고르는 중'
   if (round) return (
     <button type="button" className={[s.reqb, v.shortlisted ? s.reqbOn : ""].join(" ")} aria-pressed={!!v.shortlisted} aria-label={`${v.name} ${v.shortlisted ? "빼기" : "담기"}`}
-      disabled={busy === v.vendor_id || !(can.add || can.remove)} onClick={(e) => { e.stopPropagation(); const add = !v.shortlisted; void go().then(() => { if (add) onPicked?.(); }); }}>{v.shortlisted ? "날짜 고르는 중" : "실측 요청"}</button>
+      disabled={busy === v.vendor_id || !(can.add || can.remove)} onClick={(e) => { e.stopPropagation(); const add = !v.shortlisted; void go().then((ok) => { if (ok && add) onPicked?.(); }); /* #321 재리뷰 2: 담기 실패 · 중복 차단이면 화면을 그대로 둬요 */ }}>{v.shortlisted ? "날짜 고르는 중" : "실측 요청"}</button>
   );
   return (
     <Button size="sm" variant={v.shortlisted ? "secondary" : "weak"} className={hint && can.add ? s.pickHint : undefined} busy={busy === v.vendor_id} disabled={!(can.add || can.remove)}

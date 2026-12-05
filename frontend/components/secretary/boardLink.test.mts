@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer, visitRowKey, batchOutcome } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer, visitRowKey, batchOutcome, batchFailText } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -559,4 +559,14 @@ test("실측 묶음: 같은 업체가 공정 둘에 담겨도 줄 · 결과가 �
     { trade: "mokgong", created: [{ id: "v2", vendor_id: "b1" }], failed: [] },
   ], picks);
   assert.deepEqual(both.done.map((x) => x.pick.day), ["2026-12-14", "2026-12-15"]);
+});
+
+test("실측 묶음: 일부만 됐을 때 안 된 공정과 까닭을 글로 남겨요(#321 재리뷰 1)", () => {
+  const word = (t: string) => ({ dobae: "도배", mokgong: "목공" })[t] ?? "";
+  // 두 공정 중 하나만 성공: 실패한 공정 이름과 서버가 준 까닭이 들어가요
+  assert.equal(batchFailText([{ trade: "mokgong", message: "3곳까지 담을 수 있어요." }], 0, word), "목공 요청은 보내지 못했어요(3곳까지 담을 수 있어요.)");
+  // 업체 단위로 못 보낸 수도 같이
+  assert.equal(batchFailText([], 2, word), "2곳에는 보내지 못했어요. 업체 단계에서 다시 확인해 주세요.");
+  // 모두 됐으면 안내 없음
+  assert.equal(batchFailText([], 0, word), null);
 });
