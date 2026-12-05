@@ -25,3 +25,6 @@
 .amt { text-align: right; font-size: var(--mj-type-label); white-space: nowrap; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin: 0; color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
 .link { min-height: var(--mj-hit-min); padding: 0; border: 0; background: none; color: var(--mj-link); font: inherit; font-weight: var(--mj-weight-semibold); cursor: pointer; }
+
+.why { margin: -2px 0 6px; color: var(--mj-text-mute); font-size: var(--mj-type-caption); line-height: 1.5; }
+.head small b { color: var(--mj-text); }

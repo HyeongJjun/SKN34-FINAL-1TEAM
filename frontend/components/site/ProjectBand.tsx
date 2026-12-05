@@ -99,7 +99,8 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
     return (
       <div className={s.band} data-mj-band="" data-slim="">
         <div className={s.in}>
-          <p className={s.pjNow}><b>{shortName ?? name}</b><span>{multi ? `공사 순서 ${tracks.map((t) => t.label).join(" → ")}` : <span className="mj-num">지금 {current + 1}/{steps.length} · {subNow ?? nowLabel}</span>}</span></p>
+          {/* 12/4 멘토 피드백 6: 제목 옆 공사 순서 글은 뺐어요(순서는 예정 공정표 카드 · 진행 칸에서) */}
+          <p className={s.pjNow}><b>{shortName ?? name}</b>{multi ? null : <span><span className="mj-num">지금 {current + 1}/{steps.length} · {subNow ?? nowLabel}</span></span>}</p>
         </div>
       </div>
     );

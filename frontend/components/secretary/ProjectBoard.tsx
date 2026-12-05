@@ -11,7 +11,7 @@ import s from "./board.module.css";
 
 export type BoardVendor = { trade: string; label: string; name: string; state: string; picked?: number };
 /** wait: 그 공정이 업체 차례(고객이 할 일 없음)면 그 글(12/4) */
-export type BoardTrade = { trade: string; label: string; now: number; start?: string | null; end?: string | null; wait?: string | null };
+export type BoardTrade = { trade: string; label: string; now: number; start?: string | null; end?: string | null; wait?: string | null; /** 예정 공정표의 공사일 수(12/4 멘토 피드백 4) */ days?: number | null };
 
 /** 공정 카드 '다음:' 글. 업체 단계에서 이미 담았으면 실측 날짜가 다음이에요 */
 export function nextTask(now: number, picked = 0): string {
@@ -21,10 +21,10 @@ export function nextTask(now: number, picked = 0): string {
 }
 
 /** 패널 단계 이름(플랜 8칸과 같은 순서) */
-const STEP_NAME = ["우리 집 정보", "시장견적서", "업체 담기", "실측 날짜", "견적서 · 업체 확정", "공사 날짜", "공사", "끝 확인 · 리뷰"] as const;
+const STEP_NAME = ["우리 집 정보", "시장견적서", "실측 요청", "실측 날짜", "견적서 · 업체 확정", "공사 날짜", "공사", "끝 확인 · 리뷰"] as const;
 /** '다음' 줄 아래 한 줄: 그 단계에서 무엇이 일어나는지 */
 const NEXT_HINT: Record<number, string> = {
-  2: "공정마다 3곳까지 담아 실측을 받아요",
+  2: "공정마다 3곳까지 실측을 요청해요",
   3: "업체가 날짜를 내면 하루에 몰 수 있어요",
   4: "업체가 실측 견적서를 보내면 실측이 끝나요",
   5: "업체 날짜를 한 축에 놓고 겹침을 봐요",
@@ -67,7 +67,7 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
   // 큰 단추: 업체 단계에서 한 곳이라도 담았으면 담은 공정의 실측 날짜로, 아니면 지금 할 일 카드로
   const pickedT = step === 2 ? live.filter((x) => x.now === 2 && pickedOf(x.trade) > 0) : [];
   const pickedN = pickedT.reduce((n, x) => n + pickedOf(x.trade), 0);
-  const goLabel = pickedT.length ? `담은 ${pickedN}곳 실측 날짜 잡기 ›` : step === 2 ? "대화에서 업체 담기 ›" : waiting ? (step === 3 ? "보낸 요청 보기 ›" : "진행 보기 ›") : `${task?.[0] ?? ""} ›`;
+  const goLabel = pickedT.length ? `${pickedN}곳 실측 날짜 고르기 ›` : step === 2 ? "대화에서 실측 요청하기 ›" : waiting ? (step === 3 ? "보낸 요청 보기 ›" : "진행 보기 ›") : `${task?.[0] ?? ""} ›`;
   // 날짜 막대: 공사 날짜 단계부터 서버가 준 공정별 시작 · 끝 날짜를 한 축에 놓아요
   const ds = trades.flatMap((x) => (x.start && x.end ? [x.start, x.end] : [])).sort();
   const lo = ds[0] ? Date.parse(ds[0]) : 0;
@@ -75,17 +75,17 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
   const pos = (x: BoardTrade) => (x.start && x.end ? { left: `${((Date.parse(x.start) - lo) / span) * 100}%`, width: `${Math.max(((Date.parse(x.end) - Date.parse(x.start)) / span) * 100, 6)}%` } : null);
   const dated = step >= 5 && ds.length > 0;
 
-  const row = (x: BoardTrade) => {
+  const row = (x: BoardTrade, i: number) => {
     const v = vendors.find((y) => y.trade === x.trade);
     const picked = v?.picked ?? 0;
     const slots = x.now === 2 && step === 2;
-    const right = x.now >= 8 ? "끝" : x.now > step ? `앞서 감 · ${v?.state ?? ""}` : slots ? (picked >= SLOTS ? "다 담음" : `${SLOTS - picked}곳 더`) : (v?.state ?? "");
+    const right = x.now >= 8 ? "끝" : x.now > step ? (v?.state ?? "") : slots ? (picked >= SLOTS ? "3곳 다 요청" : `${SLOTS - picked}곳 더`) : (v?.state ?? "");
     const p = dated ? pos(x) : null;
     const on = x.trade === active;
     return (
       <li key={x.trade}>
         <button type="button" className={on ? `${s.row} ${s.rowOn}` : s.row} onClick={() => onTrade(x.trade)} aria-pressed={on}>
-          <b>{x.label}</b>
+          <b><span className="mj-num">{i + 1}</span> {x.label}{!dated && x.days ? <small className={`${s.rowDays} mj-num`}> {x.days}일</small> : null}</b>
           {dated ? (
             <span className={s.lane}>
               <span className={s.track} aria-hidden="true">{p ? <i className={x.now >= 7 ? s.laneDone : undefined} style={p} /> : null}</span>
@@ -93,8 +93,8 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
             </span>
           ) : (
             <span className={s.who}>
-              {slots ? <span className={s.slot} aria-label={`${SLOTS}곳 중 ${picked}곳 담음`}>{Array.from({ length: SLOTS }, (_, i) => <i key={i} className={i < picked ? s.slotOn : undefined} />)}</span> : null}
-              <span>{v?.name ?? "아직 안 담음"}</span>
+              {slots ? <span className={`${s.slotN} mj-num`}>{picked}/{SLOTS}곳</span> : null}
+              <span>{v?.name ?? "아직 요청 안 함"}</span>
             </span>
           )}
           <em className={x.now >= 8 ? s.ok : x.now > step ? s.ahead : undefined}>{right}</em>
@@ -105,7 +105,7 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
 
   return (
     <aside id="jj-board" className={open ? `${s.board} ${s.open}` : s.board} aria-labelledby="jj-board-t">
-      <div className={s.head2}><h2 id="jj-board-t" className={s.title}>진행</h2><small>재재가 들고 있어요 · {trades.map((x) => x.label).join(" → ")}</small></div>
+      <div className={s.head2}><h2 id="jj-board-t" className={s.title}>진행</h2><small>재재가 들고 있어요</small></div>
 
       {done > 0 ? (
         <div className={s.past}>
@@ -151,7 +151,8 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
 
       <div className={s.foot}>
         <button type="button" onClick={onStd}><small>시장견적서</small><b className="mj-num">{std != null ? won(std) : "—"}</b></button>
-        <button type="button" onClick={onPlan}><small>{period?.final ? "공사" : "예상 공사"}</small><b className="mj-num">{period ? `${dateShort(period.start)}~${dateShort(period.end)}` : "—"}</b></button>
+        {/* 12/4 멘토 피드백 4: 확정 전에는 날짜 범위 대신 'N일'(서버 예상 공정표의 공사일 수 그대로) */}
+        <button type="button" onClick={onPlan}><small>{period?.final ? "공사" : "예상 공사 기간"}</small><b className="mj-num">{period ? (period.final ? `${dateShort(period.start)}~${dateShort(period.end)}` : `${period.days}일`) : "—"}</b></button>
       </div>
       <button type="button" className={s.home} onClick={onHome}><small>우리 집</small><span>{facts.join(" · ")}</span><i aria-hidden="true">›</i></button>
       <div className={s.links}>
