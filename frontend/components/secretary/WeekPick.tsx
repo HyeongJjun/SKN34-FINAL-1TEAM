@@ -91,6 +91,7 @@ export function WeekPick({ pid, vendors, today, value, onChange, head }: {
           <button type="button" disabled={from >= plus(today, 35)} onClick={() => setStart(plus(from, 7))} aria-label="다음 주">›</button>
         </span>
       </div>
+      <p className={s.swipe}>옆으로 밀면 다른 날짜가 보여요 →</p>
       <div className={s.scroll}>
         <table className={s.table}>
           <caption className="mj-sr">업체 줄 · 날짜 칸으로 실측 날짜 고르기</caption>

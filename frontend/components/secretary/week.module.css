@@ -41,3 +41,7 @@
 .table thead th { font-size: var(--mj-type-body); }
 .sun, .sun small { color: var(--mj-holiday); }
 .slot:not(.on):not(.clash) small { color: var(--mj-text-mute); }
+
+/* 폰: 표가 화면보다 넓어 옆으로 민다는 것을 알려요 */
+.swipe { display: none; margin: 0; color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
+@media (max-width: 640px) { .swipe { display: block; } }

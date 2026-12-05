@@ -303,3 +303,23 @@
 .nudgeStat li { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--mj-radius-field); background: var(--mj-surface-sub); font-size: var(--mj-type-label); }
 .nudgeStat span { color: var(--mj-text-sub); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nudgeStat em { font-style: normal; font-weight: var(--mj-weight-semibold); color: var(--mj-primary); }
+
+/* 12/4 멘토 피드백 7 · 9: 업체 카드 '실측 요청' 글 단추 */
+.reqb { position: absolute; top: 8px; right: 8px; min-height: 40px; padding: 0 14px; border: 1.5px solid var(--mj-primary); border-radius: 999px; background: var(--mj-surface); color: var(--mj-primary); font: inherit; font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); white-space: nowrap; cursor: pointer; }
+.reqbOn { background: var(--mj-primary); color: var(--mj-text-inverse); }
+.reqb:disabled { border-color: var(--mj-line); background: var(--mj-surface-sub); color: var(--mj-text-mute); cursor: default; }
+/* 12/4 멘토 피드백 8 · 10: 지금 할 일 고정 줄(입력 칸 위) */
+.pin { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border-top: 1px solid var(--mj-line); background: var(--mj-surface); }
+.pin b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinTag { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--mj-primary); color: var(--mj-text-inverse); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); }
+.pinGo { flex: none; margin-left: auto; min-height: 40px; padding: 0 16px; border: 1px solid var(--mj-line-control); border-radius: 999px; background: var(--mj-surface); font: inherit; font-weight: var(--mj-weight-bold); cursor: pointer; }
+/* 12/4 멘토 피드백 11: 금액 세 칸 비교 · 사진 견적서 미리보기 */
+.q3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.q3 > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--mj-surface-sub); }
+.q3 small { color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
+.q3 b { font-size: var(--mj-type-title-s); }
+.q3On { background: var(--mj-primary-weak) !important; outline: 1.5px solid var(--mj-primary); }
+.q3On small:last-child { color: var(--mj-primary); font-weight: var(--mj-weight-bold); }
+.qimg { display: block; width: 132px; height: 166px; object-fit: cover; object-position: top; border: 1px solid var(--mj-line); border-radius: 8px; }
+@media (max-width: 560px) { .q3 { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .sugg { flex-wrap: wrap; overflow-x: visible; } .pin { padding: 8px 12px; } }

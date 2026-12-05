@@ -75,7 +75,7 @@
 .row:hover { background: var(--mj-surface-sub); }
 .rowOn { background: var(--mj-primary-weak); box-shadow: inset 3px 0 0 var(--mj-primary); }
 .rowOn:hover { background: var(--mj-primary-weak-hover); }
-.row > b { flex: none; width: 32px; font-size: var(--mj-type-caption); }
+.row > b { flex: none; min-width: 32px; font-size: var(--mj-type-caption); white-space: nowrap; }
 .row em { margin-left: auto; flex: none; font-style: normal; font-weight: var(--mj-weight-semibold); color: var(--mj-text-sub); white-space: nowrap; }
 .row em.ok { color: var(--mj-ok); }
 .row em.ahead { color: var(--mj-primary); }
@@ -115,3 +115,6 @@
 .pick li b { font-size: var(--mj-type-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick li > span { grid-column: 1; font-size: var(--mj-type-caption); color: var(--mj-text-sub); }
 .pick li > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+
+.rowDays { font-weight: var(--mj-weight-regular, 400); color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
+.slotN { flex: none; color: var(--mj-primary); font-weight: var(--mj-weight-semibold); }
