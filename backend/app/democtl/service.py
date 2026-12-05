@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import Headers, UploadFile
 
@@ -379,6 +380,21 @@ async def _pass_visit_day(s: AsyncSession, v: Visit, today: date) -> None:
             .where(Visit.id == v.id, Visit.status == "booked")
             .values(booked_day=Visit.booked_day - back)
         )
+        # 업체 화면은 잡아 둔 칸(VisitHold)의 날짜로 견적서 폼을 열어서, 그 칸도 같은 날로 옮긴다.
+        # 옮길 자리가 이미 차 있으면(고유 제약) 칸은 그대로 두고 실측 날만 옮긴다
+        try:
+            async with s.begin_nested():
+                await s.execute(
+                    update(VisitHold)
+                    .where(
+                        VisitHold.visit_id == v.id,
+                        VisitHold.status == "active",
+                        VisitHold.kind == "booked",
+                    )
+                    .values(day=VisitHold.day - back)
+                )
+        except IntegrityError:
+            pass
         await s.commit()
         await s.refresh(v)
 
