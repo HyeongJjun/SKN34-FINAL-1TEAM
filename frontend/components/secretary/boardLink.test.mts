@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer, visitRowKey, batchOutcome, batchFailText } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -49,7 +49,7 @@ test("목공 업체만 나오면 목공 탭", () => {
 });
 
 test("도배 업체는 그 업체 상태대로: 견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸", () => {
-  assert.deepEqual(boardTarget("왜 비싸요?", A({ lead: "마루와벽 견적서가 표준견적서보다 높아요" }), Q, sq), { tab: 4, hi: ["d1"], trade: "dobae" });
+  assert.deepEqual(boardTarget("왜 비싸요?", A({ lead: "마루와벽 견적서가 시장견적서보다 높아요" }), Q, sq), { tab: 4, hi: ["d1"], trade: "dobae" });
   // 리뷰(#220): 견적서를 안 보낸 업체를 비교 칸으로 보내 안 보이던 것
   assert.deepEqual(boardTarget("결도배 견적서 어때요?", A({ notice: "도배 부자재 줄은 합계에 들어가요." }), Q, sq), { tab: 3, hi: ["d2"], trade: "dobae" });
 });
@@ -217,7 +217,7 @@ test("공정이 주소에서 재재 화면까지 이어져요(#234 리뷰: 목�
   assert.equal(withTrade("/projects/p1/plan", null), "/projects/p1/plan");
 });
 
-test("표준견적서 금액 출처(#234 리뷰): 공정별 금액 · 전체 금액이 늘 같은 기준", () => {
+test("시장견적서 금액 출처(#234 리뷰): 공정별 금액 · 전체 금액이 늘 같은 기준", () => {
   const pub = { total: 1_200_000, sum: { total: 2_000_000 }, parts: [{ trade: "mokgong", total: 800_000 }] }; // 공공 기준: 도배 본문 + 목공 줄
   const mq = { total: 6_754_000 }; // 전체 시장 단가
   const pq = { total: 6_633_000, parts: [{ trade: "dobae", quote: { total: 4_928_000 } }, { trade: "mokgong", quote: { total: 1_705_000 } }] }; // 공정별 시장 단가
@@ -266,7 +266,7 @@ test("재재가 챙긴 일(#234 리뷰): 고른 공정 상태로만, 그 공정 
   assert.deepEqual(autoDone({ asked: true, quoted: false, deal: false, maxTab: 3 })[2], ["업체에 실측 날짜 물어보기"]);
   // 도배 탭은 예전 그대로
   const dob = autoDone({ asked: true, quoted: true, deal: true, maxTab: 7 });
-  assert.deepEqual([dob[2], dob[4], dob[5]], [["업체에 실측 날짜 물어보기"], ["견적서를 표준견적서와 비교"], ["확정 공정표 만들기"]]);
+  assert.deepEqual([dob[2], dob[4], dob[5]], [["업체에 실측 날짜 물어보기"], ["견적서를 시장견적서와 비교"], ["확정 공정표 만들기"]]);
 });
 
 // 내 공사 목록 업체 줄(#234 리뷰): 도배 + 목공 공사에서 두 업체가 다 나오고, 링크는 그 업체 공정 탭으로
@@ -523,15 +523,50 @@ test("담은 업체의 못 하는 까닭 · 실측 칸에 보낼 곳", () => {
 });
 
 test("실측 칸 단추: 요청할 수 있는 업체가 없으면 단추 대신 안내(#292)", () => {
-  // 담은 업체가 모두 지금 요청할 수 없음(안 해요 · 가견적 준비 중 · 두 번 답 없음): 날짜 칸이 없으니 '반나절을 골라 주세요' 대신 안내
+  // 담은 업체가 모두 지금 요청할 수 없음(안 해요 · 가견적 준비 중 · 두 번 답 없음): 날짜 칸이 없으니 '날짜를 골라 주세요' 대신 안내
   for (const word of ["도배", "목공"]) {
     const none = requestButton(0, 0, word);
     assert.equal(none.show, false);
     assert.ok(!none.show && none.note.includes("요청할 수 있는 업체가 없어요"));
   }
   // 요청할 수 있는 업체가 섞여 있으면 기존 동작: 고르기 전 · 고른 뒤
-  assert.deepEqual(requestButton(2, 0, "목공"), { show: true, label: "반나절을 골라 주세요" });
+  assert.deepEqual(requestButton(2, 0, "목공"), { show: true, label: "날짜를 골라 주세요" });
   assert.deepEqual(requestButton(2, 1, "목공"), { show: true, label: "목공 1곳에 실측 요청 보내기" });
   // 보내는 업체는 요청할 수 있는 곳만(sendable)
   assert.deepEqual(sendable([{ vendor_id: "a" }, { vendor_id: "b" }], [{ vendor_id: "a" }]), [{ vendor_id: "b" }]);
+});
+
+test("실측 묶음: 같은 업체가 공정 둘에 담겨도 줄 · 결과가 공정마다 따로(#321 리뷰 1 · 2)", () => {
+  // 줄 식별자가 공정마다 달라 고른 날이 합쳐지지 않아요
+  assert.notEqual(visitRowKey("dobae", "b1"), visitRowKey("mokgong", "b1"));
+  const picks = [
+    { trade: "dobae", vendor_id: "b1", day: "2026-12-14", half: "am" },
+    { trade: "mokgong", vendor_id: "b1", day: "2026-12-15", half: "pm" },
+    { trade: "floor", vendor_id: "f1", day: "2026-12-16", half: "am" },
+  ];
+  // 가운데 공정(목공)이 통째로 안 돼도 앞뒤 공정은 처리되고, 된 요청은 제 공정의 고른 날과 짝지어져요
+  const out = batchOutcome([
+    { trade: "dobae", created: [{ id: "v1", vendor_id: "b1" }], failed: [] },
+    { trade: "mokgong", created: [], failed: [], error: { message: "3곳까지 담을 수 있어요." } },
+    { trade: "floor", created: [{ id: "v3", vendor_id: "f1" }], failed: [{ vendor_id: "f2" }] },
+  ], picks);
+  assert.deepEqual(out.done.map((x) => [x.visit.id, x.pick.trade, x.pick.day]), [["v1", "dobae", "2026-12-14"], ["v3", "floor", "2026-12-16"]]);
+  assert.deepEqual(out.errors, [{ trade: "mokgong", message: "3곳까지 담을 수 있어요." }]);
+  assert.equal(out.lost, 1);
+  // 같은 업체 두 공정이 모두 되면 각각 제 날짜로
+  const both = batchOutcome([
+    { trade: "dobae", created: [{ id: "v1", vendor_id: "b1" }], failed: [] },
+    { trade: "mokgong", created: [{ id: "v2", vendor_id: "b1" }], failed: [] },
+  ], picks);
+  assert.deepEqual(both.done.map((x) => x.pick.day), ["2026-12-14", "2026-12-15"]);
+});
+
+test("실측 묶음: 일부만 됐을 때 안 된 공정과 까닭을 글로 남겨요(#321 재리뷰 1)", () => {
+  const word = (t: string) => ({ dobae: "도배", mokgong: "목공" })[t] ?? "";
+  // 두 공정 중 하나만 성공: 실패한 공정 이름과 서버가 준 까닭이 들어가요
+  assert.equal(batchFailText([{ trade: "mokgong", message: "3곳까지 담을 수 있어요." }], 0, word), "목공 요청은 보내지 못했어요(3곳까지 담을 수 있어요.)");
+  // 업체 단위로 못 보낸 수도 같이
+  assert.equal(batchFailText([], 2, word), "2곳에는 보내지 못했어요. 업체 단계에서 다시 확인해 주세요.");
+  // 모두 됐으면 안내 없음
+  assert.equal(batchFailText([], 0, word), null);
 });

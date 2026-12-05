@@ -243,7 +243,7 @@ export function sendable<T extends { vendor_id: string }>(draft: T[] | null | un
  *  있으면 반나절을 고른 수에 맞는 글. 도배 · 목공 · 마루 · 타일 같은 규칙 */
 export function requestButton(open: number, picked: number, word: string): { show: false; note: string } | { show: true; label: string } {
   if (open === 0) return { show: false, note: "지금 실측을 요청할 수 있는 업체가 없어요. 업체 칸에서 빼거나 다른 업체를 담아 주세요." };
-  return { show: true, label: picked ? `${word} ${picked}곳에 실측 요청 보내기` : "반나절을 골라 주세요" };
+  return { show: true, label: picked ? `${word} ${picked}곳에 실측 요청 보내기` : "날짜를 골라 주세요" };
 }
 /** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.
  *  다른 벽지를 미리 보면 %는 그 벽지 기준이라 금액을 숨겨요(#237 리뷰). 공사 벽지를 모르면 숨겨요 */
@@ -265,7 +265,7 @@ export function withQuery(path: string, search: string, set: Record<string, stri
   return s ? `${path}?${s}` : path;
 }
 
-/** 표준견적서 금액의 출처를 한 곳에서 정해요(#234 리뷰: 공정별 금액 · 전체 금액 · 창이 같은 기준).
+/** 시장견적서 금액의 출처를 한 곳에서 정해요(#234 리뷰: 공정별 금액 · 전체 금액 · 창이 같은 기준).
  *  - 공정이 둘 이상(view.parts가 있음): 모든 공정의 공정별 시장 단가가 왔을 때만 시장 단가("parts"), 하나라도 없으면 공공 기준("public").
  *    전체 시장 단가(market)는 쓰지 않아요(공정별 값과 기준이 섞이지 않게)
  *  - 공정이 하나: 시장 단가가 있으면 그 값("market"), 없으면 공공 기준
@@ -293,9 +293,9 @@ export function stdSource(d: {
 /** 보드 칸마다 '재재가 챙긴 일'(#234 리뷰): 고른 공정 상태로만 채우고, 그 공정 보드에 없는 칸(maxTab 넘음)은 비워요 */
 export function autoDone(st: { asked: boolean; quoted: boolean; deal: boolean; maxTab: number }): Record<number, string[]> {
   const all: Record<number, string[]> = {
-    0: ["집 정보 정리"], 1: ["표준견적서 계산"],
+    0: ["집 정보 정리"], 1: ["시장견적서 계산"],
     2: st.asked ? ["업체에 실측 날짜 물어보기"] : [],
-    4: st.quoted ? ["견적서를 표준견적서와 비교"] : [],
+    4: st.quoted ? ["견적서를 시장견적서와 비교"] : [],
     5: st.deal ? ["확정 공정표 만들기"] : [],
   };
   return Object.fromEntries(Object.entries(all).filter(([k]) => Number(k) <= st.maxTab));
@@ -345,4 +345,23 @@ export function quoteAction(r: { visit_id: string; expired?: boolean | null; req
   if (dealVisit) return dealVisit === r.visit_id ? "done" : "closed";
   if (r.expired) return r.requote_at ? "requoted" : "requote";
   return r.seen_ver != null ? "confirm" : "wait";
+}
+
+/** 실측 묶음 표의 줄 식별자(#321 리뷰 1): 같은 업체가 공정 둘에 담겨도 공정마다 줄 · 고른 날이 따로예요 */
+export const visitRowKey = (trade: string, vendorId: string): string => `${trade}:${vendorId}`;
+
+/** 묶음 실측 요청(/visits/batch) 결과를 공정 + 업체로 고른 날과 맞춰요(#321 리뷰 2).
+ *  done: 만들어진 요청과 그 줄에서 고른 날 · errors: 통째로 안 된 공정 · lost: 업체 단위로 못 보낸 수 */
+export function batchOutcome<P extends { trade: string; vendor_id: string }, V extends { vendor_id: string | null }>(
+  rows: { trade: string; created: V[]; failed: unknown[]; error?: { message: string } | null }[], picks: P[],
+): { done: { visit: V; pick: P }[]; errors: { trade: string; message: string }[]; lost: number } {
+  const done = rows.flatMap((r) => r.created.flatMap((c) => { const x = picks.find((p) => p.trade === r.trade && p.vendor_id === c.vendor_id); return x ? [{ visit: c, pick: x }] : []; }));
+  return { done, errors: rows.flatMap((r) => (r.error ? [{ trade: r.trade, message: r.error.message }] : [])), lost: rows.reduce((n, r) => n + r.failed.length, 0) };
+}
+
+/** 묶음 실측 요청에서 안 된 것의 안내 글(#321 재리뷰 1). 없으면 null. 화면을 다시 불러와도 남게 부모가 들고 있어요 */
+export function batchFailText(errors: { trade: string; message: string }[], lost: number, wordOf: (trade: string) => string): string | null {
+  const bad = errors.map((x) => `${wordOf(x.trade)} 요청은 보내지 못했어요(${x.message})`);
+  if (lost) bad.push(`${lost}곳에는 보내지 못했어요. 업체 단계에서 다시 확인해 주세요.`);
+  return bad.length ? bad.join(" ") : null;
 }

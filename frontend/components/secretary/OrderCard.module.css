@@ -1,5 +1,5 @@
 /* 공사 순서 막대 카드(12/2 시안 08). 색 · 글자는 토큰만 */
-.card { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 14px; border-radius: var(--mj-radius-card); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; }
+.card { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 14px 16px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); min-width: 0; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }
 .head small { color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
 .grid { display: flex; flex-direction: column; min-width: 0; }
@@ -25,3 +25,6 @@
 .amt { text-align: right; font-size: var(--mj-type-label); white-space: nowrap; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin: 0; color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
 .link { min-height: var(--mj-hit-min); padding: 0; border: 0; background: none; color: var(--mj-link); font: inherit; font-weight: var(--mj-weight-semibold); cursor: pointer; }
+
+.why { margin: -2px 0 6px; color: var(--mj-text-mute); font-size: var(--mj-type-caption); line-height: 1.5; }
+.head small b { color: var(--mj-text); }

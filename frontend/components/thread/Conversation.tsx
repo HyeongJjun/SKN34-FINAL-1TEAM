@@ -18,6 +18,7 @@ import { gwaWa, slotText } from "@/components/visit/text";
 import { ChangeSheet } from "./ChangeSheet";
 import { Composer } from "./Composer";
 import { MessageList, type Pending } from "./MessageList";
+import { ProposalCard } from "./ProposalCard";
 import { inner, MoreMenu } from "./MoreMenu";
 import { readOnlyText } from "./text";
 import s from "./thread.module.css";
@@ -47,6 +48,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
   const [pending, setPending] = useState<(Pending & { fileId?: string })[]>([]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [changeOpen, setChangeOpen] = useState(false);
+  // 이 대화의 실측 상태 이벤트를 받은 횟수(제안 카드 다시 읽기용)
+  const [visitTick, setVisitTick] = useState(0);
   const [moreBusy, setMoreBusy] = useState(false);
   const [unblockErr, setUnblockErr] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -70,6 +73,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
     if (e.type === "msg") { if (e.data.thread_id === tid) void catchUp(); return; }
     if (e.type === "state") {
       if ((e.data.kind === "visit" && e.data.id === thread.visit_id) || e.data.id === tid) router.refresh();
+      // 실측 상태가 바뀌면(업체가 다른 날을 제안 등) 제안 카드도 다시 읽어요. 새 글이 없어도 카드가 떠야 해요(#321 리뷰)
+      if (e.data.kind === "visit" && e.data.id === thread.visit_id) setVisitTick((n) => n + 1);
       return;
     }
     void catchUp();
@@ -181,7 +186,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
   const quote = inner(thread.links.quote);
   const project = inner(thread.links.project);
   const writable = thread.status === "open" && thread.can.write;
-  const quick = role === "customer" && writable && visit?.status === "booked";
+  // 빠른 답: 고객은 실측 확정 뒤 · 실측 전, 업체는 실측 전(요청 · 날짜 수락 · 확정)까지만
+  const quick = writable && (role === "customer" ? visit?.status === "booked" : !after);
   const scheduleHref = role === "customer" ? (thread.project_id ? `/projects/${enc(thread.project_id)}/visits` : null) : "/vendor?tab=sched";
   const bandText = role === "vendor" ? [visitLine, visit?.areaLabel ?? thread.area_label].filter(Boolean).join(" · ") : visitLine;
 
@@ -194,6 +200,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
             <b>{thread.title}</b>
             <span className="mj-num">{visit?.areaLabel ?? thread.area_label ?? ""}</span>
           </p>
+          {/* 업체: 실측 뒤에는 채팅에서 바로 견적서 올리기(11/30 멘토) */}
+          {quote && visit && (visit.status === "visited" || visit.status === "booked") ? <Button size="sm" href={quote}>견적서 올리기</Button> : null}
           <div className={s.bandMenu}><MoreMenu thread={thread} visit={visit} role={role} /></div>
         </div>
       ) : (
@@ -231,9 +239,15 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
           onDrop={(k) => setPending((list) => list.filter((x) => x.key !== k))}
           onMore={msgs[0] && msgs[0].seq > 1 ? loadOlder : undefined}
           moreBusy={moreBusy}
+          quoteHref={quote}
+          projectHref={thread.project_id ? `/projects/${enc(thread.project_id)}/assistant` : null}
         />
       </div>
 
+      {/* 업체가 다른 날을 제안하면 입력 칸 위에 수락 카드(12/4 멘토 피드백 9) */}
+      {role === "customer" && thread.project_id && thread.visit_id ? (
+        <ProposalCard projectId={thread.project_id} visitId={thread.visit_id} vendor={thread.title} tick={msgs.length + visitTick} />
+      ) : null}
       {writable ? (
         <Composer onSend={sendText} onPhoto={sendPhoto} scheduleHref={scheduleHref} quick={quick} vendor={role === "vendor"} />
       ) : (
