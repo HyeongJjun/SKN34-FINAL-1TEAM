@@ -16,15 +16,9 @@
 .on .bx { border-color: var(--mj-primary); background: var(--mj-primary); }
 .tile:disabled { opacity: 0.45; cursor: default; }
 
-.or { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
-.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--mj-line); }
-.ask { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1.5px solid var(--mj-line-control); border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-shadow-raise); }
-.askIn { flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: var(--mj-type-body); color: var(--mj-text); outline: none; }
-.askIn::placeholder { color: var(--mj-text-placeholder); }
-.ask:focus-within { border-color: var(--mj-primary); }
-.go { flex: none; min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--mj-radius-btn-lg); background: var(--mj-primary); color: var(--mj-text-inverse); font: inherit; font-size: var(--mj-type-body); font-weight: var(--mj-weight-bold); white-space: nowrap; cursor: pointer; }
-.go:hover { background: var(--mj-primary-hover); }
-.read { margin: 10px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--mj-badge-ok-bg); color: var(--mj-badge-ok-fg); font-size: var(--mj-type-caption); }
+.go { display: block; width: 100%; min-height: 56px; margin-top: 16px; padding: 0 20px; border: 0; border-radius: var(--mj-radius-btn-lg); background: var(--mj-primary); color: var(--mj-text-inverse); font: inherit; font-size: var(--mj-type-title-s); font-weight: var(--mj-weight-bold); white-space: nowrap; cursor: pointer; }
+.go:disabled { background: var(--mj-surface-sub); color: var(--mj-text-mute); cursor: default; }
+.go:hover:not(:disabled) { background: var(--mj-primary-hover); }
 .trust { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 14px 0 0; color: var(--mj-text-sub); font-size: var(--mj-type-caption); }
 .trust span::before { content: "✓ "; color: var(--mj-ok); font-weight: var(--mj-weight-bold); }
 

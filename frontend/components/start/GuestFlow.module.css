@@ -83,6 +83,8 @@ button.fin { cursor: pointer; }
 
 .input { display: flex; gap: 8px; padding: 10px 16px 4px; border-top: 1px solid var(--mj-line); background: var(--mj-surface); }
 .input textarea { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--mj-line-control); border-radius: var(--mj-radius-field); font: inherit; resize: none; background: var(--mj-surface); }
+.input textarea:disabled { background: var(--mj-surface-sunken); color: var(--mj-text-mute); cursor: not-allowed; }
+.lockNote { margin: 0; padding: 6px 16px 0; color: var(--mj-text-mute); font-size: var(--mj-type-caption); background: var(--mj-surface); }
 .rule { margin: 0; padding: 0 16px 10px; color: var(--mj-text-mute); font-size: var(--mj-type-caption); text-align: center; background: var(--mj-surface); }
 
 /* 오른쪽 노트(폰은 '재재 노트' 띠를 누르면 대화 위에 펼쳐요) */
