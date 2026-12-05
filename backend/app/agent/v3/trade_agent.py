@@ -68,7 +68,13 @@ def _run_common(task: Task, kb: KB) -> Part:
     ko = spec.ko
     told = False  # 날짜나 확인할 곳까지 이미 말했는지('실측 때 물어보세요' 꼬리를 뺄지)
 
-    if "price" in flags or (spec.calc and TOTAL_Q.search(task.text)):
+    interpreted = kb.interpretations.get((code, task.search_text))
+    nonprice = (
+        code == "dobae"
+        and task.ctx.mode == "llm"
+        and getattr(interpreted, "price_requested", None) is False
+    )
+    if not nonprice and ("price" in flags or (spec.calc and TOTAL_Q.search(task.text))):
         if spec.calc and facts and facts.standard:
             # 여러 공종 견적이면 전체 합계 대신 이 공종 합계를 먼저 말한다
             # 줄 하나를 물으면 그 줄 카드가 보이니 합계 글을 첫 줄로 두지 않는다
