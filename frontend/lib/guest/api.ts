@@ -6,7 +6,7 @@ import { checkDraft, projectName, stepName, toHomeInfo, type HomeInfo } from "./
 
 export type GuestStandard = Schemas["GuestStandardOut"];
 
-/** 로그인 없이 표준견적서 계산(POST /guest/standard). 서버가 저장하지 않아요 */
+/** 로그인 없이 시장견적서 계산(POST /guest/standard). 서버가 저장하지 않아요 */
 export async function calcGuest(info: HomeInfo, mock: boolean): Promise<GuestStandard> {
   if (mock) return (await import("@/lib/mock/v3a/standard")).mockGuestStandard(info);
   return call<GuestStandard>("POST", "/guest/standard", info);
@@ -17,6 +17,8 @@ export function guestBody(): { key: string; body: HomeInfo } | null {
   const g = readGuest();
   if (!g) return null;
   const d = draftOf(g);
+  // 공정을 하나도 안 골랐으면 옮기지 않아요(서버가 422로 막아요). 공사 고르기부터 다시 해요(12/3 리뷰)
+  if (!d.dobae && !d.mok && !d.flo) return null;
   return Object.keys(checkDraft(d)).length ? null : { key: g.key, body: toHomeInfo(d) };
 }
 
@@ -44,7 +46,7 @@ export type Ongoing = { id: string; name: string; step: string; href?: string };
 export async function myOngoing(): Promise<Ongoing[]> {
   try {
     const list = await call<Schemas["MyProjectOut"][]>("GET", "/projects");
-    return list.filter((p) => p.phase !== "done").map((p) => ({ id: p.id, name: projectName(p.emd, p.region, p.trades), step: stepName(p.current) }));
+    return list.filter((p) => p.phase !== "done").map((p) => ({ id: p.id, name: projectName(p.emd, p.region, p.trades, p.title), step: stepName(p.current) }));
   } catch {
     return [];
   }

@@ -5,7 +5,6 @@
 
 - 되물어야 하는 질문(ask=true)에 붙인 비율(놓침 확인)과, 되물으면 안 되는 질문(ask=false)에 붙인 비율(남발 확인)
 - 화면 도구 결과는 빈 값으로 돌려준다. 지식 검색은 '맞는 자료 없음'
-- Jev는 끈다(JEV_ENABLED=false). 표시만 재고 입구 분류 비용을 쓰지 않는다
 - 키는 루트 .env에서 읽고 출력하지 않는다. Redis가 켜져 있어야 한다(docker compose up -d redis)
 """
 
@@ -26,7 +25,7 @@ def _env() -> None:
         key, _, value = line.partition("=")
         if key in KEYS and value and key not in os.environ:
             os.environ[key] = value
-    os.environ.update({"LLM_LIVE": "true", "JEV_ENABLED": "false", "APP_ENV": "local"})
+    os.environ.update({"LLM_LIVE": "true", "APP_ENV": "local"})
     os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 

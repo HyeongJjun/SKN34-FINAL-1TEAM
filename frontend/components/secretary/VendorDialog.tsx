@@ -1,10 +1,10 @@
 "use client";
-// 업체 자세히 창(2026-11-26 사용자): 재재 보드에서 업체 이름을 누르면 화면을 옮기지 않고 재재 화면 위 큰 창으로 봐요(표준견적서 창과 같은 틀).
+// 업체 자세히 창(2026-11-26 사용자): 재재 보드에서 업체 이름을 누르면 화면을 옮기지 않고 재재 화면 위 큰 창으로 봐요(시장견적서 창과 같은 틀).
 // 읽기: GET /projects/{id}/vendors/{vid}?trade=(가견적 · 별점 · 시공 사례는 서버 값 그대로, 화면은 더하지 않아요). 남의 공사 · 목록 밖 업체면 404 글.
 // 사진 주소는 lib/api/shortlist.photoSrc와 같아요(그 파일은 서버 전용이라 창에서 import하지 않아요).
 // 담기 · 빼기는 보드와 같은 act(결과 한 줄이 대화에 붙어요).
 // 옛 업체 화면(/vendors/{vid})은 이 창으로 넘어와요(#237). 그래서 옛 화면이 하던 일을 여기서 다 해요: 벽지 고르기 · 이 벽지는 안 해요 ·
-// 가견적 줄(표준견적서 안 · 밖, 공급가 · 부가세) · 목공 줄 · 시공 사례 크게 보기 · 리뷰 전체(정렬 · 더 보기) · 외부 리뷰 · 사업자 정보 · 신고.
+// 가견적 줄(시장견적서 안 · 밖, 공급가 · 부가세) · 목공 줄 · 시공 사례 크게 보기 · 리뷰 전체(정렬 · 더 보기) · 외부 리뷰 · 사업자 정보 · 신고.
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -29,10 +29,10 @@ import s from "./flow.module.css";
 
 type Detail = Schemas["VendorDetailOut"];
 type Reviews = Schemas["ReviewPageOut"];
-type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<void>;
+type Act = (key: string, fn: () => Promise<unknown>, said?: string) => Promise<boolean>;
 /** grade: 벽지(도배만, ?grade=) · photo: 처음 크게 볼 시공 사례(1부터, ?photo=). 옛 업체 화면 주소에서 넘어와요(#237 리뷰) */
-export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
-const TRADE_WORD = { dobae: "도배", mokgong: "목공" } as const;
+export type VendorOpen = { vendorId: string; trade: "dobae" | "mokgong" | "floor" | "tile"; grade?: "basic" | "economy" | null; photo?: number | null; sort?: "low" | null } | null;
+const TRADE_WORD = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" } as const;
 
 export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: string; open: VendorOpen; onClose: () => void; busy: string | null; act: Act; pick: PickState }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -89,17 +89,18 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   // 보드 줄과 같은 규칙(#220 리뷰): 확정 · 실측 요청 · 남은 칸에 따라 담기 · 빼기를 막아요
   const can = open ? pickRule({ vendor_id: open.vendorId, shortlisted: picked }, pick) : { add: false, remove: false };
   const shut = open && pick.live.has(open.vendorId) ? "실측 요청한 업체예요" : pick.locked ? `${TRADE_WORD[t]} 업체를 확정했어요` : !picked && !can.add ? "3곳을 다 담았어요" : null;
-  // 도배는 v3 가견적(보드 · 목록과 같은 값). 서버가 v3를 도배만 세서 목공은 목록과 같은 기존 가견적(estimate)을 써요
-  const est = t === "dobae" ? v?.estimate_v3 ?? null : null;
-  const mok = t === "mokgong" ? v?.estimate ?? null : null;
+  // 도배 · 목공(#290)은 v3 가견적(보드 · 목록과 같은 값). 마루 · 타일 · v3 단가가 없는 목공 업체는 목록과 같은 기존 가견적(estimate)
+  const est = t === "dobae" || t === "mokgong" ? v?.estimate_v3 ?? null : null;
+  const mok = t !== "dobae" && !est ? v?.estimate ?? null : null;
+  const nope = t === "mokgong" ? "이 일은 안 해요" : "이 벽지는 안 해요";
   // 고른 벽지를 업체가 안 하면 금액 · 비교 · 줄을 숨기고 담기를 막아요(옛 업체 화면과 같은 규칙, #237 리뷰)
   const vv = v ? vendorView(v, t) : null;
   const shownGrade = v?.grade ?? grade ?? "basic";
-  const lines = est && vv?.state === "ok" ? estimateLines(est.lines, shownGrade) : null;
+  const lines = est && vv?.state === "ok" ? estimateLines(est.lines, shownGrade, t === "mokgong" ? "mokgong" : "dobae") : null;
   // %는 보여 준 벽지 기준이에요. 기준 금액은 같은 벽지일 때만(서버 standard_total은 공사 벽지 기준), 다르면 어느 벽지로 견줬는지만 알려요
-  const basis = est ? compareBasis(shownGrade, baseGrade, v?.standard_total ?? null) : null;
+  const basis = est ? (t === "mokgong" ? v?.standard_total ?? null : compareBasis(shownGrade, baseGrade, v?.standard_total ?? null)) : null;
   const cmp = compareText(est?.vs_standard_pct) ?? "";
-  const compareLine = basis != null ? `${cmp} · 기준 ${TRADE_WORD[t]} 시장 단가 ${won(basis)}` : cmp.replace("표준견적서", `${shownGrade === "economy" ? "합지" : "실크"} 시장 단가`);
+  const compareLine = basis != null ? `${cmp} · 기준 ${TRADE_WORD[t]} 시장 단가 ${won(basis)}` : cmp.replace("시장견적서", `${shownGrade === "economy" ? "합지" : "실크"} 시장 단가`);
   const pr = v?.profile;
   const biz = pr ? [
     { key: "name", label: "상호 · 대표자", value: [pr.biz_name, pr.owner_name].filter(Boolean).join(" · ") },
@@ -136,9 +137,9 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                       <span className={s.note}>{TRADE_WORD[t]} 가견적 · 부가세 포함</span>
                       {mok ? <b className="mj-num">{won(mok.total)}</b>
                         : vv?.state === "ok" && est ? <b className="mj-num">{won(est.total)}</b>
-                        : <b>{vv?.state === "paper_unsupported" ? "이 벽지는 안 해요" : "가견적 준비 중"}</b>}
+                        : <b>{vv?.state === "paper_unsupported" ? nope : "가견적 준비 중"}</b>}
                       {vv?.state === "ok" && est?.vs_standard_pct != null ? <span className={s.note}>{compareLine}</span> : null}
-                      {vv?.state === "no_estimate" ? <span className={s.note}>업체가 단가를 확인하면 보여요</span> : null}
+                      {vv?.state === "no_estimate" ? <span className={s.note}>업체 단가로 이 집 가견적을 만들 수 있으면 보여요</span> : null}
                     </div>
                   </div>
                   <dl className={s.vdRows}>
@@ -165,10 +166,10 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                     <summary className={s.site}>가견적 줄 보기 · 업체 단가 × 믿집 수량</summary>
                     {lines.outside.length ? (
                       <>
-                        <QuoteLines lines={lines.inside} caption={`${name} 가견적 줄 · 표준견적서와 같은 일`} />
-                        {/* 퍼티 · 식대 · 운송비처럼 표준견적서에 없는 줄은 따로. 표준견적서와 견준 %에서는 빠져요(API in_standard) */}
-                        <p className={s.note}>표준견적서에 없는 줄 · 표준견적서와 견줄 때는 빼요</p>
-                        <QuoteLines lines={lines.outside} totals={{ supply: est.supply, vat: est.vat, total: est.total }} vatSplit caption={`${name} 가견적 줄 · 표준견적서에 없는 일`} />
+                        <QuoteLines lines={lines.inside} caption={`${name} 가견적 줄 · 시장견적서와 같은 일`} />
+                        {/* 퍼티 · 식대 · 운송비처럼 시장견적서에 없는 줄은 따로. 시장견적서와 견준 %에서는 빠져요(API in_standard) */}
+                        <p className={s.note}>시장견적서에 없는 줄 · 시장견적서와 견줄 때는 빼요</p>
+                        <QuoteLines lines={lines.outside} totals={{ supply: est.supply, vat: est.vat, total: est.total }} vatSplit caption={`${name} 가견적 줄 · 시장견적서에 없는 일`} />
                       </>
                     ) : (
                       <QuoteLines lines={lines.inside} totals={{ supply: est.supply, vat: est.vat, total: est.total }} vatSplit caption={`${name} 가견적 줄`} />
@@ -177,9 +178,9 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                 ) : null}
                 {mok ? (
                   <details className={s.card}>
-                    <summary className={s.site}>목공 가견적 줄 보기 · 업체 단가 × 믿집 수량</summary>
+                    <summary className={s.site}>{TRADE_WORD[t]} 가견적 줄 보기 · 업체 단가 × 믿집 수량</summary>
                     <QuoteLines lines={mok.lines.map((l) => ({ key: l.key, name: l.name, note: l.included_in_name ? `${l.included_in_name}에 포함` : undefined, qty: l.qty, unit: l.unit, unitPrice: l.unit_price, amount: l.included_in ? null : l.amount }))}
-                      totals={{ supply: mok.supply, vat: mok.vat, total: mok.total }} vatSplit caption={`${name} 목공 가견적 줄`} />
+                      totals={{ supply: mok.supply, vat: mok.vat, total: mok.total }} vatSplit caption={`${name} ${TRADE_WORD[t]} 가견적 줄`} />
                   </details>
                 ) : null}
                 {v.profile.portfolio.length ? (
@@ -232,7 +233,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                   setV((x) => (x ? { ...x, shortlisted: !picked } : x));
                   setSaid(picked ? "뺐어요." : "담았어요. 창을 닫고 실측 칸에서 날짜를 골라요.");
                 }, `${TRADE_WORD[t]} ${name}${picked ? " 뺐어요" : " 담았어요"}`)}>
-                {shut ?? (picked ? "빼기" : vv.state === "paper_unsupported" ? "이 벽지는 안 해요" : vv.state === "blocked_retry" ? "두 번 답이 없어 더 요청할 수 없어요" : "담기")}
+                {shut ?? (picked ? "빼기" : vv.state === "paper_unsupported" ? nope : vv.state === "blocked_retry" ? "두 번 답이 없어 더 요청할 수 없어요" : "담기")}
               </Button>
             ) : null}
           </div>

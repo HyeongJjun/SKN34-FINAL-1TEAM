@@ -63,7 +63,7 @@ def test_project_v3_columns(api):
 
 
 def test_standard_quote_scope_share_ver(api):
-    base(api)  # 실측 요청이 표준견적서를 만든다
+    base(api)  # 실측 요청이 시장견적서를 만든다
     assert query("select scope, faces, share_ver from standard_quotes")[0]["scope"] == "full"
     raises(Check, "update standard_quotes set scope = 'partial'")  # 공간 몫 표 판 없음
     query(
@@ -99,6 +99,7 @@ def test_price_rows_ver_and_line_mode(api):
     priced(api, "maru@mitjip.test", "마루와벽")
     assert {r["rows_ver"] for r in query("select rows_ver from vendor_price_sets")} == {"dobae_v2"}
     raises(Check, "update vendor_price_sets set rows_ver = 'mokgong_v1'")  # 도배 묶음
+    raises(Check, "update vendor_price_sets set rows_ver = 'mokgong_v3'")
     raises(Check, "update vendor_price_sets set rows_ver = 'dobae_v9'")
     query("update vendor_price_sets set rows_ver = 'dobae_v3'")
     assert {r["mode"] for r in query("select mode from vendor_price_lines")} <= {

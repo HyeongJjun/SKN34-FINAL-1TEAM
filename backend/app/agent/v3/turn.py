@@ -1,35 +1,102 @@
-"""한 턴 (무료 · LLM 모드 공통). agents.md 2.1 · 10.1절.
+"""한 턴 (LLM 미사용 · LLM 모드 공통). agents.md 2.1 · 10.1절.
 
 가림 · 길이 → 입구 관문 → (범위 밖 · 되묻기 · 담당 하나 · 오케스트레이터) → [LLM 모드면 글 다시 쓰기] → 출력 검사.
+LLM 모드의 복합 요청은 dispatch가 조각을 함께 돌린다. 한 턴은 TURN_SECONDS까지.
 DB · HTTP를 모른다: 프로젝트 사실(ProjectFacts)과 지식(KB)은 chat.service가 짧은 DB 세션으로 읽어 넘긴다.
 돌려주는 waiting은 되물은 담당의 칸(다음 턴의 짧은 답을 그 담당이 받게). 저장은 chat.service가 한다.
 """
 
+import asyncio
+import json
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 
-from app.agent import llm
-from app.agent.schemas import FAILED_TEXT
-from app.agent.v3 import check, house, llm_mode, orchestrator, policy, templates
+from app.agent import llm, usage_diagnostics
+from app.agent.schemas import FAILED_TEXT, Turn
+from app.agent.v3 import (
+    agent_loop,
+    agent_verify,
+    check,
+    context,
+    dispatch,
+    hazard,
+    house,
+    llm_mode,
+    orchestrator,
+    policy,
+    templates,
+)
 from app.agent.v3 import gate as gate_mod
-from app.agent.v3.answer import KB, T_HIGH, Part, Task, next_card
+from app.agent.v3.answer import KB, T_HIGH, Part, Task, calc_box, next_card, with_whole_total
 from app.agent.v3.schemas import (
     TEXT_MAX,
     AgentAnswer,
     Button,
+    Choice,
     GateResult,
     ProjectFacts,
+    Route,
     Trace,
     TradeCode,
     TurnContext,
     UiCard,
 )
 from app.agent.v3.specialists import registered
-from app.agent.v3.trades import BY_CODE, TRADE_CODES, trades_in
+from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
+from app.knowledge import search_diagnostics
 
-CHITCHAT = re.compile(r"로또|주식|코인|집값|영화|점심|저녁\s*뭐|강아지|번역|날씨|심심|노래|게임")
+TURN_SECONDS = 45  # 한 턴 마감(chat.service 잠금은 두 배)
+# 범위 밖 답에서 되받을 낱말 꼴(위에서 처음 맞는 것만). 고객 글은 그대로 옮기지 않는다
+OFF_KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("pay", re.compile(r"(할부|결제|입금|송금|계좌)")),
+    ("food", re.compile(
+        r"(치킨|피자|짜장면|짬뽕|탕수육|족발|보쌈|떡볶이|햄버거|야식|초밥|삼겹살)|(점심|저녁)\s*(?:뭐|메뉴)"
+    )),
+    ("news", re.compile(r"(날씨|미세\s*먼지|운세|야구|축구)")),
+    ("play", re.compile(r"(영화|노래|게임|강아지|심심)")),
+    ("money", re.compile(r"(로또|주식|코인|집값|대출|금리|적금|보험)")),
+    ("move", re.compile(r"(이삿짐|이사|중고)")),
+    ("goods", re.compile(
+        r"(소파|러그|소품|가구\s*배치|홈\s*스타일링|프로젝터|에어컨|세탁기|건조기|냉장고|가전)"
+    )),
+    ("learn", re.compile(r"(학원|자격증|배[우울워])")),
+)  # fmt: skip
+OFF_ALIAS = {
+    "심심": "말동무",
+    "점심": "점심 메뉴",
+    "저녁": "저녁 메뉴",
+    "이삿짐": "이사",
+    "중고": "중고 판매",
+}
+# 관문이 되묻기로 정해도 범위 밖 답으로 받을 갈래(결제 · 이사 · 배우기는 공사 질문과 겹쳐 뺌)
+PLAIN_OFF = ("food", "news", "play", "money", "goods")
+DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
+REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
+WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
+FLOOR_ASK = {"강마루": re.compile(r"마루"), "장판": re.compile(r"장판")}
+# 새로 적은 사정 줄을 보여 주는 사람 말
+MEMO_SHOW = ("greet", "thanks", "ok", "note")
+# 문맥 해석이 없을 때 관문이 되묻기 · 범위 밖으로 정한 짧은 사람 말은 정해 둔 글로 받는다(관문 분류는 그대로)
+SOCIAL_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("thanks", re.compile(r"^\s*(?:고마워|고맙|감사|땡큐)")),
+    ("human", re.compile(r"상담원|상담사|(?:사람|직원)(?:이랑|하고|과|와)?\s*(?:얘기|이야기|통화|연결|바꿔)")),
+    ("about", re.compile(
+        r"(?:너|넌|당신|재재)(?:는|은)?\s*(?:누구|뭐야|정체|이름|사람|로봇|AI|에이아이)|사람이(?:야|에요|예요|세요|니|냐)"
+        r"|^(?:진짜|혹시|너|넌)?\s*사람\s*(?:이\s*)?(?:아니|맞)"
+        r"|^(?:뭐|뭘|무엇을?)\s*(?:할\s*수|해\s*줄\s*수|도와\s*줄\s*수)\s*있"
+    )),
+)  # fmt: skip
+# 말 전체가 인사 · 맞장구면 관문이 안내로 정해도 사람 말로 받는다(자료 검색의 '모르겠어요'가 나가지 않게)
+SOCIAL_WHOLE: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("greet", re.compile(r"^(?:안녕(?:하세요|하십니까)?|하이|헬로|반가워요?|반갑습니다)[\s!.~?ㅎㅋ^]*$")),
+    ("ok", re.compile(
+        r"^(?:ㅋ+|ㅎ+|ㅇㅋ|ㅇㅇ|오케이|네+|넵|응+|알겠어요?|알았어요?|그렇군요|그렇구나|아하)[\s!.~?ㅋㅎ]*$"
+    )),
+    ("about", re.compile(r"^(?:너|넌|당신|재재)(?:는|은|의)?\s*(?:누구|이름|정체)[^.!]{0,8}$")),
+)  # fmt: skip
+SOCIAL_MAX = 30  # 이보다 긴 글은 사람 말 한마디로 보지 않아요
 
 
 @dataclass
@@ -37,39 +104,106 @@ class TurnResult:
     answer: AgentAnswer
     waiting: dict | None  # {route, trade, slot, q} — chat.service가 짧게 보관
     label: str | None  # 분류기 라벨(대화 표 intent_label 기록용)
-    confidence: float
+    confidence: float | None
     source: str
+    brief: tuple[str, ...] = ()  # 고객 사정 메모(chat.service가 대화에 남김)
 
 
-def ignore_words(facts: ProjectFacts | None) -> list[str]:
-    """업체 이름(예: '마루와벽')을 공종 낱말로 읽지 않게."""
-    if facts is None:
-        return []
-    names = list(facts.visit_draft.vendors) if facts.visit_draft else []
-    if facts.visit_draft:
-        names += [r.vendor for r in facts.visit_draft.ranges]
-    names += [e.vendor for e in facts.estimates]
-    return sorted({n for n in names if n}, key=len, reverse=True)
+def _echo(text: str, kinds: tuple[str, ...] | None = None) -> list[str]:
+    """되받기 · 못 하는 까닭. 맞는 갈래가 없으면 빈 목록. kinds: 볼 갈래(없으면 모두)."""
+    for kind, rx in OFF_KINDS:
+        if (kinds is not None and kind not in kinds) or (m := rx.search(text)) is None:
+            continue
+        w = re.sub(r"\s+", " ", next(g for g in m.groups() if g))
+        w = OFF_ALIAS.get(w, w)
+        head, honest = templates.OFF_SAYS[kind]
+        fill = {
+            "w": w,
+            "w_i": templates.josa(w, "이", "가"),
+            "w_eul": templates.josa(w, "을", "를"),
+            "w_igun": templates.josa(w, "이군요", "군요"),
+        }
+        return [x.format(**fill) for x in (head, honest) if x]
+    return []
 
 
 def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
+    """범위 밖 답: 되받기 → 못 하는 까닭 한마디 → 지금 할 일 한 줄(+ 단계별 단추)."""
     part = Part(route="out_of_scope")
     found = trades_in(text)
+    choices = None
+    now = True  # 지금 할 일 줄을 붙일지(갈 곳을 말한 글이면 안 붙임)
     if "legal_case" in flags:
-        line = templates.OUT["legal"]
+        lines, now = [templates.OUT["legal"]], False
     elif policy.calc_request(text) and found and not BY_CODE[found[0]].calc:
-        line = templates.OUT["calc"].format(ko=BY_CODE[found[0]].ko)
-    elif CHITCHAT.search(text):
-        line = templates.OUT["chat"]
+        # 바닥은 강마루 · 장판 금액이 있어 바닥 담당 단추를 단다
+        if found[0] == "floor":
+            asks = [k for k, rx in FLOOR_ASK.items() if rx.search(text)] or list(FLOOR_ASK)
+            choices = [Choice(text=f"{k} 얼마예요?", route="trade", trade="floor") for k in asks]
+            lines = [templates.OUT["calc_floor"].format(names=" · ".join(asks))]
+        else:
+            lines = [templates.OUT["calc"].format(ko=BY_CODE[found[0]].ko)]
+        now = False
+    elif DO_FOR_ME.search(text):
+        lines, now = [templates.SOCIAL["do_for_me"]], False
+    elif REFUND.search(text):
+        lines, now = [templates.OUT["refund"]], False
+    elif not found and (echo := _echo(text)):  # '이사 업체'는 업체 보기로 보내지 않아요
+        lines = echo
+    elif "vendor_reco" in flags and all(BY_CODE[c].calc or c == "floor" for c in found):
+        lines, now = [templates.OUT["vendor"]], False
+        choices = [Choice(text="업체 보기", action="vendors")]
+    elif found or WORK_WORD.search(text):
+        lines = [templates.OUT["work"]]
     else:
-        line = templates.OUT["service"]
-    part.add(templates.section([line], route="out_of_scope"), f"{line}\n{templates.ALLOWED}")
+        lines = [templates.OUT["service"]]
+    if now:
+        lines.append(templates.NOW.get(facts.stage, "") if facts else templates.NOW_NO_PROJECT)
+    lines = [x for x in lines if x]
+    part.add(
+        templates.section(lines, route="out_of_scope"),
+        "\n".join([*lines, templates.ALLOWED]),
+    )
+    if choices is None:
+        choices = list(templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT)
+    part.cards.append(UiCard(kind="next_step", choices=choices))
+    return part
+
+
+def _social(
+    kind: str,
+    route: Route,
+    facts: ProjectFacts | None,
+    brief: tuple[str, ...] = (),
+    memo: tuple[str, ...] = (),
+) -> Part:
+    """인사 · 불만 · 대신해 달라는 말: 정해 둔 글과 다음 할 일 단추. LLM으로 다시 쓰지 않는다.
+
+    메모 줄은 기억하냐고 물으면 모두, 인사 · 사정 말하기에는 새로 적은 줄만 보인다. 예산 줄이면 시장견적서 합계 상자도 붙인다.
+    """
+    part = Part(route=route)
+    lines = [templates.SOCIAL[kind]]
+    shown: list[str] = []
+    if kind == "recall" and brief:
+        shown = list(brief)
+        lines = [templates.RECALL, *shown]
+    elif kind in MEMO_SHOW and (shown := [x for x in brief if x not in memo]):
+        head = [] if kind == "note" else lines  # 사정만 말했으면 '기억해 둘게요'부터
+        lines = [*head, templates.MEMO_KEEP, *shown]
+    budget = any(x.startswith(f"{context.NOTE_KO['budget']}:") for x in shown)
+    if budget and kind in context.MEMO_SOCIAL and facts and facts.standard:
+        lines.append(templates.BUDGET_COMPARE)
+        if box := calc_box("standard.total", facts):
+            part.calc.append(box)
+    if kind == "note" and shown:
+        lines.append(templates.NOTE_AFTER)
+    part.add(templates.section(lines, route=route), "\n".join([*lines, templates.ALLOWED]))
     nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
     part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
     return part
 
 
-async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
+async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tuple[Part, list[str]]:
     """카드 · 조각 묶음만 다시 쓴다. 점수 높은 카드 · 정해 둔 글 · 계산 묶음은 그대로(카드 먼저)."""
     used: list[str] = []
     calc = " ".join(f"{c.label} {c.qty or ''}{c.unit} {c.amount or ''} {c.note}" for c in part.calc)
@@ -79,6 +213,14 @@ async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
         part.ask = None
     out = []
     for sec in part.sections:
+        if multi and sec.route == "guide":
+            # 복합 질문 전체로 한 조각의 가이드 답을 다시 쓰면 다른 담당의 답과 충돌한다.
+            out.append(sec)
+            continue
+        if sec.route == "trade" and sec.source == "llm":
+            # 판단 루프 · 목공 하위 상담에서 검증한 답변과 출처는 다시 생성하지 않는다.
+            out.append(sec)
+            continue
         if sec.route == "trade" and sec.trade in interpreted:
             if sec.trade not in failed or sec.source not in ("card", "extract"):
                 out.append(sec)
@@ -103,8 +245,44 @@ async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
 
 
+def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
+    """문맥 해석이 나눈 물음을 그대로 조각으로(다시 나누지 않는다). 공종이 여럿인 물음은 공종마다 같은 글로.
+
+    own이면 공종 하나짜리 조각은 그 공종 낱말이 든 마디 + 끝 물음만(orchestrator.focus).
+    """
+    named = list(dict.fromkeys(t for a in asks if a.route == "trade" for t in a.trades))
+    out: list[Task] = []
+    for a in asks:
+        flags = list(
+            dict.fromkeys([*policy.policy_of(a.text), *(f for f in task.policy if f == "safety")])
+        )
+        trades = list(a.trades) if a.route == "trade" else []
+        for code in trades or [None]:
+            cut = own and code and len(trades) == 1
+            text = orchestrator.focus(a.text, code, named) if cut else a.text
+            out.append(
+                Task(
+                    text=text, route=a.route, trades=[code] if code else list(a.trades),
+                    policy=flags, ctx=task.ctx, facts=task.facts, brief=task.brief,
+                )
+            )  # fmt: skip
+    seen: set[tuple] = set()
+    uniq = []
+    for t in out:
+        k = (t.route, tuple(t.trades), t.text)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(t)
+    return uniq[: orchestrator.MAX_PARTS]
+
+
 async def _interpret_before_split(
-    trades: list[TradeCode], question: str, *, context: str = ""
+    trades: list[TradeCode],
+    question: str,
+    *,
+    context: str = "",
+    kb: KB,
+    facts: ProjectFacts | None = None,
 ) -> dict[TradeCode, object | None]:
     results: dict[TradeCode, object | None] = {}
     for code in dict.fromkeys(trades):
@@ -112,12 +290,49 @@ async def _interpret_before_split(
         if specialist is None or specialist.interpret_question is None:
             continue
         try:
-            results[code] = await specialist.interpret_question(question, context=context)
-        except llm.LLMError:
+            prepared = _question_context(code, kb, question, context, facts)
+            with usage_diagnostics.stage("trade_interpretation"):
+                results[code] = await specialist.interpret_question(question, context=prepared)
+        except llm.LLMError as error:
+            search_diagnostics.record_decision(
+                "interpretation_failure",
+                {
+                    "trade": code,
+                    "phase": "before_split",
+                    "reason": usage_diagnostics.failure_reason(error),
+                },
+            )
             results[code] = None
         if len(results) == orchestrator.MAX_PARTS:
             break
     return results
+
+
+def _question_context(
+    code: TradeCode, kb: KB, question: str, previous: str, facts: ProjectFacts | None
+) -> str:
+    specialist = registered().get(code)
+    previous = check.mask(previous)
+    if specialist is None or specialist.question_context is None:
+        return previous
+    prepared = specialist.question_context(kb, question, previous)
+    if code == "dobae" and facts and facts.standard:
+        payload = json.loads(prepared)
+        payload["standard_quote_lines"] = [
+            {"key": line.key, "name": line.name} for line in facts.standard.lines
+        ]
+        prepared = json.dumps(payload, ensure_ascii=False)
+    return prepared
+
+
+def _previous_pair(history: list[Turn]) -> str:
+    """도배 해석에 최근 고객 발화와 앱 답을 구분해 전달한다."""
+    for i in range(len(history) - 1, -1, -1):
+        if history[i].role == "user":
+            question = check.mask(history[i].text)[:TEXT_MAX]
+            answer = next((t.text for t in history[i + 1 :] if t.role == "assistant"), "")
+            return f"이전 고객 질문: {question}\n이전 상담 답변: {check.mask(answer)[:TEXT_MAX]}"
+    return ""
 
 
 async def _interpret(
@@ -127,34 +342,29 @@ async def _interpret(
     button: Button | None,
     *,
     before_split: dict[TradeCode, object | None],
+    customer: str,
+    history: list[Turn],
+    load_vectors: VectorLookup | None,
 ) -> KB:
-    results: dict[tuple[str, str], object | None] = {}
+    results: dict[tuple[str, str], object | None] = dict(kb.interpretations)
     for task in tasks:
-        if (
-            task.route == "quote_explanation"
-            and button is None
-            and settings.jev_enabled
-            and task.facts
-            and task.facts.standard
-        ):
-            choice, _ = await _route_choice(
-                task.text,
-                "견적 질문 전체에서 고객이 마지막으로 확인하려는 금액의 범위를 고르세요. "
-                "특정 항목을 언급해도 여러 항목을 합산한 값이나 전체 계산 근거를 물으면 standard_total, "
-                "그 항목 한 줄 자체를 물으면 standard_line입니다. 금액은 계산하지 마세요.",
-                {
-                    "standard_total": "표준견적서의 여러 항목을 모두 합한 값 또는 전체 합계의 근거",
-                    "standard_line": "표준견적서에서 특정 항목 한 줄만의 금액 또는 포함 여부",
-                    "other": "업체 가견적 차이 또는 실측 견적서 비교",
-                    "unclear": "어떤 금액이나 비교를 원하는지 불명확함",
-                },
-            )
-            results["quote_explanation", task.text] = choice or "unclear"
         if task.route != "trade" or not task.trades:
             continue
         code = task.trades[0]
+        seeded = kb.interpretations.get((code, task.search_text))
+        if seeded is not None:
+            results[code, task.search_text] = seeded
+            continue
         if code in before_split:
             results[code, task.search_text] = before_split[code]
+            if (code, masked) in kb.vector_rids:
+                kb = replace(
+                    kb,
+                    vector_rids={
+                        **kb.vector_rids,
+                        (code, task.search_text): kb.vector_rids[code, masked],
+                    },
+                )
             continue
         specialist = registered().get(code)
         if specialist is None or specialist.interpret_question is None:
@@ -172,30 +382,51 @@ async def _interpret(
                 continue
         question = masked if task.slot else task.text
         context = task.asked if task.slot else masked if masked != question else ""
+        if code == "dobae":
+            # 문맥 해석이 고친 글은 담당 검색에 쓰되 고객 원문을 사실 검증에 사용한다.
+            question = (
+                customer if task.slot or len(tasks) == 1 or task.text not in customer else task.text
+            )
+            prior = task.asked if task.slot else _previous_pair(history)
+            context = prior
+        if task.brief:  # 고객 사정 메모도 공종 해석의 앞 맥락으로
+            context = "\n".join([context, "고객 사정: " + " · ".join(task.brief)]).strip()
+        if task.slot in ("dobae.mold", "dobae.water_mark"):
+            slot = next(slot for slot in BY_CODE[code].slots if slot.key == task.slot)
+            context = f"{context}\n확인 중인 질문: {slot.question}"
         if not question:
             continue
         try:
-            result = await specialist.interpret_question(question, context=check.mask(context))
-        except llm.LLMError:
+            if specialist.question_context is not None and load_vectors is not None:
+                kb = await _prepare_vectors([(code, question)], kb, load_vectors)
+                if (code, question) in kb.vector_rids:
+                    kb = replace(
+                        kb,
+                        vector_rids={
+                            **kb.vector_rids,
+                            (code, task.search_text): kb.vector_rids[code, question],
+                        },
+                    )
+            prepared = _question_context(code, kb, question, context, task.facts)
+            with usage_diagnostics.stage("trade_interpretation"):
+                result = await specialist.interpret_question(question, context=prepared)
+        except llm.LLMError as error:
+            search_diagnostics.record_decision(
+                "interpretation_failure",
+                {"trade": code, "phase": "task", "reason": usage_diagnostics.failure_reason(error)},
+            )
             result = None
         results[code, task.search_text] = result
     return replace(kb, interpretations=results) if results else kb
 
 
-async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB:
+async def _prepare_vectors(keys: list[tuple[TradeCode, str]], kb: KB, lookup: VectorLookup) -> KB:
     vectors = dict(kb.vector_rids)
     cached: dict[str, tuple[str, ...]] = {}
-    for task in tasks:
-        if task.route != "trade" or not task.trades:
-            continue
-        code = task.trades[0]
+    for code, question in keys:
         specialist = registered().get(code)
-        if specialist is None or specialist.vector_query is None:
+        if (code, question) in vectors or specialist is None or specialist.vector_query is None:
             continue
-        pick = next_card(kb, task.slot, task.value) if task.slot and task.value else None
-        if pick and (pick.card is not None or pick.again):
-            continue
-        question = task.search_text
         query = specialist.vector_query(question)
         if query and question:
             query = check.mask(query).strip()[:TEXT_MAX]
@@ -206,14 +437,28 @@ async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB
     return replace(kb, vector_rids=vectors) if vectors else kb
 
 
-async def _route_choice(
-    text: str, instructions: str, criteria: dict[str, str]
-) -> tuple[str | None, float]:
-    try:
-        choice, confidence = await llm.jev_choice(text, instructions, criteria)
-    except llm.LLMError:
-        return None, 0.0
-    return (choice if confidence >= settings.intent_confidence_threshold else None), confidence
+async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB:
+    keys: list[tuple[TradeCode, str]] = []
+    for task in tasks:
+        if task.route != "trade" or not task.trades:
+            continue
+        pick = next_card(kb, task.slot, task.value) if task.slot and task.value else None
+        if pick and (pick.card is not None or pick.again):
+            continue
+        keys.append((task.trades[0], task.search_text))
+    return await _prepare_vectors(keys, kb, lookup)
+
+
+def _safety(warn: list[str], g: GateResult, ctx: TurnContext, brief: tuple[str, ...]) -> TurnResult:
+    """위험 안내만 답한다. 담당 · LLM을 부르지 않고 카드 · 금액 · 되묻기도 붙이지 않는다."""
+    ans = AgentAnswer(
+        sections=[templates.section([*warn, templates.SAFETY_AFTER], route="guide")],
+        trace=Trace(
+            route=g.route, source=g.source, confidence=g.confidence, trades=g.trades,
+            policy=g.policy, mode=ctx.mode, parts=["safety"],
+        ),
+    )  # fmt: skip
+    return TurnResult(check.final(ans), None, g.label, g.confidence, g.source, brief)
 
 
 async def run_turn(
@@ -225,96 +470,85 @@ async def run_turn(
     waiting: dict | None = None,
     button: Button | None = None,
     load_vectors: VectorLookup | None = None,
+    history: list[Turn] | None = None,
+    memo: tuple[str, ...] = (),
 ) -> TurnResult:
+    until = asyncio.get_running_loop().time() + TURN_SECONDS
     masked = check.mask(text or "").strip()[:TEXT_MAX]
-    ignored = ignore_words(facts)
+    customer = masked  # 문맥 해석이 풀어 쓰기 전의 고객 말
+    ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
-    g = gate_mod.gate(
-        masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
-        ignore=ignored,
-    )  # fmt: skip
+    read = None  # 문맥 해석. 못 하면 관문이 정한다
+    if settings.agent_context and ctx.mode == "llm" and button is None and masked:
+        read = await context.read(
+            masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
+            memo=memo,
+        )  # fmt: skip
+    brief = read.brief if read is not None else memo
+    social = read.social if read is not None else ""
+    if read is not None:
+        masked, g = read.text, read.gate
+        waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
+    else:
+        g = gate_mod.gate(
+            masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
+            ignore=ignored, mode=ctx.mode,
+        )  # fmt: skip
+        if len(masked) <= SOCIAL_MAX and button is None and g.source != "waiting":
+            rules = (
+                (*SOCIAL_WHOLE, *SOCIAL_RULES)
+                if g.route in ("ask_back", "out_of_scope")
+                else SOCIAL_WHOLE
+                if g.route == "guide"
+                else ()
+            )
+            social = next((k for k, rx in rules if rx.search(masked)), "")
+    search_diagnostics.record_decision(
+        "gate",
+        {
+            "route": g.route,
+            "source": g.source,
+            "candidate_codes": [candidate.model_dump(mode="json") for candidate in g.candidates],
+            "trade_codes": list(g.trades),
+            "policy": list(g.policy),
+            "context_used": read is not None,
+        },
+    )
+    # 지금 위험한 일을 겪는 말이면 몸을 지키는 정해 둔 글만(담당 · LLM 글과 섞지 않아요).
+    # 지금 겪는 일인지는 문맥 해석이 정하고, 해석을 못 했을 때만 낱말로 봐요
+    warn = hazard.texts(read.danger) if read is not None else hazard.notices(customer)
+    if warn:
+        return _safety(warn, g, ctx, brief)
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
-    if ctx.mode == "llm" and button is None and settings.jev_enabled:
-        if g.source == "waiting" and waiting and waiting.get("slot"):
-            spec = BY_CODE.get(waiting.get("trade"))
-            slot = next((s for s in spec.slots if s.key == waiting["slot"]), None) if spec else None
-            previous = check.mask(waiting.get("q") or "")[:TEXT_MAX]
-            choice, confidence = await _route_choice(
-                masked,
-                "입력된 현재 메시지만 분류하세요. 다음 이전 대화는 현재 메시지가 어디에 이어지는지 판단하는 문맥입니다. "
-                f"이전 요청: {previous}\n확인 중인 질문: {slot.question if slot else ''}",
-                {
-                    "followup": "현재 메시지가 앞선 확인에 답하거나, 같은 증상에 대한 정정 또는 확인 방법을 물음",
-                    "new": "현재 메시지가 별개의 집 공사·견적·일정·업체 상담을 요청함",
-                    "outside": "현재 메시지가 별개의 주제로 바뀌었고 집 공사·견적·일정·업체 상담 범위 밖임",
-                    "unclear": "앞선 질문과 현재 메시지의 관계를 알 수 없음",
-                },
-            )
-            if choice in ("new", "outside"):
-                waiting = None
-                g = (
-                    GateResult(
-                        route="out_of_scope", source="model", policy=g.policy, confidence=confidence
-                    )
-                    if choice == "outside"
-                    else gate_mod.gate(
-                        masked, view=ctx.view, has_project=has_project, ignore=ignored
-                    )
-                )
-        if g.route == "schedule" and g.source == "rule":
-            choice, confidence = await _route_choice(
-                masked,
-                "현재 메시지가 이 프로젝트의 공사·실측 일정에 관한지 판단하세요.",
-                {
-                    "project": "프로젝트의 공사·실측 일정이나 공정표에 관한 요청",
-                    "outside": "공사·실측과 관계없는 별개의 일정 요청",
-                    "unclear": "어떤 일정인지 질문만으로 판단하기 어려움",
-                },
-            )
-            if choice != "project":
-                if choice == "outside":
-                    g = GateResult(
-                        route="out_of_scope", source="model", policy=g.policy, confidence=confidence
-                    )
-                else:
-                    g = GateResult(
-                        route="ask_back", source="model", policy=g.policy, confidence=confidence
-                    )
-                    ask_prompt = (
-                        "어떤 일정인지 조금 더 알려 주세요. 우리 집 공사나 실측 일정인가요?"
-                    )
-    if (
-        ctx.mode == "llm"
-        and button is None
-        and g.source != "waiting"
-        and g.route == "trade"
-        and not g.trades
-        and settings.jev_enabled
-    ):
-        criteria = {
-            code: f"{BY_CODE[code].ko} 공사의 자재·시공 방법·상태에 관한 질문"
-            for code in TRADE_CODES
-        }
-        criteria["unclear"] = "어느 한 공종인지 판단하기 어렵거나 특정 공종 상담이 아님"
-        try:
-            code, confidence = await llm.jev_choice(
-                masked,
-                "표현에 쓰인 단어보다 질문 전체의 뜻으로 담당 공종 하나를 고르세요. "
-                "공종 하나를 확실히 고르기 어렵다면 unclear를 선택하세요.",
-                criteria,
-            )
-        except llm.LLMError:
-            code, confidence = "unclear", 0.0
-        if code in TRADE_CODES and confidence >= settings.intent_confidence_threshold:
-            g = g.model_copy(update={"trades": [code], "source": "model", "confidence": confidence})
-        else:
-            g = g.model_copy(update={"route": "ask_back", "candidates": []})
     before_split: dict[TradeCode, object | None] = {}
     excluded_trades: set[TradeCode] = set()
     if ctx.mode == "llm" and button is None:
-        if g.route in ("trade", "multi") and len(g.trades) > 1:
-            before_split = await _interpret_before_split(g.trades, masked)
+        # 기다리던 칸의 답은 아래에서 해당 담당에게 원래 질문 문맥과 함께 해석시킨다.
+        if (
+            g.route in ("trade", "multi")
+            and len(g.trades) > 1
+            and read is None
+            and not (g.source == "waiting" and waiting and waiting.get("slot"))
+        ):
+            # 문맥 해석이 이미 담당을 정했으면 공종 해석이 길을 다시 정하지 않는다
+            if load_vectors is not None:
+                kb = await _prepare_vectors(
+                    [
+                        (code, masked)
+                        for code in g.trades
+                        if (sp := registered().get(code)) and sp.question_context
+                    ],
+                    kb,
+                    load_vectors,
+                )
+            before_split = await _interpret_before_split(
+                g.trades,
+                masked,
+                context=_previous_pair(history or []),
+                kb=kb,
+                facts=facts,
+            )
             requested: set[TradeCode] = set()
             contextual: set[TradeCode] = set()
             for interpretation in before_split.values():
@@ -331,6 +565,7 @@ async def run_turn(
             g = g.model_copy(update={"route": route, "trades": remaining})
         elif (
             g.route == "guide"
+            and read is None
             and waiting is not None
             and waiting.get("trade") == "dobae"
             and waiting.get("slot") == "dobae.mold"
@@ -339,13 +574,52 @@ async def run_turn(
                 slot.question for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold"
             )
             previous = f"{waiting.get('q', '')}\n확인 중인 질문: {slot_question}"
+            if load_vectors is not None:
+                kb = await _prepare_vectors([("dobae", masked)], kb, load_vectors)
             before_split = await _interpret_before_split(
-                ["dobae"], masked, context=check.mask(previous)
+                ["dobae"],
+                masked,
+                context=previous,
+                kb=kb,
+                facts=facts,
             )
             if getattr(before_split.get("dobae"), "inspection_location", False):
                 g = g.model_copy(
                     update={"route": "trade", "trades": ["dobae"], "source": "waiting"}
                 )
+    followup_guidance = ""
+    if waiting and waiting.get("trade") == "dobae" and not social:
+        waiting_slot = next(
+            (s for s in BY_CODE["dobae"].slots if s.key == waiting.get("slot")), None
+        )
+        if waiting_slot and waiting_slot.followup_routes:
+            routes = dict(waiting_slot.followup_routes)
+            target = None
+            if button and button.slot == waiting_slot.key and button.trade == "dobae":
+                target = routes.get(button.value or "")
+            elif button is None and g.source == "waiting":
+                # 선택지와 달리 자유 입력의 재질은 고객 원문 근거로 확인한다.
+                if ctx.mode == "llm" and "dobae" not in before_split:
+                    prior = f"{waiting.get('q', '')}\n확인 중인 질문: {waiting_slot.question}"
+                    if load_vectors is not None:
+                        kb = await _prepare_vectors([("dobae", customer)], kb, load_vectors)
+                    before_split.update(
+                        await _interpret_before_split(
+                            ["dobae"],
+                            customer,
+                            context=prior,
+                            kb=kb,
+                            facts=facts,
+                        )
+                    )
+                candidate = getattr(before_split.get("dobae"), "followup_trade", None)
+                if candidate in routes.values():
+                    target = candidate
+            if target in BY_CODE:
+                followup_guidance = waiting_slot.followup_guidance
+                g = g.model_copy(update={"route": "trade", "trades": [target]})
+                waiting = None
+                masked = button.value if button and button.value else masked
     slot = value = None
     asked = ""
     if waiting and waiting.get("slot") and (g.source == "waiting" or (button and button.slot)):
@@ -355,8 +629,39 @@ async def run_turn(
         if waiting.get("trade"):
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
-                slot=slot, value=value, asked=asked)  # fmt: skip
-    tasks = orchestrator.split(task) if g.route == "multi" else [task]
+                slot=slot, value=value, asked=asked, brief=brief)  # fmt: skip
+    if ctx.mode == "free" and task.route == "trade" and task.trades == ["dobae"]:
+        from app.agent.v3.specialists.dobae.question import read_conditions
+
+        observed = read_conditions(task.search_text)
+        if observed.observed_moisture is not None or "moisture" in observed.uncertain:
+            kb = replace(
+                kb, interpretations={**kb.interpretations, ("dobae", task.search_text): observed}
+            )
+    if task.slot == "dobae.mold" and task.trades == ["dobae"]:
+        from app.agent.v3.specialists.dobae.question import read_conditions
+
+        current = read_conditions(masked)
+        if current.mold is False and not re.search(
+            r"물자국|습기|들뜨|젖|누수|결로|도배|시공|작업|방법|언제|어떻게|견적|가구|바탕|\?",
+            masked,
+        ):
+            corrected = read_conditions(task.search_text)
+            kb = replace(
+                kb, interpretations={**kb.interpretations, ("dobae", task.search_text): corrected}
+            )
+    if task.slot == "dobae.water_mark" and task.trades == ["dobae"]:
+        from app.agent.v3.specialists.dobae.question import water_mark_choice
+
+        parsed = water_mark_choice(task.asked, task.value or "")
+        if parsed is not None:
+            kb = replace(
+                kb, interpretations={**kb.interpretations, ("dobae", task.search_text): parsed}
+            )
+    if g.route == "multi" and read is not None and read.asks:
+        tasks = _ask_tasks(read.asks, task, own=read.own)
+    else:
+        tasks = orchestrator.split(task) if g.route == "multi" else [task]
     if g.route == "multi" and excluded_trades:
         tasks = [
             subtask
@@ -370,12 +675,64 @@ async def run_turn(
             task = replace(task, route="trade")
             tasks = [task]
     if ctx.mode == "llm":
-        kb = await _interpret(tasks, kb, masked, button, before_split=before_split)
+        kb = await _interpret(
+            tasks,
+            kb,
+            masked,
+            button,
+            before_split=before_split,
+            customer=customer,
+            history=history or [],
+            load_vectors=load_vectors,
+        )
+        for subtask in tuple(tasks):
+            if subtask.route != "trade" or subtask.trades != ["dobae"]:
+                continue
+            interpreted = kb.interpretations.get(("dobae", subtask.search_text))
+            if getattr(interpreted, "price_requested", None) is not False:
+                continue
+            requested = getattr(interpreted, "requested_trades", ())
+            # 같은 물음을 중복 배정한 철거 담당만 제외하고, 별도 물음의 담당·가격 요청은 보존한다.
+            tasks = [
+                replace(t, policy=[flag for flag in t.policy if flag != "price"])
+                if t.text == subtask.text
+                else t
+                for t in tasks
+                if not (
+                    t.text == subtask.text and t.trades == ["demolition"] and requested == {"dobae"}
+                )
+            ]
+        if len(tasks) == 1 and tasks[0].route == "trade":
+            task = tasks[0]
+            g = g.model_copy(
+                update={"route": task.route, "trades": task.trades, "policy": task.policy}
+            )
         if load_vectors is not None:
             kb = await _prepare_search(tasks, kb, load_vectors)
+    search_diagnostics.record_decision(
+        "dispatch",
+        {
+            "route": g.route,
+            "contextual_codes": sorted(excluded_trades),
+            "candidate_codes": list(g.trades),
+            "task_routes": [t.route for t in tasks],
+            "task_trade_codes": [list(t.trades) for t in tasks],
+            "waiting_used": slot is not None or bool(followup_guidance),
+        },
+    )
     names: list[str] = []
+    looped: list[str] = []
     failed_parts = 0
-    if g.route == "out_of_scope":
+    if social:
+        part = _social(social, g.route, facts, brief, memo)
+    elif g.route == "out_of_scope" or (
+        # 관문이 되묻기로 정해도 공사와 상관없는 말이 분명하면 메뉴 대신 범위 밖 답
+        g.route == "ask_back"
+        and read is None
+        and not trades_in(masked)
+        and not WORK_WORD.search(masked)
+        and _echo(masked, PLAIN_OFF)
+    ):
         part = _out(masked, g.policy, facts)
     elif g.route == "ask_back":
         part = Part(route="ask_back")
@@ -384,12 +741,40 @@ async def run_turn(
         if g.candidates:
             part.cards.append(UiCard(kind="choices", title="궁금한 것", choices=g.candidates))
     elif g.route == "multi":
-        part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
+        if ctx.mode == "llm":
+            done = await dispatch.run(task, kb, tasks, until=until)
+            part, names, failed_parts, looped = done.part, done.names, done.failed, done.looped
+        else:
+            part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
+        part = with_whole_total(part, masked, facts)
     else:
-        part = orchestrator.AGENTS[g.route](task, kb)
+        runner = orchestrator.AGENTS[g.route]
+        if ctx.mode == "llm" and g.route == "trade" and "mokgong" in task.trades:
+            part = await asyncio.to_thread(runner, task, kb)
+        else:
+            part = runner(task, kb)
     routes: list[str] = []
-    if ctx.mode == "llm" and g.route in ("guide", "trade", "multi"):
-        part, routes = await _llm(part, kb, masked)
+    prompts: list[str] = []
+    leak = ""  # 지시문 누출 검사에 쓸 지시문
+    sp = registered().get(task.trades[0]) if g.route == "trade" and task.trades else None
+    loop = sp is not None and sp.run_llm is not None and (sp.takes is None or sp.takes(task))
+    if ctx.mode == "llm" and loop:
+        # 공종 판단 루프(agent_loop). 실패하면 규칙 흐름 답 그대로(다시 쓰기 안 함)
+        token = agent_loop.UNTIL.set(until)
+        try:
+            new = await sp.run_llm(task, kb, part)
+        finally:
+            agent_loop.UNTIL.reset(token)
+        if new is not None:
+            part = new
+            prompts = [agent_loop.VERSION, agent_verify.VERSION]
+            leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
+    elif ctx.mode == "llm" and not social and g.route in ("guide", "trade", "multi"):
+        try:
+            async with asyncio.timeout_at(until):
+                part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
+        except TimeoutError:
+            routes = []  # 마감이 지나면 다시 쓰지 않은 답 그대로
         for (code, _), result in kb.interpretations.items():
             if result is None:
                 line = f"{FAILED_TEXT}."
@@ -399,7 +784,17 @@ async def run_turn(
                     ),
                     line,
                 )
-    prompts = [llm_mode.VERSION[r] for r in routes]
+        prompts = [llm_mode.VERSION[r] for r in routes]
+        leak = "\n".join(llm_mode.prompt(r) for r in routes)
+        if looped:
+            prompts = [agent_loop.VERSION, agent_verify.VERSION, *prompts]
+            leak = "\n".join([*(agent_loop.system(c) for c in dict.fromkeys(looped)), leak])
+    if followup_guidance and not part.sections and part.unknown:
+        part.unknown.clear()
+        part.add(
+            templates.section([followup_guidance], route="trade", trade=g.trades[0]),
+            followup_guidance,
+        )
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],
@@ -410,12 +805,53 @@ async def run_turn(
             parts=names, failed_parts=failed_parts, dropped=part.dropped,
         ),
     )  # fmt: skip
-    ans = check.final(ans, prompt="\n".join(llm_mode.prompt(r) for r in routes) or None)
+    ans = check.final(ans, prompt=leak or None)
     interpretation = kb.interpretations.get((part.trade, task.search_text)) if part.trade else None
+    shape_citations = (
+        [list(sentence.cites) for section in ans.sections for sentence in section.sentences]
+        if search_diagnostics.active.get() is not None
+        else None
+    )
+    vendor_request = part.vendor_request
+    if vendor_request is None:
+        vendor_request = getattr(interpretation, "vendor_request", None)
+    if (
+        vendor_request is None
+        and ctx.mode == "llm"
+        and any(
+            sec.route == "trade" and sec.trade == "mokgong" and sec.source == "llm"
+            for sec in part.sections
+        )
+    ):
+        vendor_request = ()
     ans = house.shape(
-        ans, task, part.trade, vendor_request=getattr(interpretation, "vendor_request", None)
+        ans,
+        task,
+        part.trade,
+        vendor_request=vendor_request,
+        price_requested=getattr(interpretation, "price_requested", None),
     )  # 결론 한 줄 · 이 집 견적서 카드 · 업체에 요청할 말
+    if shape_citations is not None:
+        search_diagnostics.record_decision(
+            "shape",
+            {
+                "before": shape_citations,
+                "after": [
+                    list(sentence.cites)
+                    for section in ans.sections
+                    for sentence in section.sentences
+                ],
+            },
+        )
     new_wait = None
     if ans.ask is not None:
-        new_wait = {"route": "trade", "trade": ans.ask.trade, "slot": ans.ask.slot, "q": masked}
-    return TurnResult(ans, new_wait, g.label, g.confidence, g.source)
+        question_context = masked
+        if ans.ask.slot == "dobae.water_mark" and waiting and waiting.get("q"):
+            question_context = f"{waiting['q']}\n{masked}"[-TEXT_MAX:]
+        new_wait = {
+            "route": "trade",
+            "trade": ans.ask.trade,
+            "slot": ans.ask.slot,
+            "q": question_context,
+        }
+    return TurnResult(ans, new_wait, g.label, g.confidence, g.source, brief)

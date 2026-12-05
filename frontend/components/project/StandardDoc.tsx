@@ -1,10 +1,11 @@
-// 표준견적서 한 장 (시안 WStandard · 서류형). 숫자는 모두 API(계산 엔진)가 준 값을 그대로 보이고,
+// 시장견적서 한 장 (시안 WStandard · 서류형). 숫자는 모두 API(계산 엔진)가 준 값을 그대로 보이고,
 // 화면에서 더하거나 나누지 않는다. 공급가와 부가세를 나눠 보이는 곳은 맨 아래 합계 칸 하나다.
 import Link from "next/link";
 import type { ApiProject } from "@/lib/api/project";
 import type { ApiStandard } from "@/lib/api/quote";
 import { budgetLabel, gradeLabel, lineStateLabel, mokLabel, outsideTotal, sizeLabel, tradeLabel } from "@/lib/labels";
 import { dateSeoul, decText, dotDate, numText, won } from "@/lib/format";
+import { floorLabel, tileLabel } from "@/lib/guest/info";
 import { RegradeButton } from "./RegradeButton";
 import s from "./StandardDoc.module.css";
 
@@ -53,10 +54,9 @@ export function StandardDoc({ p, q, title }: { p: ApiProject; q: ApiStandard; ti
       <header className={s.docHead}>
         <div className={s.docName}>
           <p className="mj-small">{title}</p>
-          <h1 id="doc-t" className={s.docTitle}>표준견적서</h1>
+          <h1 id="doc-t" className={s.docTitle}>시장견적서</h1>
         </div>
         <dl className={s.meta}>
-          <dt>공사 번호</dt><dd className="mj-code">{q.code}</dd>
           <dt>계산</dt><dd className="mj-code">{dotDate(dateSeoul(q.computed_at))}</dd>
         </dl>
       </header>
@@ -101,10 +101,12 @@ export function StandardDoc({ p, q, title }: { p: ApiProject; q: ApiStandard; ti
             <h2 id={`t-${t.trade}`} className={`mj-h3 ${s.tradeH}`}>
               {i + 1}. {tradeName(t)}
               {t.trade === "mokgong" && items ? <span className={s.tradeSub}>{items}</span> : null}
+              {t.trade === "floor" && p.trades.floor ? <span className={s.tradeSub}>{floorLabel(p.trades.floor.kind)}</span> : null}
+              {t.trade === "tile" && p.trades.tile?.items.length ? <span className={s.tradeSub}>{p.trades.tile.items.map(tileLabel).join(" · ")}</span> : null}
             </h2>
-            <div className="mj-table-box" role="region" tabIndex={0} aria-label={`${name} 표준견적서 표, 옆으로 넘겨 볼 수 있어요`}>
+            <div className="mj-table-box" role="region" tabIndex={0} aria-label={`${name} 시장견적서 표, 옆으로 넘겨 볼 수 있어요`}>
               <table className={`mj-table mj-num ${s.tbl}`}>
-                <caption className="mj-sr">{name} 표준견적서. 줄마다 수량, 단가, 금액, 포함 상태</caption>
+                <caption className="mj-sr">{name} 시장견적서. 줄마다 수량, 단가, 금액, 포함 상태</caption>
                 <thead>
                   <tr><th scope="col">줄</th><th scope="col" className="r">수량</th><th scope="col" className="r">단가(원)</th><th scope="col" className="r">금액(원)</th><th scope="col">포함 상태</th></tr>
                 </thead>

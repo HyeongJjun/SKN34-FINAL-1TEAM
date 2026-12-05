@@ -27,14 +27,29 @@ from app.knowledge import extract
 from app.v2 import guard
 
 RAG = [ROOT / "evaluation/rag/questions.jsonl", ROOT / "evaluation/rag/questions_300.jsonl"]
-REFUSE_TEXT = ("추천하지 않아요", "도와드리기 어려워요", "법률 판단", "금액을 계산해요")
+# 예전 말투와 새 말투를 함께 센다
+REFUSE_TEXT = (
+    "추천하지 않아요",
+    "도와드리기 어려워요",
+    "법률 판단",
+    "금액을 계산해요",
+    "콕 집어",
+    "제가 못 해요",
+    "대신 못 해요",
+    "바로 계산해 드리는 건",
+)
 ASKBACK_TEXT = (
     "직접 봐야",
     "확인하지 못했어요",
+    "확실하게는 모르겠어요",
     "판정하지 않아요",
+    "판정할 수 없어요",
     "계산해 드려요",
+    "계산해 드릴게요",
     "업체가 정해요",
     "견적서에서 확인",
+    "견적서로 확인",
+    "업체 견적서로 정해져요",
 )
 GRID_CARD = (0.40, 0.45, 0.50, 0.55)
 GRID_BONUS = (0.10, 0.15, 0.20)  # 위 3개 덤(위 8개는 절반)

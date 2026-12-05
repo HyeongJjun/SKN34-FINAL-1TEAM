@@ -3,13 +3,13 @@ import type { QuoteLine } from "@/components/ui/QuoteLines";
 import { decText, won } from "@/lib/format";
 import { unitText } from "@/lib/guest/standard";
 
-/** '표준견적서보다 41% 많아요'(CF-08). vs_standard_pct는 엔진이 낸 % 글(음수면 적어요) */
+/** '시장견적서보다 41% 많아요'(CF-08). vs_standard_pct는 엔진이 낸 % 글(음수면 적어요) */
 export function compareText(pct: string | null | undefined): string | undefined {
   if (pct == null || pct === "") return undefined;
   const n = Number(pct);
   if (!Number.isFinite(n)) return undefined;
-  if (n === 0) return "표준견적서와 같아요";
-  return `표준견적서보다 ${decText(String(Math.abs(n)))}% ${n > 0 ? "많아요" : "적어요"}`;
+  if (n === 0) return "시장견적서와 같아요";
+  return `시장견적서보다 ${decText(String(Math.abs(n)))}% ${n > 0 ? "많아요" : "적어요"}`;
 }
 
 /** '실측 무료' · '실측 출장비 3만 원'(부가세 포함). 모르면 없음 */
@@ -44,11 +44,14 @@ export function monthText(v: string | null | undefined): string {
 const EST_NAME: Record<string, string> = { putty: "퍼티작업", paper_silk: "실크벽지", paper_hapji: "합지벽지", material: "부자재", labor: "인건비", meal: "식대", truck: "운송비" };
 const EST_NOTE: Record<string, string> = { putty: "사전퍼티 또는 밀작업", material: "풀 · 부직포 · 네바리 · 실리콘 등", labor: "품 = 1명이 하루 하는 일" };
 type EstLine = { code: string; key: string; name: string; qty: string; unit: string; unit_price: number | null; amount: number; mode: "price" | "included" | "excluded"; included_in: string | null; in_standard: boolean };
-/** inside: 표준견적서에 같은 일이 있는 줄 · outside: 없는 줄(퍼티 · 식대 · 운송비, API in_standard false) */
-export function estimateLines(lines: EstLine[], grade: "basic" | "economy"): { inside: QuoteLine[]; outside: QuoteLine[] } {
+/** inside: 시장견적서에 같은 일이 있는 줄 · outside: 없는 줄(퍼티 · 식대 · 운송비, API in_standard false) */
+export function estimateLines(lines: EstLine[], grade: "basic" | "economy", trade: "dobae" | "mokgong" = "dobae"): { inside: QuoteLine[]; outside: QuoteLine[] } {
+  const dobae = trade === "dobae";
   const other = grade === "basic" ? "paper_hapji" : "paper_silk";
   const byCode = new Map(lines.map((l) => [l.code, l]));
-  const nameOf = (l: EstLine) => EST_NAME[l.key] ?? l.name;
+  // 줄 이름 · 설명은 도배 줄 키 기준이라 목공(#290)은 서버 이름 그대로, 품 설명만 같이 써요
+  const nameOf = (l: EstLine) => (dobae ? EST_NAME[l.key] : undefined) ?? l.name;
+  const noteOf = (l: EstLine) => (dobae || l.key.endsWith("labor") ? EST_NOTE[l.key.endsWith("labor") ? "labor" : l.key] : undefined);
   const shown = lines.filter((l) => l.key !== other);
   const toLine = (l: EstLine): QuoteLine => {
     const key = `${l.code}-${l.key}`;
@@ -57,7 +60,7 @@ export function estimateLines(lines: EstLine[], grade: "basic" | "economy"): { i
       return { key, name: nameOf(l), note: host ? `${nameOf(host)}에 포함` : "다른 줄에 포함", qty: l.qty, unit: unitText(l.unit), unitPrice: null, amount: null };
     }
     if (l.mode === "excluded") return { key, name: nameOf(l), amount: null, state: "excluded" };
-    return { key, name: nameOf(l), note: EST_NOTE[l.key], qty: l.qty, unit: unitText(l.unit), unitPrice: l.unit_price, amount: l.amount };
+    return { key, name: nameOf(l), note: noteOf(l), qty: l.qty, unit: unitText(l.unit), unitPrice: l.unit_price, amount: l.amount };
   };
   return { inside: shown.filter((l) => l.in_standard).map(toLine), outside: shown.filter((l) => !l.in_standard).map(toLine) };
 }

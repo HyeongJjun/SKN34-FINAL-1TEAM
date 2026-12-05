@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     # 운영에서 /api 아래로 내보낼 때 문서 주소가 맞도록 쓰는 접두어
     api_root_path: str = ""
-    # false면 LLM을 부르지 않고 스텁 응답을 쓴다 (유료 호출 0회)
+    # false면 LLM을 부르지 않고 스텁 응답을 쓴다 (LLM 호출 0회)
     llm_live: bool = False
     # 수동 임베딩 CLI와 에이전트 LLM(agent/llm.py)이 쓴다. 키는 repr·오류에 표시하지 않는다.
     openai_api_key: SecretStr = SecretStr("")
@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     files_s3_bucket: str = ""
     # true면 worker가 시연 업체(app/demo.py) 일을 몇 초마다 대신 한다. 운영에서는 켜도 돌지 않는다
     demo_auto: bool = False
+    # true면 관리자 시연 조종 화면(/admin/demo)이 업체 쪽 행동을 단추로 일으킨다. production에서는 켜도 닫힌다
+    demo_control: bool = False
     # 에이전트 LLM. agent/llm.py만 읽는다
     openai_agent_model: str = "gpt-6.1-terra"
     openai_reasoning_effort: str = "low"
@@ -34,13 +36,10 @@ class Settings(BaseSettings):
     openai_light_model: str = "gpt-6-luna"
     openai_light_effort: str = "none"
     openai_light_roles: str = "trade"  # 작은 모델을 쓸 역할 (쉼표로)
-    # 입구 관문. 학습 모델 신뢰도가 이보다 낮으면 Jev에 한 번 묻는다 (#70에서 0.7로 정함)
+    # true면 LLM 사용일 때 지난 대화를 보고 이어진 말을 풀어 쓰고 담당을 고른다(턴마다 작은 모델 한 번)
+    agent_context: bool = True
+    # 입구 관문(v2). 학습 모델 신뢰도가 이보다 낮으면 되묻는다 (#70에서 0.7로 정함)
     intent_confidence_threshold: float = 0.7
-    # Jev는 입구 분류에만 쓴다. 키는 repr·오류에 표시하지 않는다
-    openrouter_api_key: SecretStr = SecretStr("")
-    jev_model: str = "typesafe/jev-1.14"
-    # false면 Jev를 부르지 않고 학습 모델 라벨을 그대로 쓴다 (Jev 효과 비교 테스트용)
-    jev_enabled: bool = True
     # v3 실시간 줄기 키 앞말. 비우면 mj:{app_env} (테스트 · 묶음끼리 섞이지 않게 바꿀 수 있다)
     realtime_prefix: str = ""
 

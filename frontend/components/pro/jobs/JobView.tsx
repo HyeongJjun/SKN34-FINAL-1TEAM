@@ -11,7 +11,7 @@ import { enc } from "../send";
 import { logShown, logText } from "../text";
 import { Notice } from "@/components/ui/Notice";
 import { Eyebrow, Group, Row, Rows, Small } from "../ui/parts";
-import { occ, siteLine, visitTitle } from "../visit/facts";
+import { occ, visitTitle } from "../visit/facts";
 import { daysText } from "./days";
 import { ProgressBox } from "./ProgressBox";
 import s from "./jobs.module.css";
@@ -50,7 +50,6 @@ export function JobView({ job, log, now, embedded = false, base }: { job: JobV3;
           <Badge tone={st.tone}>{st.label}</Badge>
           <h2 className={s.jt}>{visitTitle(v)} · {occ(v)}</h2>
           <p className={`${s.js} mj-num`}>{["도배 전체", days.length ? daysText(days, true) : null, job.quote.days ? `${job.quote.days}일` : null, crew ? `${crew}명` : null].filter(Boolean).join(" · ")}</p>
-          {siteLine(v) ? <Small>현장 정보 · {siteLine(v)}</Small> : null}
         </Group>
         <Group flush>
           <Rows label="공사 한 건">
@@ -89,6 +88,9 @@ export function JobView({ job, log, now, embedded = false, base }: { job: JobV3;
             </Rows>
             <Small>고객이 체크한 그대로예요. 안 된 것은 채팅으로 물어봐 주세요.</Small>
           </Group>
+        ) : null}
+        {job.done_posted_at || job.work_done_on || job.status === "done" ? (
+          <Button size="lg" variant="secondary" href={`${href}?step=final`}>최종견적서 올리기</Button>
         ) : null}
         {job.status !== "fixing" && (job.done_posted_at || job.work_done_on) ? (
           <Notice tone="info">공사 끝을 알렸어요. 고객이 확인하면 공사가 끝나요{job.auto_done_at ? ` · 확인이 없으면 ${dateShort(job.auto_done_at)}에 저절로 끝나요` : ""}.</Notice>

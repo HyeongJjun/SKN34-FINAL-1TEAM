@@ -17,8 +17,8 @@ from app.vendor.schemas import (
     ReviewLinkOut,
 )
 
-Direction = Literal["less", "more", "same"]  # 표준견적서보다 적어요 · 많아요 · 같아요
-Trade = Literal["dobae", "mokgong"]
+Direction = Literal["less", "more", "same"]  # 시장견적서보다 적어요 · 많아요 · 같아요
+Trade = Literal["dobae", "mokgong", "floor", "tile"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 # ---- v3 실측 일정 ----
 Half = Literal["am", "pm"]  # 오전 · 오후
@@ -76,7 +76,7 @@ class VendorRowOut(BaseModel):
     estimate_total: int | None = Field(
         description="가견적 합계(고객이 낼 금액). 없으면 '가견적 없음'"
     )
-    vs_standard: Decimal | None = Field(description="표준견적서 대비 % (음수면 적어요)")
+    vs_standard: Decimal | None = Field(description="시장견적서 대비 % (음수면 적어요)")
     vs_direction: Direction | None
     visit: VisitBrief | None = Field(description="최근 실측 요청 (없으면 비어 있다)")
 
@@ -88,7 +88,7 @@ class VendorListOut(BaseModel):
     trade: str
     region: str = Field(description="이 집 지역 (서울 노원구)")
     area_name: str = Field(description="이 집 시 · 군 · 구 (노원구)")
-    standard_total: int = Field(description="그 공정 표준견적서 합계 (부가세 포함)")
+    standard_total: int = Field(description="그 공정 시장견적서 합계 (부가세 포함)")
     slots_left: int = Field(description="그 공정에 더 담을 수 있는 업체 수 (3곳까지)")
     consent_ver: str = Field(description="연락처 보내기 동의 문구 버전 (요청할 때 그대로 보낸다)")
     vendors: list[VendorRowOut]
@@ -102,7 +102,7 @@ class VendorListOut(BaseModel):
 
 
 class EstimateDetailOut(EstimateOut):
-    """가견적 '어떻게 계산했나요': 업체가 확인한 단가 × 이 집 표준견적서 수량 (믿집 계산)"""
+    """가견적 '어떻게 계산했나요': 업체가 확인한 단가 × 이 집 시장견적서 수량 (믿집 계산)"""
 
     set_id: uuid.UUID = Field(description="쓴 단가 묶음 (실측 요청 때 고정한다)")
     confirmed_on: date = Field(description="업체가 단가를 확인한 날, 서울 날짜")
@@ -161,12 +161,16 @@ class VendorCardOut(BaseModel):
     name: str
     sgg: str = Field(description="업체가 있는 구 (가까운 구 업체 표시)")
     estimate_total: int | None = Field(description="가견적 합계 (부가세 포함, 준비 중이면 비움)")
-    vs_standard_pct: Decimal | None = Field(description="표준견적서 대비 % (믿집 계산)")
+    vs_standard_pct: Decimal | None = Field(description="시장견적서 대비 % (믿집 계산)")
     rating: Decimal | None = Field(description="별점 평균 (소수 한 자리)")
     review_count: int
     done_count: int = Field(description="믿집에서 끝낸 공사 수")
     visit_fee: int | None = Field(description="실측 출장비 (0 = 무료)")
     instant_badge: bool = Field(description="'바로 확정' 배지 (I5)")
+    reply_hours: int | None = Field(
+        default=None,
+        description="실측 요청에 답하기까지 걸린 시간 가운데 값 (시간, 답한 적 없으면 비움)",
+    )
     state: CardState
     shortlisted: bool
 
@@ -572,6 +576,91 @@ class VisitCreateOut(BaseModel):
     failed: list[FailedOut]
 
 
+# ---- 묶음(12/2 #286): 한 번 누르면 공정마다 · 업체마다 같이. 한 줄이 안 돼도 다른 줄은 그대로 ----
+
+
+class BatchErrorOut(BaseModel):
+    code: str
+    message: str
+
+
+class VisitBatchIn(BaseModel):
+    """실측 요청 묶음: 공정마다 VisitCreateIn 하나(공정은 겹치지 않게)"""
+
+    items: list[VisitCreateIn] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode="after")
+    def _one_per_trade(self) -> "VisitBatchIn":
+        trades = [x.trade for x in self.items]
+        if len(set(trades)) != len(trades):
+            raise ValueError("공정마다 한 줄씩 보내 주세요.")
+        return self
+
+
+class VisitBatchRowOut(BaseModel):
+    trade: str
+    created: list["VisitOut"] = []
+    failed: list["FailedOut"] = []
+    error: BatchErrorOut | None = Field(
+        default=None, description="이 공정 요청이 통째로 안 됐을 때"
+    )
+
+
+class VisitBatchOut(BaseModel):
+    rows: list[VisitBatchRowOut]
+
+
+class PickBatchItemIn(SlotIn):
+    visit_id: uuid.UUID
+
+
+class PickBatchIn(BaseModel):
+    """실측 날짜 묶음 수락: 요청마다 반나절 하나(요청은 겹치지 않게)"""
+
+    items: list[PickBatchItemIn] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def _one_per_visit(self) -> "PickBatchIn":
+        ids = [x.visit_id for x in self.items]
+        if len(set(ids)) != len(ids):
+            raise ValueError("요청마다 한 줄씩 보내 주세요.")
+        return self
+
+
+class PickBatchRowOut(BaseModel):
+    visit_id: uuid.UUID
+    result: "PickOut | None" = None
+    error: BatchErrorOut | None = Field(default=None, description="이 줄만 안 됐을 때(409 등)")
+
+
+class PickBatchOut(BaseModel):
+    rows: list[PickBatchRowOut]
+
+
+class OneDayPickOut(BaseModel):
+    visit_id: uuid.UUID
+    trade: str
+    vendor_name: str
+    half: Half
+
+
+class OneDayOut(BaseModel):
+    """하루에 몰기 제안(12/2 7A): 날짜를 낸 업체 중 가장 많이 올 수 있는 하루(calc.slots.one_day).
+    제안만 하고 보내기는 고객이 pick-batch로. 두 곳 넘게 올 날이 없으면 day는 None"""
+
+    day: date | None
+    picks: list[OneDayPickOut]
+    left: list[str] = Field(description="그날 못 오는 업체 이름")
+
+
+class QuoteAckOut(BaseModel):
+    """견적서 확인 = 실측 완료(12/2 #286)"""
+
+    quote_id: uuid.UUID
+    visit_id: uuid.UUID
+    acked_at: datetime
+
+
 class ReselectIn(BaseModel):
     """견적 비교에서 다시 고르기 (확정 전): 이 공정의 요청을 모두 닫는다"""
 
@@ -622,7 +711,7 @@ class VendorVisitRow(BaseModel):
     grade: str | None = Field(description="도배 유형 (economy · basic). v3는 요청 때 고른 벽지")
     region: str
     area_name: str
-    pyeong: Decimal | None = Field(description="표준견적서에 저장한 평 (공급 기준)")
+    pyeong: Decimal | None = Field(description="시장견적서에 저장한 평 (공급 기준)")
     status: str
     new: bool = Field(description="아직 열어 보지 않은 새 요청")
     share_contact: bool
@@ -838,7 +927,7 @@ class CompareRowOut(BaseModel):
         description="바로 앞 버전과 달라진 칸: total · days · valid_until · files(파일 수)"
     )
     estimate_total: int | None = Field(description="요청 때 가견적 사본")
-    vs_standard: Decimal | None = Field(description="표준견적서 대비 % (믿집 계산)")
+    vs_standard: Decimal | None = Field(description="시장견적서 대비 % (믿집 계산)")
     vs_direction: Direction | None
     expired: bool = Field(description="유효기간이 오늘(서울)보다 앞")
     # ---- v3 비교 (C33 · D18, 1단계에서 채움) ----
@@ -856,11 +945,11 @@ class CompareRowOut(BaseModel):
 
 
 class CompareOut(BaseModel):
-    """한 공정의 실측 견적 비교: 표준견적서와 업체가 보낸 견적서"""
+    """한 공정의 실측 견적 비교: 시장견적서와 업체가 보낸 견적서"""
 
     project_id: uuid.UUID
     trade: str
-    standard_total: int = Field(description="표준견적서 합계 (부가세 포함)")
+    standard_total: int = Field(description="시장견적서 합계 (부가세 포함)")
     formula_ver: str
     price_ver: str
     computed_at: datetime
@@ -885,6 +974,19 @@ class VisitFactsOut(BaseModel):
     quoted_names: list[str]
     waiting_names: list[str]
     last_at: datetime | None = Field(description="요청 상태가 마지막으로 바뀐 때")
+    # 12/1 재재 먼저 말하기: 지금 고객이 날짜를 고를 차례인 요청(가장 최근) · 잡힌 실측(가장 최근)
+    offer_vendor: str | None = None
+    offer_from: date | None = None
+    offer_to: date | None = None
+    offer_at: datetime | None = None
+    booked_vendor: str | None = None
+    booked_day: date | None = None
+    booked_half: str | None = None
+    booked_at: datetime | None = None
+    # 12/2 6B: 업체 쪽에서 닫힌 요청(안 옴 · 기한까지 답 없음 · 못 받음)이 있고 살아 있는 요청이 없을 때 가장 최근 한 건
+    lost_vendor: str | None = None
+    lost_kind: Literal["no_show", "reply", "declined"] | None = None
+    lost_at: datetime | None = None
 
 
 class VisitQuotesOut(BaseModel):

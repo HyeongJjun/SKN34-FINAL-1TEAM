@@ -16,7 +16,7 @@
 | [작업 규칙](../AGENTS.md) | 코드 계층, 구현·검증·에이전트 규칙 |
 | [v3 구조](v3/architecture.md) · [데이터 모델](v3/data-model.md) · [API 설계](v3/api.md) | v3 흐름·상태·엔드포인트 설계와 구현 대조 입구(코드가 최종 근거) |
 | [v2 구조](v2/structure.md) · [v2 ERD](v2/erd.md) | 이전 v2 기준 화면/API 연결과 DB 관계(현행 v3 스키마라고 해석하지 않음) |
-| [AI 상담 협약](agent-contract.md) | 현행 v3 무료/선택 LLM·SSE 흐름과 기존 v2 C안·후속 설계 구분 |
+| [AI 상담 협약](agent-contract.md) | 현행 v3 LLM 미사용/선택 LLM·SSE 흐름과 기존 v2 C안·후속 설계 구분 |
 | [기준 데이터](reference-data.md) | 공유 CSV 현황, 적재·활성화·원본 관리 |
 
 ## 평가·검증·과거 기록
@@ -29,7 +29,7 @@
 | [초기 v2 구현 계획](v2/features.md) · [과거 dev/main 전환](archive/2026-11-dev-main-transition.md) | 과거 계획·일회성 절차(현행 절차 아님) |
 | [v3 설계·검증 기록](v3/README.md) · [v3 AI 설계](v3/agents.md) · [v3 자료 조사](v3/data-sources.md) | 당시 가정·검증 범위가 섞여 있으므로 현행 코드·테스트로 다시 확인 |
 
-과거 평가값과 당시 스키마 설명을 새로운 코드의 완료·품질 근거로 옮기지 않습니다. 현행 `dev` [CI](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531421)·[Security](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531323) 성공은 통합 검사 근거이며, 실제 유료 LLM·운영 AWS·모든 브라우저 시나리오 검증을 뜻하지 않습니다([QA 범위](testing.md#v3-병합-기준-검증-기록)).
+과거 평가값과 당시 스키마 설명을 새로운 코드의 완료·품질 근거로 옮기지 않습니다. 현행 `dev` [CI](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531421)·[Security](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-1TEAM/actions/runs/44516531323) 성공은 통합 검사 근거이며, 실제 LLM·운영 AWS·모든 브라우저 시나리오 검증을 뜻하지 않습니다([QA 범위](testing.md#v3-병합-기준-검증-기록)).
 
 ## 문서 갱신 규칙
 

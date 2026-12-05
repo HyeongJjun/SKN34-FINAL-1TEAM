@@ -25,7 +25,7 @@ DONGHO = re.compile(r"(\d{1,4}\s?동\s?)?\d{3,4}\s?호(?!선)")  # 105동 1203�
 
 
 def clean(text: str) -> str:
-    """학습 전처리와 같다. 전화번호 · 동호수를 가려서 Jev로 보낼 때도 이 결과만 쓴다."""
+    """학습 전처리와 같다. 전화번호 · 동호수를 가린다."""
     text = unicodedata.normalize("NFC", text)
     text = PHONE.sub("<전화>", text)
     text = DONGHO.sub("<동호수>", text)
@@ -35,7 +35,7 @@ def clean(text: str) -> str:
 @cache
 def _model() -> dict | None:
     if not MODEL.exists():
-        return None  # 모델이 없으면 분류하지 않는다 → Jev → 되묻기
+        return None  # 모델이 없으면 분류하지 않는다 → 되묻기
     return json.loads(gzip.decompress(MODEL.read_bytes()))
 
 

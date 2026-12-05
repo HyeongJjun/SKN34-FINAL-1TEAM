@@ -50,6 +50,15 @@ async def bump_rev(
     return res.rowcount == 1
 
 
+async def set_memo(
+    s: AsyncSession, user_id: uuid.UUID, chat_id: uuid.UUID, memo: list[str]
+) -> None:
+    """고객 사정 메모를 바꾼다. bump_rev와 같은 트랜잭션에서 부른다."""
+    await s.execute(
+        update(Chat).where(Chat.id == chat_id, Chat.user_id == user_id).values(memo=memo)
+    )
+
+
 def add_turn(
     s: AsyncSession,
     chat_id: uuid.UUID,

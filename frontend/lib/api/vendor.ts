@@ -3,6 +3,7 @@
 // 금액 · 수량 · 날짜 · 기한은 API(계산 엔진) 값을 그대로 넘기고, 화면은 모양만 바꿔요.
 import { redirect } from "next/navigation";
 import { serverGet, type Schemas as S } from "@/lib/backend/server";
+import { followCursor } from "./cursor";
 import { dateSeoul } from "@/lib/format";
 import { MOCK } from "@/lib/mock/v3c/mode";
 import { mockVendorSession } from "@/lib/mock/v3c/session";
@@ -73,10 +74,15 @@ export async function getMyProfile() {
   return serverGet<ProfileV3>("/vendor/profile");
 }
 /** 도배 단가표 v3(1201~1208). 옛 v2 묶음만 있으면 needs_setup */
-export async function getMyPricesV3(trade: "dobae"): Promise<PricesV3 | null> {
+export async function getMyPricesV3(trade: "dobae" | "mokgong"): Promise<PricesV3 | null> {
   if (MOCK) return M.MOCK_PRICES;
   const p = await serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
   return (p?.v3 as PricesV3 | null | undefined) ?? null;
+}
+/** 기존 단가 묶음(마루 · 타일): 표준 행 · 고치는 중 · 확인한 묶음. 승인 전 · 안 맡은 공정이면 null */
+export async function getMyPriceSet(trade: "floor" | "tile"): Promise<S["PricesOut"] | null> {
+  if (MOCK) return null;
+  return serverGet<S["PricesOut"]>(`/vendor/prices?trade=${trade}`);
 }
 /** 외부 리뷰 링크(3개까지 · 관리자 확인) */
 export async function getReviewLinks(): Promise<VendorReviewLinks> {
@@ -114,6 +120,15 @@ export async function listVendorVisits(tab: InboxTab, sort?: InboxSort): Promise
   }
   const qs = new URLSearchParams({ tab });
   if (sort) qs.set("sort", sort);
+  if (tab === "done") {
+    // 끝남은 API가 before 커서로 limit씩 줘요. 표가 쪽을 나누도록 끝까지 모아요(#268)
+    qs.set("limit", "50");
+    const items = await followCursor(
+      (before) => serverGet<VendorInboxPage>(`/vendor/visits?${qs.toString()}${before ? `&before=${encodeURIComponent(before)}` : ""}`),
+      (r) => r.deal_id ?? r.id,
+    );
+    return { items, next_before: null };
+  }
   return (await serverGet<VendorInboxPage>(`/vendor/visits?${qs.toString()}`)) ?? EMPTY_PAGE;
 }
 /** 탭별 수. 예시 모드 ?mock=first는 받은 요청이 없는 승인 첫날이에요 */

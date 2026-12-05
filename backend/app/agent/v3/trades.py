@@ -22,6 +22,9 @@ class Slot:
     question: str
     options: tuple[str, ...]
     fact: str = ""  # ProjectFacts에서 이 칸을 채우는 필드(있으면 되묻지 않음)
+    interpret_followup: bool = False
+    followup_routes: tuple[tuple[str, str], ...] = ()
+    followup_guidance: str = ""
 
 
 @dataclass(frozen=True)
@@ -210,10 +213,11 @@ ORDER_RULES: dict[tuple[str, str], str] = {
     ("tile", "dobae"): "욕실 · 타일 공사가 끝난 뒤 도배해요.",
     ("bath", "dobae"): "욕실 공사가 끝난 뒤 도배해요.",
     ("window", "dobae"): "창을 바꾼 뒤 도배해요.",
+    # 키는 TradeSpec.order 차례(도배 · 바닥)이고, 글은 실제 공정표 순서(마루 → 도배)를 따라요
     (
         "dobae",
         "floor",
-    ): "믿집 공정표는 도배 다음에 바닥을 놓아요. 다만 마루는 도배 전에, 장판은 도배 뒤에 까는 경우가 많아서 실측 때 업체와 순서를 정해요.",
+    ): "믿집 공정표는 바닥을 먼저 깔고 도배해요. 마루는 도배 전에 깔고, 장판은 도배 뒤에 깔기도 해서 실측 때 업체와 순서를 정해요.",
     ("floor", "kitchen"): "바닥재를 깐 뒤 주방 가구를 설치해요.",
     ("demolition", "floor"): "철거 뒤 바닥 상태를 보고 바닥재를 정해요.",
 }
@@ -230,7 +234,7 @@ ORDER_CITES: dict[tuple[str, str], tuple[str, ...]] = {
     ("tile", "dobae"): ("rule:plan-order", "K1360"),
     ("bath", "dobae"): ("rule:plan-order",),
     ("window", "dobae"): ("rule:plan-order",),
-    ("dobae", "floor"): ("rule:plan-order", "K840"),
+    ("dobae", "floor"): ("K840",),  # rule:plan-order(v2 순서)와 달라 지식 조각만
     ("floor", "kitchen"): ("rule:plan-order", "K1360"),
     ("demolition", "floor"): ("K778",),
 }

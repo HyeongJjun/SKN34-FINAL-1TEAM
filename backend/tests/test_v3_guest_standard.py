@@ -1,4 +1,4 @@
-"""손님 표준견적서(POST /guest/standard, dev-03 · C57)와 읍면동 목록(GET /regions/{sido}/{sgg}).
+"""손님 시장견적서(POST /guest/standard, dev-03 · C57)와 읍면동 목록(GET /regions/{sido}/{sgg}).
 로그인 없이 계산만 하고 DB에 아무것도 쓰지 않는다. 지역 밖 · 모르는 칸은 422."""
 
 from datetime import timedelta
@@ -6,6 +6,8 @@ from datetime import timedelta
 from app.shared.clock import today_seoul
 from tests.conftest import query
 from tests.helpers import signup
+from tests.test_v3_project_home import HOME as PROJECT_HOME
+from tests.test_v3_project_home import create
 
 URL = "/guest/standard"
 HOME = {"sido": "seoul", "sgg": "노원구", "emd": "상계동", "area_m2": "69.4",
@@ -62,8 +64,11 @@ def test_guest_standard_without_login_writes_nothing(api):
 
 
 def test_budget_fit_and_partial_scope(api):
-    over = api.post(URL, json={**HOME, "budget_won": 2_000_000}).json()
-    within = api.post(URL, json={**HOME, "budget_won": 2_060_000 + 10_000}).json()
+    # 예산 안 · 밖은 화면 금액(시장 단가 market.total)과 견줘요
+    shown = api.post(URL, json=HOME).json()["market"]["total"]
+    low = shown // 10_000 * 10_000  # 예산은 만 원 단위
+    over = api.post(URL, json={**HOME, "budget_won": low - 10_000}).json()
+    within = api.post(URL, json={**HOME, "budget_won": low + 10_000}).json()
     assert (over["budget_fit"], within["budget_fit"]) == ("over", "within")
     part = {**HOME, "scope": "partial", "spaces": ["living", "kitchen"], "faces": ["wall"]}
     p = api.post(URL, json=part)
@@ -77,7 +82,7 @@ def test_budget_fit_and_partial_scope(api):
 
 
 def test_mokgong_doors_follow_rooms_and_partial_share(api):
-    # 전체 목공: 방문은 평형으로 어림한 방 + 욕실(21평 = 방 3 + 욕실 1 = 4개, 시장 단가 표준견적서와 같음)
+    # 전체 목공: 방문은 평형으로 어림한 방 + 욕실(21평 = 방 3 + 욕실 1 = 4개, 시장 단가 시장견적서와 같음)
     full = api.post(URL, json={**HOME, "mokgong": ["door", "molding"]})
     assert full.status_code == 200, full.text
     fm = full.json()["parts"][0]
@@ -124,7 +129,7 @@ def test_unknown_fields_and_bad_shapes_are_422(api):
 
 
 def test_every_district_gets_a_standard_quote(api):
-    # 표준견적서는 모든 시 · 군 · 구에서 나와요(업체는 업체 고르기에서 시공 지역으로 걸러요). 동은 안 받아도 돼요
+    # 시장견적서는 모든 시 · 군 · 구에서 나와요(업체는 업체 고르기에서 시공 지역으로 걸러요). 동은 안 받아도 돼요
     home = {k: v for k, v in HOME.items() if k != "emd"}
     for over in ({}, {"sgg": "강남구"}, {"sido": "busan", "sgg": "해운대구"}, {"emd": "역삼동"}):
         r = api.post(URL, json={**home, **over})
@@ -159,3 +164,16 @@ def test_region_emds(api):
     for path in ("/regions/seoul/강남구", "/regions/nowhere/노원구"):  # 자료가 없는 구 · 없는 시도
         miss = api.get(path)
         assert miss.status_code == 404 and miss.json()["error"]["code"] == "not_found"
+
+
+def test_guest_market_matches_signed_in_market_quotes(api):
+    """손님 화면 금액(market)은 가입 뒤 market-quotes와 같은 시장 단가, 부분 공사는 공간 몫만큼 작아요"""
+    whole = api.post(URL, json=HOME).json()["market"]
+    assert [x["trade"] for x in whole["parts"]] == ["dobae"]
+    part = {**HOME, "scope": "partial", "spaces": ["living", "kitchen"], "faces": ["wall"]}
+    small = api.post(URL, json=part).json()["market"]
+    assert 0 < small["total"] < whole["total"]
+    signup(api)
+    pid = create(api, PROJECT_HOME).json()["id"]
+    mine = api.get(f"/v2/projects/{pid}/market-quotes").json()
+    assert mine["total"] == whole["total"]

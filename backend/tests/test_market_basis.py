@@ -1,10 +1,10 @@
-"""#207 표준견적서 기준 = 업체 견적서 시장 단가(2026-11-26 팀 결정): 비교 기준 금액이 화면의 시장 단가 견적과 같고,
-목공을 고른 공사는 시장 단가 견적에 목공도 들어가요. 부분 공사는 시장 단가로 셀 수 없어 None."""
+"""#207 시장견적서 기준 = 업체 견적서 시장 단가(2026-11-26 팀 결정): 비교 기준 금액이 화면의 시장 단가 견적과 같고,
+목공을 고른 공사는 시장 단가 견적에 목공도 들어가요. 부분 공사는 고른 공간 몫으로 센 시장 단가(2026-11-30)."""
 
 from decimal import Decimal
 
 from app.quote.service import market_calc
-from app.refprice.market_basis import basis_total, mok_base, mok_options
+from app.refprice.market_basis import basis_total, mok_base, mok_options, partial_input
 from tests.helpers import signup
 from tests.test_project import body as v2_body
 from tests.test_v3_project_home import HOME, create
@@ -15,7 +15,9 @@ def test_basis_is_the_market_quote_total():
     assert basis_total("dobae", "69.4", "supply", "basic", "full") == q.total
     economy = basis_total("dobae", "69.4", "supply", "economy", "full")
     assert economy is not None and economy < q.total  # 합지가 더 싸요
-    assert basis_total("dobae", "69.4", "supply", "basic", "partial") is None
+    part = partial_input("partial", ["living", "kitchen"], ["wall"])
+    small = basis_total("dobae", "69.4", "supply", "basic", "partial", part=part)
+    assert small is not None and 0 < small < q.total  # 부분: 공간 몫 × 벽 몫
     assert basis_total("mokgong", "69.4", "supply", None, "full")
 
 
@@ -59,7 +61,7 @@ def test_mokgong_basis_counts_only_chosen_items():
 
 
 def test_market_parts_are_per_trade_and_sum_up(api):
-    """공정 탭: 공정마다 그 공정만 계산한 표준견적서와 그 합계. 남의 공사는 404"""
+    """공정 탭: 공정마다 그 공정만 계산한 시장견적서와 그 합계. 남의 공사는 404"""
     signup(api, "parts@mitjip.test")
     both = create(api, v2_body())  # 도배 + 목공
     assert both.status_code == 201, both.text
@@ -82,7 +84,7 @@ def test_market_parts_are_per_trade_and_sum_up(api):
 
 
 def test_mokgong_basis_follows_molding_and_skirting_choice():
-    """몰딩 · 걸레받이도 고른 것만: 하나를 빼면 비교 기준이 줄고, 화면 표준견적서와 같은 값이에요(#215 리뷰 후속)"""
+    """몰딩 · 걸레받이도 고른 것만: 하나를 빼면 비교 기준이 줄고, 화면 시장견적서와 같은 값이에요(#215 리뷰 후속)"""
     both = basis_total("mokgong", "84", "exclusive", None, "full", ["molding", "base"])
     mold = basis_total("mokgong", "84", "exclusive", None, "full", ["molding"])
     skirt = basis_total("mokgong", "84", "exclusive", None, "full", ["base"])

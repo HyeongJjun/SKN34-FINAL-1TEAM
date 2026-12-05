@@ -11,3 +11,8 @@
 @media (min-width: 1024px) {
   .embed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
 }
+/* 최종견적서 올리기(12/2 #286) */
+.fileBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px dashed var(--mj-line-control); border-radius: 10px; color: var(--mj-text-sub); font-size: var(--mj-type-label); cursor: pointer; }
+.fileRow { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; font-size: var(--mj-type-label); }
+.fileRow button { min-height: 40px; padding: 0 10px; border: 1px solid var(--mj-line); border-radius: 8px; background: var(--mj-surface); color: var(--mj-text-sub); font: inherit; }
+.note { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }

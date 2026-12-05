@@ -5,7 +5,7 @@
 3. 12공종 낱말 + 문장 나누기 → 여러 조각 · 여러 공종이면 multi
 4. 의도 분류기(intent_lr_v1): 신뢰도 ≥ 기준이면 받고, 범위 밖인데 공종 낱말이 있으면 trade로 바꾼다
 5. 기준 아래면 규칙, 규칙도 없으면 보던 화면으로 동점 깨기, 그래도 없으면 후보 2~3개 버튼(되묻기)
-Jev는 무료 모드에서 부르지 않는다(L21). 되묻기는 한 번이고 다음은 버튼 선택지로 끝낸다.
+되묻기는 한 번이고 다음은 버튼 선택지로 끝낸다.
 """
 
 import re
@@ -13,7 +13,17 @@ from itertools import pairwise
 
 from app.agent import intent as clf
 from app.agent.v3 import policy, trades
-from app.agent.v3.schemas import Button, Choice, GateResult, Route, View
+from app.agent.v3.schemas import (
+    Button,
+    Choice,
+    GateResult,
+    Mode,
+    ProjectFacts,
+    Route,
+    TradeCode,
+    View,
+)
+from app.agent.v3.specialists.dobae.spec import FREE_TILE_WALLPAPER
 
 THRESHOLD = 0.7  # settings.intent_confidence_threshold와 같은 값(E1 기준값 곡선으로 다시 봄)
 LABEL_ROUTE: dict[str, Route] = {
@@ -33,6 +43,15 @@ SCHEDULE_MINE = re.compile(
     r"일정|날짜|공정표|연기|미뤄|미루|언제\s*(?:시작|끝|와|들어|오)|끝나는\s*날|시작하는\s*날|"
     r"실측\s*(?:날|일정|요청|와|오|받)|희망\s*기간|반나절|"
     r"언제.{0,8}(?:오|와|들어)"
+)
+TRADE_METHOD_ORDER = re.compile(
+    r"방법|작업\s*순서|공정\s*순서|시공\s*순서|설치\s*순서|"
+    r"(?:배선|콘센트|스위치|조명).{0,16}(?:옮기|이전|변경|설치)"
+)
+TEMPORAL_TRADE_ORDER = re.compile(r"전에|이전에|먼저|뒤에|후에|이후|끝난\s*뒤|끝내고|마치고|다음에")
+WOOD_ELECTRIC_ORDER_TAIL = re.compile(
+    r"(?:작업|공정|시공)\s*순서.{0,32}(?:알려\s*주|설명해\s*주|정리해\s*주|"
+    r"어떻게\s*(?:돼|되)|뭐부터).{0,8}[?？.!。]?$"
 )
 MEANING = re.compile(r"뭐야|뭐예요|뭔가요|뭐에요|무슨\s*뜻|뭘\s*하는|이란\s*게|란\s*게")
 GUIDE_WORDS = re.compile(
@@ -68,6 +87,21 @@ def _strip(text: str, ignore: list[str]) -> str:
     return text
 
 
+def ignore_words(facts: ProjectFacts | None) -> list[str]:
+    """업체 이름을 공종 낱말로 읽지 않게 한다."""
+    if facts is None:
+        return []
+    names = list(facts.visit_draft.vendors) if facts.visit_draft else []
+    if facts.visit_draft:
+        names += [item.vendor for item in facts.visit_draft.ranges]
+    names += [item.vendor for item in facts.estimates]
+    return sorted({name for name in names if name}, key=len, reverse=True)
+
+
+def trade_codes(text: str, ignore: list[str] | None = None) -> list[TradeCode]:
+    return trades.trades_in(_strip(text or "", ignore or []))
+
+
 def _signals(text: str, found: list[str]) -> dict[str, bool]:
     return {
         "quote_explanation": bool(QUOTE_MINE.search(text)),
@@ -77,12 +111,32 @@ def _signals(text: str, found: list[str]) -> dict[str, bool]:
 
 
 # 두 공종 낱말 사이의 이음말('몰딩 바꾸고 도배도', '타일이랑 바닥', '도배, 장판'). 이음말 없이 붙은 '욕실 타일'은 한 공종 질문
-JOIN = re.compile(r"고\s|하고|랑\s|이랑|그리고|및|,|·|도\s*(?:같이|함께)|이며")
+JOIN = re.compile(r"고\s|하고|랑\s|이랑|(?:와|과)(?=\s)|그리고|및|,|·|도\s*(?:같이|함께)|이며")
 
 
 def joined(text: str, found: list[str]) -> bool:
     spans = trades.mention_spans(text, found)
     return any(JOIN.search(text[a[1] : b[0]]) for a, b in pairwise(spans))
+
+
+def wood_electric_order_parts(
+    text: str, found: list[str]
+) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]] | None:
+    """목공·전기 선후 관계 질문의 목공 요청과 전기 요청 원문 범위를 찾는다."""
+    if not {"mokgong", "electric"}.issubset(found):
+        return None
+    spans = {code: (start, end) for start, end, code in trades.mention_spans(text, found)}
+    wood = spans.get("mokgong")
+    electric = spans.get("electric")
+    if wood is None or electric is None or wood[0] >= electric[0]:
+        return None
+    relation = TEMPORAL_TRADE_ORDER.search(text, wood[1], electric[0])
+    if relation is None:
+        return None
+    order_tail = WOOD_ELECTRIC_ORDER_TAIL.search(text, electric[1])
+    if order_tail is None:
+        return None
+    return (0, relation.end()), (order_tail.start(), len(text)), (electric[0], len(text))
 
 
 GREETING = re.compile(r"^\s*(?:안녕|하이|헬로|hi\b|hello|저기요|여보세요|반가)", re.IGNORECASE)
@@ -126,6 +180,7 @@ def gate(
     button: Button | None = None,
     has_project: bool = False,
     ignore: list[str] | None = None,
+    mode: Mode | None = None,
 ) -> GateResult:
     """text는 가린 뒤의 고객 글. ignore: 업체 이름처럼 공종 낱말로 읽으면 안 되는 말(예: '마루와벽')."""
     plain = _strip(text or "", ignore or [])
@@ -136,6 +191,15 @@ def gate(
         return GateResult(
             route=button.route, trades=tr, policy=flags, confidence=1.0, source="button"
         )
+    if mode == "free" and found[:1] == ["tile"] and "dobae" in found:
+        tile = trades.BY_CODE["tile"].pattern.search(plain)
+        if (
+            tile
+            and FREE_TILE_WALLPAPER.match(plain, tile.start())
+            and trades.mention_spans(plain, found)[0][0] == tile.start()
+        ):
+            found.remove("dobae")
+            found.insert(0, "dobae")
 
     probs = clf.probs(plain)
     label, conf = max(probs.items(), key=lambda p: p[1]) if probs else (None, 0.0)
@@ -198,6 +262,16 @@ def gate(
             route = (
                 "trade"  # '퍼티 작업이 뭐야?'처럼 공종 낱말 뜻을 묻는데 날짜 말이 없으면 공정 상담
             )
+        elif (
+            route == "schedule"
+            and "mokgong" in found
+            and not sig["schedule"]
+            and TRADE_METHOD_ORDER.search(plain)
+        ):
+            if wood_electric_order_parts(plain, found) is not None:
+                route = "multi"
+            elif len(found) == 1:
+                route = "trade"  # 단일 목공 방법·순서 질문
         elif route == "out_of_scope" and COMMON_TOPIC.search(plain):
             route = "guide"  # v1 분류기는 계약 · 결제 · 청소 문장을 범위 밖으로 배웠다. v3는 공통 지식으로 답한다
         return done(route, "model")

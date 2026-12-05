@@ -85,8 +85,9 @@ def test_v3_table_starts_empty_with_example_quantities(api):
         ("1207", "품", None, "5.0", 0),
         ("1208", "대", None, "1", 0),
     ]
-    mok = api.get(PRICES, params={"trade": "mokgong"})
-    assert mok.status_code == 200 and mok.json()["v3"] is None  # v3 단가표는 도배만
+    mok = api.get(PRICES, params={"trade": "mokgong"})  # 목공 v3는 test_v3_mokgong_prices
+    assert mok.status_code == 200 and mok.json()["v3"]["rows_ver"] == "mokgong_v3"
+    assert api.get(PRICES, params={"trade": "floor"}).json()["v3"] is None
 
 
 def test_confirm_v3_saves_every_line_and_warns(api):
@@ -188,7 +189,9 @@ def test_confirm_v3_input_is_checked(api):
     minus = [{**D02[0], "unit_price": -1}, *D02[1:]]
     assert confirm(api, minus).status_code == 422
     mok = api.post("/vendor/prices/mokgong/confirm", json={"base_version": 0, "lines": MARU})
-    assert locs(mok) == [["trade"]]
+    assert ["lines", "putty"] in locs(mok)  # 목공 v3 줄이 아님
+    floor = api.post("/vendor/prices/floor/confirm", json={"base_version": 0, "lines": MARU})
+    assert locs(floor) == [["trade"]]
     assert query("select count(*) n from vendor_price_sets")[0]["n"] == 0
 
 
@@ -229,7 +232,7 @@ def test_customer_estimate_v3_for_c11(api):
         "general",
         "basic",
     )
-    # 비교 기준은 시장 단가 표준견적서(2026-11-26 팀 결정). 그 견적에도 퍼티 · 식대 · 운송비가 있어 가견적 전체로 견줘요
+    # 비교 기준은 시장 단가 시장견적서(2026-11-26 팀 결정). 그 견적에도 퍼티 · 식대 · 운송비가 있어 가견적 전체로 견줘요
     market = basis_total("dobae", HOME["area_m2"], HOME["area_basis"], HOME["grade"], "full")
     assert e.vs_standard_pct == percent_vs(3_186_150, market) and e.paper_ok is True
     assert [(x.code, x.qty, x.amount) for x in e.lines][:2] == [

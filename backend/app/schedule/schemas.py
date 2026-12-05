@@ -189,7 +189,7 @@ class InboxRowOut(BaseModel):
     grade: str | None = Field(description="도배 유형 (economy · basic)")
     region: str
     area_name: str
-    pyeong: Decimal | None = Field(description="표준견적서에 저장한 평 (공급 기준)")
+    pyeong: Decimal | None = Field(description="시장견적서에 저장한 평 (공급 기준)")
     status: str
     new: bool = Field(description="아직 열어 보지 않은 새 요청")
     share_contact: bool = Field(description="고객이 연락처를 보냈는지 (연락처는 요청 자세히에서만)")
@@ -316,6 +316,13 @@ class TradeDatesOut(BaseModel):
     request: DateRequestOut | None = Field(description="열린 다른 날짜 요청")
     requests_left: int = Field(description="다른 날짜 요청 남은 수 (2번까지)")
     fit: FitOut | None = Field(description="수락 기다리는 날짜가 다른 공정과 맞는지")
+    proposal_days: list[date] = Field(
+        default=[], description="수락 기다리는 날짜의 일하는 날 (믿집 계산, 한 번에 보기 막대)"
+    )
+    fit_pending: FitOut | None = Field(
+        default=None,
+        description="다른 공정이 낸(수락 전) 날짜까지 같이 볼 때 겹침 (한 번에 수락 전 확인)",
+    )
     start_options: list[StartOptionOut] = Field(
         description="다른 날짜 요청 후보: 겹치지 않는 첫날부터, 같은 기간으로 끝나는 날"
     )
@@ -671,15 +678,23 @@ class TradeProgressOut(BaseModel):
 class TradeMoneyOut(BaseModel):
     trade: str
     total: int = Field(description="부가세 포함")
-    source: Literal["deal", "standard"] = Field(description="확정 견적서 · 표준견적서")
+    source: Literal["deal", "standard"] = Field(description="확정 견적서 · 시장견적서")
+    standard: int | None = Field(
+        default=None,
+        description="그 공정 시장견적서(부가세 포함, 화면 시장견적서와 같은 값). 확정해도 그대로 둔다",
+    )
 
 
 class MoneySumOut(BaseModel):
-    """낼 금액: 확정한 공정은 확정 견적서, 아니면 표준견적서 (계산 엔진이 더함, 추가 금액은 빼고)"""
+    """낼 금액: 확정한 공정은 확정 견적서, 아니면 시장견적서 (계산 엔진이 더함, 추가 금액은 빼고)"""
 
     total: int
     by_trade: list[TradeMoneyOut]
     all_confirmed: bool
+    standard_total: int | None = Field(
+        default=None,
+        description="공정별 시장견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 시장견적서 금액",
+    )
     budget: BudgetOut | None = Field(description="넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다)")
 
 
@@ -716,6 +731,27 @@ class OverviewOut(BaseModel):
     # ---- v3 요약 탭 (C43, 1단계에서 채움) ----
     after_steps: list["AfterStepOut"] = Field(default=[], description="실측 뒤 작은 단계 5칸")
     vendors: list["VendorStepOut"] = Field(default=[], description="업체별 요약 + 기한")
+    flow: list["FlowLineOut"] = Field(
+        default=[],
+        description="재재 '전체' 탭: 지난 일(날짜순) + 공정끼리 넘겨주는 말 + 지금 말(맨 뒤)",
+    )
+
+
+class FlowLineOut(BaseModel):
+    """전체 흐름 한 줄 (판 문구). 날짜가 없으면 '지금' 말이다"""
+
+    kind: str
+    trade: str | None = Field(description="이 말이 가리키는 공정 (넘겨주는 말은 뒤 공정)")
+    prev: str | None = Field(default=None, description="넘겨주는 말 · 순서 말의 앞 공정")
+    on: date | None
+    text: str
+    check: str | None = Field(
+        default=None,
+        description="재재 날짜 체크(12/1): ok · overlap · visit_overlap · order · holiday",
+    )
+    who: str | None = Field(
+        default=None, description="이 말을 만든 업체 이름(업체 대화 열기 단추, 12/1). 없으면 None"
+    )
 
 
 class VendorStepOut(BaseModel):
@@ -783,6 +819,9 @@ class MyProjectOut(ProjectListItem):
     grades: dict[str, str | None] = Field(description="공정마다 도배 유형")
     # ---- v3 (C40 · C42, 1단계에서 채움) ----
     emd: str | None = Field(default=None, description="읍면동")
+    apt_name: str | None = Field(
+        default=None, description="아파트 이름 (실측 요청 때 적은 값, 목록 구분용)"
+    )
     vendors: list[VendorStepOut] = Field(default=[], description="업체별 요약 + 기한")
 
 
@@ -833,7 +872,7 @@ class DocsOut(BaseModel):
     code: str
     region: str
     standard: list[StandardDocOut]
-    standard_total: int = Field(description="최신 표준견적서 공정 합계 (부가세 포함)")
+    standard_total: int = Field(description="최신 시장견적서 공정 합계 (부가세 포함)")
     plans: list[PlanDocOut]
     quotes: list[QuoteDocOut]
     extras: list["TradeExtrasOut"]
@@ -841,3 +880,57 @@ class DocsOut(BaseModel):
 
 DocsOut.model_rebuild()
 OverviewOut.model_rebuild()
+
+
+# ---- 최종견적서(12/2 #286) ----
+
+
+class FinalQuoteIn(BaseModel):
+    """업체가 올리는 최종견적서: 자기 양식 파일 + 낼 금액 · 부가세 방식 · 끝난 날(공급가 · 합계는 믿집 계산)"""
+
+    file_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    entered_amount: int = Field(
+        ge=0, le=1_000_000_000, description="최종견적서에 적은 낼 금액 그대로"
+    )
+    vat_mode: Literal["included", "excluded", "exempt"]
+    done_on: date = Field(description="공사 끝난 날")
+    note: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+        | None
+    ) = None
+
+    @model_validator(mode="after")
+    def _files_once(self) -> "FinalQuoteIn":
+        if len(set(self.file_ids)) != len(self.file_ids):
+            raise ValueError("같은 파일은 한 번만 붙여 주세요.")
+        return self
+
+
+class FinalQuoteOut(BaseModel):
+    id: uuid.UUID
+    deal_id: uuid.UUID
+    version: int
+    entered_amount: int
+    vat_mode: str
+    supply: int
+    vat: int
+    total: int = Field(description="고객이 낼 최종 금액 (부가세 포함, 믿집 계산)")
+    done_on: date
+    note: str | None
+    sent_at: datetime
+    files: list[QuoteFileOut]
+
+
+class FinalQuoteRowOut(BaseModel):
+    deal_id: uuid.UUID
+    trade: str
+    vendor_name: str
+    confirmed_total: int | None = Field(description="확정한 실측 견적서 합계 (부가세 포함)")
+    final: FinalQuoteOut | None = Field(description="가장 최근 최종견적서 (아직이면 비움)")
+    change: int | None = Field(description="최종 − 확정 (믿집 계산, 늘면 +)")
+
+
+class FinalQuotesOut(BaseModel):
+    rows: list[FinalQuoteRowOut]
+    confirmed_total: int = Field(description="확정한 실측 견적서 합계의 합")
+    final_total: int | None = Field(description="모든 공정에 최종견적서가 왔을 때 최종 합계의 합")

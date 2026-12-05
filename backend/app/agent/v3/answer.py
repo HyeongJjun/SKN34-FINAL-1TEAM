@@ -1,4 +1,4 @@
-"""담당들이 같이 쓰는 무료 모드 답 단계 (agents.md 10.2~10.4): 검증된 카드 → 조각 문장 뽑기 → 정직한 모름.
+"""담당들이 같이 쓰는 LLM 미사용 모드 답 단계 (agents.md 10.2~10.4): 검증된 카드 → 조각 문장 뽑기 → 정직한 모름.
 
 - 받아들이기: 카드 점수 ≥ T_CARD 이고 카드 근거 조각이 같은 질문의 검색 위 5개에 있음(맞물림), 또는 점수 ≥ T_HIGH.
   기준값은 E3 dev에서 골랐다(evaluation/v3/e3_answers.py, docs/v3/verification/b5.md).
@@ -27,7 +27,7 @@ from app.agent.v3.schemas import (
 )
 from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, TAG_TO_CODE
-from app.knowledge import bm25, cards, extract, search3
+from app.knowledge import bm25, cards, extract, search3, search_diagnostics
 
 T_CARD = 0.55  # 맞물림이 있을 때 받는 점수(열쇠 점수 + 덤). E3 dev 격자에서 고름(b5.md 표)
 T_HIGH = 0.62  # 맞물림이 없어도 받는 열쇠 점수
@@ -61,6 +61,9 @@ class Task:
     slot: str | None = None
     value: str | None = None
     asked: str = ""  # 되물은 담당이 남긴 원래 질문(칸 답일 때)
+    source_question: str | None = None  # 목공 배정 요청의 원문(없으면 기존 Task.text)
+    source_spans: tuple[tuple[int, int, str], ...] | None = None  # 원문에서 검증된 구간만
+    brief: tuple[str, ...] = ()  # 고객 사정 메모(고객 말로 확인한 줄)
 
     @property
     def search_text(self) -> str:
@@ -77,6 +80,7 @@ class Part:
     calc: list[CalcBox] = field(default_factory=list)
     cards: list[UiCard] = field(default_factory=list)
     ask: AskSlot | None = None
+    vendor_request: tuple[str, ...] | None = None
     unknown: list[str] = field(default_factory=list)
     suggest: list[str] = field(default_factory=list)
     used_cards: list[str] = field(default_factory=list)
@@ -154,7 +158,15 @@ def _lookup_text(kb: KB, q: str, trade: TradeCode | None) -> str:
 def search(kb: KB, q: str, trade: TradeCode | None) -> bm25.Result:
     specialist = registered().get(trade or "")
     if specialist is not None and specialist.retrieve is not None:
-        return specialist.retrieve(kb, q)
+        observed = search_diagnostics.active.get()
+        before = len(observed.searches) if observed is not None else 0
+        result = specialist.retrieve(kb, q)
+        if observed is not None:
+            if len(observed.searches) == before:
+                return search_diagnostics.record(q, result)
+            observed.searches[-1].retained = {hit.ref for hit in result.hits}
+            observed.searches[-1].enough = result.enough
+        return result
     want = [trade] if trade and trade != "common" else []
     query = _lookup_text(kb, q, trade)
     return search3.search(
@@ -173,12 +185,24 @@ def knowledge(
     facts: ProjectFacts | None = None,
     allow_extract: bool = True,
     policy: list[PolicyFlag] | tuple = (),
+    named: tuple[TradeCode, ...] = (),
 ) -> str:
-    """카드 → 조각 문장 → 모름 순서로 part에 담는다. 어느 길로 답했는지 돌려준다(card · extract · unknown)."""
+    """카드 → 조각 문장 → 모름 순서로 part에 담는다. 어느 길로 답했는지 돌려준다(card · extract · unknown).
+    named: 질문에 나온 공종. 공통(trade="common")일 때 그 공종 카드도 후보로 본다."""
     hits = search(kb, q, trade)
     top = [h.ref for h in hits.hits[:8]]
-    want = [trade] if trade and trade != "common" else None
-    matches = cards.find(kb.cards, q, trades=want, intents=intents, k=4)
+    # 공통 질문은 질문에 나온 공종 카드까지만 본다(입주 청소에 벽지 청소 카드가 붙지 않게)
+    want = [trade, *named] if trade else None
+    method_goal = False
+    if trade == "mokgong":
+        from app.agent.v3.specialists.mokgong import topics
+
+        method_goal = topics.main_goal(q) == "method"
+    matches = [
+        m
+        for m in cards.find(kb.cards, q, trades=want, intents=intents, k=4)
+        if not (method_goal and "price" in m.card.policy)
+    ]
     restricted = NO_EXTRACT & set(policy)
     lookup_text = q if restricted else _lookup_text(kb, q, trade)
     # 담당이 원문과 정확히 연결한 카드가 있으면 그 결정을 유지한다.
@@ -188,11 +212,19 @@ def knowledge(
         interpreted = kb.interpretations.get((trade, q)) if trade else None
         for card_id in getattr(interpreted, "preferred_cards", ()):
             preferred = kb.cards.by_id.get(card_id)
-            if preferred and _supported_card(kb, preferred, q, trade, intents):
+            if (
+                preferred
+                and not (method_goal and "price" in preferred.policy)
+                and _supported_card(kb, preferred, q, trade, intents)
+            ):
                 use_card(part, kb, preferred, route=route, trade=trade, facts=facts)
                 return "card"
     if lookup_text != q:
-        matches = cards.find(kb.cards, lookup_text, trades=want, intents=intents, k=4)
+        matches = [
+            m
+            for m in cards.find(kb.cards, lookup_text, trades=want, intents=intents, k=4)
+            if not (method_goal and "price" in m.card.policy)
+        ]
     # 검색 맞물림 후보: 위 조각을 인용한 카드(열쇠 말이 달라도 근거가 같은 카드)
     seen = {m.card.id for m in matches}
     allow = set(want or ()) | {"common"} if want else None
@@ -200,6 +232,7 @@ def knowledge(
         i for r in top for i in kb.cards.by_cite.get(r, [])
         if kb.cards.cards[i].id not in seen and (allow is None or kb.cards.cards[i].trade in allow)
         and (intents is None or kb.cards.cards[i].intent in intents)
+        and not (method_goal and "price" in kb.cards.cards[i].policy)
     ]  # fmt: skip
     matches += cards.score(kb.cards, lookup_text, list(dict.fromkeys(extra)))
     if lookup_text != q:
@@ -378,7 +411,7 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
     if ref == "standard.total" and facts.standard:
         st = facts.standard
         return CalcBox(
-            label=label or "표준견적서 합계",
+            label=label or "시장견적서 합계",
             ref=ref,
             amount=st.total,
             note="부가세 포함 · 시장 단가 기준" if st.basis == "market" else "부가세 포함",
@@ -389,13 +422,157 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
             if ln.key == key:
                 return line_box(ln)
         return None
+    if ref.startswith("standard.trades.") and facts.standard:
+        t = trade_total(facts, ref.rsplit(".", 1)[1])
+        if t is None:
+            return None
+        return CalcBox(
+            label=label or f"{trade_name(t)} 합계",
+            ref=ref,
+            amount=t.total,
+            note="부가세 포함 · 시장 단가 기준"
+            if facts.standard.basis == "market"
+            else "부가세 포함",
+        )
+    if ref.startswith("floor."):
+        return floor_box(ref, facts)
     if ref == "plan.range" and facts.plan:
         p = facts.plan
         return CalcBox(
             label=label or "예상 공정표", ref=ref, qty=p.work_days, unit="일",
             note=f"{templates.md(p.start)} ~ {templates.md(p.end)}",
         )  # fmt: skip
+    if ref.startswith("plan.blocks."):
+        blocks = plan_blocks(facts, ref.rsplit(".", 1)[1])
+        return plan_box(blocks[0]) if blocks else None
     return None
+
+
+# 날짜 · 일수만 묻는 말. 공정표로 답했으면 자료 검색 글을 붙이지 않는다
+DATE_ONLY = re.compile(
+    r"(?:며칠|얼마나|몇\s*일)\s*(?:정도\s*)?걸|(?:기간|일정)[은는이가]?\s*(?:얼마|어떻게|며칠|언제)"
+    r"|언제\s*(?:쯤\s*)?(?:해|하|시작|깔|붙|들어가|끝)"
+    r"|(?:일정|날짜|공정표)\s*(?:좀\s*)?(?:알려|보여)"
+)
+# 공사가 끝난 뒤를 묻는 말(말리기 · 입주 · 가구)은 자료가 답해요
+AFTER = re.compile(r"뒤|후에|지나|말리|마르|마를|건조|입주|가구|보일러|난방|환기|냄새|굳")
+# 공종 사이 순서를 묻는 말. 공종 하나의 작업 순서는 공종 담당이 답한다
+ORDER = re.compile(r"(?:공사|공정|공종)\s*(?:순서|차례)")
+
+
+def plan_order(facts: ProjectFacts | None) -> list[str]:
+    """공정표 칸을 날짜순으로 이은 공종 순서 글. 공정표가 없거나 공종이 하나면 빈 목록."""
+    p = facts.plan if facts else None
+    if p is None:
+        return []
+    names = dict.fromkeys(b.ko.split(" (")[0] for b in sorted(p.blocks, key=lambda b: b.start))
+    if len(names) < 2:
+        return []
+    plan = "확정 공정표" if p.kind == "final" else "예상 공정표"
+    return [templates.PLAN_ORDER.format(plan=plan, order=" → ".join(names))]
+
+
+def plan_range(facts: ProjectFacts | None) -> list[str]:
+    """공정표 전체 기간 글. 공정표가 없으면 빈 목록."""
+    p = facts.plan if facts else None
+    if p is None:
+        return []
+    plan = "확정 공정표" if p.kind == "final" else "예상 공정표"
+    when = f"{templates.md(p.start)}~{templates.md(p.end)}"
+    return [templates.PERIOD_PLAN.format(plan=plan, when=when, days=p.work_days)]
+
+
+def plan_blocks(facts: ProjectFacts | None, code: str) -> list:
+    """공정표에서 이 공종이 일하는 칸. 없으면 빈 목록."""
+    p = facts.plan if facts else None
+    return [b for b in (p.blocks if p else []) if b.trade == code]
+
+
+def plan_box(b) -> CalcBox:
+    return CalcBox(
+        label=b.ko, ref=f"plan.blocks.{b.trade}", qty=b.days, unit="일" if b.days else "",
+        note=f"{templates.md(b.start)} ~ {templates.md(b.end)}",
+    )  # fmt: skip
+
+
+def plan_lines(facts: ProjectFacts | None, code: str, *, days: bool = False) -> list[str]:
+    """공정표에 든 공종 날짜 글. days: 일하는 날도 말할지(칸이 하나일 때만)."""
+    blocks = plan_blocks(facts, code)
+    if not blocks or facts is None or facts.plan is None:
+        return []
+    when = " · ".join(f"{templates.md(b.start)}~{templates.md(b.end)}" for b in blocks)
+    plan = "확정 공정표" if facts.plan.kind == "final" else "예상 공정표"
+    ko = templates.josa(blocks[0].ko.split(" (")[0], "은", "는")
+    out = [templates.PLAN_TRADE.format(ko_eun=ko, plan=plan, when=when)]
+    if days and len(blocks) == 1 and blocks[0].days:
+        out.append(templates.PLAN_TRADE_DAYS.format(days=blocks[0].days))
+    return out
+
+
+def floor_box(ref: str, facts: ProjectFacts) -> CalcBox | None:
+    """바닥 참고 금액 상자(floor.<종류>.<줄 | total>). 줄은 이 바닥재 합계에 들어가고,
+    그 합계는 시장견적서 합계에 안 들어가요(글은 price.INTRO가 한 번만 말해요)."""
+    _, key, what = ref.split(".", 2)
+    q = next((q for q in facts.floor if q.key == key), None)
+    if q is None:
+        return None
+    if what == "total":
+        label = f"{q.name} 참고 금액(부가세 포함)"
+        return CalcBox(label=label, ref=ref, amount=q.total, in_total=False)
+    ln = next((x for x in q.lines if x.key == what), None)
+    return None if ln is None else line_box(ln).model_copy(update={"ref": ref})
+
+
+# 합계를 묻는 말('마루 합계만 알려줘'). '합계에 들어가요'는 아니다
+TOTAL_Q = re.compile(
+    r"(?:합계|총액|총\s?(?:금액|비용)|전체\s?(?:금액|비용)|다\s?해서)\s*(?:[은는이가만도]\s*)?"
+    r"(?:얼마|알려|보여|궁금|요|[?？]|$)"
+)
+
+
+# 모든 공종을 더한 값을 묻는 말('다 해서 얼마예요?')
+WHOLE_Q = re.compile(
+    r"다\s?해서|(?:전부|모두|다)\s?(?:합쳐|합치|더해|더하)|합치면|합쳐서|(?:총|전체)\s?(?:얼마|금액|비용)"
+)
+
+
+def with_whole_total(part: Part, text: str, facts: ProjectFacts | None) -> Part:
+    """모든 공종을 더한 값을 물으면 표준견적서 전체 합계를 맨 앞에 더한다.
+    공종 일부의 합은 계산 엔진 값이 없어 더하지 않는다."""
+    shown = {c.ref.rsplit(".", 1)[1] for c in part.calc if c.ref.startswith("standard.trades.")}
+    every = {t.trade for t in (facts.standard.trades if facts and facts.standard else [])}
+    if len(shown) < 2 or shown != every or not WHOLE_Q.search(text):
+        return part
+    if any(c.ref == "standard.total" for c in part.calc):
+        return part
+    box = calc_box("standard.total", facts)
+    if box is None or facts is None or facts.standard is None:
+        return part
+    line = templates.STANDARD_TOTAL.format(total=templates.won(facts.standard.total))
+    n = len(part.sections)
+    part.add(templates.section([line], route=part.route), f"{line}\n{templates.ALLOWED}")
+    if len(part.sections) > n:
+        part.sections.insert(0, part.sections.pop())
+        part.calc.insert(0, box)
+    return part
+
+
+def trade_total(facts: ProjectFacts | None, code: str):
+    """표준견적서 공종 합계. 없으면 None."""
+    st = facts.standard if facts else None
+    return next((t for t in (st.trades if st else []) if t.trade == code), None)
+
+
+def trade_name(t, short: bool = False) -> str:
+    """공종 합계 이름(화면 공정별 견적 이름, 없으면 공종 이름). short: 괄호 설명을 뗀 이름."""
+    name = t.name or (BY_CODE[t.trade].ko if t.trade in BY_CODE else t.trade)
+    return name.split(" (")[0] if short else name
+
+
+def own_total(facts: ProjectFacts | None, code: str):
+    """여러 공종 견적에서 이 공종 합계. 공종이 하나뿐이면 전체 합계와 같아 None."""
+    st = facts.standard if facts else None
+    return trade_total(facts, code) if st and len(st.trades) >= 2 else None
 
 
 def line_box(ln) -> CalcBox:

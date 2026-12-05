@@ -5,6 +5,7 @@ from collections import Counter
 
 from v3_kb import repo_index
 
+from app.agent.v3.answer import T_HIGH
 from app.knowledge import cards
 from app.knowledge.cards import DOC_REFS
 from app.knowledge.v3_csv import START
@@ -63,12 +64,22 @@ def test_each_card_is_found_by_its_own_first_key():
     assert hit / CS.n >= 0.95
 
 
+def test_plain_question_about_old_wallpaper_finds_the_overlay_card():
+    for q in (
+        "기존 벽지는 어떻게 처리해요?",
+        "기존 벽지 처리는 어떻게 하나요?",
+        "덧방 도배는 어떤 방식이에요?",
+    ):
+        top = cards.find(CS, q, trades=["dobae"], k=1)[0]
+        assert top.card.id == "dobae.method.overlay-or-strip" and top.score >= T_HIGH, q
+
+
 def test_guest_cards_are_service_cards():
     g = cards.guest_cards(CS)
     assert len(g) >= 3
     assert all(c.trade == "common" and c.kind == "서비스" for c in g)
     first = [c.keys[0] for c in g]
-    assert "표준견적서는 업체 견적이에요?" in first and "실측은 돈이 들어요?" in first
+    assert "시장견적서는 업체 견적이에요?" in first and "실측은 돈이 들어요?" in first
 
 
 def test_deep_trade_asks_use_known_slots():

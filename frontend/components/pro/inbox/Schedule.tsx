@@ -1,11 +1,13 @@
 // 작업함 · 일정 탭: GET /vendor/schedule의 반나절을 한 장 달력으로 그려요(팀으로 나누지 않아요).
-// 날마다 오전 · 오후 칸에 그 반나절의 실측(booked 확정 | hold 잡아 둠)을 1개씩 넣어요. 누르면 이름을 바꿀 수 있어요. 값은 API 그대로예요.
+// 날마다 오전 · 오후 칸에 그 반나절의 실측(booked 확정 | hold 잡아 둠)을 1건 넣고, 더 있으면 '+n'으로 모아 눌러서 봐요. 누르면 이름을 바꿀 수 있어요. 값은 API 그대로예요.
 // 달력 칸(주 · 날)과 앞뒤 달 주소는 API가 준 기간(start ~ end)을 보여 주려고 만드는 표시용 날짜예요.
 // 보기: 월간(달력) | 목록(일정이 있는 날만). 폰은 늘 목록이에요.
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/ui/Icon";
 import { ScheduleChip } from "./ScheduleChip";
+import { SlotMore } from "./SlotMore";
+import { splitSlot } from "./slots";
 import type { VendorSchedule } from "@/lib/api/vendor";
 import { dateSeoul, dateShort, dueText, rangeText } from "@/lib/format";
 import s from "./schedule.module.css";
@@ -15,10 +17,8 @@ type Half = "am" | "pm";
 type View = "month" | "list";
 /** from: undefined = 지금 그대로, null = 오늘부터 */
 type HrefFor = (p: { from?: string | null; view?: View }) => string;
-const HALVES: { key: Half; text: string }[] = [
-  { key: "am", text: "오전" },
-  { key: "pm", text: "오후" },
-];
+// 12/4: 날마다 한 칸(오전 · 오후로 나누지 않아요). 시각은 고객과 채팅으로 맞춰요
+const HALVES: Half[] = ["am", "pm"];
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** 'YYYY-MM-DD' ↔ UTC 날짜(표시용 칸 만들기에만 써요) */
@@ -115,7 +115,7 @@ export function Schedule({ data, now, view = "month", hrefFor, more = [] }: {
       {/* 월간: 한 장 달력(웹 · 태블릿) */}
       {view === "month" ? (
         <table className={s.cal}>
-          <caption className="mj-sr">{`${rangeText(data.start, data.end)} 실측 일정. 날마다 오전 · 오후로 나눠 보여요`}</caption>
+          <caption className="mj-sr">{`${rangeText(data.start, data.end)} 실측 일정. 날마다 한 칸, 시각은 채팅으로 맞춰요`}</caption>
           <thead>
             <tr>{WEEK.map((w, i) => <th key={w} scope="col" className={i === 0 ? s.sun : i === 6 ? s.sat : undefined}>{w}</th>)}</tr>
           </thead>
@@ -133,11 +133,22 @@ export function Schedule({ data, now, view = "month", hrefFor, more = [] }: {
                       </span>
                       {out ? null : (
                         <div className={s.slots}>
-                          {HALVES.map((h) => {
-                            // 반나절에는 실측 1건만 받아요(업체 반나절당 받는 수 = 1). 칸에도 1건만 보여요
-                            const x = at(day, h.key)[0];
-                            return x ? <Chip key={h.key} x={x} now={now} slot={h.text} /> : <div key={h.key} className={s.slotEmpty}>{h.text}</div>;
-                          })}
+                          {(() => {
+                            // 칸에는 앞 건, 나머지는 '+n'을 눌러 그날 실측을 모두 봐요
+                            const xs = HALVES.flatMap((h) => at(day, h));
+                            const { shown, rest } = splitSlot(xs);
+                            if (!shown.length) return <div className={s.slotEmpty}>{" "}</div>;
+                            return (
+                              <div className={s.slotWrap}>
+                                {shown.map((x) => <Chip key={x.visit_id} x={x} now={now} slot="실측" />)}
+                                {rest.length ? (
+                                  <SlotMore n={rest.length} title={dateShort(day)}>
+                                    {xs.map((x) => <Chip key={x.visit_id} x={x} now={now} />)}
+                                  </SlotMore>
+                                ) : null}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </td>
@@ -154,15 +165,14 @@ export function Schedule({ data, now, view = "month", hrefFor, more = [] }: {
         {busyDays.length ? busyDays.map((day) => (
           <li key={day} className={s.aDay}>
             <p className={`${s.aDate} mj-num`}>{dateShort(day)}{day === today ? <span className={s.todayT}>오늘</span> : null}</p>
-            {HALVES.map((h) => {
-              const xs = at(day, h.key);
+            {(() => {
+              const xs = HALVES.flatMap((h) => at(day, h));
               return xs.length ? (
-                <div key={h.key} className={s.aHalf}>
-                  <span className={s.halfT}>{h.text}</span>
+                <div className={s.aHalf}>
                   <div className={s.aChips}>{xs.map((x) => <Chip key={x.visit_id} x={x} now={now} />)}</div>
                 </div>
               ) : null;
-            })}
+            })()}
           </li>
         )) : <li className={s.aEmpty}>이 기간에 잡힌 실측이 없어요.</li>}
       </ol>

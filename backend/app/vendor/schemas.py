@@ -25,7 +25,7 @@ from app.vendor.models import (
     REVIEW_LINKS_MAX,
 )
 
-Trade = Literal["dobae", "mokgong"]
+Trade = Literal["dobae", "mokgong", "floor", "tile"]
 # 전화 · 문자 · 카카오톡 채널 · 홈페이지 상담
 ContactMethod = Literal["phone", "sms", "kakao", "web"]
 FaqKey = Literal["process", "pricing", "extra_cost", "duration", "as_refund"]
@@ -100,7 +100,7 @@ class ApplicationFields(BaseModel):
     biz_name: str = Field(max_length=100, description="상호")
     owner_name: str = Field(max_length=50, description="대표자 이름")
     phone: str = Field(max_length=20, description="휴대폰 (승인 뒤 실측을 요청한 고객에게 보인다)")
-    trades: list[Trade] = Field(min_length=1, max_length=2)
+    trades: list[Trade] = Field(min_length=1, max_length=5)
     areas: list[AreaIn] = Field(min_length=1, max_length=100)
 
     _biz = field_validator("biz_name")(_biz_name)
@@ -357,7 +357,7 @@ class ProfileIn(BaseModel):
     phone: str = Field(max_length=20)
     address: Annotated[Text, Field(max_length=200)] | None = None
     site_url: str | None = None
-    trades: list[Trade] = Field(min_length=1, max_length=2)
+    trades: list[Trade] = Field(min_length=1, max_length=5)
     areas: list[AreaIn] = Field(min_length=1, max_length=100)
     contact_method: ContactMethod
     contact_url: str | None = Field(
@@ -504,7 +504,7 @@ class PriceLineOut(BaseModel):
 
 
 class EstimateLineOut(BaseModel):
-    key: str = Field(description="표준견적서 줄 키")
+    key: str = Field(description="시장견적서 줄 키")
     price_key: str = Field(description="업체 단가 키 (도배지는 paper_basic · paper_economy)")
     name: str
     unit: str
@@ -517,7 +517,7 @@ class EstimateLineOut(BaseModel):
 
 
 class EstimateOut(BaseModel):
-    """가견적 (믿집 계산): 업체 단가 × 표준견적서 수량. 금액은 원, 부가세는 따로."""
+    """가견적 (믿집 계산): 업체 단가 × 시장견적서 수량. 금액은 원, 부가세는 따로."""
 
     lines: list[EstimateLineOut]
     supply: int
@@ -663,24 +663,24 @@ class EstimateV3LineOut(BaseModel):
     included_in: str | None
     in_standard: bool = Field(
         default=True,
-        description="표준견적서에 같은 일이 있는 줄. False(퍼티 · 식대 · 운송비)는 비교 %에서 빼고"
-        " '표준견적서에 없는 줄'로 따로 보여요",
+        description="시장견적서에 같은 일이 있는 줄. False(퍼티 · 식대 · 운송비)는 비교 %에서 빼고"
+        " '시장견적서에 없는 줄'로 따로 보여요",
     )
 
 
 class EstimateV3Out(BaseModel):
     """가견적 v3 (믿집 계산). 간이 · 면세 업체는 부가세 0(L02)."""
 
-    rows_ver: Literal["dobae_v3"]
+    rows_ver: Literal["dobae_v3", "mokgong_v3"]
     set_id: uuid.UUID | None = Field(description="쓴 확인 묶음 (요청 때 고정한다)")
     version: int | None
-    grade: Literal["economy", "basic"]
+    grade: Literal["economy", "basic"] | None = Field(description="도배 벽지 (목공은 비움)")
     tax_kind: TaxKind
     lines: list[EstimateV3LineOut]
     supply: int
     vat: int
     total: int = Field(description="고객이 낼 금액 (부가세 포함)")
-    vs_standard_pct: Decimal | None = Field(description="표준견적서 대비 % (표준에 없는 줄은 뺀다)")
+    vs_standard_pct: Decimal | None = Field(description="시장견적서 대비 % (표준에 없는 줄은 뺀다)")
     paper_ok: bool = Field(
         default=True,
         description="고른 벽지 줄이 '빼기'가 아니에요. False면 '이 벽지는 안 해요' (담기 409 paper_unsupported)",
@@ -690,14 +690,16 @@ class EstimateV3Out(BaseModel):
 class PricesV3Out(BaseModel):
     """업체 단가표 화면 v3 (D02). 옛 v2 묶음만 있으면 빈 v3 표 + 안내(needs_setup)"""
 
-    rows_ver: Literal["dobae_v3"]
+    rows_ver: Literal["dobae_v3", "mokgong_v3"]
     version: int = Field(
         description="지금 확인 묶음 판 (없으면 0). 확인할 때 base_version으로 보낸다"
     )
     confirmed_at: datetime | None
     needs_setup: bool = Field(description="v3 단가를 아직 확인하지 않았어요")
     lines: list[PriceRowV3Out]
-    example: EstimateV3Out | None = Field(description="예시 집(공급 69.4㎡ · 실크) 가견적")
+    example: EstimateV3Out | None = Field(
+        description="예시 집(공급 69.4㎡ · 도배 실크 · 목공 몰딩 · 걸레받이 · 문) 가견적"
+    )
     example_home: str = Field(
         description="예시 집 이름 '공급 69.4㎡ 집' (D02 열 '… 집이면' · 아래 '… 집 가견적')"
     )

@@ -4,7 +4,7 @@
 - 카드 먼저: 카드 점수가 아주 높거나(answer.T_HIGH 이상) 정해 둔 글 · 계산 묶음이면 부르지 않는다.
 - 받는 것: 지시문(판 번호) + 카드 · 조각 · 계산 결과(데이터 칸, 경계 문자 이스케이프) + 고객 글(가린 뒤).
   업체가 쓴 글은 넣지 않는다(LM-02). 사용자 · 프로젝트 id는 넣지 않는다(LM-03).
-- 실패 · 시간 초과 · 검사 뒤 남은 문장 없음 → 그 몫은 무료 모드 묶음 그대로(가짜 설명으로 채우지 않음).
+- 실패 · 시간 초과 · 검사 뒤 남은 문장 없음 → 그 몫은 LLM 미사용 모드 묶음 그대로(가짜 설명으로 채우지 않음).
 """
 
 import json
@@ -32,7 +32,10 @@ ROLE = {
     "quote_explanation": "quote_explanation",
     "schedule": "schedule",
 }
-_TAG = re.compile(r"</?\s*(?:자료|data|system|지시)[^>]*>", re.IGNORECASE)
+_TAG_HEAD = r"</?\s*(?:자료|data|system|지시|고객|고지)"
+# 태그 끝을 찾다가 다음 '<'에서 멈춰 긴 고객 글도 한 번만 훑는다
+_TAG = re.compile(_TAG_HEAD + r"[^<>]*>", re.IGNORECASE)
+_TAG_OPEN = re.compile(_TAG_HEAD, re.IGNORECASE)
 
 
 class LlmSentence(BaseModel):
@@ -57,7 +60,8 @@ def prompt(route: str, trade: TradeCode | None = None) -> str:
 
 def _data(s: str) -> str:
     """데이터 칸의 경계 문자 · 숨은 글자를 떼어 지시로 읽히지 않게 한다(LM-01)."""
-    return _TAG.sub(" ", re.sub("[\u200b-\u200f\u2060\ufeff]", "", s or ""))
+    s = re.sub("[\u200b-\u200f\u2060\ufeff]", "", s or "")
+    return _TAG_OPEN.sub(" ", _TAG.sub(" ", s))
 
 
 async def rewrite(
@@ -69,7 +73,7 @@ async def rewrite(
     system = prompt(route, sec.trade)
     data = {
         "근거": [{"ref": k, "글": _data(v)} for k, v in evidence.items()],
-        "지금 답(무료 모드)": [x.text for x in sec.sentences],
+        "지금 답(LLM 미사용 모드)": [x.text for x in sec.sentences],
         "계산 결과": _data(calc),
     }
     messages = [

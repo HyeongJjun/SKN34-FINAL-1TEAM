@@ -1,15 +1,17 @@
-"""로그인 전 표준견적서 계산 (dev-03). 입력은 project.schemas.HomeInfoIn(가입 뒤 POST /projects와 같은 칸)."""
+"""로그인 전 시장견적서 계산 (dev-03). 입력은 project.schemas.HomeInfoIn(가입 뒤 POST /projects와 같은 칸)."""
 
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.v2.schemas import V2MqPartsOut
+
 LineState = Literal["included", "bundled", "separate", "optional", "after_visit", "excluded"]
 
 
 class GuestLineOut(BaseModel):
-    """표준견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다."""
+    """시장견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다."""
 
     key: str
     name: str
@@ -25,9 +27,9 @@ class GuestLineOut(BaseModel):
 
 
 class GuestPartOut(BaseModel):
-    """도배 밖 공정 한 장(목공). 가입 뒤 표준견적서 StandardTradeOut과 같은 계산 엔진 값."""
+    """도배 밖 공정 한 장(목공 · 바닥). 가입 뒤 시장견적서 StandardTradeOut과 같은 계산 엔진 값."""
 
-    trade: Literal["mokgong"]
+    trade: Literal["mokgong", "tile", "floor"]
     lines: list[GuestLineOut]
     supply: int
     vat: int
@@ -69,4 +71,8 @@ class GuestStandardOut(BaseModel):
     sum: GuestSumOut | None = Field(
         default=None,
         description="공정이 둘 이상이면 모든 공정 합계. 예산 안/밖 · days도 이 합계 기준",
+    )
+    market: V2MqPartsOut | None = Field(
+        default=None,
+        description="공정별 시장 단가 시장견적서(가입 뒤 market-quotes와 같은 계산). 화면은 이 금액을 보여요",
     )

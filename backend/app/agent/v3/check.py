@@ -7,12 +7,14 @@
 - 가림: 전화 · 동호수 · 이메일 · 주민등록번호 꼴 · 계좌 꼴. 답 · 로그 · LLM 입력이 같이 쓴다.
 - 지시문 누출(LLM 모드): 지시문과 연속 30자가 같은 문장은 버린다.
 - 링크: 답 글에 주소를 쓰지 않는다(화면은 글로만 그림).
+- 되풀이: 묶음이 달라도 거의 같은 문장은 처음 한 번만 둔다.
 """
 
 import re
 
 from app.agent import intent as intent_model
 from app.agent.v3.schemas import AgentAnswer, Section, Sentence
+from app.knowledge import bm25
 from app.v2 import guard
 
 # 동 · 호: '105동 1203호' · '1503호'. 법 · 고시 번호('대통령령 제36437호' · '제2026-360호')와 '3호선'은 빼요
@@ -33,6 +35,10 @@ AI_ACTS = re.compile(
     r"|(?:예약|확정|신청|접수|결제)(?:해|했)\s*(?:드렸|드릴게|놨|두었)"
 )
 LEAK_N = 30
+# 두 문장의 두 글자 묶음이 서로 이만큼 같고 숫자가 같으면 같은 말
+SAME = 0.8
+ENDS = re.compile(r"(?<=[.!?])\s+")
+NUMS = re.compile(r"\d[\d,.]*")
 CITE = re.compile(r"^(?:K\d{1,5}|doc:[a-z0-9_.\-]+|rule:[a-z0-9_.\-]+|card:[a-z0-9_.\-]+@\d+)$")
 
 
@@ -123,8 +129,44 @@ def section(
     return sec.model_copy(update={"sentences": kept, **extra}), dropped
 
 
+def _same(a: str, b: str) -> bool:
+    """한쪽에만 있는 낱말이 있으면 다른 말이에요('도배 금액은 …' · '목공 금액은 …')."""
+    ga, gb = set(bm25.grams(a)), set(bm25.grams(b))
+    if not ga or not gb or set(NUMS.findall(a)) != set(NUMS.findall(b)):
+        return False
+    if len(ga & gb) / max(len(ga), len(gb)) < SAME:
+        return False
+    return all(
+        not (g := set(bm25.grams(w))) or g & other
+        for s, other in ((a, gb), (b, ga))
+        for w in s.split()
+    )
+
+
+def _once(sections: list[Section]) -> tuple[list[Section], int]:
+    """묶음이 달라도 같은 말은 처음 한 번만(정해 둔 안내와 LLM 글이 같은 말을 할 때).
+    두 문장짜리 줄은 겹친 문장만 뺀다. 돌려주는 값: (남은 묶음, 뺀 문장 수)."""
+    seen: list[str] = []
+    out: list[Section] = []
+    gone = 0
+    for sec in sections:
+        kept = []
+        for x in sec.sentences:
+            parts = [p for p in ENDS.split(x.text) if p.strip()]
+            left = [p for p in parts if not any(_same(a, p) for a in seen)]
+            seen += parts
+            gone += len(parts) - len(left)
+            if left:
+                kept.append(
+                    x if len(left) == len(parts) else x.model_copy(update={"text": " ".join(left)})
+                )
+        if kept:
+            out.append(sec.model_copy(update={"sentences": kept}))
+    return out, gone
+
+
 def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
-    """합친 답 전체를 한 번 더: 가림 · AI 행동 · 누출 · 모양. 숫자는 묶음 검사에서 이미 봤다."""
+    """합친 답 전체를 한 번 더: 가림 · AI 행동 · 누출 · 되풀이 · 모양. 숫자는 묶음 검사에서 이미 봤다."""
     dropped = list(ans.trace.dropped)
     sections: list[Section] = []
     for sec in ans.sections:
@@ -142,6 +184,8 @@ def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
             kept.append(x.model_copy(update={"text": t}))
         if kept:
             sections.append(sec.model_copy(update={"sentences": kept}))
+    sections, gone = _once(sections)
+    dropped += ["같은 말 되풀이"] * gone
     unknown = [mask(u) for u in ans.unknown]
     failed = ans.failed or not (sections or ans.cards or ans.calc or unknown)
     trace = ans.trace.model_copy(update={"dropped": dropped})

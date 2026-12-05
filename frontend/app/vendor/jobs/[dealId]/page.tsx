@@ -14,5 +14,5 @@ export default async function VendorJobPage({ params, searchParams }: { params: 
   const job = await getVendorJob(dealId);
   if (!job) notFound();
   const to = `/vendor/requests/${encodeURIComponent(job.visit.id)}`;
-  redirect(step === "extra" || step === "done" ? `${to}?step=${step}` : to);
+  redirect(step === "extra" || step === "done" || step === "final" ? `${to}?step=${step}` : to);
 }

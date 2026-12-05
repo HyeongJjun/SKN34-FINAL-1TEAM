@@ -1,7 +1,7 @@
 """AI 칸 도구: 기능 service 공개 함수로 프로젝트 사실(ProjectFacts)을 읽어 에이전트에 넘긴다.
 
 - 에이전트(app.agent)는 기능 service를 import하지 않는다. 여기(chat)가 읽어서 넘긴다.
-- 숫자 · 날짜는 계산 엔진이 이미 만든 값만 옮긴다(표준견적서 · 공정표 · 실측 초안). 여기서 계산하지 않는다.
+- 숫자 · 날짜는 계산 엔진이 이미 만든 값만 옮긴다(시장견적서 · 공정표 · 실측 초안). 여기서 계산하지 않는다.
 - 남의 프로젝트는 기능 service가 404로 막는다(project.service.get_for). 동 · 호 · 연락처는 옮기지 않는다.
 - 부르는 함수는 B1a 계약(docs/v3/contract.md 5장)만: project.get_for · quote.standard_for(+ market_of) · schedule.plan_for ·
   schedule.overview_for · visit.vendors_for · visit.draft_for · visit.pick_view(날짜 고르기 화면, context.ids의 실측 id).
@@ -12,17 +12,20 @@
 import uuid
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.v3.schemas import (
     EstimateFacts,
+    FloorQuoteFact,
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
     StandardFacts,
     StandardLineFact,
+    TradeTotalFact,
     VendorRangeFact,
     VisitDraftFacts,
     VisitRecommendFact,
@@ -30,11 +33,12 @@ from app.agent.v3.schemas import (
 from app.agent.v3.templates import md
 from app.auth.models import User
 from app.calc import market_quote
+from app.calc.common import sum_won
 from app.shared.clock import now_utc
 from app.shared.errors import AppError
 
 STATES = {"included", "bundled", "separate", "optional", "after_visit", "excluded"}
-TRADES = {"dobae", "mokgong"}
+TRADES = {"dobae", "mokgong", "floor", "tile"}
 # overview_for phase → 에이전트 단계(다음 할 일 버튼)
 PHASE = {"estimate": "standard", "progress": "visit", "work": "construction", "done": "done"}
 
@@ -56,7 +60,9 @@ async def project_facts(
     from app.project import service as project_service
 
     p = await project_service.get_for(s, user, project_id)
-    trades = [t for t in ("dobae", "mokgong") if getattr(p.trades, t, None) is not None]
+    trades = [
+        t for t in ("dobae", "mokgong", "floor", "tile") if getattr(p.trades, t, None) is not None
+    ]
     dobae = getattr(p.trades, "dobae", None)
     facts = ProjectFacts(
         stage="visit" if getattr(p, "locked", False) else "standard",
@@ -68,6 +74,7 @@ async def project_facts(
         start_wish=p.when.start if p.when else None,
     )
     facts.standard = await _standard(s, user, project_id)
+    facts.floor = floor_facts(p.size.m2, p.size.basis)
     facts.plan = await _plan(s, user, project_id, today)
     facts.visit_draft = await _visit_draft(s, user, project_id, today)
     picked = await _visit_pick(s, user, project_id, ids)
@@ -121,10 +128,10 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
         st = await quote_service.standard_for(s, user, project_id)
     except AppError:
         return None
-    # 전체 도배는 화면(/projects/{id}/standard)처럼 시장 단가 견적을 쓴다. 같은 함수라 금액이 같다
-    m = await quote_service.market_for(s, user, project_id)  # 고른 목공 할 곳까지 같은 계산
-    if m is not None:
-        return market_facts(m[0])
+    # 화면 공정별 시장 견적(/v2/projects/{id}/market-quotes)과 같은 함수 · 같은 합계(도배 · 목공 · 마루)
+    parts = await quote_service.market_parts_for(s, user, project_id)
+    if parts:
+        return parts_facts([q for _, q, _ in parts])
     lines = [
         StandardLineFact(
             key=ln.key,
@@ -141,11 +148,61 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
         for ln in t.lines
         if ln.state in STATES
     ]
-    return StandardFacts(total=st.total, supply=st.supply, vat=st.vat, lines=lines)
+    totals = [
+        TradeTotalFact(trade=t.trade, supply=t.supply, vat=t.vat, total=t.total)  # type: ignore[arg-type]
+        for t in st.trades
+        if t.trade in TRADES
+    ]
+    return StandardFacts(total=st.total, supply=st.supply, vat=st.vat, lines=lines, trades=totals)
+
+
+def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQuoteFact]:
+    """면적을 알면 바닥재 참고 금액(계산 엔진 값 그대로). 공사에 바닥을 안 골랐어도 상담에 써요.
+    공사에 마루를 골랐으면 에이전트는 시장견적서의 마루 줄을 먼저 써요(floor.price.estimate)."""
+    from app.quote import service as quote_service
+
+    if area_m2 is None or area_m2 <= 0:
+        return []
+    return [
+        FloorQuoteFact(
+            key=key,
+            name=name,
+            total=q.total,
+            note=f"집 전체 바닥(욕실 · 현관 · 발코니 빼고) · {note} · 부가세 포함 · 시장 단가 참고 금액",
+            lines=[
+                StandardLineFact(
+                    key=ln.item,
+                    name=ln.name,
+                    state="included",
+                    qty=float(ln.qty),
+                    unit=ln.unit,
+                    unit_price=ln.unit_price,
+                    amount=ln.amount,
+                    trade="floor",
+                )
+                for ln in q.trades[0].lines
+            ],
+        )
+        for key, name, q, note in quote_service.floor_quotes(area_m2, area_basis or "supply")
+    ]
+
+
+def parts_facts(quotes: Sequence[market_quote.Quote]) -> StandardFacts:
+    """공정별 시장 단가 견적 → 시장견적서 사실. 공정마다 줄 · 간접비 · 단수 정리를 그 공정에 달고,
+    공급가 · 부가세 · 합계는 공정별 값을 더한다(화면 합계와 같음)."""
+    facts = [market_facts(q) for q in quotes]
+    return StandardFacts(
+        total=sum_won(q.total for q in quotes),
+        supply=sum_won(q.supply for q in quotes),
+        vat=sum_won(q.vat for q in quotes),
+        lines=[ln for f in facts for ln in f.lines],
+        trades=[t for f in facts for t in f.trades],
+        basis="market",
+    )
 
 
 def market_facts(q: market_quote.Quote) -> StandardFacts:
-    """시장 단가 견적 → 표준견적서 사실. 공종 줄 + 양식 요율 + 단수 정리 줄(합이 공급가). 금액은 계산 엔진 값 그대로."""
+    """시장 단가 견적 → 시장견적서 사실. 공종 줄 + 양식 요율 + 단수 정리 줄(합이 공급가). 금액은 계산 엔진 값 그대로."""
     lines = [
         StandardLineFact(
             key=f"{t.key}-{ln.item}-{i}",
@@ -162,16 +219,29 @@ def market_facts(q: market_quote.Quote) -> StandardFacts:
     ]
     trade = q.trades[0].key if q.trades else "dobae"
     lines += [
-        StandardLineFact(key=o.key, name=o.name, state="included", amount=o.amount, trade=trade)
+        StandardLineFact(
+            key=f"{trade}-{o.key}", name=o.name, state="included", amount=o.amount, trade=trade
+        )
         for o in q.overheads
     ]
     if q.cut:
         lines.append(
             StandardLineFact(
-                key="cut", name="단수 정리", state="included", amount=q.cut, trade=trade
+                key=f"{trade}-cut", name="단수 정리", state="included", amount=q.cut, trade=trade
             )
         )
-    return StandardFacts(total=q.total, supply=q.supply, vat=q.vat, lines=lines, basis="market")
+    totals = (
+        [
+            TradeTotalFact(
+                trade=trade, name=q.trades[0].name, supply=q.supply, vat=q.vat, total=q.total
+            )
+        ]
+        if q.trades and trade in TRADES
+        else []
+    )
+    return StandardFacts(
+        total=q.total, supply=q.supply, vat=q.vat, lines=lines, trades=totals, basis="market"
+    )
 
 
 async def _plan(
@@ -184,7 +254,7 @@ async def _plan(
     except AppError:
         return None
     blocks = [
-        PlanBlockFact(trade=b.trade, ko=b.label, start=b.start, end=b.end)  # type: ignore[arg-type]
+        PlanBlockFact(trade=b.trade, ko=b.label, start=b.start, end=b.end, days=b.days)  # type: ignore[arg-type]
         for b in p.blocks
         if b.trade in TRADES
     ]
