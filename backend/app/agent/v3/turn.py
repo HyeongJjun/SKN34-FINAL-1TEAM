@@ -685,6 +685,28 @@ async def run_turn(
             history=history or [],
             load_vectors=load_vectors,
         )
+        for subtask in tuple(tasks):
+            if subtask.route != "trade" or subtask.trades != ["dobae"]:
+                continue
+            interpreted = kb.interpretations.get(("dobae", subtask.search_text))
+            if getattr(interpreted, "price_requested", None) is not False:
+                continue
+            requested = getattr(interpreted, "requested_trades", ())
+            # 같은 물음을 중복 배정한 철거 담당만 제외하고, 별도 물음의 담당·가격 요청은 보존한다.
+            tasks = [
+                replace(t, policy=[flag for flag in t.policy if flag != "price"])
+                if t.text == subtask.text
+                else t
+                for t in tasks
+                if not (
+                    t.text == subtask.text and t.trades == ["demolition"] and requested == {"dobae"}
+                )
+            ]
+        if len(tasks) == 1 and tasks[0].route == "trade":
+            task = tasks[0]
+            g = g.model_copy(
+                update={"route": task.route, "trades": task.trades, "policy": task.policy}
+            )
         if load_vectors is not None:
             kb = await _prepare_search(tasks, kb, load_vectors)
     search_diagnostics.record_decision(

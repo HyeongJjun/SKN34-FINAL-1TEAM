@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from itertools import zip_longest
 from time import perf_counter
 from typing import TYPE_CHECKING
 
 from app.agent import usage_diagnostics
-from app.knowledge import bm25, extract, search3, search_diagnostics, summaries
+from app.knowledge import bm25, cards, extract, search3, search_diagnostics, summaries
 
 from .question import FURNITURE, ONE_WALL, Conditions, SearchCondition, conditions_for
 
@@ -297,6 +298,49 @@ def question_context(kb: KB, question: str, previous: str) -> str:
                 "offset_basis": "normalized_body",
             }
         )
+    # 표시 불가 자료가 검색 칸을 차지했으면 관련 도배 카드의 원문으로 빈 후보만 보충한다.
+    related = [
+        match.card
+        for match in cards.find(kb.cards, question, trades=["dobae"], intents=("trade",), k=8)
+        if match.card.trade == "dobae"
+    ][:3]
+    _, excluded = bm25.policy_of(question)
+    scopes = search3.scopes(kb.ix, kb.tags)
+    for group in zip_longest(*(card.cites() for card in related)):
+        for ref in group:
+            if len(candidates) >= 6:
+                break
+            item = kb.ix.by_ref.get(ref)
+            if (
+                item is None
+                or ref in {candidate["ref"] for candidate in candidates}
+                or item.doc.kind in excluded
+                or extract.display_of(item.doc.kind) == "none"
+                or "dobae" not in scopes.get(ref, ())
+            ):
+                continue
+            body = " ".join(_excerpt_text(item.chunk.text).split())
+            candidates.append(
+                {
+                    "ref": ref,
+                    "text": body[:600],
+                    "max_chars": extract.MAX_LEN[extract.display_of(item.doc.kind)],
+                    "source_type": item.doc.kind,
+                }
+            )
+            positions.append(
+                {
+                    "ref": ref,
+                    "rid": item.chunk.rid,
+                    "rank": None,
+                    "source": "card_citation",
+                    "body_start": 0,
+                    "body_end": len(body[:600]),
+                    "body_chars": len(body),
+                    "truncated": len(body) > 600,
+                    "offset_basis": "normalized_body",
+                }
+            )
     search_diagnostics.record_decision(
         "dobae_candidates", {"candidates": positions, "retrieved_count": len(result.hits)}
     )

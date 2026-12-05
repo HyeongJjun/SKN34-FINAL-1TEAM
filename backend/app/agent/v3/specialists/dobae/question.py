@@ -815,7 +815,9 @@ def read_conditions(question: str) -> Conditions:
         furniture=furniture[0] if furniture else None,
         one_wall=bool(
             one_wall
-            and re.match(r"\s{0,16}만(?!\s{0,16}(?:말고|아니라|빼고))", normalized[one_wall.end() :])
+            and re.match(
+                r"\s{0,16}만(?!\s{0,16}(?:말고|아니라|빼고))", normalized[one_wall.end() :]
+            )
         ),
         ceiling_excluded=bool(_CEILING_EXCLUDED.search(normalized)),
         small_room=bool(re.search(r"작은\s*방", question)),

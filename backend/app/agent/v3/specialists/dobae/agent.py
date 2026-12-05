@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 from app.agent import usage_diagnostics
 from app.agent.schemas import FAILED_TEXT
 from app.agent.v3 import check, templates
-from app.agent.v3.answer import NO_EXTRACT, Part, _supported_card, drop_promise
+from app.agent.v3.answer import NO_EXTRACT, Part, _supported_card, accept, drop_promise, use_card
 from app.agent.v3.schemas import AskSlot, Section, Sentence
 from app.agent.v3.specialists.dobae.question import Conditions, conditions_for, interpret_question
 from app.agent.v3.specialists.dobae.retrieval import reviewed_quotes, selected_quotes
 from app.agent.v3.trades import BY_CODE
-from app.knowledge import bm25, search_diagnostics
+from app.knowledge import bm25, cards, extract, search_diagnostics
 from app.knowledge.cards import AnswerCard, CardSentence, CardSet, build
 
 if TYPE_CHECKING:
@@ -282,6 +282,74 @@ def _reviewed_part(kb: KB, question: str, conditions: Conditions) -> Part | None
     return part
 
 
+def _fallback_part(kb: KB, conditions: Conditions, item: str) -> Part:
+    """생성 문장을 재사용하지 않고 요구 항목별 카드와 해석 단계의 원문만 검토한다."""
+    part = Part(route="trade", trade="dobae")
+    special = (
+        conditions.tile_surface
+        or conditions.furniture
+        or conditions.one_wall is not None
+        or any(c.work_stage for c in conditions.search_conditions)
+    )
+    matches = [
+        match
+        for match in cards.find(kb.cards, item, trades=["dobae"], intents=("trade",), k=4)
+        if not (
+            special or match.card.policy or match.card.calc or match.card.actions or match.card.ask
+        )
+        and _supported_card(kb, match.card, item, "dobae", ("trade",))
+    ]
+    preferred = set(conditions.preferred_cards)
+    matches = [m for m in matches if m.card.id in preferred or m.score == 1]
+    best, _ = accept(matches, [])
+    if best is not None:
+        use_card(part, kb, best.card, route="trade", trade="dobae", facts=None, score=best.score)
+        if part.sections and not part.dropped:
+            return part
+        part = Part(route="trade", trade="dobae")
+
+    # 원문·길이·공종·출처 검사를 다시 거친 해석 근거만 사용하고 생성 답의 근거는 되살리지 않는다.
+    quotes = [
+        quote
+        for quote in selected_quotes(kb, conditions)
+        if quote.kind not in {"experience", "platform", "blog", "community"}
+    ]
+    hits = [bm25.Hit(q.ref, q.kind, q.title, q.publisher, "", "", q.text, q.score) for q in quotes]
+    relevant = extract.pick(kb.ix, item, hits, k=1)
+    for quote in quotes:
+        if not any(pick.ref == quote.ref and pick.text in quote.text for pick in relevant):
+            continue
+        part.used_chunks = [quote.ref]
+        part.add(
+            Section(
+                title="[도배]",
+                route="trade",
+                trade="dobae",
+                source="extract",
+                sentences=[
+                    Sentence(text=f"‘{item}’에 대한 자료 원문: “{quote.text}”", cites=[quote.ref]),
+                    Sentence(
+                        text="현장 미확인: 이 자료의 적용 조건에 해당하는지는 확인이 필요해요."
+                    ),
+                ],
+                sources=[
+                    {
+                        "ref": quote.ref,
+                        "title": quote.title,
+                        "kind": quote.kind,
+                        "publisher": quote.publisher,
+                    }
+                ],
+            ),
+            quote.text,
+            calc_text="",
+        )
+        if part.sections and any(s.cites for s in part.sections[-1].sentences):
+            return part
+        part = Part(route="trade", trade="dobae")
+    return part
+
+
 @usage_diagnostics.stage("dobae_answer_assembly")
 def _grounded_part(kb: KB, conditions: Conditions) -> Part:
     """설명 요구별 원문을 조합한다. 모델의 지지 판단과 원문 검사는 별개다."""
@@ -390,6 +458,32 @@ def _grounded_part(kb: KB, conditions: Conditions) -> Part:
                 record_point("output_guard")
         else:
             record_point("output_guard")
+    if not conditions.generation_failed:
+        for item in conditions.answer_items:
+            if item in covered:
+                continue
+            fallback = _fallback_part(kb, conditions, item)
+            if not fallback.sections:
+                continue
+            existing = {tuple(s.text for s in sec.sentences) for sec in part.sections}
+            part.sections.extend(
+                sec
+                for sec in fallback.sections
+                if tuple(s.text for s in sec.sentences) not in existing
+            )
+            part.used_cards.extend(tag for tag in fallback.used_cards if tag not in part.used_cards)
+            part.used_chunks.extend(
+                ref for ref in fallback.used_chunks if ref not in part.used_chunks
+            )
+            part.scores.update(fallback.scores)
+            covered.add(item)
+            search_diagnostics.record_decision(
+                "dobae_grounding",
+                {
+                    "item_index": conditions.answer_items.index(item),
+                    "reason": "fallback_card" if fallback.used_cards else "fallback_extract",
+                },
+            )
     used = {ref for sec in part.sections for s in sec.sentences for ref in s.cites}
     part.used_chunks = [ref for ref in part.used_chunks if ref in used]
     missing = [
@@ -473,6 +567,20 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
         # 선택지 버튼은 해석 호출을 건너뛰므로 입력 문장을 다시 규칙으로 판정하지 않는다.
         kb = replace(kb, interpretations={**kb.interpretations, key: Conditions()})
     conditions = conditions_for(kb, question)
+    if use_model and conditions.price_requested is False:
+        task = replace(task, policy=[flag for flag in task.policy if flag != "price"])
+        kb = replace(
+            kb,
+            cards=build(
+                [
+                    card
+                    for card in kb.cards.cards
+                    if "price" not in card.policy
+                    and not any(box.ref.startswith("standard.") for box in card.calc)
+                ],
+                kb.cards.version,
+            ),
+        )
     coordinating = "dobae" in conditions.requested_trades and len(conditions.requested_trades) > 1
     if use_model and conditions.inquiry_draft and not task.policy:
         draft = conditions.inquiry_draft
@@ -594,6 +702,7 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
         use_model
         and material_comparison
         and material_comparison.price_scope == "exact"
+        and conditions.price_requested is not False
         and "price" not in task.policy
     ):
         task = replace(task, policy=[*task.policy, "price"])

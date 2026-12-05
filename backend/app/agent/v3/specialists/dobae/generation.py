@@ -30,7 +30,7 @@ async def generate_answer(
 ) -> Conditions:
     flags, _ = bm25.policy_of(question)
     if conditions.price_requested is False:
-        flags = [flag for flag in flags if flag != "price"]
+        flags = [flag for flag in flags if flag != "money"]
     candidates = [
         candidate
         for candidate in candidates
