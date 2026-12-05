@@ -48,6 +48,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
   const [pending, setPending] = useState<(Pending & { fileId?: string })[]>([]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [changeOpen, setChangeOpen] = useState(false);
+  // 이 대화의 실측 상태 이벤트를 받은 횟수(제안 카드 다시 읽기용)
+  const [visitTick, setVisitTick] = useState(0);
   const [moreBusy, setMoreBusy] = useState(false);
   const [unblockErr, setUnblockErr] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -71,6 +73,8 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
     if (e.type === "msg") { if (e.data.thread_id === tid) void catchUp(); return; }
     if (e.type === "state") {
       if ((e.data.kind === "visit" && e.data.id === thread.visit_id) || e.data.id === tid) router.refresh();
+      // 실측 상태가 바뀌면(업체가 다른 날을 제안 등) 제안 카드도 다시 읽어요. 새 글이 없어도 카드가 떠야 해요(#321 리뷰)
+      if (e.data.kind === "visit" && e.data.id === thread.visit_id) setVisitTick((n) => n + 1);
       return;
     }
     void catchUp();
@@ -242,7 +246,7 @@ export function Conversation({ role, thread, visit, visitLabel, initial, today }
 
       {/* 업체가 다른 날을 제안하면 입력 칸 위에 수락 카드(12/4 멘토 피드백 9) */}
       {role === "customer" && thread.project_id && thread.visit_id ? (
-        <ProposalCard projectId={thread.project_id} visitId={thread.visit_id} vendor={thread.title} tick={msgs.length} />
+        <ProposalCard projectId={thread.project_id} visitId={thread.visit_id} vendor={thread.title} tick={msgs.length + visitTick} />
       ) : null}
       {writable ? (
         <Composer onSend={sendText} onPhoto={sendPhoto} scheduleHref={scheduleHref} quick={quick} vendor={role === "vendor"} />

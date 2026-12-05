@@ -17,7 +17,7 @@ export function ProposalCard({ projectId, visitId, vendor, tick }: {
   projectId: string;
   visitId: string;
   vendor: string;
-  /** 새 글이 오면 다시 읽어요(업체가 방금 제안했을 때) */
+  /** 새 글이 오거나 실측 상태가 바뀌면 값이 달라져요. 달라지면 제안을 다시 읽어요 */
   tick: number;
 }) {
   const router = useRouter();
