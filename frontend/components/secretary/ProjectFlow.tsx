@@ -561,7 +561,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       if (line) setDone((x) => [...x, line]);
       setNudgeOff(false);
       startRefresh(() => router.refresh());
-    } catch (e) { setErr(errorText(e)); } finally { setBusy(null); }
+    } catch (e) {
+      setErr(errorText(e));
+      // 요청 중간에 끊겨도 이미 저장된 것이 있을 수 있어서, 화면을 서버 상태로 다시 불러와요(#321 리뷰 2)
+      startRefresh(() => router.refresh());
+    } finally { setBusy(null); }
   }
 
   const asking = asks.length > 0 && !asks[asks.length - 1].out && !asks[asks.length - 1].err && asks[asks.length - 1].said == null && asks[asks.length - 1].past == null;

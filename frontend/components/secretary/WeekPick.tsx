@@ -43,13 +43,17 @@ export function WeekPick({ pid, vendors, today, value, onChange, head }: {
   /** 표 머리(칩 · 제목 · 단추). 주면 고른 수도 머리에 보여요 */
   head?: { step: string; title: string; action?: ReactNode };
   pid: string;
-  vendors: { vendor_id: string; name: string; sub?: string }[];
+  /** key: 줄 식별자(같은 업체가 공정 둘에 담기면 공정 + 업체로 줘요). 없으면 vendor_id */
+  vendors: { vendor_id: string; name: string; sub?: string; key?: string }[];
   today: string;
+  /** 줄 식별자(key ?? vendor_id)마다 고른 날 */
   value: Record<string, DayPick | null>;
-  onChange: (vendorId: string, x: DayPick | null) => void;
+  onChange: (rowKey: string, x: DayPick | null) => void;
 }) {
   const [got, setGot] = useState<Record<string, Day[] | string> | null>(null);
-  const key = vendors.map((v) => v.vendor_id).join(",");
+  // 영업일은 업체마다 한 번만 물어요(같은 업체가 두 줄이어도)
+  const key = [...new Set(vendors.map((v) => v.vendor_id))].join(",");
+  const rk = (v: { vendor_id: string; key?: string }) => v.key ?? v.vendor_id;
   useEffect(() => {
     let live = true;
     const q = new URLSearchParams({ start: plus(today, 1), end: plus(today, 42) });
@@ -62,19 +66,20 @@ export function WeekPick({ pid, vendors, today, value, onChange, head }: {
   // 첫 칸: 어느 업체든 받을 수 있는 가장 이른 날
   const first = got ? Object.values(got).flatMap((x) => (typeof x === "string" ? [] : x.map((d) => d.day))).sort()[0] ?? plus(today, 1) : null;
   const [start, setStart] = useState<string | null>(null);
-  const [pop, setPop] = useState<{ id: string; name: string; day: string; at: HTMLElement } | null>(null);
+  const [pop, setPop] = useState<{ row: string; id: string; name: string; day: string; at: HTMLElement } | null>(null);
   const close = useCallback(() => setPop(null), []);
   const from = start ?? first;
   if (!got || !from) return <p className={s.note} role="status">업체가 받을 수 있는 날을 불러오는 중이에요</p>;
   const days = Array.from({ length: SPAN }, (_, i) => plus(from, i));
-  const open = (id: string, day: string) => { const x = got[id]; return typeof x === "string" ? [] : x.find((d) => d.day === day)?.halves ?? []; };
+  // 업체 목록이 바뀌면 새 응답이 오기 전까지 got에 그 업체가 없어요(undefined). 그동안은 빈 날로 다뤄요(#321 리뷰 3)
+  const open = (id: string, day: string) => { const x = got[id]; return Array.isArray(x) ? x.find((d) => d.day === day)?.halves ?? [] : []; };
   // 그날 다른 업체가 쓴 반나절. 하루 두 곳까지는 서버에 다른 반나절로 보내고, 더는 겹침이에요
-  const used = (id: string, day: string) => vendors.flatMap((v) => (v.vendor_id !== id && value[v.vendor_id]?.day === day ? [value[v.vendor_id]!.half] : []));
-  const clash = (id: string, day: string) => {
-    const mine = value[id];
-    return mine?.day === day ? used(id, day).includes(mine.half) : freeHalf(open(id, day), used(id, day)) === null;
+  const used = (row: string, day: string) => vendors.flatMap((v) => (rk(v) !== row && value[rk(v)]?.day === day ? [value[rk(v)]!.half] : []));
+  const clash = (row: string, id: string, day: string) => {
+    const mine = value[row];
+    return mine?.day === day ? used(row, day).includes(mine.half) : freeHalf(open(id, day), used(row, day)) === null;
   };
-  const n = vendors.filter((v) => value[v.vendor_id]).length;
+  const n = vendors.filter((v) => value[rk(v)]).length;
   const first0 = first ?? from;
   return (
     <div className={s.wrap}>
@@ -96,23 +101,25 @@ export function WeekPick({ pid, vendors, today, value, onChange, head }: {
             </tr>
           </thead>
           <tbody>
-            {vendors.map((v) => (
-              <tr key={v.vendor_id}>
+            {vendors.map((v) => { const row = rk(v); return (
+              <tr key={row}>
                 <th scope="row"><b>{v.name}</b>{v.sub ? <small>{v.sub}</small> : null}{typeof got[v.vendor_id] === "string" ? <small className={s.bad}>못 불러왔어요</small> : null}</th>
                 {/* 이 주에 받을 수 있는 날이 없으면 줄 하나로 알려요(시안: '희망일 뒤만 돼서 뺐어요' 줄) */}
-                {typeof got[v.vendor_id] !== "string" && !days.some((d) => open(v.vendor_id, d).length) ? (
+                {got[v.vendor_id] === undefined ? (
+                  <td colSpan={SPAN} className={s.rowNote}>받을 수 있는 날을 불러오는 중이에요.</td>
+                ) : typeof got[v.vendor_id] !== "string" && !days.some((d) => open(v.vendor_id, d).length) ? (
                   <td colSpan={SPAN} className={s.rowNote}>이 주에는 받을 수 있는 날이 없어요. › 로 다음 주를 봐 주세요.</td>
                 ) : days.map((d) => {
                   const hs = open(v.vendor_id, d);
                   return (
                     <td key={d}>
                       {hs.length ? (() => {
-                        const on = value[v.vendor_id]?.day === d;
-                        const bad = clash(v.vendor_id, d);
+                        const on = value[row]?.day === d;
+                        const bad = clash(row, v.vendor_id, d);
                         return (
-                          <button type="button" aria-pressed={on} aria-haspopup="dialog" aria-label={`${v.name} ${dateShort(d)}${on && value[v.vendor_id]?.time ? ` ${timeWord(value[v.vendor_id]!.time!)}` : ""}${bad ? " · 그날 다 참" : ""} · 시각 고르기`}
-                            className={[s.slot, on ? s.on : "", bad ? s.clash : ""].join(" ")} onClick={(e) => setPop({ id: v.vendor_id, name: v.name, day: d, at: e.currentTarget })}>
-                            {on ? (value[v.vendor_id]?.time ? <span className="mj-num">{timeWord(value[v.vendor_id]!.time!)}</span> : "✓") : "가능"}<small>{on ? (bad ? "그날 다 참" : "골랐어요") : bad ? "그날 다 참" : " "}</small>
+                          <button type="button" aria-pressed={on} aria-haspopup="dialog" aria-label={`${v.name} ${dateShort(d)}${on && value[row]?.time ? ` ${timeWord(value[row]!.time!)}` : ""}${bad ? " · 그날 다 참" : ""} · 시각 고르기`}
+                            className={[s.slot, on ? s.on : "", bad ? s.clash : ""].join(" ")} onClick={(e) => setPop({ row, id: v.vendor_id, name: v.name, day: d, at: e.currentTarget })}>
+                            {on ? (value[row]?.time ? <span className="mj-num">{timeWord(value[row]!.time!)}</span> : "✓") : "가능"}<small>{on ? (bad ? "그날 다 참" : "골랐어요") : bad ? "그날 다 참" : " "}</small>
                           </button>
                         );
                       })() : <span className={s.none} aria-hidden="true" />}
@@ -120,16 +127,16 @@ export function WeekPick({ pid, vendors, today, value, onChange, head }: {
                   );
                 })}
               </tr>
-            ))}
+            ); })}
           </tbody>
         </table>
       </div>
       <p className={s.legend}><span className={s.lOn} />고른 날 · 시각 <span className={s.lBad} />그날 다른 업체로 다 참 <span className={s.lNone} />못 받는 날 · &apos;가능&apos;을 누르면 시각을 골라요 {head ? null : <b className="mj-num">고른 날 {n}/{vendors.length}</b>}</p>
       {pop ? (
-        <TimePop at={pop.at} title={`${pop.name} · ${dateShort(pop.day)}`} halves={open(pop.id, pop.day)} taken={used(pop.id, pop.day)}
-          value={value[pop.id]?.day === pop.day ? value[pop.id]?.time : null}
-          onPick={(time, half) => { onChange(pop.id, { day: pop.day, half, time }); setPop(null); }}
-          onClear={value[pop.id]?.day === pop.day ? () => { onChange(pop.id, null); setPop(null); } : undefined}
+        <TimePop at={pop.at} title={`${pop.name} · ${dateShort(pop.day)}`} halves={open(pop.id, pop.day)} taken={used(pop.row, pop.day)}
+          value={value[pop.row]?.day === pop.day ? value[pop.row]?.time : null}
+          onPick={(time, half) => { onChange(pop.row, { day: pop.day, half, time }); setPop(null); }}
+          onClear={value[pop.row]?.day === pop.day ? () => { onChange(pop.row, null); setPop(null); } : undefined}
           onClose={close} />
       ) : null}
     </div>

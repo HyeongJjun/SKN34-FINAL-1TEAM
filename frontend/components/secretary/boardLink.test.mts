@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer, visitRowKey, batchOutcome } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -534,4 +534,29 @@ test("실측 칸 단추: 요청할 수 있는 업체가 없으면 단추 대신 
   assert.deepEqual(requestButton(2, 1, "목공"), { show: true, label: "목공 1곳에 실측 요청 보내기" });
   // 보내는 업체는 요청할 수 있는 곳만(sendable)
   assert.deepEqual(sendable([{ vendor_id: "a" }, { vendor_id: "b" }], [{ vendor_id: "a" }]), [{ vendor_id: "b" }]);
+});
+
+test("실측 묶음: 같은 업체가 공정 둘에 담겨도 줄 · 결과가 공정마다 따로(#321 리뷰 1 · 2)", () => {
+  // 줄 식별자가 공정마다 달라 고른 날이 합쳐지지 않아요
+  assert.notEqual(visitRowKey("dobae", "b1"), visitRowKey("mokgong", "b1"));
+  const picks = [
+    { trade: "dobae", vendor_id: "b1", day: "2026-12-14", half: "am" },
+    { trade: "mokgong", vendor_id: "b1", day: "2026-12-15", half: "pm" },
+    { trade: "floor", vendor_id: "f1", day: "2026-12-16", half: "am" },
+  ];
+  // 가운데 공정(목공)이 통째로 안 돼도 앞뒤 공정은 처리되고, 된 요청은 제 공정의 고른 날과 짝지어져요
+  const out = batchOutcome([
+    { trade: "dobae", created: [{ id: "v1", vendor_id: "b1" }], failed: [] },
+    { trade: "mokgong", created: [], failed: [], error: { message: "3곳까지 담을 수 있어요." } },
+    { trade: "floor", created: [{ id: "v3", vendor_id: "f1" }], failed: [{ vendor_id: "f2" }] },
+  ], picks);
+  assert.deepEqual(out.done.map((x) => [x.visit.id, x.pick.trade, x.pick.day]), [["v1", "dobae", "2026-12-14"], ["v3", "floor", "2026-12-16"]]);
+  assert.deepEqual(out.errors, [{ trade: "mokgong", message: "3곳까지 담을 수 있어요." }]);
+  assert.equal(out.lost, 1);
+  // 같은 업체 두 공정이 모두 되면 각각 제 날짜로
+  const both = batchOutcome([
+    { trade: "dobae", created: [{ id: "v1", vendor_id: "b1" }], failed: [] },
+    { trade: "mokgong", created: [{ id: "v2", vendor_id: "b1" }], failed: [] },
+  ], picks);
+  assert.deepEqual(both.done.map((x) => x.pick.day), ["2026-12-14", "2026-12-15"]);
 });
