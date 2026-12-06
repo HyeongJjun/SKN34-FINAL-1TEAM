@@ -1184,7 +1184,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     }
     if (n === 5) {
       const dl = schedule?.trades.find((d) => d.deal.trade === t);
-      return dl && dl.dates_state !== "proposed" ? "업체가 공사 날짜를 정하는 중이에요" : null;
+      // 12/6: 수락한 날짜(scheduled)는 업체 차례가 아니에요. 날짜를 기다리거나 다른 날짜를 요청했을 때만
+      return dl && (dl.dates_state === "waiting" || dl.dates_state === "requested" || dl.dates_state === "change_requested") ? "업체가 공사 날짜를 정하는 중이에요" : null;
     }
     return null;
   };
@@ -1195,7 +1196,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       const top = vs.find((v) => v.status === "offered" || v.status === "proposed") ?? vs[0];
       return top ? VISIT_SHORT[top.status] ?? BOARD_STATE[n] : BOARD_STATE[n];
     }
-    if (n === 5) return schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "proposed" ? "날짜 왔어요" : "날짜 기다림";
+    if (n === 5) {
+      const st = schedule?.trades.find((d) => d.deal.trade === t)?.dates_state;
+      return st === "proposed" || st === "change_proposed" ? "날짜 왔어요" : st === "scheduled" ? "날짜 확정" : "날짜 기다림";
+    }
     return BOARD_STATE[n];
   };
   const boardVendors = tradeKeys.map((t) => {
@@ -1367,7 +1371,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         </section>
         {vSide && sideCard ? <VendorSide pid={pid} trade={vSide.trade} card={sideCard} back="진행으로" onBack={() => setVSide(null)} onFull={() => { setVOpen({ vendorId: vSide.vendorId, trade: vSide.trade }); setVSide(null); }} />
           : <ProjectBoard open={open} facts={facts} onHome={() => setWin({ kind: "edit" })} std={stdTotal} onStd={() => (std ? setStdOpen(true) : router.push(withTrade(`/projects/${pid}/standard`, multi ? active : null)))}
-              vendors={boardVendors} onVendors={() => toBoard(2)} trades={tradeKeys.map((t) => { const x = ov.trades.find((y) => y.trade === t); return { trade: t, label: TRADE_WORD[t], now: stepOf(data, t), start: x?.start_date ?? null, end: x?.end_date ?? null, wait: waitOf(t), days: planDays(t) }; })} active={active} onTrade={(t) => pickTrade(t as Trade)}
+              vendors={boardVendors} onVendors={() => toBoard(2)} trades={tradeKeys.map((t) => { const x = ov.trades.find((y) => y.trade === t); return { trade: t, label: TRADE_WORD[t], now: stepOf(data, t), start: x?.start_date ?? null, end: x?.end_date ?? null, wait: waitOf(t), days: planDays(t), set: schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "scheduled" }; })} active={active} onTrade={(t) => pickTrade(t as Trade)}
               onStep={(i, t) => toBoard(i, tradeKeys.find((k) => k === t))}
               period={per ? { start: per.start, end: per.end, days: per.work_days, final: per.kind === "final" } : null}
               onPlan={() => setWin({ kind: "plan" })} onDocs={() => setWin({ kind: "docs" })} onLog={() => setWin({ kind: "log" })} />}

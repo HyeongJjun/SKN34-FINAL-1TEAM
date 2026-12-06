@@ -11,7 +11,7 @@ import s from "./board.module.css";
 
 export type BoardVendor = { trade: string; label: string; name: string; state: string; picked?: number };
 /** wait: 그 공정이 업체 차례(고객이 할 일 없음)면 그 글(12/4) */
-export type BoardTrade = { trade: string; label: string; now: number; start?: string | null; end?: string | null; wait?: string | null; /** 예정 공정표의 공사일 수(12/4 멘토 피드백 4) */ days?: number | null };
+export type BoardTrade = { trade: string; label: string; now: number; start?: string | null; end?: string | null; wait?: string | null; /** 예정 공정표의 공사일 수(12/4 멘토 피드백 4) */ days?: number | null; /** 공사 날짜를 수락했어요(12/6) */ set?: boolean };
 
 /** 공정 카드 '다음:' 글. 업체 단계에서 이미 담았으면 실측 날짜가 다음이에요 */
 export function nextTask(now: number, picked = 0): string {
@@ -62,12 +62,14 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
   const toVisit = step === 2 && live.filter((x) => x.now === 2).every((x) => pickedOf(x.trade) > 0);
   // 지금 단계 공정이 모두 업체 차례면 할 일 대신 '업체 답 기다리는 중'(12/4: 기다리는 단계가 할 일처럼 보이던 것)
   const waiting = !toVisit && !!lead && live.filter((x) => x.now === step).every((x) => x.wait);
-  const task: readonly [string, string] | null = step >= 8 ? null : toVisit ? ["실측 날짜 고르기", "고른 업체 날짜를 한 표에서 골라요"] : waiting ? ["업체 답 기다리는 중", lead!.wait!] : NOW_TASK[step] ?? null;
+  // 12/6: 공사 날짜 단계 공정이 모두 날짜를 수락했으면 '수락' 할 일 대신 공사 전 준비
+  const allSet = step === 5 && live.filter((x) => x.now === 5).every((x) => x.set);
+  const task: readonly [string, string] | null = step >= 8 ? null : toVisit ? ["실측 날짜 고르기", "고른 업체 날짜를 한 표에서 골라요"] : allSet ? ["공사 날짜 확정", "공사 전에 관리사무소 신고 · 이웃 안내를 챙겨요"] : waiting ? ["업체 답 기다리는 중", lead!.wait!] : NOW_TASK[step] ?? null;
   const done = Math.min(step, STEP_NAME.length);
   // 큰 단추: 업체 단계에서 한 곳이라도 담았으면 담은 공정의 실측 날짜로, 아니면 지금 할 일 카드로
   const pickedT = step === 2 ? live.filter((x) => x.now === 2 && pickedOf(x.trade) > 0) : [];
   const pickedN = pickedT.reduce((n, x) => n + pickedOf(x.trade), 0);
-  const goLabel = pickedT.length ? `${pickedN}곳 실측 날짜 고르기 ›` : step === 2 ? "대화에서 실측 요청하기 ›" : waiting ? (step === 3 ? "보낸 요청 보기 ›" : "진행 보기 ›") : `${task?.[0] ?? ""} ›`;
+  const goLabel = pickedT.length ? `${pickedN}곳 실측 날짜 고르기 ›` : step === 2 ? "대화에서 실측 요청하기 ›" : allSet ? "공사 전 할 일 보기 ›" : waiting ? (step === 3 ? "보낸 요청 보기 ›" : "진행 보기 ›") : `${task?.[0] ?? ""} ›`;
   // 날짜 막대: 공사 날짜 단계부터 서버가 준 공정별 시작 · 끝 날짜를 한 축에 놓아요
   const ds = trades.flatMap((x) => (x.start && x.end ? [x.start, x.end] : [])).sort();
   const lo = ds[0] ? Date.parse(ds[0]) : 0;
