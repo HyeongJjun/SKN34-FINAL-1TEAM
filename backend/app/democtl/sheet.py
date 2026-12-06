@@ -10,7 +10,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from xml.sax.saxutils import escape
+from html import escape
 
 from app.calc.common import Money, from_entered, won
 
@@ -104,7 +104,7 @@ def _cell(ref: str, value: str | int | None, style: int) -> str:
         return f'<c r="{ref}" s="{style}"/>'
     if isinstance(value, int):
         return f'<c r="{ref}" s="{style}"><v>{value}</v></c>'
-    text = escape(value)
+    text = escape(value, quote=False)
     return f'<c r="{ref}" s="{style}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>'
 
 
@@ -220,7 +220,7 @@ def sheet(
         '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>'
         "</worksheet>"
     )
-    name = escape(title)
+    name = escape(title, quote=False)
     files = {
         "[Content_Types].xml": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
