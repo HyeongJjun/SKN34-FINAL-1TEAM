@@ -1219,6 +1219,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const liveT = tradeKeys.filter((t) => stepOf(data, t) < 8);
   const leadStep = liveT.length ? Math.min(...liveT.map((t) => stepOf(data, t))) : 8;
   const leadT = liveT.find((t) => stepOf(data, t) === leadStep) ?? active;
+  // 12/6: 공사 날짜를 수락했으면(scheduled) '공사 날짜 수락' 대신 '공사 날짜 확정'(오른쪽 진행 칸과 같은 말)
+  const DATES_SET: readonly [string, string] = ["공사 날짜 확정", "공사 전에 관리사무소 신고 · 이웃 안내를 챙겨요"];
+  const datesSet = (t: string) => schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "scheduled";
+  const taskOf = (n: number, t: string) => (n === 5 && datesSet(t) ? DATES_SET : NOW_TASK[n]);
   /** 12/4 멘토 피드백 9(추천 C): 한 곳에 실측 요청을 보내면 그 업체 채팅을 바로 열어요 */
   const openChatAfter = (sent: { visitId: string; vendorName: string }[]) => { if (sent.length === 1) setWin({ kind: "chat", vendorName: sent[0].vendorName, visitId: sent[0].visitId }); };
   /** 예정 공정표에서 그 공정의 공사일 수(서버 plan.days 그대로 셈) */
@@ -1226,8 +1230,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 맨 아래 카드 앞 재재 한마디: 지금 단계면 할 일, 지난 단계면 끝난 것, 앞 단계면 아직(글은 화면 문구, 숫자 없음)
   const liveWait = tab === now ? waitOf(active) : null;
   const liveSay = liveWait ? `${eunNeun(TRADE_WORD[active])} 지금 업체 차례예요. ${liveWait}. 아래 카드에서 진행을 볼 수 있어요.`
-    : tab === now && NOW_TASK[tab]
-    ? `${eunNeun(TRADE_WORD[active])} 지금 '${NOW_TASK[tab][0]}' 차례예요. ${NOW_TASK[tab][1]}. 아래 카드에서 해요.`
+    : tab === now && taskOf(tab, active)
+    ? `${eunNeun(TRADE_WORD[active])} 지금 '${taskOf(tab, active)[0]}' 차례예요. ${taskOf(tab, active)[1]}. 아래 카드에서 해요.`
     : tab < now ? `${TRADE_WORD[active]} '${PLAN_STEPS[tab]}' 단계는 끝났어요. 한 내용을 아래 카드에서 볼 수 있어요.`
     : `${TRADE_WORD[active]} '${PLAN_STEPS[tab]}' 단계는 아직이에요. 앞 단계를 먼저 끝내면 열려요.`;
   // 담기 · 실측 요청 뒤 재재 한마디(12/4 피드백 3 · 4). 서버 값이 새로 온 뒤에만 보여요(담은 수 · 단계가 맞게)
@@ -1351,7 +1355,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           <div className={pinOpen ? `${s.pinWrap} ${s.pinWrapOpen}` : s.pinWrap}>
           <div className={s.pin}>
             <span className={s.pinTag}>지금 할 일</span>
-            <b>{leadStep >= 8 ? "공사가 모두 끝났어요" : `${TRADE_WORD[leadT]} · ${waitOf(leadT) ? "업체 답 기다리는 중" : NOW_TASK[leadStep]?.[0] ?? PLAN_STEPS[leadStep]}`}</b>
+            <b>{leadStep >= 8 ? "공사가 모두 끝났어요" : `${TRADE_WORD[leadT]} · ${waitOf(leadT) ? "업체 답 기다리는 중" : taskOf(leadStep, leadT)?.[0] ?? PLAN_STEPS[leadStep]}`}</b>
             {/* 펼치면 대화는 그대로 두고 이 자리에서 카드를 써요. 접으면 카드는 대화 맨 아래로 돌아가요 */}
             <button type="button" className={s.pinGo} aria-expanded={pinOpen} onClick={() => { if (!pinOpen) toBoard(Math.min(leadStep, 7), leadT); setPinOpen((x) => !x); }}>{pinOpen ? "접기 ∨" : "펼치기 ∧"}</button>
           </div>
