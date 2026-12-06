@@ -1,0 +1,7 @@
+/* 공사 전 관리사무소 · 이웃 안내 문장 */
+.wrap { display: grid; gap: 8px; margin-top: 8px; }
+.box { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; border-radius: var(--mj-radius-field); background: var(--mj-surface-sub); }
+.box p { margin: 0; overflow-wrap: anywhere; }
+.title { font-weight: var(--mj-weight-semibold); }
+.note { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.fail { font-size: var(--mj-type-caption); color: var(--mj-danger); }

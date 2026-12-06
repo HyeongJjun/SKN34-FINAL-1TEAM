@@ -44,6 +44,7 @@ import { OrderCard } from "./OrderCard";
 import { VendorSide } from "./VendorSide";
 import { DatesCard } from "./DatesCard";
 import { PastAnswer } from "./PastAnswer";
+import { NoticeCopy } from "./NoticeCopy";
 import { AllVisitRequest, BoardVisitRequest } from "./BoardVisitRequest";
 import { StandardDialog, type StdData } from "./StandardDialog";
 import { VendorDialog, type VendorOpen } from "./VendorDialog";
@@ -1104,6 +1105,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           ) : null}
           {deal ? <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "schedule", view: "dates" })}>공사 날짜 보기 · 바꾸기</Button> : null}
           {ov.checks.length ? <PreWorkCheck projectId={p.id} checks={ov.checks} start={deal?.deal.start_date ?? null} /> : null}
+          {ov.checks.length ? <NoticeCopy trades={(schedule?.trades ?? []).flatMap((x) => x.deal.status === "scheduled" && x.deal.start_date && x.deal.end_date
+            ? [{ word: TRADE_WORD[x.deal.trade as Trade] ?? x.deal.trade, start: x.deal.start_date, end: x.deal.end_date, vendor: x.deal.vendor_name }] : [])} /> : null}
           <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "plan" })}>공정표 보기</Button>
           {/* 공사 날짜를 수락하기 전이면 확정을 풀고 다시 고를 수 있어요(UC-QUO-03) */}
           {deal && (deal.dates_state === "waiting" || deal.dates_state === "proposed") ? (
