@@ -300,7 +300,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [lastTalk, setLastTalk] = useState<string | null>(null);
   // 예전에 이 공사 화면을 본 적이 있으면 '다시 오셨어요' 한 줄로 이어요(처음 한 번만 가입 인사 · 공사 순서 카드)
   const [seenBefore, setSeenBefore] = useState(false);
+  // 개발 모드는 첫 실행을 두 번 돌려서, 먼저 적은 '봤음'을 다시 읽으면 첫 방문에도 '다시 오셨어요'가 나와요. 공사마다 한 번만 읽어요
+  const seenRead = useRef<string | null>(null);
   useEffect(() => {
+    if (seenRead.current === pid) return;
+    seenRead.current = pid;
     try {
       setSeenBefore(window.localStorage.getItem(SEEN_KEY(pid)) === "1");
       window.localStorage.setItem(SEEN_KEY(pid), "1");
