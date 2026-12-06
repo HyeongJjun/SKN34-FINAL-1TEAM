@@ -248,10 +248,10 @@ export function summaryLine(d: InfoDraft): string {
 }
 
 /** 웹 '넣은 내용' 칸(D11) · 잠긴 기본 정보(C50)가 같이 쓰는 줄 */
-export function summaryRows(d: InfoDraft, opts: { longDate?: string; fullRegion?: string } = {}): { label: string; value: string; sub?: string }[] {
+export function summaryRows(d: InfoDraft, opts: { longDate?: string; fullRegion?: string; tradeText?: string } = {}): { label: string; value: string; sub?: string }[] {
   const budget = budgetWon(d.budget);
   return [
-    { label: "공사 종류", value: "도배" },
+    { label: "공사 종류", value: opts.tradeText || "도배" },
     { label: "공사 범위", value: scopeText(d) },
     { label: "주거 종류", value: "아파트" },
     { label: "지역", value: opts.fullRegion ?? placeOf(d) },

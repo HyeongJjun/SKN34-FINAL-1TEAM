@@ -10,7 +10,7 @@
 .body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
 .chat { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.msgs { display: flex; flex-direction: column; gap: 14px; padding: 16px; flex: 1; }
+.msgs { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 16px; flex: 1; }
 .bot { display: flex; gap: 10px; align-items: flex-start; max-width: 100%; }
 .face { flex: none; width: 44px; }
 .bubble { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; max-width: 640px; }

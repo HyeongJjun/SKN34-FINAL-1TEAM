@@ -200,3 +200,9 @@ export function areaText(m2: number | string, basis?: "supply" | "exclusive" | s
   const b = basis === "exclusive" ? "전용 " : basis === "supply" ? "공급 " : "";
   return `${b}${n}㎡`;
 }
+
+/** 견적의 평은 계산 엔진이 준 공급 기준 값이에요. 전용면적이면 공급 환산값임을 밝혀요. */
+export function supplyPyeongText(pyeong: number | string, basis?: string | null): string {
+  const n = typeof pyeong === "string" ? decText(pyeong) : numText(pyeong);
+  return `${basis === "exclusive" ? "공급 환산 약" : "공급 기준"} ${n}평`;
+}

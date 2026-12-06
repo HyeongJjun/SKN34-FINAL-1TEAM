@@ -88,7 +88,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   const picked = !!v?.shortlisted;
   // 보드 줄과 같은 규칙(#220 리뷰): 확정 · 실측 요청 · 남은 칸에 따라 담기 · 빼기를 막아요
   const can = open ? pickRule({ vendor_id: open.vendorId, shortlisted: picked }, pick) : { add: false, remove: false };
-  const shut = open && pick.live.has(open.vendorId) ? "실측 요청한 업체예요" : pick.locked ? `${TRADE_WORD[t]} 업체를 확정했어요` : !picked && !can.add ? "3곳을 다 담았어요" : null;
+  const shut = open && pick.live.has(open.vendorId) ? "실측 요청한 업체예요" : pick.locked ? `${TRADE_WORD[t]} 업체를 확정했어요` : !picked && !can.add ? "3곳을 다 골랐어요" : null;
   // 도배 · 목공(#290)은 v3 가견적(보드 · 목록과 같은 값). 마루 · 타일 · v3 단가가 없는 목공 업체는 목록과 같은 기존 가견적(estimate)
   const est = t === "dobae" || t === "mokgong" ? v?.estimate_v3 ?? null : null;
   const mok = t !== "dobae" && !est ? v?.estimate ?? null : null;
@@ -231,9 +231,9 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                 onClick={() => (picked ? can.remove : vv.canAdd && can.add) && act(open.vendorId, async () => {
                   await (picked ? call("DELETE", `/projects/${pid}/shortlist/${encodeURIComponent(open.vendorId)}?trade=${t}`) : call("POST", `/projects/${pid}/shortlist`, shortlistBody(t, open.vendorId, t === "dobae" ? shownGrade : null)));
                   setV((x) => (x ? { ...x, shortlisted: !picked } : x));
-                  setSaid(picked ? "뺐어요." : "담았어요. 창을 닫고 실측 칸에서 날짜를 골라요.");
-                }, `${TRADE_WORD[t]} ${name}${picked ? " 뺐어요" : " 담았어요"}`)}>
-                {shut ?? (picked ? "빼기" : vv.state === "paper_unsupported" ? nope : vv.state === "blocked_retry" ? "두 번 답이 없어 더 요청할 수 없어요" : "담기")}
+                  setSaid(picked ? "뺐어요." : "골랐어요. 창을 닫고 실측 칸에서 날짜를 골라요.");
+                }, `${TRADE_WORD[t]} ${name}${picked ? " 뺐어요" : " 골랐어요"}`)}>
+                {shut ?? (picked ? "빼기" : vv.state === "paper_unsupported" ? nope : vv.state === "blocked_retry" ? "두 번 답이 없어 더 요청할 수 없어요" : "실측 요청")}
               </Button>
             ) : null}
           </div>

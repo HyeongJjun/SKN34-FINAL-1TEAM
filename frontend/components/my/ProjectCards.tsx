@@ -23,7 +23,7 @@ function vendorCount(c: MyCard, base: string): { text: string; detail: string } 
   const quoted = vs.filter((v) => v.status === "quoted" || v.status === "chosen").length;
   const chosen = vs.filter((v) => v.status === "chosen").length;
   const detail = myVendorRows(base, vs, c.rows).map(({ vendor: v, row: r }) => `${tradeLabel(v.trade)} ${r?.vendor_name ?? v.vendor_name} · ${(r ? boardState(r) : visitState(v.status, "customer")).label}`).join(" / ");
-  return { text: [`업체 ${vs.length}곳 담음`, quoted ? `견적서 ${quoted}곳` : null, chosen ? `확정 ${chosen}곳` : null].filter(Boolean).join(" · "), detail };
+  return { text: [`업체 ${vs.length}곳 고름`, quoted ? `견적서 ${quoted}곳` : null, chosen ? `확정 ${chosen}곳` : null].filter(Boolean).join(" · "), detail };
 }
 
 function Card({ c }: { c: MyCard }) {
@@ -62,7 +62,7 @@ function Card({ c }: { c: MyCard }) {
             </ul>
           )
           : <Steps current={stepIndex(p.current)} />}
-        <p className={s.count} title={count?.detail}>{count ? count.text : "아직 담은 업체가 없어요"}</p>
+        <p className={s.count} title={count?.detail}>{count ? count.text : "아직 고른 업체가 없어요"}</p>
         <div className={s.todo}>
           <p className={s.todoText}>{todo?.text || "업체를 담을 차례예요"}</p>
           <div className={s.todoBtn}><Button size="sm" href={chat}>채팅하러 가기</Button></div>

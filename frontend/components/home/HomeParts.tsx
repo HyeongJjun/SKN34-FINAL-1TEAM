@@ -55,18 +55,13 @@ export function HomeLinks({ guest }: { guest: boolean }) {
         <Icon name="chevron-right" size={20} />
       </Link>
       {guest ? <p className={`${s.meta} ${s.phoneOnly}`}>업체이신가요? <Button variant="inline" href="/signup/vendor">업체로 가입</Button></p> : null}
-      <footer className={s.foot}>
-        <Link href="/guide">믿집 백과</Link>
-        <Link href="/faq">자주 묻는 질문</Link>
-        <Link href="/legal">약관 · 개인정보 처리방침</Link>
-        {guest ? (
-          <>
-            <span className={s.sp} />
-            <span>업체이신가요?</span>
-            <Button variant="text" arrow href="/signup/vendor">업체로 가입</Button>
-          </>
-        ) : null}
-      </footer>
+      {/* 12/6: 아래 링크 줄(백과 · 자주 묻는 질문 · 약관)은 뺐어요. 머리 메뉴 · 내 정보에 있어요 */}
+      {guest ? (
+        <footer className={s.foot}>
+          <span>업체이신가요?</span>
+          <Button variant="text" arrow href="/signup/vendor">업체로 가입</Button>
+        </footer>
+      ) : null}
     </>
   );
 }

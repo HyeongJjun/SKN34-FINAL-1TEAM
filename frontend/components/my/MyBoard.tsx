@@ -24,8 +24,8 @@ function stepText(p: ApiMyProject, trade: string, i: number, done: boolean): str
   switch (i) {
     case 0: return `${[sizeLabel(p.size), trade === "dobae" ? gradeLabel(p.grades.dobae) : null].filter(Boolean).join(" · ")} 기준으로 공사 범위를 정${done ? "했어요" : "해요"}.`;
     case 1: return done ? "시장견적서로 줄별 내역을 받았어요." : "시장견적서로 줄별 내역을 받아요.";
-    case 2: return vs.length ? `${names} ${vs.length}곳 담음.` : "공정마다 3곳까지 담아요.";
-    case 3: return vs.length ? vs.map((v) => `${v.vendor_name} ${visitState(v.status, "customer").label}`).join(" · ") : "담은 업체와 실측 날짜를 맞춰요.";
+    case 2: return vs.length ? `${names} ${vs.length}곳 고름.` : "공정마다 3곳까지 실측을 요청해요.";
+    case 3: return vs.length ? vs.map((v) => `${v.vendor_name} ${visitState(v.status, "customer").label}`).join(" · ") : "고른 업체와 실측 날짜를 맞춰요.";
     case 4: return "실측 견적서가 오면 시장견적서와 나란히 비교해요.";
     case 5: return "업체가 공사 날짜를 내면 공정 순서대로 맞춰요.";
     case 6: return "정한 날에 업체가 공사해요.";

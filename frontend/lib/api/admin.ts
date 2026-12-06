@@ -3,7 +3,7 @@ import { serverGet, type Schemas as S } from "@/lib/backend/server";
 import * as M from "@/lib/mock/v3c/admin";
 import { MOCK } from "@/lib/mock/v3c/mode";
 import { MOCK_ADMIN } from "@/lib/mock/v3c/session";
-import { getSession, requireRole } from "@/lib/session";
+import { currentPath, getSession, requireRole } from "@/lib/session";
 import type { Session } from "@/lib/types";
 
 export type VendorApplication = S["VendorAdminOut"];
@@ -27,7 +27,7 @@ export async function adminGate(next: string): Promise<Session> {
     const s = await getSession();
     return s?.role === "admin" ? s : MOCK_ADMIN;
   }
-  return requireRole("admin", next);
+  return requireRole("admin", await currentPath(next));
 }
 
 // ───── 업체 심사 (A01 · A04) ─────

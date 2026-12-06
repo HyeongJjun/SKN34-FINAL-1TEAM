@@ -18,7 +18,7 @@ import { QuoteLines } from "@/components/ui/QuoteLines";
 import { Segmented } from "@/components/ui/Segmented";
 import type { components } from "@/lib/backend/schema";
 import { errorText } from "@/lib/backend/client";
-import { numText, won, wonFull } from "@/lib/format";
+import { supplyPyeongText, won, wonFull } from "@/lib/format";
 import { tradeLabel } from "@/lib/labels";
 import { sumLines, tradeLines } from "@/lib/guest/market";
 import { v2Post } from "../api";
@@ -96,8 +96,8 @@ export function MarketTotal({ q, changeHref, caption, onChange, locked }: { q: O
       <div className={s.totalRow}>
         <BigFigure
           value={q.total}
-          caption={caption ?? `부가세 포함 · 평당 약 ${won(q.per_pyeong)}`}
-          sub={`${numText(q.pyeong)}평형 · 방 ${q.rooms} · 욕실 ${q.baths}${q.rooms_auto ? " (어림)" : ""} · ${q.trades.map((t) => `${t.name} ${wonFull(t.total)}`).join(" + ")}`}
+          caption={caption ?? `부가세 포함 · 공급 평당 약 ${won(q.per_pyeong)}`}
+          sub={`${supplyPyeongText(q.pyeong)} · 방 ${q.rooms} · 욕실 ${q.baths}${q.rooms_auto ? " (어림)" : ""} · ${q.trades.map((t) => `${t.name} ${wonFull(t.total)}`).join(" + ")}`}
         />
         {onChange ? <Button variant="text" onClick={onChange}>{act}</Button> : <Button variant="text" href={changeHref}>{act}</Button>}
       </div>
@@ -196,7 +196,7 @@ function EstimateTotal({ q }: { q: Out }) {
     <section className={s.hero} aria-label="시장견적서 합계">
       <div className={s.heroMain}>
         <b className="mj-num">{won(q.total)}</b>
-        <span className="mj-num">부가세 포함 · 평당 약 {won(q.per_pyeong)}</span>
+        <span className="mj-num">부가세 포함 · 공급 평당 약 {won(q.per_pyeong)}</span>
       </div>
       <ul className={`${s.heroTrades} mj-num`}>
         {q.trades.map((t) => <li key={t.key}><span>{t.name}</span><b>{wonFull(t.total)}</b></li>)}
@@ -226,7 +226,7 @@ function Conditions({ f, q, set, err, busy }: { f: Form; q: Out | null; set: (p:
   const example = JSON.stringify(f) === JSON.stringify(START);
   const [open, setOpen] = useState<{ size: boolean; rooms: boolean; dobae: boolean }>({ size: true, rooms: false, dobae: true });
   const flip = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: !o[k] }));
-  const sizeValue = q ? `${numText(q.pyeong)}평` : f.mode === "py" ? `${f.py || "—"}평` : `${f.m2 || "—"}㎡`;
+  const sizeValue = q ? supplyPyeongText(q.pyeong) : f.mode === "py" ? `공급 ${f.py || "—"}평` : `${f.basis === "exclusive" ? "전용" : "공급"} ${f.m2 || "—"}㎡`;
   const roomsValue = q ? `방 ${f.rooms ? "" : "자동 "}${q.rooms} · 욕실 ${f.baths ? "" : "자동 "}${q.baths}` : "자동";
   const price = (k: string) => { const t = q?.trades.find((x) => x.key === k); return t ? wonFull(t.total) : ""; };
   return (

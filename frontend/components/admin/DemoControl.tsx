@@ -111,7 +111,7 @@ export function DemoControl({ initial }: { initial: DemoBoard }) {
             ))}
           </ul>
         </section>
-      )) : <p className={s.wait}>아직 실측을 요청한 업체가 없어요. 고객 화면에서 업체를 담아 요청해 주세요.</p>}
+      )) : <p className={s.wait}>아직 실측을 요청한 업체가 없어요. 고객 화면에서 업체의 '실측 요청'을 눌러 주세요.</p>}
     </div>
   );
 }

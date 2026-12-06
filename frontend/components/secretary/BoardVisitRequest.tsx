@@ -78,7 +78,7 @@ export function AllVisitRequest({ pid, groups, today, busy, act, onSent, onFail 
   const picks = rows.flatMap((v) => (days[v.key] ? [{ ...v, ...days[v.key]! }] : []));
   const halves = picks.map((x) => `${x.day}-${x.half}`);
   const clash = new Set(halves).size !== halves.length;
-  if (!rows.length) return <p className={s.note} role="status">지금 실측을 요청할 수 있는 업체가 없어요. 업체 단계에서 담아 주세요.</p>;
+  if (!rows.length) return <p className={s.note} role="status">지금 실측을 요청할 수 있는 업체가 없어요. 업체 단계에서 '실측 요청'을 눌러 주세요.</p>;
   // 묶음 API(/visits/batch): 공정 하나가 안 돼도 다른 공정은 그대로 보내요(#321 리뷰 2). 된 요청은 시각 메시지까지 보내고,
   // 안 된 공정은 까닭을 보여요. 일부만 됐어도 던지지 않아서 act가 화면을 서버 상태로 다시 불러와요
   const send = () => act("visit-req-all", async () => {
@@ -103,7 +103,7 @@ export function AllVisitRequest({ pid, groups, today, busy, act, onSent, onFail 
       <WeekPick pid={pid} today={today} value={days} head={{ step: "일정 1/2", title: "실측 요청 · 날짜 고르기", action }}
         vendors={rows.map((v) => ({ key: v.key, vendor_id: v.vendor_id, name: v.name, sub: v.estimate_total != null ? `${v.word} · 가견적 ${won(v.estimate_total)}` : v.word }))}
         onChange={(key, x) => setDays((d) => ({ ...d, [key]: x }))} />
-      <p className={s.note}>담은 업체 {rows.length}곳을 한 표에 모았어요. 업체 줄마다 &apos;가능&apos;을 눌러 날짜와 시각을 고르면 그 업체에 보내요. 시각은 업체 채팅으로 함께 가고, 업체가 수락하면 확정돼요.</p>
+      <p className={s.note}>고른 업체 {rows.length}곳을 한 표에 모았어요. 업체 줄마다 &apos;가능&apos;을 눌러 날짜와 시각을 고르면 그 업체에 보내요. 시각은 업체 채팅으로 함께 가고, 업체가 수락하면 확정돼요.</p>
       {stuck.map(({ v, why, word }) => <p key={v.vendor_id} className={s.note}><b>{v.name}</b>({word}) · {why} · 지금은 실측을 요청할 수 없어요.</p>)}
       {clash ? <p className="mj-error" role="alert">그날은 다른 업체로 다 찼어요. 다른 날이나 시각을 골라 주세요.</p> : null}
       {failed ? <p className="mj-error" role="alert">{failed}</p> : null}

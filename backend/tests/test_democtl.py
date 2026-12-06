@@ -3,12 +3,16 @@
 
 import asyncio
 import copy
+import io
+import zipfile
+from xml.etree import ElementTree
 
 import pytest
 
 from app import demo_scenarios, demo_vendors
 from app.config import settings
 from app.demo import CUSTOMER, demo_password
+from app.democtl import sheet as quote_sheet
 from tests.conftest import query
 from tests.helpers import make_admin, signup, use
 
@@ -44,6 +48,47 @@ def test_admin_only(api, control_on):
     assert api.get("/admin/demo/projects").status_code == 403
     make_admin(api)
     assert api.get("/admin/demo/projects").status_code == 200
+
+
+NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+
+def _sheet(api, file_id) -> tuple[int, dict[str, int]]:
+    """관리자로 받은 견적서 엑셀 → (줄 금액 합, 합계 칸 {이름: 금액})"""
+    r = api.get(f"/files/{file_id}")
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith(quote_sheet.XLSX)
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        root = ElementTree.fromstring(z.read("xl/worksheets/sheet1.xml"))
+    lines, tail = 0, {}
+    for row in root.iter(f"{NS}row"):
+        vals = {}
+        for c in row.iter(f"{NS}c"):
+            t = c.find(f"{NS}is/{NS}t")
+            v = c.find(f"{NS}v")
+            vals[c.get("r").rstrip("0123456789")] = (
+                t.text if t is not None else (v.text if v is not None else None)
+            )
+        if not (vals.get("G") or "").lstrip("-").isdigit():  # 머리 줄 · 빈 줄
+            continue
+        if (vals.get("A") or "").isdigit():  # 번호가 있는 품목 줄
+            lines += int(vals["G"])
+        elif vals.get("F"):  # 공급가액 · 부가세 · 합계
+            tail[vals["F"].split(" ")[0]] = int(vals["G"])
+    return lines, tail
+
+
+@pytest.mark.parametrize("trade", ["dobae", "mokgong", "floor", "tile"])
+@pytest.mark.parametrize("simplified", [False, True])
+def test_quote_sheet_lines_add_up(trade, simplified):
+    """시연 견적서 엑셀: 줄 합계 = 공급가, 최종견적서는 늘어난 만큼 한 줄 더"""
+    for amount in (1_380_000, 2_980_000, 3_267_000, 4_100_000):
+        money = quote_sheet.money_for(amount, "included", simplified)
+        rows = quote_sheet.lines(trade, money.supply)
+        assert sum(x.amount for x in rows) == money.supply and all(x.amount > 0 for x in rows)
+        final = quote_sheet.money_for(amount + 60_000, "included", simplified)
+        more = quote_sheet.final_lines(trade, money.supply, final.supply)
+        assert sum(x.amount for x in more) == final.supply and len(more) == len(rows) + 1
 
 
 def _board(api, pid: str) -> list[dict]:
@@ -96,8 +141,15 @@ def test_scenarios_then_vendor_actions(api, control_on):
     assert out["board"]["rows"][0]["state"] == "실측 견적서 보냄"
     _act(api, b, "no_reply")  # 업체가 수락하지 않음 → 잡아 둔 날이 풀려 고객이 다시 고름
     assert query("select status from visits where id = $1", b["id"])[0]["status"] == "offered"
-    (q,) = query("select supply, vat, total from vendor_quotes where visit_id = $1", a["id"])
+    (q,) = query(
+        "select q.supply, q.vat, q.total, qf.file_id from vendor_quotes q"
+        " join vendor_quote_files qf on qf.quote_id = q.id where q.visit_id = $1",
+        a["id"],
+    )
     assert q["total"] > 0 and q["supply"] + q["vat"] == q["total"]  # 계산 엔진(간이과세면 부가세 0)
+    lines, tail = _sheet(api, q["file_id"])  # 업체 양식 엑셀 금액 = 화면 금액
+    assert lines == q["supply"]
+    assert (tail["공급가액"], tail["부가세"], tail["합계"]) == (q["supply"], q["vat"], q["total"])
 
     use(api, customer)
     r = api.post(f"/projects/{s1}/quotes/{a['id']}/confirm", json={"seen_ver": 1})
@@ -118,7 +170,15 @@ def test_scenarios_then_vendor_actions(api, control_on):
     _act(api, deal, "final", 409)
     (d,) = query("select status, end_date, work_done_on from deals where id = $1", deal["id"])
     assert d["status"] == "checking" and d["work_done_on"] == d["end_date"]
-    assert query("select count(*) n from final_quotes where deal_id = $1", deal["id"])[0]["n"] == 1
+    (f,) = query(
+        "select f.supply, f.vat, f.total, ff.file_id from final_quotes f"
+        " join final_quote_files ff on ff.final_quote_id = f.id where f.deal_id = $1",
+        deal["id"],
+    )
+    assert f["total"] >= q["total"]  # 확정한 실측 견적서 합계 + 현장 추가
+    lines, tail = _sheet(api, f["file_id"])
+    assert lines == f["supply"]
+    assert (tail["공급가액"], tail["부가세"], tail["합계"]) == (f["supply"], f["vat"], f["total"])
 
     # 시나리오 3: 답을 기다리던 업체는 '답 없음'으로 기한 지남, 실측 날이 지난 업체는 견적서만
     gone, waiting = _board(api, str(made["s3"].project_id))
