@@ -206,3 +206,8 @@ export function supplyPyeongText(pyeong: number | string, basis?: string | null)
   const n = typeof pyeong === "string" ? decText(pyeong) : numText(pyeong);
   return `${basis === "exclusive" ? "공급 환산 약" : "공급 기준"} ${n}평`;
 }
+
+/** 출처 목록이 없는 화면에서는 답 끝의 내부 근거 번호만 숨겨요. */
+export function stripEvidenceSuffix(text: string): string {
+  return text.replace(/\s+\[근거\s+\d+(?:\s*,\s*\d+)*\]\s*$/u, "");
+}
