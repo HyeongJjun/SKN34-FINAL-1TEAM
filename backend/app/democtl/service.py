@@ -5,14 +5,12 @@
   그대로 부른다. 상태 전이 · 이력 · 알림 · 기한 일 · 금액 계산(계산 엔진)이 진짜와 같다. 상태는 여기서 바꾸지 않는다.
 - 시간이 지나야 하는 일(실측 날 · 공사 끝난 날 · 답 기한)은 시연 데이터 도구처럼 날짜 칸만 지난 쪽으로 옮긴다.
   날은 주 단위로 옮겨 요일이 그대로다.
-- 업체가 적는 금액 · 파일은 시연 값(QUOTE_WON · FINAL_WON · demo_assets)이다.
+- 업체가 적는 금액은 시연 값(QUOTE_WON · FINAL_EXTRA)이고, 파일은 그 금액과 맞는 업체 양식 엑셀(democtl.sheet)이다.
 """
 
-import asyncio
 import io
 import uuid
 from datetime import date, datetime, timedelta
-from pathlib import Path
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -22,6 +20,7 @@ from starlette.datastructures import Headers, UploadFile
 from app.auth import repository as auth_repo
 from app.auth.models import User
 from app.config import settings
+from app.democtl import sheet as quote_sheet
 from app.democtl.schemas import (
     DealAction,
     DemoActionOut,
@@ -33,14 +32,15 @@ from app.democtl.schemas import (
 from app.files import service as files_service
 from app.jobs.models import Job
 from app.project.models import Project, ProjectTrade
+from app.quote.models import VendorQuote
 from app.quote.schemas import QuoteDraftIn
 from app.schedule import service as schedule_service
 from app.schedule.models import DateProposal, DateRequest, Deal, FinalQuote
 from app.schedule.schemas import DoneIn, FinalQuoteIn
-from app.seed import sample_pdf
 from app.shared.clock import SEOUL
 from app.shared.errors import AppError
 from app.shared.korean import i_ga
+from app.vendor import service as vendor_service
 from app.visit import flow as visit_flow
 from app.visit import service as visit_service
 from app.visit.models import Visit, VisitHold
@@ -96,11 +96,12 @@ QUOTE_WON = {
     "floor": (3_820_000, 4_100_000, 3_650_000),
     "tile": (1_900_000, 2_050_000, 1_850_000),
 }
-FINAL_WON = {
-    "dobae": (3_030_000, 3_150_000, 3_360_000),
-    "mokgong": (1_510_000, 1_620_000, 1_430_000),
-    "floor": (3_820_000, 4_180_000, 3_650_000),
-    "tile": (1_900_000, 2_050_000, 1_900_000),
+# 최종견적서는 확정한 실측 견적서 합계에 현장에서 늘어난 만큼(부가세 포함)을 더한다
+FINAL_EXTRA = {
+    "dobae": (50_000, 0, 60_000),
+    "mokgong": (60_000, 0, 50_000),
+    "floor": (0, 80_000, 0),
+    "tile": (0, 0, 50_000),
 }
 WORK_DAYS = {"dobae": 3, "mokgong": 2, "floor": 2, "tile": 2}
 SPEC = {
@@ -108,10 +109,6 @@ SPEC = {
     "mokgong": "영림 몰딩 · 걸레받이 60mm",
     "floor": "동화 강마루 진 그랜드",
 }
-ASSETS = Path(__file__).resolve().parent.parent / "demo_assets"
-QUOTE_IMG = {"dobae": "quote-dobae{n}.jpg", "mokgong": "quote-mok{n}.jpg"}
-FINAL_PDF = sample_pdf(b"SAMPLE FINAL QUOTE - mitjip demo only")
-QUOTE_PDF = sample_pdf(b"SAMPLE QUOTE - mitjip demo only")
 
 
 def enabled() -> bool:
@@ -300,14 +297,16 @@ async def _file(s: AsyncSession, owner: User, data: bytes, ctype: str, name: str
     return row.id
 
 
-async def _quote_doc(s: AsyncSession, vendor: User, trade: str) -> uuid.UUID:
-    """업체 양식 견적서 한 장: 도배 · 목공은 견적서 사진, 그 밖은 빈 PDF"""
-    pattern = QUOTE_IMG.get(trade)
-    path = ASSETS / pattern.format(n=_pick(vendor.id) + 1) if pattern else None
-    if path is not None and path.exists():
-        data = await asyncio.to_thread(path.read_bytes)
-        return await _file(s, vendor, data, "image/jpeg", "실측견적서.jpg")
-    return await _file(s, vendor, QUOTE_PDF, "application/pdf", "실측견적서.pdf")
+async def _site(s: AsyncSession, project_id: uuid.UUID) -> str:
+    """견적서에 적는 현장: 구 · 동 · 아파트 이름"""
+    p = await s.get(Project, project_id)
+    if p is None:
+        return ""
+    return " ".join(x for x in (p.sgg, p.emd, p.apt_name) if x)
+
+
+async def _simplified(s: AsyncSession, vendor: User) -> bool:
+    return await vendor_service.tax_kind_of(s, vendor.id) == "simplified"
 
 
 async def act_visit(
@@ -349,14 +348,35 @@ async def act_visit(
         await _pass_visit_day(s, v, today)
     measured = min(v.booked_day or today, today)
     trade, n = v.trade, _pick(vendor.id)
-    fid = await _quote_doc(s, vendor, trade)
+    amount, days = QUOTE_WON.get(trade, QUOTE_WON["dobae"])[n], WORK_DAYS.get(trade, 2)
+    valid = today + timedelta(days=14)
+    simplified = await _simplified(s, vendor)
+    money = quote_sheet.money_for(amount, "included", simplified)
+    doc = quote_sheet.sheet(
+        title="실측 견적서",
+        vendor=name,
+        site=await _site(s, pid),
+        trade=trade,
+        written_on=today,
+        period=f"{days}일",
+        rows=quote_sheet.lines(trade, money.supply),
+        money=money,
+        vat_mode="included",
+        simplified=simplified,
+        notes=[
+            f"실측일 {measured:%Y. %m. %d.}",
+            f"유효기간 {valid:%Y. %m. %d.}까지",
+            "하자 보수 12개월",
+        ],
+    )
+    fid = await _file(s, vendor, doc, quote_sheet.XLSX, f"실측견적서_{name}.xlsx")
     data = QuoteDraftIn(
         file_ids=[fid],
         measured_on=measured,
-        entered_amount=QUOTE_WON.get(trade, QUOTE_WON["dobae"])[n],
+        entered_amount=amount,
         vat_mode="included",
-        days=WORK_DAYS.get(trade, 2),
-        valid_until=today + timedelta(days=14),
+        days=days,
+        valid_until=valid,
         incl_removal=True,
         incl_waste=True,
         incl_moving=trade != "mokgong",
@@ -458,11 +478,30 @@ async def act_deal(
         await schedule_service.finish(s, vendor, d.id, today, done)
         await s.refresh(d)
     done_on = d.work_done_on or d.end_date or today
-    fid = await _file(s, vendor, FINAL_PDF, "application/pdf", "최종견적서.pdf")
-    n = _pick(vendor.id)
+    base = await s.get(VendorQuote, d.quote_id)
+    if base is None or base.supply is None or base.total is None:
+        raise AppError(409, "invalid_state", "확정한 실측 견적서 금액이 없어요.")
+    amount = base.total + FINAL_EXTRA.get(d.trade, FINAL_EXTRA["dobae"])[_pick(vendor.id)]
+    simplified = await _simplified(s, vendor)
+    money = quote_sheet.money_for(amount, "included", simplified)
+    start = d.start_date or done_on
+    doc = quote_sheet.sheet(
+        title="최종견적서",
+        vendor=name,
+        site=await _site(s, pid),
+        trade=d.trade,
+        written_on=today,
+        period=f"{start:%Y. %m. %d.} ~ {done_on:%Y. %m. %d.}",
+        rows=quote_sheet.final_lines(d.trade, base.supply, money.supply),
+        money=money,
+        vat_mode="included",
+        simplified=simplified,
+        notes=[f"실측 견적서 합계 {base.total:,}원", "하자 보수 12개월"],
+    )
+    fid = await _file(s, vendor, doc, quote_sheet.XLSX, f"최종견적서_{name}.xlsx")
     data = FinalQuoteIn(
         file_ids=[fid],
-        entered_amount=FINAL_WON.get(d.trade, FINAL_WON["dobae"])[n],
+        entered_amount=amount,
         vat_mode="included",
         done_on=done_on,
     )
