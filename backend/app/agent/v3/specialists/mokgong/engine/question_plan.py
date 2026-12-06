@@ -946,6 +946,54 @@ def build_question_frame(
     checked = stateful._validated(analysis)
     history = tuple(m.text for m in scope.history if m.role == "user")
     groups, bases = _fallback_groups(request, scoped, base, scope)
+    # "각각" refers back to the two alternatives in the preceding comparison.
+    # Keep their choice conditions under one evidence owner.
+    comparison_clauses = relations._request_clauses(request.question)
+    quote = request.question.strip()
+    if (
+        len(groups) > 1
+        and len(comparison_clauses) == 2
+        and tuple(scope.parts) == (quote,)
+        and not scope.cancelled
+        and not req._RESTRICTION.search(quote)
+        and not req._UNCERTAIN_CONDITION.search(quote)
+        and not (_intent_cues(quote) & req._POLICY_INTENTS)
+        and len(req._specific_families(comparison_clauses[0])) == 2
+        and re.search(r"차이|비교|다르|다른|달라", comparison_clauses[0])
+        and re.search(
+            r"각각.*(?:언제|경우|조건|때).*(?:비교|필요|바꾸|교체)",
+            comparison_clauses[1],
+        )
+    ):
+        baseline = [sub for items in groups.values() for sub in items]
+        terms = [re.match(r"(.+?\s*교체)", key) for key in list(groups)[:2]]
+        if all(terms):
+            first, second = (match.group(1) for match in terms)
+            if (
+                first != second
+                and quote.count(first) == quote.count(second) == 1
+                and len(req._specific_families(first)) == len(req._specific_families(second)) == 1
+            ):
+                root = baseline[0].model_copy(
+                    update={
+                        "text": comparison_clauses[0],
+                        "request_quote": comparison_clauses[0],
+                        "intent": "meaning",
+                    }
+                )
+                groups = {
+                    comparison_clauses[0]: [root],
+                    first: [
+                        baseline[0].model_copy(
+                            update={"text": first, "request_quote": first, "intent": "choose"}
+                        )
+                    ],
+                    second: [
+                        baseline[1].model_copy(
+                            update={"text": second, "request_quote": second, "intent": "choose"}
+                        )
+                    ],
+                }
     candidates = defaultdict(list)
     if checked is not None:
         for index, item in enumerate(checked.subquestions[: req._MAX_DRAFT_ITEMS]):
