@@ -6,7 +6,7 @@ import Link from "next/link";
 import { PreWorkCheck } from "@/components/project/PreWorkCheck";
 import { span } from "@/components/schedule/text";
 import { budgetLabel, phoneText, projectTitle, tradeLabel } from "@/lib/labels";
-import { decText, md, todaySeoul, won } from "@/lib/format";
+import { md, supplyPyeongText, todaySeoul, won } from "@/lib/format";
 import { Chev, State } from "./icons";
 import { tradeDates, tradeState, type Overview as Ov } from "./text";
 import s from "./Overview.module.css";
@@ -33,7 +33,7 @@ export function Overview({ ov }: { ov: Ov }) {
       </nav>
       <div className={`mj-wrap ${s.head}`}>
         <h1 className="mj-h1">{title}</h1>
-        {ov.pyeong ? <p className="mj-sub mj-num">{decText(ov.pyeong)}평</p> : null}
+        {ov.pyeong ? <p className="mj-sub mj-num">{supplyPyeongText(ov.pyeong)}</p> : null}
       </div>
 
       {todo || finished ? (

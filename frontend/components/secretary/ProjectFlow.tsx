@@ -33,7 +33,7 @@ import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/
 import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { send } from "@/lib/mock/v3b/client";
 import { MOCK_V3B } from "@/lib/mock/v3b/mode";
-import { dateSeoul, dateShort, euro, won } from "@/lib/format";
+import { dateSeoul, dateShort, euro, supplyPyeongText, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
 import { boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
 import { FILTERS, SORTS, passes, sortAsk, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
@@ -1175,7 +1175,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
 
   // ── 오른쪽 내 공사 보드(12/3): 보기 · 체크만. 값은 서버 값 그대로 ──
-  const facts = [p.emd ?? p.sgg, sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), ...(ov.pyeong ? [`${ov.pyeong}평`] : []), p.occupied ? "살면서 공사" : "빈 집",
+  const facts = [p.emd ?? p.sgg, sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), ...(ov.pyeong ? [supplyPyeongText(ov.pyeong, p.areaBasis)] : []), p.occupied ? "살면서 공사" : "빈 집",
     tradeKeys.map((t) => TRADE_WORD[t]).join(" · "), ...(p.startDate ? [`공사 시작 희망 ${dateShort(p.startDate)}`] : [])];
   // 실측 · 공사 날짜 단계에서 고객이 할 일이 없으면(업체 차례) 그 글(12/4: 기다리는 단계가 할 일처럼 보이던 것)
   const openVisits = (t: Trade) => (visits?.visits ?? []).filter((v) => v.trade === t && !CLOSED.includes(v.status));
