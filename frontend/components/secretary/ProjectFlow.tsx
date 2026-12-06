@@ -645,6 +645,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   });
   const oneTable = visitGroups.length > 1;
   const oSend = sendable(otherDraft?.vendors, mokPick.stuck);
+  // 12/6: 날짜를 아직 안 보낸 '실측 요청'이 있으면 새로고침해도 업체 칸 대신 날짜 고르기 칸으로 열어요(화면을 연 처음 한 번만)
+  const sendNow = (isDobae ? dSend : isOther ? oSend : []).length;
+  const sendOpened = useRef(false);
+  useEffect(() => {
+    if (sendOpened.current) return;
+    sendOpened.current = true;
+    if (data.step == null && now === 2 && sendNow > 0) setTab(3);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면을 연 처음 값만 봐요
+  }, []);
   // 재재가 말한 업체(hi)를 앞으로
   const quoted = (cmp?.vendors ?? []).filter((r) => r.latest && r.status === "quoted")
     .sort((a, b) => Number(!!b.vendor_id && hi.includes(b.vendor_id)) - Number(!!a.vendor_id && hi.includes(a.vendor_id)));
