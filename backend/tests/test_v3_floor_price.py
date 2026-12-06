@@ -20,6 +20,7 @@ from app.agent.v3.schemas import (
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
+    Sentence,
     StandardFacts,
     StandardLineFact,
     TradeTotalFact,
@@ -569,6 +570,75 @@ def test_price_notices_said_again_by_the_llm_are_echoes():
     assert all(agent_loop.echoes(x, notes) for x in said)
     # 고지에 없는 숫자가 들면 새 말이라 남겨요
     assert not agent_loop.echoes("말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.", notes)
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_grounded_floor_method_survives_overlapping_price_notices(verified):
+    kb = repo_kb()
+    task = _task("강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요.", facts=None)
+    free = trade_agent.run(task, kb)
+    notes = agent_loop.notices(free)
+    text = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
+    card = kb.cards.by_id["floor.material.kang-vs-ganghwa"]
+    st = agent_desk.State(desk.FLOOR, cards={card.tag: card})
+    judged = {text: "supported"} if verified else None
+    part, dropped = agent_loop.build(
+        task, kb, free, st, [Sentence(text=text, cites=[card.tag])], "", [], judged=judged
+    )
+    assert part is not None and not dropped
+    body, tail = part.sections
+    assert body.sentences == [Sentence(text=text, cites=[card.tag])]
+    assert {s["ref"] for s in body.sources} == {s.ref for s in card.sources}
+    assert part.used_cards == [card.tag]
+    assert (
+        [s.text for s in tail.sentences]
+        == notes
+        == [
+            price.NO_AREA,
+            price.NO_PRICE.format(names="강화마루"),
+        ]
+    )
+
+
+@pytest.mark.parametrize("facts", [None, FACTS])
+def test_mixed_floor_method_and_price_keep_sources_and_notices_once(monkeypatch, facts):
+    q = "강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요."
+    text = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
+    kb = repo_kb()
+    card = kb.cards.by_id["floor.material.kang-vs-ganghwa"]
+    task = _task(q, facts=facts)
+    free = trade_agent.run(task, kb)
+    got = price.answer(task, {})
+    notes = agent_loop.notices(floor_agent.without(free, got.head))
+    duplicate = notes[-1]
+
+    async def judge(question, sentences, evidence, notes, other=None):
+        assert card.tag in evidence
+        return {t: "supported" if t == text else "no_claim" for t in sentences}
+
+    monkeypatch.setattr(agent_loop.agent_verify, "judge", judge)
+    call = {"text": "", "tool_calls": [{"id": "c0", "name": "search_knowledge",
+            "arguments": {"query": "강마루와 강화마루 시공 방식 차이"}}]}  # fmt: skip
+    say = {"text": json.dumps({"sentences": [
+        {"text": text, "cites": [card.tag]}, {"text": duplicate, "cites": []},
+    ]}, ensure_ascii=False), "tool_calls": []}  # fmt: skip
+    monkeypatch.setattr(llm, "chat_tools", Script(call, say))
+    a = asyncio.run(floor_agent.run_llm(task, kb, free))
+    assert a is not None
+    body = next(s for s in a.sections if s.source == "llm")
+    assert any(s.text == text and s.cites == [card.tag] for s in body.sentences)
+    assert {s["ref"] for s in body.sources} == {s.ref for s in card.sources}
+    assert card.tag in a.used_cards
+    assert "고지를 되풀이한 문장" in a.dropped
+    assert all(_words(a).count(note) == 1 for note in notes)
+    assert [
+        s.text for sec in a.sections if sec.source == "template" for s in sec.sentences
+    ] == notes
+    assert duplicate not in [s.text for s in body.sentences]
+    if facts:
+        assert got.head in _words(a) and [c.ref for c in a.calc] == got.refs
+    else:
+        assert not a.calc
 
 
 def test_notices_the_llm_left_out_are_added(monkeypatch):

@@ -52,8 +52,7 @@ MAX_SECONDS = 45  # 한 턴 전체(잰 값은 평균 10초 · 최대 19초). 넘
 UNTIL: ContextVar[float | None] = ContextVar("agent_loop_until", default=None)
 MAX_SENTENCES = 5
 SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
-# 에이전트 문장의 두 글자 묶음 중 고지 글에 있는 몫. 이 이상이면 고지를 되풀이한 문장으로 보고 빼요(새 숫자가 있으면 남겨요).
-# 되풀이 문장은 0.42 이상, 새 내용 문장은 0.32 이하였어요. 잘못 봐도 고지는 코드 글 그대로 남아요
+# 근거 없는 고지 문장의 두 글자 묶음 중 고지 글에 있는 몫(새 숫자가 있으면 남겨요).
 ECHO = 0.4
 DIGITS = re.compile(r"\d[\d,.]*")
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
@@ -132,8 +131,10 @@ def notices(free: Part) -> list[str]:
     return [x.text for sec in free.sections if sec.source == "template" for x in sec.sentences]
 
 
-def echoes(x: str, notes: list[str]) -> bool:
-    """에이전트 문장 x가 고지를 되풀이할 뿐인지(새 숫자가 없고 낱말 대부분이 고지에 있음)."""
+def echoes(x: str, notes: list[str], *, cited: bool = False) -> bool:
+    """근거가 확인된 문장은 고지와 동일할 때만 빼요. 낱말이 겹쳐도 새 사실일 수 있어요."""
+    if cited:
+        return x in notes
     text = " ".join(notes)
     g = set(bm25.grams(x))
     if not g or not set(DIGITS.findall(x)) <= set(DIGITS.findall(text)):
@@ -344,7 +345,11 @@ def build(
         return None, dropped
     # 고지를 되풀이한 문장은 빼요(고지는 코드 글 그대로 붙여요). 첫 문장이 그랬으면 고지가 답이라 앞에 둬요.
     # 근거와 안 맞는 문장이 아니라서 다시 쓰게 하지 않아요(removed에 넣지 않음)
-    echo = [i for i, x in enumerate(kept.sentences) if notes and echoes(x.text, notes)]
+    echo = [
+        i
+        for i, x in enumerate(kept.sentences)
+        if notes and echoes(x.text, notes, cited=bool(x.cites))
+    ]
     notes_first = 0 in echo
     if echo:
         kept.sentences = [x for i, x in enumerate(kept.sentences) if i not in echo]
