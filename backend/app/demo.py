@@ -27,7 +27,6 @@ from contextlib import asynccontextmanager, nullcontext, suppress
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from pathlib import Path
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -43,9 +42,11 @@ from app.auth.models import User
 from app.calc.schedule import WEEKEND, is_off, workdays
 from app.config import settings
 from app.db import SessionLocal, engine
+from app.democtl import sheet as quote_sheet
 from app.files import service as files_service
 from app.notify import service as notify_service
 from app.project import service as project_service
+from app.project.models import Project
 from app.project.schemas import HomeInfoIn, ProjectCreate
 from app.quote.schemas import QuoteDraftIn
 from app.refprice.holidays import days_off
@@ -191,15 +192,14 @@ VENDORS = {
 }
 D1, D2, MOK = list(VENDORS)[:3]
 AREA = ("seoul", "노원구")
-# 업체마다 보내는 실측 견적서: demo_assets 이미지 · 문서에 적힌 낼 금액 · 부가세 방식 (공사 기간 3일)
-ASSETS = Path(__file__).parent / "demo_assets"
+# 업체마다 보내는 실측 견적서: 문서(엑셀)에 적힌 낼 금액 · 부가세 방식 (공사 기간 3일)
 QUOTE_DOCS = {
-    "demo-dobae1@mitjip.test": ("quote-dobae1.jpg", 3_080_000, "excluded"),
-    "demo-dobae2@mitjip.test": ("quote-dobae2.jpg", 3_300_000, "included"),
-    "demo-dobae3@mitjip.test": ("quote-dobae3.jpg", 2_980_000, "excluded"),
-    "demo-mok1@mitjip.test": ("quote-mok1.jpg", 1_450_000, "excluded"),
-    "demo-mok2@mitjip.test": ("quote-mok2.jpg", 1_540_000, "included"),
-    "demo-mok3@mitjip.test": ("quote-mok3.jpg", 1_390_000, "excluded"),
+    "demo-dobae1@mitjip.test": (3_080_000, "excluded"),
+    "demo-dobae2@mitjip.test": (3_300_000, "included"),
+    "demo-dobae3@mitjip.test": (2_980_000, "excluded"),
+    "demo-mok1@mitjip.test": (1_450_000, "excluded"),
+    "demo-mok2@mitjip.test": (1_540_000, "included"),
+    "demo-mok3@mitjip.test": (1_390_000, "excluded"),
 }
 # 시연 업체가 적은 자주 묻는 5가지 (업체가 쓴 글이라 금액은 넣지 않는다)
 FAQS = {
@@ -227,7 +227,6 @@ FAQS = {
 }
 QUOTE_DAYS = 3
 QUOTE_VALID_DAYS = 14
-QUOTE_PDF = sample_pdf(b"SAMPLE QUOTE - demo data only")
 PRICE_PDF = sample_pdf(b"SAMPLE PRICE LIST - demo data only")
 
 
@@ -358,15 +357,38 @@ async def _ask(s, customer: User, pid, trade: str, vendors: list[User], today: d
     return [by_vendor[i] for i in ids]
 
 
+async def _quote_sheet(
+    s, visit_id, amount: int, vat_mode: str, days: int, measured: date, today: date, valid: date
+) -> tuple[bytes, str]:
+    """업체 양식 실측 견적서(엑셀): 적은 금액 · 부가세 방식으로 계산 엔진이 낸 공급가 · 부가세와 맞는 줄"""
+    v = await s.get(Visit, visit_id)
+    p = await s.get(Project, v.project_id)
+    simplified = await vendor_service.tax_kind_of(s, v.vendor_id) == "simplified"
+    money = quote_sheet.money_for(amount, vat_mode, simplified)
+    doc = quote_sheet.sheet(
+        title="실측 견적서",
+        vendor=v.vendor_name,
+        site=" ".join(x for x in (p.sgg, p.emd, p.apt_name) if x) if p else "",
+        trade=v.trade,
+        written_on=today,
+        period=f"{days}일",
+        rows=quote_sheet.lines(v.trade, money.supply),
+        money=money,
+        vat_mode=vat_mode,
+        simplified=simplified,
+        notes=[f"실측일 {measured:%Y. %m. %d.}", f"유효기간 {valid:%Y. %m. %d.}까지"],
+    )
+    return doc, f"실측견적서_{v.vendor_name}.xlsx"
+
+
 async def _quote(s, vendor: User, visit_id, today: date) -> None:
-    """업체가 실측 견적서를 보낸다: 그 업체의 견적서 이미지(없으면 빈 PDF)와 문서에 적힌 금액 그대로."""
-    name, amount, vat_mode = QUOTE_DOCS[vendor.email]
-    path = ASSETS / name
-    if path.exists():
-        doc = (await asyncio.to_thread(path.read_bytes), "image/jpeg", "실측견적서.jpg")
-    else:
-        doc = (QUOTE_PDF, "application/pdf", "실측견적서.pdf")
-    f = files_service.Prepared(kind="quote_doc", data=doc[0], content_type=doc[1], filename=doc[2])
+    """업체가 실측 견적서를 보낸다: 그 업체 양식 엑셀과 문서에 적힌 금액 그대로."""
+    amount, vat_mode = QUOTE_DOCS[vendor.email]
+    valid = today + timedelta(days=QUOTE_VALID_DAYS)
+    data, name = await _quote_sheet(s, visit_id, amount, vat_mode, QUOTE_DAYS, today, today, valid)
+    f = files_service.Prepared(
+        kind="quote_doc", data=data, content_type=quote_sheet.XLSX, filename=name
+    )
     row = await files_service.persist(s, vendor.id, f)
     await s.commit()
     data = QuoteDraftIn(
@@ -375,7 +397,7 @@ async def _quote(s, vendor: User, visit_id, today: date) -> None:
         entered_amount=amount,
         vat_mode=vat_mode,
         days=QUOTE_DAYS,
-        valid_until=today + timedelta(days=QUOTE_VALID_DAYS),
+        valid_until=valid,
     )
     await visit_service.save_quote(s, vendor, visit_id, data, today)
     await visit_service.send_quote(s, vendor, visit_id, today)
@@ -678,7 +700,6 @@ V3_REVIEWS = {
 V3_HISTORY_NAMES = ("서하늘", "오준서", "남궁민", "배수아", "문지호", "권예린", "황도현")
 V3_REPLY = "좋게 봐 주셔서 고마워요. 들뜨는 곳이 생기면 1년 안에 다시 붙여 드려요."
 V3_HOUSE = {"sido": "seoul", "sgg": "노원구", "emd": "상계동", "area": Decimal("69.4")}
-V3_QUOTE_PDF = sample_pdf(b"SAMPLE QUOTE - mitjip v3 demo data only")
 V3_GAP = 48  # 9판: 요청(11.17) → 공사 시작(1.4)
 
 
@@ -1065,16 +1086,23 @@ async def _quote_v3(t: _Trip, key: str) -> None:
     결도배 R+30 받음 · 286만 원 · 3일 · 하자 6개월. 금액은 업체가 적은 그대로, 합계 · 부가세는 계산 엔진."""
     vendor = t.vendors[key]
     maru = key == "maru"
-    name = "마루와벽_상계동_견적서.pdf" if maru else "결도배_견적서.pdf"
     today = t.day(29 if maru else 30)
+    measured, amount, days = (
+        t.day(28 if maru else 29),
+        3_267_000 if maru else 2_860_000,
+        2 if maru else 3,
+    )
     with _at(_kst(today, 10 if maru else 11)):
-        fid = await _put(t.s, vendor, "quote_doc", V3_QUOTE_PDF, "application/pdf", name)
+        doc, name = await _quote_sheet(
+            t.s, t.visits[key], amount, "included", days, measured, today, t.day(44)
+        )
+        fid = await _put(t.s, vendor, "quote_doc", doc, quote_sheet.XLSX, name)
         data = QuoteDraftIn(
             file_ids=[fid],
-            measured_on=t.day(28 if maru else 29),
-            entered_amount=3_267_000 if maru else 2_860_000,
+            measured_on=measured,
+            entered_amount=amount,
             vat_mode="included",
-            days=2 if maru else 3,
+            days=days,
             valid_until=t.day(44),
             incl_removal=maru,
             incl_waste=maru,

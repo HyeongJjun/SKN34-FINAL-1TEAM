@@ -12,6 +12,8 @@ from app.visit.service import CONSENT_VER
 from tests.conftest import query
 from tests.helpers import PASSWORD, make_admin
 
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 
 def test_demo_makes_one_project_per_stage(api):
     make_admin(api)
@@ -74,9 +76,8 @@ def test_demo_auto_reply_answers_like_a_vendor(api):
     assert (q["entered_amount"], q["vat_mode"], q["total"]) == (3_080_000, "excluded", 3_388_000)
     sql = """select f.content_type from vendor_quote_files qf join files f on f.id = qf.file_id
              join vendor_quotes q on q.id = qf.quote_id where q.visit_id = $1"""
-    (doc,) = query(sql, visit["id"])  # 업체 견적서 이미지가 있으면 그 그림을 보낸다
-    has_image = (demo.ASSETS / demo.QUOTE_DOCS[demo.D1][0]).exists()
-    assert doc["content_type"] == ("image/jpeg" if has_image else "application/pdf")
+    (doc,) = query(sql, visit["id"])  # 업체 양식 견적서는 엑셀
+    assert doc["content_type"] == XLSX
 
     r = api.post(f"/projects/{pid}/quotes/{visit['id']}/confirm", json={"seen_ver": 1})
     assert r.status_code == 200, r.text

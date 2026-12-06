@@ -20,8 +20,9 @@ export function NavLinks({ kind, className, lock, counts }: { kind: HeaderKind; 
         lock && VENDOR_LOCKED.includes(l.id) ? (
           <a key={l.id} role="link" aria-disabled="true" aria-describedby="nav-lock" className={[className, s.locked].filter(Boolean).join(" ")}><LockMark />{l.label}</a>
         ) : (
-          <Link key={l.id} href={l.href} className={[className, s.navItem].filter(Boolean).join(" ")} aria-current={isCurrent(l, path) ? "page" : undefined}>
+          <Link key={l.id} href={l.href} target={l.newTab ? "_blank" : undefined} rel={l.newTab ? "noopener" : undefined} className={[className, s.navItem].filter(Boolean).join(" ")} aria-current={isCurrent(l, path) ? "page" : undefined}>
             {l.label}
+            {l.newTab ? <span className="mj-sr">, 새 탭</span> : null}
             {l.id === "chat" && counts?.chat ? <><Count n={counts.chat} className={s.navCount} /><span className="mj-sr">, 안 읽은 대화 {counts.chat}개</span></> : null}
           </Link>
         ),

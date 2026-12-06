@@ -41,7 +41,7 @@ export function GuestMy() {
           <h2 id="gm-t">로그인하면 내 공사를 여기서 봐요</h2>
           <ul className={s.list}>
             <li><b>시장견적서 · 업체 가견적</b>우리 집 조건으로 계산한 금액과 업체 가견적을 견줘요</li>
-            <li><b>실측 · 공사 날짜</b>담은 업체의 날짜를 한 표에서 맞춰요</li>
+            <li><b>실측 · 공사 날짜</b>고른 업체의 날짜를 한 표에서 맞춰요</li>
             <li><b>재재와 대화</b>공정마다 지금 할 일을 알려 주고 궁금한 걸 물어요</li>
           </ul>
           <div className={s.btns}>

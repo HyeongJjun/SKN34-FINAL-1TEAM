@@ -44,7 +44,7 @@ export function VendorSide({ pid, trade, card, back, onBack, onFull }: { pid: st
           <b className={s.name}>{card.name}</b>
           <small>{card.rating ? `★ ${card.rating} · 리뷰 ${card.review_count} · ` : "리뷰 없음 · "}끝낸 공사 {card.done_count}</small>
         </div>
-        {card.shortlisted ? <span className={s.tag}>✓ {tradeLabel(trade)}에 담음</span> : null}
+        {card.shortlisted ? <span className={s.tag}>✓ {tradeLabel(trade)} 실측 요청</span> : null}
       </div>
       <div className={s.price}>
         <span>{tradeLabel(trade)} 가견적 · 부가세 포함</span>

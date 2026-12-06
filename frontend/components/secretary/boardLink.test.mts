@@ -503,11 +503,11 @@ test("담은 업체가 단가를 바꿔 '안 해요'가 돼도 담은 곳으로 
     assert.deepEqual([one.all.length, one.ok.length, one.stuck.length], [1, 0, 1]); // 탭 숫자(1)와 같은 셈
     const only = stuckSaid(one.stuck, trade, one.ok.length === 0)!;
     const word = trade === "dobae" ? "이 벽지는 안 해요" : "이 일은 안 해요";
-    assert.equal(only, `담은 업체 중 1곳은 지금 실측을 요청할 수 없어요: 한값목공(${word}). 업체 칸에서 빼고 다른 업체를 담아 주세요.`);
+    assert.equal(only, `고른 업체 중 1곳은 지금 실측을 요청할 수 없어요: 한값목공(${word}). 업체 칸에서 빼고 다른 업체를 골라 주세요.`);
     // 요청할 수 있는 곳도 있으면 빼라고만 해요
     const two = pickedOf([...list.slice(0, 1), { ...list[1], shortlisted: true }]);
     assert.deepEqual([two.all.length, two.ok.length], [2, 1]);
-    assert.equal(stuckSaid(two.stuck, trade, false), `담은 업체 중 1곳은 지금 실측을 요청할 수 없어요: 한값목공(${word}). 업체 칸에서 빼 주세요.`);
+    assert.equal(stuckSaid(two.stuck, trade, false), `고른 업체 중 1곳은 지금 실측을 요청할 수 없어요: 한값목공(${word}). 업체 칸에서 빼 주세요.`);
     assert.equal(stuckSaid(pickedOf([{ ...list[1], shortlisted: true }]).stuck, trade, false), null);
   }
 });

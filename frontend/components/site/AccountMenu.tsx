@@ -36,7 +36,7 @@ export function AccountMenu({ label, role }: { label: string; role: Role }) {
       <div id={`${id}-menu`} className={s.menu} hidden={!open}>
         <ul>
           {ACCOUNT[role].map((it) => (
-            <li key={it.id}><Link className={s.mrow} href={it.href} aria-current={path === it.href ? "page" : undefined} onClick={() => setOpen(false)}>{it.label}</Link></li>
+            <li key={it.id}><Link className={s.mrow} href={it.href} target={it.newTab ? "_blank" : undefined} rel={it.newTab ? "noopener" : undefined} aria-current={path === it.href ? "page" : undefined} onClick={() => setOpen(false)}>{it.label}</Link></li>
           ))}
           <li><button type="button" className={s.mrow} onClick={() => logout(router)}>로그아웃</button></li>
         </ul>
