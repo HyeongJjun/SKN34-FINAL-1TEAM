@@ -64,7 +64,7 @@ from app.report import service as report_service
 from app.report.models import AdminAction
 from app.review import service as review_service
 from app.review.models import TAGS, Review, ReviewReply
-from app.schedule.models import Deal
+from app.schedule.models import Deal, DealEvent
 from app.seed import LICENSE
 from app.shared.clock import SEOUL, now_utc
 from app.shared.ids import uuid7
@@ -701,6 +701,16 @@ async def _history(s, spec: dict, v: dict, vendor: User, pool: list[User], now, 
                 created_at=dealt,
             )
         )
+        rows.append(
+            DealEvent(
+                deal_id=did,
+                from_status="checking",
+                to_status="done",
+                by_id=cust.id,
+                code="checked",
+                at=done_at,
+            )
+        )
         if x["rating"] is not None:
             rows += _review(x, v, did, pid, vendor, cust, sgg, done_at, texts, replies)
     await _insert(s, rows)
@@ -715,6 +725,7 @@ ORDER = (
     VisitWindow,
     VendorQuote,
     Deal,
+    DealEvent,
     Review,
     ReviewReply,
     VisitHold,
