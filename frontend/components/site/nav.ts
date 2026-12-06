@@ -5,7 +5,7 @@ import type { Role, Session } from "@/lib/types";
 import type { IconName } from "@/components/ui/Icon";
 
 export type HeaderKind = "guest" | Role;
-export type NavItem = { id: string; href: string; label: string };
+export type NavItem = { id: string; href: string; label: string; newTab?: boolean };
 export type TabItem = NavItem & { icon: IconName; count?: "notify" };
 
 /** 웹 머리 메뉴(≥768). '시장견적서 받기'는 copy-fixes CF-09(믿집 견적이 셋이라 업체 견적으로 읽히지 않게) */
@@ -17,7 +17,7 @@ export const NAV: Record<HeaderKind, NavItem[]> = {
     // 로그인 전에도 내 공사(12/4): 이 기기의 가입 전 공사 · 로그인 안내(GuestMy)
     { id: "my", href: "/my", label: "내 공사" },
     { id: "guide", href: "/guide", label: "백과" },
-    { id: "faq", href: "/faq", label: "자주 묻는 질문" },
+    { id: "faq", href: "/faq", label: "자주 묻는 질문", newTab: true },
   ],
   customer: [
     { id: "start", href: "/assistant?new=1", label: "인테리어 시작" },
@@ -25,6 +25,8 @@ export const NAV: Record<HeaderKind, NavItem[]> = {
     // 재재 채팅과 헷갈리지 않게 '업체 채팅'(12/3)
     { id: "chat", href: "/chat", label: "업체 채팅" },
     { id: "guide", href: "/guide", label: "백과" },
+    // 12/6: 자주 묻는 질문은 로그인 뒤에도 머리에 두고 새 탭으로 열어요
+    { id: "faq", href: "/faq", label: "자주 묻는 질문", newTab: true },
   ],
   // 실측 일정은 작업함과 같은 화면의 달력(/vendor/schedule)이에요
   vendor: [
@@ -63,7 +65,7 @@ export const ACCOUNT: Record<Role, NavItem[]> = {
   customer: [
     { id: "account", href: "/account", label: "내 정보" },
     { id: "guide", href: "/guide", label: "믿집 백과" },
-    { id: "faq", href: "/faq", label: "자주 묻는 질문" },
+    { id: "faq", href: "/faq", label: "자주 묻는 질문", newTab: true },
   ],
   vendor: [{ id: "account", href: "/account", label: "내 정보" }],
   admin: [],

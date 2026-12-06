@@ -39,7 +39,7 @@ export function MobileMenu({ kind, account, lock }: { kind: HeaderKind; account:
                 {lock && VENDOR_LOCKED.includes(l.id) ? (
                   <a className={`${s.mrow} ${s.mlocked}`} role="link" aria-disabled="true" aria-describedby="mnav-lock"><LockMark />{l.label}</a>
                 ) : (
-                  <Link className={s.mrow} href={l.href} aria-current={isCurrent(l, path) ? "page" : undefined} onClick={close}>{l.label}</Link>
+                  <Link className={s.mrow} href={l.href} target={l.newTab ? "_blank" : undefined} rel={l.newTab ? "noopener" : undefined} aria-current={isCurrent(l, path) ? "page" : undefined} onClick={close}>{l.label}</Link>
                 )}
               </li>
             ))}
@@ -51,7 +51,7 @@ export function MobileMenu({ kind, account, lock }: { kind: HeaderKind; account:
             <p className={s.mgroup} id="mnav-acct">{account.label}</p>
             <ul aria-labelledby="mnav-acct">
               {extra.map((it) => (
-                <li key={it.id}><Link className={s.mrow} href={it.href} aria-current={path === it.href ? "page" : undefined} onClick={close}>{it.label}</Link></li>
+                <li key={it.id}><Link className={s.mrow} href={it.href} target={it.newTab ? "_blank" : undefined} rel={it.newTab ? "noopener" : undefined} aria-current={path === it.href ? "page" : undefined} onClick={close}>{it.label}</Link></li>
               ))}
               <li><button type="button" className={s.mrow} onClick={() => { close(); void logout(router); }}>로그아웃</button></li>
             </ul>
