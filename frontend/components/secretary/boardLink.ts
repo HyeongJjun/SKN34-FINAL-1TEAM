@@ -232,7 +232,7 @@ export function pickedOf<T extends { state?: string | null; shortlisted: boolean
 export function stuckSaid(stuck: { name: string; state?: string | null }[], trade: BoardTrade, only: boolean): string | null {
   if (!stuck.length) return null;
   const list = stuck.map((v) => `${v.name}(${stuckWhy(v.state, trade)})`).join(" · ");
-  return `담은 업체 중 ${stuck.length}곳은 지금 실측을 요청할 수 없어요: ${list}. 업체 칸에서 빼${only ? "고 다른 업체를 담아" : ""} 주세요.`;
+  return `고른 업체 중 ${stuck.length}곳은 지금 실측을 요청할 수 없어요: ${list}. 업체 칸에서 빼${only ? "고 다른 업체를 골라" : ""} 주세요.`;
 }
 /** 실측 칸 '담은 N곳 날짜 고르기' 셈: 요청서 초안 업체 중 지금 요청할 수 있는 곳만(못 하는 곳은 보내도 실패해요) */
 export function sendable<T extends { vendor_id: string }>(draft: T[] | null | undefined, stuck: { vendor_id: string }[]): T[] {
@@ -242,7 +242,7 @@ export function sendable<T extends { vendor_id: string }>(draft: T[] | null | un
 /** 실측 칸 요청 단추(#292): 지금 요청할 수 있는 업체가 없으면 단추 대신 안내(날짜 고르는 칸도 없어서),
  *  있으면 반나절을 고른 수에 맞는 글. 도배 · 목공 · 마루 · 타일 같은 규칙 */
 export function requestButton(open: number, picked: number, word: string): { show: false; note: string } | { show: true; label: string } {
-  if (open === 0) return { show: false, note: "지금 실측을 요청할 수 있는 업체가 없어요. 업체 칸에서 빼거나 다른 업체를 담아 주세요." };
+  if (open === 0) return { show: false, note: "지금 실측을 요청할 수 있는 업체가 없어요. 업체 칸에서 빼거나 다른 업체를 골라 주세요." };
   return { show: true, label: picked ? `${word} ${picked}곳에 실측 요청 보내기` : "날짜를 골라 주세요" };
 }
 /** 업체 창 '기준 시장 단가' 금액: 서버 standard_total은 공사 벽지 기준이라, 보여 준 벽지(shown)가 공사 벽지(base)와 같을 때만 써요.

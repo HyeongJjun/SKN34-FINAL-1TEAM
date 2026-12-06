@@ -589,7 +589,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       setQuery("");
       setHi([]);
       const label = SORTS.find(([k]) => k === sk)?.[1] ?? "";
-      setAsks((a) => [...a, { q: t, at: clockNow(), said: `${TRADE_WORD[trade]} 업체를 ${label}으로 바꿨어요. 마음에 드는 곳은 카드의 + 로 담아 주세요.` }]);
+      setAsks((a) => [...a, { q: t, at: clockNow(), said: `${TRADE_WORD[trade]} 업체를 ${label}으로 바꿨어요. 마음에 드는 곳은 카드의 '실측 요청'을 눌러 주세요.` }]);
       turnStart.current = true;
       return;
     }
@@ -702,27 +702,27 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const lostLine = ov.flow.find((l) => l.kind === "visit_lost" && l.trade === active);
   if (lostLine) cards.push({ key: "lost", alert: true, node: <><p>{lostLine.text}</p>{go(2, "다른 업체 고르기")}</> });
   if (showDobae && !vs.length && !deal && closed.length && !lostLine) {
-    cards.push({ key: "closed", alert: true, node: <p>{closed.map((v) => v.vendor_name).join(" · ")} 실측 요청은 닫혔어요(거절 · 기한 지남 등). 다른 업체를 담아 다시 물어봐 주세요.</p> });
+    cards.push({ key: "closed", alert: true, node: <p>{closed.map((v) => v.vendor_name).join(" · ")} 실측 요청은 닫혔어요(거절 · 기한 지남 등). 다른 업체에 다시 실측을 요청해 주세요.</p> });
   }
   if (showDobae && !vs.length && !deal) {
     cards.push({ key: "vendors", keep: true, node: (
       <>
         <p>{ready.length ? <>이 조건으로 가견적을 낸 업체가 <b>{ready.length}곳</b> 있어요.</> : "이 지역에 가견적을 낸 업체가 아직 없어요."} <b>가견적</b>은 업체가 확인한 단가로 믿집이 계산한 <b>실측 전 금액</b>이에요.</p>
         {/* 다음에 누를 단추를 말해요(정석 피드백 9) */}
-        {pick.ok.length ? <p>{`${pick.ok.length}곳을 담았어요. ${plan} 실측 칸에서 날짜를 골라 바로 요청해요.`}</p>
-          : !pick.all.length ? <p>{plan}에서 마음에 드는 곳을 담아 주세요. 업체 줄의 <b>담기</b> 단추를 누르면 돼요.</p> : null}
+        {pick.ok.length ? <p>{`${pick.ok.length}곳을 골랐어요. ${plan} 실측 칸에서 날짜를 골라 바로 요청해요.`}</p>
+          : !pick.all.length ? <p>{plan}에서 마음에 드는 곳의 <b>실측 요청</b> 단추를 누르면 돼요.</p> : null}
         {pick.stuck.length ? <p>{stuckSaid(pick.stuck, "dobae", !pick.ok.length)}</p> : null}
         {pick.ok.length ? go(3, "실측 날짜 고르기") : <>{chatVendors("dobae")}{go(2, "업체 더 보기")}</>}
       </>
     ) });
   }
   if (isOther && !mokPick.all.length && !mvs.length) {
-    cards.push({ key: "mok-pick", keep: true, node: <><p>{TRADE_WORD[oTrade]} 업체를 담아 주세요. <b>담기</b>를 누르면 실측 날짜를 고를 수 있어요.</p>{chatVendors(oTrade)}{go(2, "업체 더 보기")}</> });
+    cards.push({ key: "mok-pick", keep: true, node: <><p>{TRADE_WORD[oTrade]} 업체를 골라 주세요. <b>실측 요청</b>을 누르면 실측 날짜를 고를 수 있어요.</p>{chatVendors(oTrade)}{go(2, "업체 더 보기")}</> });
   }
   if (showMok && mokPick.all.length && !mvs.length) {
     cards.push({ key: "mok", node: (
       <>
-        {mokPick.ok.length ? <p>{TRADE_WORD[oTrade]} <b>{mokPick.ok.length}곳</b>을 담았어요. 실측 칸에서 {TRADE_WORD[oTrade]} 날짜도 골라 바로 요청해요.</p> : null}
+        {mokPick.ok.length ? <p>{TRADE_WORD[oTrade]} <b>{mokPick.ok.length}곳</b>을 골랐어요. 실측 칸에서 {TRADE_WORD[oTrade]} 날짜도 골라 바로 요청해요.</p> : null}
         {mokPick.stuck.length ? <p>{stuckSaid(mokPick.stuck, oTrade, !mokPick.ok.length)}</p> : null}
         {mokPick.ok.length ? go(3, `${TRADE_WORD[oTrade]} 실측 날짜 고르기`) : go(2)}
       </>
@@ -930,10 +930,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </>
         ) : <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정했어요. 일정 칸을 봐 주세요.</p>}
         {trade === "dobae" && dSend.length && !deal ? (
-          <Button size="lg" block onClick={() => setTab(3)}>{vs.length ? `도배 남은 ${dSend.length}곳도 실측 날짜 고르기 →` : `도배 담은 ${dSend.length}곳 실측 날짜 고르기 →`}</Button>
+          <Button size="lg" block onClick={() => setTab(3)}>{vs.length ? `도배 남은 ${dSend.length}곳도 실측 날짜 고르기 →` : `도배 고른 ${dSend.length}곳 실측 날짜 고르기 →`}</Button>
         ) : null}
         {trade === oTrade && oSend.length ? (
-          <Button size="lg" block onClick={() => setTab(3)}>{mvs.length ? `${TRADE_WORD[oTrade]} 남은 ${oSend.length}곳도 실측 날짜 고르기 →` : `${TRADE_WORD[oTrade]} 담은 ${oSend.length}곳 실측 날짜 고르기 →`}</Button>
+          <Button size="lg" block onClick={() => setTab(3)}>{mvs.length ? `${TRADE_WORD[oTrade]} 남은 ${oSend.length}곳도 실측 날짜 고르기 →` : `${TRADE_WORD[oTrade]} 고른 ${oSend.length}곳 실측 날짜 고르기 →`}</Button>
         ) : null}
       </>
     );
@@ -947,7 +947,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} onSent={openChatAfter} onFail={setVisitFail /* #321 재리뷰 1 */} />
           </>
         ) : null}
-        {showDobae && !vs.length && !deal && !draft?.vendors.length ? <p className={s.note}>먼저 업체 칸에서 도배 업체를 담아 주세요. <button type="button" className={s.boardLink} onClick={() => { setTrade("dobae"); setTab(2); }}>업체 칸으로</button></p> : null}
+        {showDobae && !vs.length && !deal && !draft?.vendors.length ? <p className={s.note}>먼저 업체 칸에서 도배 업체의 '실측 요청'을 눌러 주세요. <button type="button" className={s.boardLink} onClick={() => { setTrade("dobae"); setTab(2); }}>업체 칸으로</button></p> : null}
         {!oneTable && showMok && otherVendors && otherDraft?.vendors.length ? (
           <>
             {mvs.length && oSend.length ? <p className={s.note}>아직 요청하지 않은 {TRADE_WORD[oTrade]} 업체 {oSend.length}곳에도 보낼 수 있어요.</p> : null}
@@ -1389,16 +1389,16 @@ function PickButton({ v, trade, pick, pid, busy, act, hint, round, onPicked }: {
   const rule = pickRule(v, pick);
   const can = v.state === "ok" ? rule : { add: false, remove: rule.remove };
   // #321 재리뷰 2: 담기가 실제로 됐을 때만 true
-  const go = async (): Promise<boolean> => (can.add || can.remove) ? act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 담았어요"}`) : false;
+  const go = async (): Promise<boolean> => (can.add || can.remove) ? act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 골랐어요"}`) : false;
   // 12/4 멘토 피드백 7 · 9: '+' 대신 글 단추 '실측 요청'. 누르면 그 업체 날짜 줄이 바로 열려요(onPicked). 보내기 전에는 '날짜 고르는 중'
   if (round) return (
-    <button type="button" className={[s.reqb, v.shortlisted ? s.reqbOn : ""].join(" ")} aria-pressed={!!v.shortlisted} aria-label={`${v.name} ${v.shortlisted ? "빼기" : "담기"}`}
+    <button type="button" className={[s.reqb, v.shortlisted ? s.reqbOn : ""].join(" ")} aria-pressed={!!v.shortlisted} aria-label={`${v.name} ${v.shortlisted ? "날짜 고르는 중 · 빼기" : "실측 요청"}`}
       disabled={busy === v.vendor_id || !(can.add || can.remove)} onClick={(e) => { e.stopPropagation(); const add = !v.shortlisted; void go().then((ok) => { if (ok && add) onPicked?.(); }); /* #321 재리뷰 2: 담기 실패 · 중복 차단이면 화면을 그대로 둬요 */ }}>{v.shortlisted ? "날짜 고르는 중" : "실측 요청"}</button>
   );
   return (
     <Button size="sm" variant={v.shortlisted ? "secondary" : "weak"} className={hint && can.add ? s.pickHint : undefined} busy={busy === v.vendor_id} disabled={!(can.add || can.remove)}
-      onClick={() => (can.add || can.remove) && act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 담았어요"}`)}>
-      {v.shortlisted ? "빼기" : "담기"}
+      onClick={() => (can.add || can.remove) && act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 골랐어요"}`)}>
+      {v.shortlisted ? "빼기" : "실측 요청"}
     </Button>
   );
 }

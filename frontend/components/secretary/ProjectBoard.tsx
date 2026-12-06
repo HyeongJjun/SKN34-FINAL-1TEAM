@@ -62,7 +62,7 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
   const toVisit = step === 2 && live.filter((x) => x.now === 2).every((x) => pickedOf(x.trade) > 0);
   // 지금 단계 공정이 모두 업체 차례면 할 일 대신 '업체 답 기다리는 중'(12/4: 기다리는 단계가 할 일처럼 보이던 것)
   const waiting = !toVisit && !!lead && live.filter((x) => x.now === step).every((x) => x.wait);
-  const task: readonly [string, string] | null = step >= 8 ? null : toVisit ? ["실측 날짜 고르기", "담은 업체 날짜를 한 표에서 골라요"] : waiting ? ["업체 답 기다리는 중", lead!.wait!] : NOW_TASK[step] ?? null;
+  const task: readonly [string, string] | null = step >= 8 ? null : toVisit ? ["실측 날짜 고르기", "고른 업체 날짜를 한 표에서 골라요"] : waiting ? ["업체 답 기다리는 중", lead!.wait!] : NOW_TASK[step] ?? null;
   const done = Math.min(step, STEP_NAME.length);
   // 큰 단추: 업체 단계에서 한 곳이라도 담았으면 담은 공정의 실측 날짜로, 아니면 지금 할 일 카드로
   const pickedT = step === 2 ? live.filter((x) => x.now === 2 && pickedOf(x.trade) > 0) : [];
