@@ -29,6 +29,9 @@ _DEFINITION_REQUEST = re.compile(
     r"(?:어떤|무슨|무엇|뭐|뭘).{0,18}(?:역할|기능|뜻|의미|부분|부재|하는\s*일)|"
     r"(?:역할|기능|뜻|의미).{0,12}(?:뭐|무엇|어떤|무슨)"
 )
+_MOLDING_CHOICE_QUESTION = re.compile(
+    r"몰딩(?:도|을|은|이)?\s*(?:교체해야|바꿔야|유지해도)[^.?!]{0,14}\?\s*$"
+)
 _DEPENDENT_WORK = re.compile(
     r"(?:교체|설치|철거|보수|시공|변경|추가|수리|공사|작업|바꾸)"
     r"(?:고|하고|하려고|하려는데|하는데|한\s*뒤)\s*[,，]?$"
@@ -1097,6 +1100,9 @@ def build_question_frame(
         literal = _canonical_active_anchor(request.question, sub.request_quote)
         if literal != sub.request_quote:
             chosen[i] = sub.model_copy(update={"text": literal, "request_quote": literal})
+    molding_choice = _MOLDING_CHOICE_QUESTION.search(request.question)
+    if len(chosen) == 1 and molding_choice and "도배" not in molding_choice.group():
+        chosen[0] = chosen[0].model_copy(update={"subject": "molding", "intent": "choose"})
     deferred = []
     if len(chosen) > req.MAX_REQUIREMENTS:
         # 호출 상한을 유지하면서 모든 초과 요청을 원문과 의미 단위로 보존한다.

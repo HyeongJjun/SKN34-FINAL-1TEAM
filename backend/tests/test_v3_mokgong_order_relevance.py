@@ -60,6 +60,28 @@ def _plan(question: str, context_conditions: list[str] | None = None):
 @pytest.mark.parametrize(
     "question",
     [
+        "몰딩 상태가 좋은데 도배만 다시 하면 몰딩도 교체해야 하나요?",
+        "기존 몰딩이 멀쩡한데 도배만 다시 해요. 몰딩도 교체해야 하나요?",
+        "도배만 다시 할 때 기존 몰딩을 유지해도 되나요?",
+    ],
+)
+def test_molding_replacement_decision_is_choice_not_work_order(question):
+    subquestions = _plan(question).subquestions
+
+    assert len(subquestions) == 1
+    assert (subquestions[0].subject, subquestions[0].intent) == ("molding", "choose")
+
+
+def test_molding_wallpaper_sequence_stays_order_question():
+    subquestions = _plan("몰딩 교체하고 도배할 때 순서는 어떻게 되나요?").subquestions
+
+    assert len(subquestions) == 1
+    assert subquestions[0].intent == "order"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
         "문틀 교체와 몰딩 교체는 어떤 차이가 있나요? 각각 언제 필요한지 비교해 주세요.",
         "문틀 교체와 몰딩 교체는 뭐가 다른가요? 각각 언제 바꾸나요?",
     ],
