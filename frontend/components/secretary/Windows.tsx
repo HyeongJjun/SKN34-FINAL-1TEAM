@@ -126,7 +126,7 @@ export function Windows({ win, onClose, onDone, onOpen, onBoard, onVendor, onStd
 
 function EditBody({ data, onDone }: { data: WinData; onDone: () => void }) {
   if (!data.draft) return <p className={s.note}>기본 정보를 불러오지 못했어요.</p>;
-  if (data.locked) return <InfoLocked draft={data.draft} region={placeText(data.regions, data.draft)} today={data.today} />;
+  if (data.locked) return <InfoLocked draft={data.draft} region={placeText(data.regions, data.draft)} today={data.today} trades={data.trades} />;
   return <StepForm bare regions={data.regions} today={data.today} mode="edit" projectId={data.projectId} initial={data.draft} mock={false} crumbs={[]} onDone={onDone} />;
 }
 
