@@ -16,7 +16,7 @@ import { Money } from "@/components/ui/Money";
 import { Segmented } from "@/components/ui/Segmented";
 import type { Region } from "@/lib/api/project";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
-import { dateLong, eulReul, numText, wonFull } from "@/lib/format";
+import { dateLong, eulReul, numText, supplyPyeongText, wonFull } from "@/lib/format";
 import { eunNeun } from "@/components/vendors/text";
 import { calcGuest } from "@/lib/guest/api";
 import { EMPTY_DRAFT, FACES, PYEONG_M2, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type InfoDraft, type InfoErrors, type MokItem, spaceLabel } from "@/lib/guest/info";
@@ -157,7 +157,7 @@ export function GuestFlow({ regions, today, member, mock, going = null }: { regi
     { k: "지역", v: place.split(" ").at(-1) ?? "", st: "home" },
     { k: "공사할 때 집", v: d.occupied == null ? "" : d.occupied ? "살면서 공사" : "빈 집", st: "home" },
     { k: "공사 이름", v: done.includes("name") ? d.title || DEFAULT_TITLE : "", st: "name" },
-    { k: "넓이", v: done.includes("area") && d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡${pyText(d.area) ? ` · ${pyText(d.area)}평` : ""}` : "", st: "area" },
+    { k: "넓이", v: done.includes("area") && d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡${pyText(d.area) ? ` · 약 ${pyText(d.area)}평(${d.basis === "exclusive" ? "전용" : "공급"})` : ""}` : "", st: "area" },
     ...ks.map((t) => ({ k: tradeLabel(t), v: tdone.includes(t) ? tradeAnswer(d, t) : "", st: "work" as Stage, t })),
     { k: "시작 희망", v: done.includes("start") ? (d.start ? dateLong(d.start, today) : "아직 몰라요") : "", st: "start" },
   ];
@@ -412,7 +412,7 @@ export function GuestFlow({ regions, today, member, mock, going = null }: { regi
       <div ref={quoteTop} className={s.card}>
         <div className={s.ch}><h4>시장견적서</h4><span className={s.src}>{m.parts.map((p) => tradeLabel(p.trade)).join(" · ")} · 부가세 포함</span></div>
         <Money value={m.total} size="mid" full className={s.mqt} />
-        <p className={s.mqs}>업체 견적 {q0.quotes}건 시장 단가 · {d.basis === "exclusive" ? "전용" : "공급"} {d.area}㎡({q0.pyeong}평)</p>
+        <p className={s.mqs}>업체 견적 {q0.quotes}건 시장 단가 · {d.basis === "exclusive" ? "전용" : "공급"} {d.area}㎡ · {supplyPyeongText(q0.pyeong, d.basis)}</p>
         <ul className={s.lines}>
           {m.parts.map((p) => <li key={p.trade}><span>{tradeLabel(p.trade)}{tradeAnswer(d, p.trade) ? ` - ${tradeAnswer(d, p.trade)}` : ""}</span><b className="mj-num">{wonFull(p.quote.total)}</b></li>)}
         </ul>
@@ -466,7 +466,7 @@ export function GuestFlow({ regions, today, member, mock, going = null }: { regi
     trades: ks.map(tradeLabel).join(" · "),
     home: [place.split(" ").at(-1), d.occupied == null ? "" : d.occupied ? "살면서 공사" : "빈 집"].filter(Boolean).join(" · "),
     name: d.title || DEFAULT_TITLE,
-    area: d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡ · ${pyText(d.area)}평` : "",
+    area: d.area ? `${d.basis === "exclusive" ? "전용" : "공급"} ${d.area}㎡ · 약 ${pyText(d.area)}평(${d.basis === "exclusive" ? "전용" : "공급"})` : "",
     work: `${ks.map(tradeLabel).join(" · ")} 다 적었어요`,
     start: d.start ? dateLong(d.start, today) : "아직 몰라요",
     quote: "",

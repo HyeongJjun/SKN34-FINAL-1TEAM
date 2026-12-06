@@ -9,7 +9,7 @@ import { Money } from "@/components/ui/Money";
 import { START_INTRO_KEY, type TradeKey } from "@/components/start/intro";
 import type { SampleParts } from "@/lib/api/guest";
 import type { Region } from "@/lib/api/project";
-import { wonFull } from "@/lib/format";
+import { supplyPyeongText, wonFull } from "@/lib/format";
 import { EMPTY_DRAFT } from "@/lib/guest/info";
 import { draftOf, readGuest, writeGuest } from "@/lib/guest/store";
 import { tradeLabel } from "@/lib/labels";
@@ -70,7 +70,7 @@ export function HomeStart({ sample }: { regions: Region[]; today: string; sample
         {sample && parts.length ? (
           <section className={s.sample} aria-labelledby="home-sample">
             <small id="home-sample">이렇게 나와요 · 시장견적서 견본</small>
-            <p className={s.cond}>{pyeong ? `${pyeong}평 · ` : ""}{parts.map((p) => tradeLabel(p.trade)).join(" · ")}</p>
+            <p className={s.cond}>{pyeong ? `${supplyPyeongText(pyeong)} · ` : ""}{parts.map((p) => tradeLabel(p.trade)).join(" · ")}</p>
             <Money value={sample.total} size="big" className={s.big} />
             <ul className={s.rows}>
               {parts.map((p) => (

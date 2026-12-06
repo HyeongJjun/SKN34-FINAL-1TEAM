@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ApiProject } from "@/lib/api/project";
 import type { ApiStandard } from "@/lib/api/quote";
 import { budgetLabel, gradeLabel, lineStateLabel, mokLabel, outsideTotal, sizeLabel, tradeLabel } from "@/lib/labels";
-import { dateSeoul, decText, dotDate, numText, won } from "@/lib/format";
+import { dateSeoul, decText, dotDate, numText, supplyPyeongText, won } from "@/lib/format";
 import { floorLabel, tileLabel } from "@/lib/guest/info";
 import { RegradeButton } from "./RegradeButton";
 import s from "./StandardDoc.module.css";
@@ -45,7 +45,7 @@ export function StandardDoc({ p, q, title }: { p: ApiProject; q: ApiStandard; ti
   const items = (p.trades.mokgong?.items ?? []).map(mokLabel).join(" · ");
   const tradeName = (t: ApiStandard["trades"][number]) => (t.trade === "dobae" ? `도배 · ${gradeLabel(t.grade)}` : tradeLabel(t.trade));
   const works = q.trades.map((t) => (t.trade === "dobae" ? `도배 ${gradeLabel(t.grade)}` : items ? `목공(${items})` : tradeLabel(t.trade))).join(" · ");
-  const area = `${q.area_basis === "exclusive" ? "전용" : "공급"} ${decText(q.area_m2)}㎡ · ${decText(q.pyeong)}평형${p.size.band ? ` (${sizeLabel(p.size)} 대표 평형)` : ""}`;
+  const area = `${q.area_basis === "exclusive" ? "전용" : "공급"} ${decText(q.area_m2)}㎡ · ${supplyPyeongText(q.pyeong, q.area_basis)}${p.size.band ? ` (${sizeLabel(p.size)} 대표 평형)` : ""}`;
   const b = q.budget;
   const canEdit = !p.locked;
 
