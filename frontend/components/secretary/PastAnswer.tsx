@@ -1,5 +1,6 @@
 // 새로고침 전에 나눈 답(저장된 글, #225)을 다시 그려요. 11/29 점검: '[도배]' 꺾쇠 줄은 공정 배지로,
 // '업체에:' 줄은 '업체에 물어볼 말' 상자로 묶어요. 글은 저장된 그대로이고 화면은 모양만 바꿔요.
+import { stripEvidenceSuffix } from "@/lib/format";
 import s from "./flow.module.css";
 
 type Part = { kind: "tag"; text: string } | { kind: "ask"; lines: string[] } | { kind: "text"; text: string };
@@ -15,7 +16,7 @@ function parts(text: string): Part[] {
     const tag = TAG.exec(line);
     if (tag) {
       out.push({ kind: "tag", text: tag[1] });
-      if (tag[2]) out.push({ kind: "text", text: tag[2] });
+      if (tag[2]) out.push({ kind: "text", text: stripEvidenceSuffix(tag[2]) });
       continue;
     }
     if (ASK.test(line)) {
@@ -25,7 +26,7 @@ function parts(text: string): Part[] {
       else out.push({ kind: "ask", lines: [said] });
       continue;
     }
-    out.push({ kind: "text", text: line });
+    out.push({ kind: "text", text: stripEvidenceSuffix(line) });
   }
   return out;
 }
