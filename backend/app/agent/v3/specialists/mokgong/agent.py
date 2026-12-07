@@ -4,19 +4,42 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from app.agent.v3.answer import KB, Part, Task
+from app.agent.v3 import templates
+from app.agent.v3.answer import KB, Part, Task, use_card
 from app.agent.v3.schemas import Section, Sentence
 from app.knowledge import bm25
 
 from . import source_policy, topics
 
 logger = logging.getLogger(__name__)
+
+MOLDING_WALLPAPER_CHOICE = re.compile(
+    r"(?:(?:그럼|그러면)\s*)?"
+    r"(?P<condition>몰딩(?:의)?\s*상태가\s*(?:좋으면|좋은데|괜찮으면|괜찮은데)\s*[,，]?\s*)?"
+    r"(?P<wallpaper>도배(?:만|를)?\s*(?:(?:다시|새로)\s*)?"
+    r"(?:하면|할\s*때(?:도|는)?|하는\s*경우(?:에도|에는)?)\s*)?"
+    r"(?P<subject>몰딩(?:도|을|은|이)?\s*)?"
+    r"(?:(?:꼭|반드시)\s*)?"
+    r"(?:(?:교체해야|바꿔야)\s*(?:하나요|하죠|할까요|해요|돼요|되나요)|"
+    r"유지해도\s*(?:되나요|돼요|될까요|괜찮나요))\s*[?？]?"
+)
+MOLDING_DOBAE_CARD = "mokgong.choose.molding-dobae-only"
+
+
+def molding_wallpaper_choice(text: str) -> bool:
+    """도배는 조건이고 몰딩 교체·유지만 묻는 한 물음인지 확인한다."""
+    match = MOLDING_WALLPAPER_CHOICE.fullmatch(text.strip())
+    return bool(
+        match and match.group("wallpaper") and (match.group("condition") or match.group("subject"))
+    )
+
 
 _APPROVED_CACHE_SHA256 = "eee168b70680cc4d4c2e41f6cb32efd332160fde14518d49b2c02922238e9972"
 _APPROVED_BASE_INDEX_FINGERPRINT = (
@@ -345,6 +368,25 @@ def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
 
 def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
     """공통 카드 · 계산 답을 먼저 만들고, 네트워크 실행은 run_llm이 맡는다."""
+    if (
+        task.trades == ["mokgong"]
+        and not task.slot
+        and not (set(task.policy) - {"my_house"})
+        and molding_wallpaper_choice(task.text)
+    ):
+        card = kb.cards.by_id.get(MOLDING_DOBAE_CARD)
+        if card is not None and card.trade == "mokgong":
+            part = Part(route="trade", trade="mokgong")
+            # 현재 승인 상태·검토 기한·인용 원문을 기존 검증 함수로 확인한다.
+            if _common_answer_approved(Part(used_cards=[card.tag]), kb, task.text):
+                use_card(part, kb, card, route="trade", trade="mokgong", facts=task.facts)
+                if part.sections:
+                    if "my_house" in task.policy:
+                        part.add(
+                            templates.section([templates.MY_HOUSE], route="trade", trade="mokgong"),
+                            templates.MY_HOUSE,
+                        )
+                    return part
     return run_common(task, kb)
 
 
@@ -355,6 +397,15 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     if task.ctx.mode != "llm" or not settings.llm_live:
         return free
     if {"price", "period"}.intersection(task.policy):
+        return free
+    # 이미 검증된 단일 교체 판단 카드는 하위 상담 요청 구성보다 먼저 확정한다.
+    # 승인 카드가 없거나 검증이 실패한 경우에는 기존 상담/실패 경로를 유지한다.
+    if (
+        molding_wallpaper_choice(task.text)
+        and free.sections
+        and any(tag.startswith(f"card:{MOLDING_DOBAE_CARD}@") for tag in free.used_cards)
+        and _common_answer_approved(free, kb, task.text)
+    ):
         return free
     try:
         request = _request_for_task(task)

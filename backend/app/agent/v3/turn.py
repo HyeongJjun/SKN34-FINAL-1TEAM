@@ -43,6 +43,12 @@ from app.agent.v3.schemas import (
     UiCard,
 )
 from app.agent.v3.specialists import registered
+from app.agent.v3.specialists.mokgong.agent import (
+    MOLDING_WALLPAPER_CHOICE,
+)
+from app.agent.v3.specialists.mokgong.agent import (
+    molding_wallpaper_choice as _molding_wallpaper_choice,
+)
 from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
 from app.knowledge import search_diagnostics
@@ -721,19 +727,6 @@ async def _run_turn(
     if read is not None:
         masked, g = read.text, read.gate
         waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
-        choice = MOLDING_CHOICE_LAST.search(customer)
-        if (
-            waiting is None
-            and g.route in ("trade", "multi")
-            and "dobae" in g.trades
-            and set(g.trades) <= {"dobae", "mokgong"}
-            and re.search(r"도배\s*만", customer)
-            and len(read.asks) <= 1
-            and choice
-            and "도배" not in choice.group()
-        ):
-            # 끝 물음이 몰딩 교체 여부인데 도배만 배정한 문맥 해석을 바로잡는다.
-            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     else:
         g = gate_mod.gate(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
@@ -764,6 +757,36 @@ async def _run_turn(
     ):
         g = GateResult(route="schedule", policy=policy.policy_of(customer), source="rule")
         social = ""
+    if (
+        button is None
+        and waiting is None
+        and not social
+        and g.route in ("guide", "trade", "multi")
+        and set(g.trades) <= {"dobae", "mokgong"}
+    ):
+        explicit = _molding_wallpaper_choice(customer)
+        followup = (
+            read is not None
+            and masked != customer
+            and MOLDING_WALLPAPER_CHOICE.fullmatch(customer)
+            and _molding_wallpaper_choice(masked)
+        )
+        choice = MOLDING_CHOICE_LAST.search(customer)
+        previous_rule = (
+            read is not None
+            and g.route in ("trade", "multi")
+            and "dobae" in g.trades
+            and re.search(r"도배\s*만", customer)
+            and len(gate_mod.parts_of(customer)) == 1
+            and len(read.asks) <= 1
+            and choice
+            and "도배" not in choice.group()
+        )
+        if explicit or followup or previous_rule:
+            # 별도 도배 물음이 없는 교체 판단은 목공에 원문 조건까지 전달한다.
+            if explicit:
+                masked = customer
+            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     search_diagnostics.record_decision(
         "gate",
         {
