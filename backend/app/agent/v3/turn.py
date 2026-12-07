@@ -11,6 +11,7 @@ import json
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 from app.agent import llm, usage_diagnostics
 from app.agent.schemas import FAILED_TEXT, Turn
@@ -356,14 +357,92 @@ def _one_molding_request(asks: tuple[context.Ask, ...]) -> bool:
     return len(questions) <= 1
 
 
-def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
-    """문맥 해석이 나눈 물음을 그대로 조각으로(다시 나누지 않는다). 공종이 여럿인 물음은 공종마다 같은 글로.
+def _request_spans(
+    text: str, asks: tuple[context.Ask, ...]
+) -> tuple[tuple[context.Ask, ...], list[tuple[int, int, str]]] | None:
+    """서로 다른 물음에 명시적 요청 경계가 있으면 원문 구간을 대응시킨다."""
+    if any(a.route != "trade" or not a.trades for a in asks):
+        return None
+    units = tuple(a.model_copy(update={"trades": [code]}) for a in asks for code in a.trades)
+    if len(units) < 2:
+        return None
+    shared = len({" ".join(a.text.split()) for a in units}) != len(units)
+    codes = {a.trades[0] for a in units}
+    if shared and len(codes) != len(units):
+        return None
+    pieces = []
+    cursor = 0
+    for clause in gate_mod.parts_of(text):
+        offset = text.find(clause, cursor)
+        if offset < 0:
+            return None
+        cursor = offset + len(clause)
+        cuts = sorted(
+            {m.end() for m in REQUEST_JOIN.finditer(clause)}
+            | {m.end() for m in re.finditer(r"(?<=[.。])\s+", clause)}
+            | {0, len(clause)}
+        )
+        for start, end in pairwise(cuts):
+            raw = clause[start:end]
+            quote = raw.strip()
+            if quote:
+                left = offset + start + len(raw) - len(raw.lstrip())
+                pieces.append((left, left + len(quote), quote))
+    if len(pieces) != len(units) or text[cursor:].strip(" ,."):
+        return None
+    # 모델이 여러 공종을 한 물음에 담았더라도 명확히 나뉜 원문 요청은 각각 보존한다.
+    if shared:
+        # 단순 작업을 이어 말한 문장은 독립 설명 요청으로 자르지 않는다.
+        if any(
+            not quote.endswith(("?", "？"))
+            and not re.search(
+                r"(?:알려|(?:설명|정리|비교)\s*해|말해|보여)\s*"
+                r"(?:주(?:시)?고|주세요|줘요?|주실래요|주실까요)$",
+                quote.rstrip(".! "),
+            )
+            for _, _, quote in pieces[:-1]
+        ):
+            return None
+        if any(
+            sum(bool(BY_CODE[code].pattern.search(p[2])) for code in codes) != 1 for p in pieces
+        ):
+            return None
+        selected = []
+        for a in units:
+            matches = [p for p in pieces if BY_CODE[a.trades[0]].pattern.search(p[2])]
+            if len(matches) != 1:
+                return None
+            selected.append(matches[0])
+    else:
+        selected = [max(pieces, key=lambda p: context._near(p[2], a)) for a in units]
+    if len(set(selected)) != len(units) or any(
+        not BY_CODE[a.trades[0]].pattern.search(span[2])
+        for a, span in zip(units, selected, strict=True)
+    ):
+        return None
+    return units, selected
 
-    own이면 공종 하나짜리 조각은 그 공종 낱말이 든 마디 + 끝 물음만(orchestrator.focus).
+
+def _ask_tasks(
+    asks: tuple[context.Ask, ...],
+    task: Task,
+    *,
+    own: bool = False,
+    request_asks: tuple[context.Ask, ...] | None = None,
+) -> list[Task]:
+    """문맥 해석이 나눈 물음을 조각으로. 공종이 여럿인 물음은 공종마다 같은 글로.
+
+    own이면 독립된 물음의 원문 구간을 먼저 보존하고, 공통 물음은 기존 focus를 쓴다.
     """
     named = list(dict.fromkeys(t for a in asks if a.route == "trade" for t in a.trades))
+    requests = request_asks or asks
+    assigned = _request_spans(task.text, requests) if own and len(requests) == len(asks) else None
+    spans = None
+    if assigned is not None:
+        asks, spans = assigned
+        requests = asks
     out: list[Task] = []
-    for a in asks:
+    for index, a in enumerate(asks):
         flags = list(
             dict.fromkeys([*policy.policy_of(a.text), *(f for f in task.policy if f == "safety")])
         )
@@ -371,10 +450,39 @@ def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) 
         for code in trades or [None]:
             cut = own and code and len(trades) == 1
             text = orchestrator.focus(a.text, code, named) if cut else a.text
+            source_spans = None
+            if spans is not None:
+                span = spans[index]
+                text = span[2]
+                source_spans = (span,)
+                # 도배만 한다는 앞 요청의 조건을 몰딩 교체 판단에만 함께 전달한다.
+                choice = molding_wallpaper_match(text) if code == "mokgong" else None
+                if choice and choice.group("subject") and not choice.group("wallpaper"):
+                    for ask, other in zip(requests, spans, strict=True):
+                        if ask.trades != ["dobae"] or other[1] > span[0]:
+                            continue
+                        condition = re.match(
+                            r"도배\s*만(?:\s*(?:다시|새로))?(?=\s*(?:하는|할|하면))", other[2]
+                        )
+                        if condition:
+                            candidate = f"{condition.group()} 할 때 {text}"
+                            if _molding_wallpaper_choice(candidate):
+                                text = candidate
+                                source_spans = (
+                                    (other[0], other[0] + condition.end(), condition.group()),
+                                    span,
+                                )
+                                break
+                flags = list(
+                    dict.fromkeys(
+                        [*policy.policy_of(text), *(f for f in task.policy if f == "safety")]
+                    )
+                )
             out.append(
                 Task(
                     text=text, route=a.route, trades=[code] if code else list(a.trades),
                     policy=flags, ctx=task.ctx, facts=task.facts, brief=task.brief,
+                    source_question=task.text if source_spans else None, source_spans=source_spans,
                 )
             )  # fmt: skip
     seen: set[tuple] = set()
@@ -781,6 +889,8 @@ async def _run_turn(
         one_request = read is None or _one_molding_request(
             read.request_asks if read.request_asks is not None else read.asks
         )
+        if one_request and read is not None and read.own:
+            one_request = _request_spans(customer, read.request_asks or read.asks) is None
         explicit = one_request and _molding_wallpaper_choice(customer)
         followup = (
             read is not None
@@ -976,7 +1086,7 @@ async def _run_turn(
                 kb, interpretations={**kb.interpretations, ("dobae", task.search_text): parsed}
             )
     if g.route == "multi" and read is not None and read.asks:
-        tasks = _ask_tasks(read.asks, task, own=read.own)
+        tasks = _ask_tasks(read.asks, task, own=read.own, request_asks=read.request_asks)
     else:
         tasks = orchestrator.split(task) if g.route == "multi" else [task]
     tasks = [
