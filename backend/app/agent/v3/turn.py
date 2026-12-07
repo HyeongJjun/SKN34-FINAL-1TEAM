@@ -80,8 +80,13 @@ OFF_ALIAS = {
 # 관문이 되묻기로 정해도 범위 밖 답으로 받을 갈래(결제 · 이사 · 배우기는 공사 질문과 겹쳐 뺌)
 PLAIN_OFF = ("food", "news", "play", "money", "goods")
 DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
-# 앱에서 직접 제출할 수 있는 두 가지 업무의 대상 · 요청 동작. 초안이나 일반 일정 질문은 제외한다.
+# 앱에서 직접 제출할 수 있는 업무의 대상 · 요청 동작. 초안이나 일반 일정 질문은 제외한다.
+VISIT_CANCEL_REQUEST = re.compile(
+    r"실측(?:\s{0,3}(?:요청|신청|예약|일정))?(?:을|를)?\s{0,3}"
+    r"(?:대신\s{0,3})?취소\s{0,3}(?:좀\s{0,3})?해"
+)
 SERVICE_ACTIONS = (
+    ("visit_cancel", VISIT_CANCEL_REQUEST),
     (
         "visit_request",
         re.compile(r"실측(?:을)?\s*(?:요청|신청)(?:을|를)?\s*(?:대신\s*)?(?:보내|전송해|해)"),
@@ -196,12 +201,59 @@ def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
     return part
 
 
+def _visit_cancel_guidance(facts: ProjectFacts | None, question: str) -> str:
+    if facts is None:
+        return "먼저 실측 요청을 보낸 공사를 열어 주세요. 실측 칸에서 직접 취소할 수 있어요."
+    rows = facts.visit_requests
+    match = VISIT_CANCEL_REQUEST.search(question)
+    target = " ".join(question[: match.start()].split()) if match else ""
+    if target and not re.fullmatch(r"(?:우리\s*집|(?:이|이번|현재)\s*공사|지금)", target):
+        rows = [
+            row
+            for row in rows
+            if target
+            in (
+                name := " ".join(row.vendor.split()),
+                f"{name}의",
+                f"{name} 업체",
+                f"{name} 업체의",
+                f"{name} {BY_CODE[row.trade].ko}",
+                f"{BY_CODE[row.trade].ko} {name}",
+            )
+        ]
+        if not rows:
+            return "이 공사에서 말씀하신 업체의 실측 요청을 찾을 수 없어요. 실측 칸에서 업체명을 확인해 주세요."
+    # ProjectFlow에서 취소 단추를 보여 주는 상태만 사용한다.
+    active = [
+        row
+        for row in rows
+        if row.status in ("requested", "offered", "picked", "proposed", "booked")
+    ]
+    if not active:
+        return (
+            "취소할 수 있는 실측 요청이 없어요. 실측을 마쳤거나 종료된 요청은 취소 단추가 없어요."
+        )
+    if len(active) != 1:
+        return (
+            "실측 칸에서 취소하려는 업체와 공정을 확인해 주세요. "
+            "확정 전이면 요청 취소, 확정된 일정이면 실측 취소를 눌러 이유를 고른 뒤 직접 취소해 주세요."
+        )
+    row = active[0]
+    label = "실측 취소" if row.status == "booked" else "요청 취소"
+    return (
+        f"공사의 {BY_CODE[row.trade].ko} 실측 칸에서 {row.vendor} 업체 카드의 {label}를 누르고, "
+        f"취소 이유를 고른 뒤 {label}를 직접 눌러 주세요."
+    )
+
+
 def _social(
     kind: str,
     route: Route,
     facts: ProjectFacts | None,
     brief: tuple[str, ...] = (),
     memo: tuple[str, ...] = (),
+    *,
+    question: str = "",
 ) -> Part:
     """인사 · 불만 · 대신해 달라는 말: 정해 둔 글과 다음 할 일 단추. LLM으로 다시 쓰지 않는다.
 
@@ -214,6 +266,10 @@ def _social(
         lines = [templates.SERVICE_ACTION[key]]
         if facts:
             nxt = templates.NEXT["vendors"]
+    elif kind == "visit_cancel":
+        lines = [_visit_cancel_guidance(facts, question)]
+        if facts:
+            nxt = templates.NEXT["visit"]
     elif kind == "project_name":
         if facts is None:
             key = "project_name_no_project"
@@ -270,7 +326,7 @@ def _service_action(text: str) -> str:
     return ""
 
 
-def _service_parts(text: str) -> tuple[tuple[str, ...], str]:
+def _service_parts(text: str) -> tuple[tuple[tuple[str, str], ...], str]:
     """서비스 요청 조각과 남은 상담을 분리한다. 다른 물음을 서비스 요청으로 덮지 않는다."""
     if policy.out_of_scope(text) or {"safety", "legal_case"}.intersection(policy.policy_of(text)):
         return (), text
@@ -285,7 +341,11 @@ def _service_parts(text: str) -> tuple[tuple[str, ...], str]:
             start = join.end()
         parts.append(piece[start:])
     parts = [p.strip(" ,.") for p in parts if p.strip(" ,.")]
-    actions = [(i, kind) for i, p in enumerate(parts) if (kind := _service_action(p))]
+    actions = [
+        (i, (kind, p if kind == "visit_cancel" else ""))
+        for i, p in enumerate(parts)
+        if (kind := _service_action(p))
+    ]
     if not actions:
         return (), text
     indices = {i for i, _ in actions}
@@ -293,10 +353,14 @@ def _service_parts(text: str) -> tuple[tuple[str, ...], str]:
     return services, "\n".join(p for i, p in enumerate(parts) if i not in indices)
 
 
-def _with_service(part: Part, services: tuple[str, ...], kb: KB, facts, question: str) -> Part:
+def _with_service(
+    part: Part, services: tuple[tuple[str, str], ...], kb: KB, facts, question: str
+) -> Part:
     """상담 담당의 결과에 쓰기 권한 없는 화면 안내를 기존 방식으로 합친다."""
     merged = orchestrator.merge(
-        [part, *(_social(service, "guide", facts) for service in services)], kb, asked=question
+        [part, *(_social(kind, "guide", facts, question=text) for kind, text in services)],
+        kb,
+        asked=question,
     )
     merged.trade, merged.vendor_request = part.trade, part.vendor_request
     return merged
@@ -865,6 +929,7 @@ async def _run_turn(
         )  # fmt: skip
     brief = read.brief if read is not None else original_brief
     social = read.social if read is not None else ""
+    service_question = ""
     if read is not None:
         masked, g = read.text, read.gate
         waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
@@ -884,7 +949,8 @@ async def _run_turn(
             social = next((k for k, rx in rules if rx.search(masked)), "")
     if services and not mixed_service and not (read is not None and read.danger):
         # 문맥 해석의 do_for_me와 무료 관문 모두 앱의 안내로 정정한다. 쓰기 도구는 없다.
-        social, masked, waiting = services[0], customer, None
+        social, service_question = services[0]
+        masked, waiting = customer, None
         g = GateResult(
             route="guide", policy=policy.policy_of(customer), confidence=None, source="rule"
         )
@@ -1178,7 +1244,7 @@ async def _run_turn(
     failed_parts = 0
     partial_timeout = False
     if social:
-        part = _social(social, g.route, facts, brief, memo)
+        part = _social(social, g.route, facts, brief, memo, question=service_question)
     elif g.route == "out_of_scope" or (
         # 관문이 되묻기로 정해도 공사와 상관없는 말이 분명하면 메뉴 대신 범위 밖 답
         g.route == "ask_back"
