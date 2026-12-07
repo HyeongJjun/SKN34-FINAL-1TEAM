@@ -243,9 +243,7 @@ def _service_request_end(text: str) -> bool:
         end -= 1
     suffix = text[:end].lstrip()
     return suffix in SERVICE_REQUEST_ENDINGS or (
-        suffix.startswith("주실")
-        and suffix.endswith("있나요")
-        and suffix[2:-3].strip() == "수"
+        suffix.startswith("주실") and suffix.endswith("있나요") and suffix[2:-3].strip() == "수"
     )
 
 
