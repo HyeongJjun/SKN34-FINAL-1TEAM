@@ -343,21 +343,12 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
 
 
-def _one_molding_request(asks: tuple[context.Ask, ...], customer: str) -> bool:
-    """문맥이 나눈 실제 물음 수를 보되, 같은 몰딩 물음의 중복 공종 배정은 하나로 본다."""
+def _one_molding_request(asks: tuple[context.Ask, ...]) -> bool:
+    """원문 복원 전 물음 단위로 확인한다. 같은 물음의 중복 공종 배정만 합친다."""
     if any(a.route != "trade" or set(a.trades) - {"mokgong", "dobae"} for a in asks):
         return False
     questions = {" ".join(a.text.split()) for a in asks}
-    if len(questions) <= 1:
-        return True
-    original = " ".join(customer.split())
-    for question in questions:
-        if question == original or _molding_wallpaper_choice(question):
-            continue
-        target = molding_wallpaper_match(question)
-        if not (target and target.group("subject") and not target.group("wallpaper")):
-            return False
-    return True
+    return len(questions) <= 1
 
 
 def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
@@ -781,16 +772,17 @@ async def _run_turn(
         and g.route in ("guide", "trade", "multi")
         and set(g.trades) <= {"dobae", "mokgong"}
     ):
-        # 직접 물음과 풀어 쓴 물음에 같은 대상 판단을 적용한다.
-        explicit = _molding_wallpaper_choice(customer) and (
-            read is None or _one_molding_request(read.asks, customer)
+        # 원문 복원으로 서로 다른 물음이 같은 마디에 놓여도 독립 요청은 보존한다.
+        one_request = read is None or _one_molding_request(
+            read.request_asks if read.request_asks is not None else read.asks
         )
+        explicit = one_request and _molding_wallpaper_choice(customer)
         followup = (
             read is not None
             and masked != customer
             and molding_wallpaper_match(customer)
             and _molding_wallpaper_choice(masked)
-            and _one_molding_request(read.asks, customer)
+            and one_request
         )
         choice = MOLDING_CHOICE_LAST.search(customer)
         previous_rule = (
@@ -799,6 +791,7 @@ async def _run_turn(
             and "dobae" in g.trades
             and re.search(r"도배\s*만", customer)
             and len(gate_mod.parts_of(customer)) == 1
+            and one_request
             and len(read.asks) <= 1
             and choice
             and "도배" not in choice.group()

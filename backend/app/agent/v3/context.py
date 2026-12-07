@@ -86,6 +86,7 @@ class Read:
     own: bool = False  # asks가 고객 말 그대로인지(새 질문)
     danger: tuple[str, ...] = ()  # 지금 겪는 위험. 있으면 안전 글만 답한다
     visit_target: VisitTarget | None = None
+    request_asks: tuple[Ask, ...] | None = None  # 원문 마디로 바꾸기 전의 물음 단위(분배 판단 전용)
 
 
 @cache
@@ -251,6 +252,7 @@ async def read(
     if not said or _made_up(said, known):
         said = text
     own = out.kind == "new"
+    request_asks = tuple(got[2])
     if own:  # 새 질문은 고객 말로(풀어 쓴 글은 담당 검색과 어긋남)
         asks = tuple(_own_words(got[2], text))
     else:
@@ -275,7 +277,10 @@ async def read(
                 or not vendor_mention(text if own else known, target.vendor)
             ):
                 target = VisitTarget(kind="ambiguous")
-    return Read(said, g, asks=asks, brief=brief, own=own and bool(asks), visit_target=target)
+    return Read(
+        said, g, asks=asks, brief=brief, own=own and bool(asks),
+        visit_target=target, request_asks=request_asks,
+    )
 
 
 def _squash(x: str) -> str:
