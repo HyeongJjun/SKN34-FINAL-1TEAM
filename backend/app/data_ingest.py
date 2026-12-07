@@ -5,6 +5,7 @@ import asyncio
 import csv
 import hashlib
 import json
+import os
 import re
 import sys
 from contextlib import asynccontextmanager
@@ -14,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import func, insert, select, text, update
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
@@ -532,7 +534,47 @@ def show_report(report, command, as_json=False):
         print("요청한 작업과 최종 검증이 끝났어요.")
 
 
+def check_staging_job(directory, *, write=False):
+    if settings.app_env != "staging" or os.environ.get("DATA_INGEST_STAGING_JOB") != "1":
+        raise ValueError("전용 적재 작업은 staging 컨테이너에서만 실행해요")
+    if write and os.environ.get("DATA_INGEST_ALLOW_WRITE") != "1":
+        raise ValueError("일회성 적재 실행 허용이 필요해요 (INGEST_EXECUTE=1)")
+    url = make_url(settings.database_url)
+    target = {"host": url.host, "port": str(url.port or 5432), "database": url.database}
+    expected = {
+        "host": os.environ.get("DATA_INGEST_EXPECTED_DB_HOST"),
+        "port": os.environ.get("DATA_INGEST_EXPECTED_DB_PORT"),
+        "database": os.environ.get("DATA_INGEST_EXPECTED_DB_NAME"),
+    }
+    if not all(expected.values()) or target != expected:
+        raise ValueError("작업 준비 시 확인한 DB 대상과 달라요")
+    root = Path(os.environ.get("DATA_INGEST_JOB_DIRECTORY", "/data/processed"))
+    if directory.resolve() != root.resolve():
+        raise ValueError("작업용 CSV 경로와 달라요")
+    manifest_path = os.environ.get("DATA_INGEST_JOB_MANIFEST")
+    if not manifest_path:
+        raise ValueError("작업용 CSV 목록·해시가 없어요")
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    paths = sorted(root.glob("*.csv"))
+    if (
+        not isinstance(manifest, dict)
+        or len(manifest) != 11
+        or {p.name: digest_file(p) for p in paths} != manifest
+    ):
+        raise ValueError("준비한 RAG CSV 11개의 목록·해시와 달라요")
+    for path in paths:
+        if inspect_csv(path).kind != "knowledge":
+            raise ValueError("전용 작업은 RAG CSV만 허용해요")
+    return target
+
+
 async def run(args):
+    if args.command == "check-job":
+        target = check_staging_job(
+            Path(os.environ.get("DATA_INGEST_JOB_DIRECTORY", "/data/processed")), write=args.execute
+        )
+        print(json.dumps({"target_database": target, "csv_count": 11}, ensure_ascii=False))
+        return
     if args.activate and (
         args.command != "verify" or not (args.require_embeddings or args.keyword_only)
     ):
@@ -544,7 +586,10 @@ async def run(args):
             "--keyword-only는 verify --activate와만 쓰고 --require-embeddings와 함께 쓰지 않아요"
         )
     rag.check_profile(args.model, args.dimensions)
-    if settings.app_env not in {"local", "test"}:
+    job_target = None
+    if os.environ.get("DATA_INGEST_STAGING_JOB") == "1":
+        job_target = check_staging_job(args.directory, write=args.execute or args.activate)
+    elif settings.app_env not in {"local", "test"}:
         raise ValueError("수동 CLI는 local/test 환경에서만 실행해요")
     if args.batch_size < 1 or args.batch_size > 2048 or args.max_api_calls < 1:
         raise ValueError("배치 크기·호출 상한을 확인해 주세요")
@@ -557,6 +602,11 @@ async def run(args):
     count_tokens = rag.token_counter()
     async with SessionLocal() as session:
         await session.execute(text("SET TRANSACTION READ ONLY"))
+        if (
+            job_target
+            and await session.scalar(text("SELECT current_database()")) != job_target["database"]
+        ):
+            raise ValueError("접속한 DB 이름이 작업 대상과 달라요")
         report = await plan(
             session,
             datasets,
@@ -567,6 +617,10 @@ async def run(args):
             price,
             args.dataset,
         )
+        if job_target:
+            report["target_database"] = job_target
+            report["embedding_model"] = args.model
+            report["embedding_dimensions"] = args.dimensions
         if args.command == "verify":
             report["verified"] = await verify(
                 session,
@@ -691,7 +745,7 @@ def parser():
         "(미사용 정형 자료 4종은 비활성 유지)",
     )
     result.add_argument("--json", action="store_true", help="기계 처리용 JSON으로 출력")
-    result.add_argument("command", choices=("plan", "load", "embed", "verify"))
+    result.add_argument("command", choices=("plan", "load", "embed", "verify", "check-job"))
     result.add_argument(
         "--directory", type=Path, default=Path(__file__).resolve().parents[2] / "data" / "processed"
     )
