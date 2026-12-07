@@ -213,10 +213,15 @@ def _visit_cancel_guidance(facts: ProjectFacts | None, question: str) -> str:
         "실측 칸에서 취소하려는 업체와 공정을 확인해 주세요. "
         "확정 전이면 요청 취소, 확정된 일정이면 실측 취소를 눌러 이유를 고른 뒤 직접 취소해 주세요."
     )
+    # 제외·정정 앞의 업체는 후보가 아니다. 뒤에 명시된 업체만 조회한다.
+    clauses = re.split(r"(?:말고|아니[고라]|아닌|제외(?:하고|한)?|빼고)(?=$|\W)", target)
+    excluded, target = clauses[:-1], clauses[-1].strip(" ,")
+    if excluded and not target:
+        return clarify
     named = [(row, m) for row in rows if (m := vendor_mention(target, row.vendor))]
     if named:
-        if len({row.vendor for row, _ in named}) != 1 or re.search(
-            r"(?:말고|아닌|아니라|제외|빼고)(?=\s|$)", target
+        if len({row.vendor for row, _ in named}) != 1 or any(
+            vendor_mention(clause, row.vendor) for clause in excluded for row, _ in named
         ):
             return clarify
         # 업체 이름에 들어 있는 공종은 별도의 공종 지정으로 보지 않는다.
@@ -225,7 +230,9 @@ def _visit_cancel_guidance(facts: ProjectFacts | None, question: str) -> str:
         rows = [row for row, _ in named if not trades or row.trade in trades]
         if len({(row.vendor_id, row.trade) for row in rows}) > 1:
             return clarify
-    elif target and not re.fullmatch(r"(?:우리\s*집|(?:이|이번|현재)\s*공사|지금|혹시)", target):
+    elif excluded or (
+        target and not re.fullmatch(r"(?:우리\s*집|(?:이|이번|현재)\s*공사|지금|혹시)", target)
+    ):
         return "이 공사에서 말씀하신 업체의 실측 요청을 찾을 수 없어요. 실측 칸에서 업체명을 확인해 주세요."
     if named and not rows:
         return "이 공사에서 말씀하신 업체의 실측 요청을 찾을 수 없어요. 실측 칸에서 업체명을 확인해 주세요."
