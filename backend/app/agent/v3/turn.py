@@ -202,27 +202,33 @@ def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
 
 
 def _visit_cancel_guidance(facts: ProjectFacts | None, question: str) -> str:
+    from app.agent.v3.schedule_agent import vendor_mention
+
     if facts is None:
         return "먼저 실측 요청을 보낸 공사를 열어 주세요. 실측 칸에서 직접 취소할 수 있어요."
     rows = facts.visit_requests
     match = VISIT_CANCEL_REQUEST.search(question)
     target = " ".join(question[: match.start()].split()) if match else ""
-    if target and not re.fullmatch(r"(?:우리\s*집|(?:이|이번|현재)\s*공사|지금)", target):
-        rows = [
-            row
-            for row in rows
-            if target
-            in (
-                name := " ".join(row.vendor.split()),
-                f"{name}의",
-                f"{name} 업체",
-                f"{name} 업체의",
-                f"{name} {BY_CODE[row.trade].ko}",
-                f"{BY_CODE[row.trade].ko} {name}",
-            )
-        ]
-        if not rows:
-            return "이 공사에서 말씀하신 업체의 실측 요청을 찾을 수 없어요. 실측 칸에서 업체명을 확인해 주세요."
+    clarify = (
+        "실측 칸에서 취소하려는 업체와 공정을 확인해 주세요. "
+        "확정 전이면 요청 취소, 확정된 일정이면 실측 취소를 눌러 이유를 고른 뒤 직접 취소해 주세요."
+    )
+    named = [(row, m) for row in rows if (m := vendor_mention(target, row.vendor))]
+    if named:
+        if len({row.vendor for row, _ in named}) != 1 or re.search(
+            r"(?:말고|아닌|아니라|제외|빼고)(?=\s|$)", target
+        ):
+            return clarify
+        # 업체 이름에 들어 있는 공종은 별도의 공종 지정으로 보지 않는다.
+        name = named[0][1]
+        trades = trades_in(target[: name.start()] + " " + target[name.end() :])
+        rows = [row for row, _ in named if not trades or row.trade in trades]
+        if len({(row.vendor_id, row.trade) for row in rows}) > 1:
+            return clarify
+    elif target and not re.fullmatch(r"(?:우리\s*집|(?:이|이번|현재)\s*공사|지금|혹시)", target):
+        return "이 공사에서 말씀하신 업체의 실측 요청을 찾을 수 없어요. 실측 칸에서 업체명을 확인해 주세요."
+    if named and not rows:
+        return "이 공사에서 말씀하신 업체의 실측 요청을 찾을 수 없어요. 실측 칸에서 업체명을 확인해 주세요."
     # ProjectFlow에서 취소 단추를 보여 주는 상태만 사용한다.
     active = [
         row
@@ -234,10 +240,7 @@ def _visit_cancel_guidance(facts: ProjectFacts | None, question: str) -> str:
             "취소할 수 있는 실측 요청이 없어요. 실측을 마쳤거나 종료된 요청은 취소 단추가 없어요."
         )
     if len(active) != 1:
-        return (
-            "실측 칸에서 취소하려는 업체와 공정을 확인해 주세요. "
-            "확정 전이면 요청 취소, 확정된 일정이면 실측 취소를 눌러 이유를 고른 뒤 직접 취소해 주세요."
-        )
+        return clarify
     row = active[0]
     label = "실측 취소" if row.status == "booked" else "요청 취소"
     return (
@@ -307,9 +310,18 @@ def _service_request_end(text: str) -> bool:
     while end and (text[end - 1].isspace() or text[end - 1] in ".!?"):
         end -= 1
     suffix = text[:end].lstrip()
-    return suffix in SERVICE_REQUEST_ENDINGS or (
-        suffix.startswith("주실") and suffix.endswith("있나요") and suffix[2:-3].strip() == "수"
-    )
+    if suffix in SERVICE_REQUEST_ENDINGS:
+        return True
+    for stem in ("줄", "주실"):
+        if suffix.startswith(stem):
+            rest = suffix[len(stem) :].lstrip()
+            return rest.startswith("수") and rest[1:].lstrip() in (
+                "있나요",
+                "있을까요",
+                "있어요",
+                "있습니까",
+            )
+    return False
 
 
 def _service_action(text: str) -> str:
