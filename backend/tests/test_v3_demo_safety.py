@@ -141,6 +141,9 @@ def test_answer_uncertainty_is_not_an_action_claim(text):
         "공사 정보를 변경해 드릴게요.",
         "업체에 실측 요청을 보냈어요.",
         "제가 업체에 실측 요청을 보냈습니다.",
+        "제가 보냈어요.",
+        "제가 사진을 보냈어요.",
+        "이미 업체에 실측 요청을 보냈어요.",
         "요청을 취소하지 않을게요.",
         "공사 정보를 그대로 유지해 드릴게요.",
         "공사 정보를 확정하지 못했습니다.",
@@ -167,6 +170,9 @@ def test_answer_uncertainty_does_not_exempt_action_claims(promise):
         "고객이 사진을 보냈어요.",
         "업체가 견적서를 보냈습니다.",
         "고객이 업체에 실측 요청을 보냈어요.",
+        "고객이 공사 날짜를 확정했어요.",
+        "업체가 공사 날짜를 변경했습니다.",
+        "고객이 예약을 취소했어요.",
     ],
 )
 def test_reported_sending_is_preserved_but_ai_sending_is_blocked(text):
@@ -174,9 +180,19 @@ def test_reported_sending_is_preserved_but_ai_sending_is_blocked(text):
     assert not check.action_claim(text)
     assert check.action_claim(promise)
     assert check.action_claim(f"{text} {promise}")
+    assert check.action_claim(f"{promise} {text}")
+    out = check.final(AgentAnswer(sections=[templates.section([text])]))
+    assert [s.text for sec in out.sections for s in sec.sentences] == [text]
     out = check.final(AgentAnswer(sections=[templates.section([text, promise])]))
     assert [s.text for sec in out.sections for s in sec.sentences] == [text]
     assert "AI가 한 일처럼 말함" in out.trace.dropped
+
+
+def test_customer_status_does_not_exempt_an_ai_action_in_the_same_text():
+    text = "고객이 공사 날짜를 확정했고 제가 공사 정보를 변경했습니다."
+    assert check.action_claim(text)
+    out = check.final(AgentAnswer(sections=[templates.section([text])]))
+    assert out.sections[0].sentences[0].text == check.ACTION_LIMIT
 
 
 def test_actions_in_caution_and_tip_are_removed():
