@@ -168,6 +168,7 @@ class ProjectFacts(BaseModel):
     """에이전트에 넘기는 프로젝트 칸. 동 · 호 · 연락처는 넣지 않는다."""
 
     stage: Stage = "info"
+    locked: bool | None = None  # 첫 실측 요청 뒤 기본 정보 수정 금지 여부(서버에서 읽은 사실)
     area_m2: float | None = None
     area_basis: Literal["supply", "exclusive"] | None = None
     trades: list[TradeCode] = []

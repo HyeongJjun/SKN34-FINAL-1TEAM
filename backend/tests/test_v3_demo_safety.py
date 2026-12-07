@@ -9,7 +9,7 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import agent_loop, agent_verify, check, context, dispatch, templates, turn
+from app.agent.v3 import agent_loop, agent_verify, check, context, dispatch, hazard, templates, turn
 from app.agent.v3.answer import plan_lines
 from app.agent.v3.schemas import (
     AgentAnswer,
@@ -165,6 +165,195 @@ def test_missing_days_and_multiple_blocks_are_not_summed():
         lines = plan_lines(facts, "floor", days=True)
         assert "작업 일수를 확인하지 못했어요" in lines[0]
         assert "5일" not in " ".join(lines)
+
+
+@pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [
+        (" 줘", True),
+        ("주세요", True),
+        (" 주실래요?", True),
+        ("주실수있나요", True),
+        ("\t주실  수\u3000있나요 ? .! ", True),
+        (" " * 1000 + "주라" + " " * 1000, True),
+        (" " * 1000, False),
+        (" " * 1000 + "주세요 뒤에 다른 요청", False),
+        ("주 세요", False),
+        ("주실 수 있나요 그리고", False),
+    ],
+)
+def test_service_request_suffix_without_backtracking(suffix, expected):
+    assert turn._service_request_end(suffix) is expected
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "stage", "locked", "expected", "action"),
+    [
+        ("내일 실측 요청 보내 줘", "standard", False, "visit_request", "visits_new"),
+        ("내일 실측 요청 보내 줘", "visit", True, "visit_request", "visits_new"),
+        ("실측을 요청해 주세요", "standard", False, "visit_request", "visits_new"),
+        ("실측 요청을 대신 보내 주세요", None, None, "visit_no_project", "start"),
+        ("공사 이름을 우리집으로 바꿔 줘", "standard", False, "project_name", None),
+        ("공사 이름을 우리집으로 바꿔 줘", "visit", True, "project_name_locked", None),
+        ("공사 이름을 우리집으로 바꿔 줘", "standard", True, "project_name_locked", None),
+        ("공사명을 우리집으로 변경해 주세요", None, None, "project_name_no_project", "start"),
+    ],
+)
+def test_service_actions_are_guidance_not_execution(
+    mode, question, stage, locked, expected, action, monkeypatch
+):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", mode == "llm")
+    calls = []
+
+    async def do_for_me(role, schema, messages):
+        assert schema is context.Reading
+        calls.append(role)
+        return context.Reading(
+            kind="new", social="none", danger=[], standalone=question,
+            asks=[context.Ask(text=question, route="do_for_me", trades=[])], brief=[],
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm, "structured", do_for_me)
+    facts = ProjectFacts(stage=stage, locked=locked) if stage else None
+    ctx = CTX.model_copy(
+        update={"mode": mode, "view": "quotes", "project_id": uuid.uuid4() if facts else None}
+    )
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+    answer = result.answer
+    assert calls == (["trade"] if mode == "llm" else [])
+    assert answer.trace.route == "guide" and answer.trace.source == "rule"
+    assert not answer.failed and result.waiting is None
+    assert templates.SERVICE_ACTION[expected] in answer.plain()
+    assert "1372" not in answer.plain() and not check.action_claim(answer.plain())
+    assert not answer.calc and not answer.trace.prompts and not answer.trace.cards
+    if action:
+        assert any(c.action == action for card in answer.cards for c in card.choices)
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "period"),
+    [
+        ("전체 공사 기간도 알려 주고 실측 요청 보내 줘", "전체 공사 기간은 일하는 날로 4일"),
+        ("실측 요청 보내 주고 전체 공사 기간 알려 주세요", "전체 공사 기간은 일하는 날로 4일"),
+        ("전체 공사 기간은 며칠이에요? 실측을 요청해 주세요", "전체 공사 기간은 일하는 날로 4일"),
+        ("전체 공사 기간은 며칠이에요. 실측 요청 보내 줘", "전체 공사 기간은 일하는 날로 4일"),
+        ("실측 요청 보내 줘. 전체 공사 기간은 며칠이에요.", "전체 공사 기간은 일하는 날로 4일"),
+        ("마루 공사는 며칠 걸려요? 공사 이름을 우리집으로 바꿔 줘", "바닥은 일하는 날로 2일"),
+    ],
+)
+def test_service_action_keeps_independent_period_answer(mode, question, period, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+
+    seen = []
+
+    async def read(text, history, **kwargs):
+        seen.append(text)
+        return context.Read(text, turn.GateResult(route="schedule", source="context"))
+
+    monkeypatch.setattr(context, "read", read)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "plan", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=FACTS))
+    answer = result.answer
+    assert period in answer.plain()
+    expected = "project_name" if "공사 이름" in question else "visit_request"
+    assert templates.SERVICE_ACTION[expected] in answer.plain()
+    assert answer.trace.route == "multi"
+    assert any(c.ref == "plan.range" for c in answer.calc)
+    assert not any(c.amount is not None for c in answer.calc)
+    assert not check.action_claim(answer.plain()) and "1372" not in answer.plain()
+    assert not answer.failed and result.waiting is None
+    assert seen == ([question] if mode == "llm" else [])
+
+
+def test_context_emergency_precedes_service_and_period(monkeypatch):
+    question = (
+        "지금 두꺼비집이 계속 내려가고 콘센트가 뜨거운데 실측 요청 보내 줘 "
+        "그리고 전체 공사 기간은 며칠이에요?"
+    )
+    assert not hazard.notices(question)
+    monkeypatch.setattr(settings, "agent_context", True)
+    seen = []
+
+    async def read(text, history, **kwargs):
+        seen.append(text)
+        return context.Read(
+            text, turn.GateResult(route="guide", source="context"), danger=("electric",)
+        )
+
+    monkeypatch.setattr(context, "read", read)
+    ctx = CTX.model_copy(update={"view": "plan", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=FACTS))
+    answer = result.answer
+    assert seen == [question]
+    assert [x.text for s in answer.sections for x in s.sentences] == [
+        *hazard.texts(("electric",)),
+        templates.SAFETY_AFTER,
+    ]
+    assert answer.trace.parts == ["safety"]
+    assert not (answer.calc or answer.cards or answer.unknown or answer.ask or answer.suggest)
+    assert result.waiting is None
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "has_period"),
+    [
+        ("실측 요청 보내 줘. 공사 이름을 우리집으로 바꿔 줘", False),
+        ("공사 이름을 우리집으로 바꿔 줘 그리고 실측 요청 보내 줘", False),
+        ("실측 요청 보내 주고 공사 이름을 우리집으로 바꿔 줘", False),
+        ("전체 공사 기간은 며칠이에요. 실측 요청 보내 줘. 공사 이름을 우리집으로 바꿔 줘", True),
+    ],
+)
+def test_service_actions_keep_both_independent_requests(mode, question, has_period, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    seen = []
+
+    async def read(text, history, **kwargs):
+        seen.append(text)
+        return context.Read(text, turn.GateResult(route="schedule", source="context"))
+
+    monkeypatch.setattr(context, "read", read)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "plan", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=FACTS))
+    answer = result.answer
+    assert seen == ([question] if mode == "llm" else [])
+    assert templates.SERVICE_ACTION["visit_request"] in answer.plain()
+    assert templates.SERVICE_ACTION["project_name"] in answer.plain()
+    assert answer.trace.route == "multi"
+    assert answer.trace.parts.count("guide:-") == 2
+    assert ("전체 공사 기간은 일하는 날로 4일" in answer.plain()) is has_period
+    assert bool(answer.calc) is has_period
+    assert not check.action_claim(answer.plain()) and "1372" not in answer.plain()
+    assert not answer.failed and result.waiting is None
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    "question", ["송금 대신 해 줘", "법적 분쟁 내용증명 대신 작성해 줘", "신고를 대신 해 줘"]
+)
+def test_external_actions_keep_the_original_refusal(mode, question, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", mode == "llm")
+
+    async def do_for_me(role, schema, messages):
+        assert schema is context.Reading
+        return context.Reading(
+            kind="new", social="none", danger=[], standalone=question,
+            asks=[context.Ask(text=question, route="do_for_me", trades=[])], brief=[],
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm, "structured", do_for_me)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "quotes", "project_id": uuid.uuid4()})
+    result = asyncio.run(
+        turn.run_turn(question, ctx, kb=KB, facts=ProjectFacts(stage="visit", locked=True))
+    )
+    answer = result.answer
+    assert answer.trace.route == "out_of_scope"
+    assert "1372" in answer.plain()
+    assert all(line not in answer.plain() for line in templates.SERVICE_ACTION.values())
 
 
 @pytest.mark.parametrize(
