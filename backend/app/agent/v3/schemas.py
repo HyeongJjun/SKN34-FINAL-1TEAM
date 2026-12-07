@@ -137,6 +137,24 @@ class VendorRangeFact(BaseModel):
     end: date
 
 
+class VisitRequestFact(BaseModel):
+    """고객 공사의 실측 요청 식별자와 저장 상태. 확정 날짜는 booked 상태에서만 쓴다."""
+
+    vendor_id: uuid.UUID | None
+    vendor: str
+    trade: TradeCode
+    status: str
+    day: date | None = None
+
+
+class VisitTarget(BaseModel):
+    """문맥 해석이 찾은 실측일 조회 대상. 날짜는 모델에게 받지 않는다."""
+
+    kind: Literal["named", "generic", "ambiguous"]
+    vendor: str | None = None
+    trade: str | None = None
+
+
 class VisitDraftFacts(BaseModel):
     """실측 일정 초안 재료. 기간 · 추천일은 계산 엔진이 만든다(dev-04)."""
 
@@ -178,6 +196,7 @@ class ProjectFacts(BaseModel):
     standard: StandardFacts | None = None
     plan: PlanFacts | None = None
     visit_draft: VisitDraftFacts | None = None
+    visit_requests: list[VisitRequestFact] = []
     estimates: list[EstimateFacts] = []
     floor: list[FloorQuoteFact] = []  # 바닥 참고 금액(면적을 알 때)
     brief: dict[str, str] = {}  # 지금까지 모은 조건(도배 · 목공 브리프 칸)

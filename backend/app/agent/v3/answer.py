@@ -24,6 +24,7 @@ from app.agent.v3.schemas import (
     TradeCode,
     TurnContext,
     UiCard,
+    VisitTarget,
 )
 from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, TAG_TO_CODE
@@ -64,6 +65,8 @@ class Task:
     source_question: str | None = None  # 목공 배정 요청의 원문(없으면 기존 Task.text)
     source_spans: tuple[tuple[int, int, str], ...] | None = None  # 원문에서 검증된 구간만
     brief: tuple[str, ...] = ()  # 고객 사정 메모(고객 말로 확인한 줄)
+    visit_target: VisitTarget | None = None
+    visit_question: str | None = None  # 분해·재작성 전 실측 조회 범위 확인
 
     @property
     def search_text(self) -> str:

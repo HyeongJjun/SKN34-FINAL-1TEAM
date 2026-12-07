@@ -1,6 +1,6 @@
 """일정: 예상 · 확정 공정표 읽어 주기 + 실측 일정 AI 초안 카드(L22, 여섯 번째 에이전트 없음).
 
-- 날짜 · 기간 · 추천일은 계산 엔진 결과(ProjectFacts.plan · visit_draft)만 옮긴다. AI는 날짜를 만들지 않는다.
+- 날짜 · 기간 · 추천일은 저장된 확정 실측과 계산 엔진 결과만 옮긴다. AI는 날짜를 만들지 않는다.
 - 초안 카드: 희망 기간 · 보낼 업체 · [고른 곳에 요청 보내기]. 보내기 · 날짜 확정은 고객이 누른다(AI는 안 함).
 - 업체가 기간을 답한 뒤: 추천 반나절 + 쓴 산식(계산 엔진 basis) + [달력에서 고르기].
 """
@@ -23,13 +23,134 @@ from app.agent.v3.answer import (
     plan_order,
     plan_range,
 )
-from app.agent.v3.schemas import CalcBox, Choice, DraftCard, Section, Sentence, UiCard
+from app.agent.v3.schemas import (
+    CalcBox,
+    Choice,
+    DraftCard,
+    Section,
+    Sentence,
+    UiCard,
+    VisitRequestFact,
+)
 from app.agent.v3.trades import BY_CODE, ORDER_RULES, rules, trades_in
 
 VISIT_Q = re.compile(r"실측|방문\s*(?:날|일정)|희망\s*기간|반나절|언제\s*와|요청\s*(?:보내|초안)")
 CHANGE_Q = re.compile(r"연기|미루|미뤄|바꾸|바꿔|변경|늦춰|당겨|당길")
 VISIT_VIEWS = ("visit_request", "visits", "pick")
 PLAN_CHANGE = "날짜 바꾸기는 공정표 화면에서 해요. 업체가 연기를 요청하면 승인할지 직접 골라요."
+BOOKED_Q = re.compile(r"잡(?:혔|혀|힌)|정해(?:졌|져|진)|확정|예약|수락")
+VISIT_DATE_Q = re.compile(r"언제|날짜|일정|며칠|몇\s*일|무슨\s*날")
+DRAFT_Q = re.compile(
+    r"초안|희망\s*기간|추천|가능|언제.*좋|요청\s*보내|취소|방법|절차|잡(?:아|을|으)|"
+    r"(?:예약|확정)\s*(?:해|하|할)|정해\s*줘"
+)
+GENERIC_VISIT_DATE = re.compile(
+    r"(?:우리\s*집\s*)?(?:실측|방문)\s*(?:일정|날짜|예약)?(?:은|는|이|가|을|를)?"
+    r"\s*(?:언제(?:로)?|며칠|몇\s*일|무슨\s*날)?\s*"
+    r"(?:(?:잡혔|정해졌|확정됐|확정되었|예약됐|예약되었)(?:어|어요|니|나요|죠|지|습니까)|"
+    r"(?:잡혀|정해져|확정돼|예약돼)(?:요|\s*있(?:어요|나요|죠|습니까))|"
+    r"(?:확정|예약)(?:이에요|인가요)?|"
+    r"예요|인가요|이에요|알려\s*(?:줘|주세요)|와요|오나요|오세요)?[\s?!.]*"
+)
+
+
+def vendor_mention(text: str, vendor: str, *, strict: bool = False) -> re.Match[str] | None:
+    """DB 업체명의 정확한 범위만 찾는다. 자유 모드는 기존 조회 문형 경계도 유지한다."""
+    boundary = r"(?=$|[?!.·,]|(?:은|는|이|가|을|를|의|도|만|와|과|이랑|랑|하고|에서|에게)(?=$|\W)"
+    boundary += r"|\s+(?:실측|방문|예약|일정|날짜|언제))" if strict else r"|\W)"
+    return re.search(
+        r"(?<!\w)" + re.escape(" ".join(vendor.split())) + boundary,
+        " ".join(text.split()),
+        re.IGNORECASE,
+    )
+
+
+def rule_visit_targets(text: str, rows: list[VisitRequestFact]) -> list[VisitRequestFact] | None:
+    """모델 없이 해석 가능한 완결된 실측일 조회만 선택한다."""
+    text = " ".join(text.split())
+    if not (BOOKED_Q.search(text) or VISIT_DATE_Q.search(text)):
+        return None
+    if GENERIC_VISIT_DATE.fullmatch(text):
+        return rows
+    matches = []
+    for row in rows:
+        name = vendor_mention(text, row.vendor, strict=True)
+        if name is None:
+            continue
+        tail = re.sub(r"^(?:은|는|이|가|을|를|의|만)(?=$|\W)", "", text[name.end() :], count=1)
+        rest = (text[: name.start()] + tail).strip()
+        if GENERIC_VISIT_DATE.fullmatch(rest):
+            matches.append(row)
+    return matches or None
+
+
+def _booked(task: Task) -> list[str] | None:
+    """확정일 조회 대상과 저장 상태를 분리해 확인한다."""
+    text = " ".join((task.visit_question if task.visit_question is not None else task.text).split())
+    target = task.visit_target
+    clarify = [
+        "어느 업체와 공정의 실측 날짜를 확인할까요? 실측 화면에서 확정 상태를 확인해 주세요."
+    ]
+    no_date = ["확정된 실측 날짜가 없어요. 실측 화면에서 요청 상태를 확인해 주세요."]
+    if target is not None and target.kind == "ambiguous":
+        return clarify
+    if (
+        CHANGE_Q.search(text)
+        or DRAFT_Q.search(text)
+        or CHANGE_Q.search(task.text)
+        or DRAFT_Q.search(task.text)
+    ):
+        return None
+    confirmed = BOOKED_Q.search(text)
+    if target is None and not confirmed and not VISIT_DATE_Q.search(text):
+        if text != task.text and (BOOKED_Q.search(task.text) or VISIT_DATE_Q.search(task.text)):
+            return clarify
+        return None
+    rows = task.facts.visit_requests if task.facts else []
+    if not rows:
+        if (confirmed or target is not None) and task.facts is not None:
+            return ["이 공사에 " + no_date[0]]
+        return None
+
+    matches = []
+    if target is not None:
+        from app.agent.v3.gate import parts_of
+
+        if len(parts_of(task.visit_question or task.text)) != 1:
+            return clarify
+        mentioned = {row.vendor for row in rows if vendor_mention(text, row.vendor)}
+        if target.kind == "named":
+            if mentioned - {target.vendor}:
+                return clarify
+            matches = [
+                row
+                for row in rows
+                if row.vendor == target.vendor
+                and (target.trade is None or row.trade == target.trade)
+            ]
+        elif (
+            target.kind == "generic"
+            and not mentioned
+            and not target.vendor
+            and not target.trade
+            and GENERIC_VISIT_DATE.fullmatch(text)
+        ):
+            matches = rows
+    else:
+        # 문맥 해석이 없으면 원문 전체가 단일 조회 형식인 경우만 답한다.
+        matches = rule_visit_targets(text, rows) or []
+    # 이름이 같아도 서로 다른 업체·공종이면 하나로 고르지 않는다.
+    identities = {(row.vendor_id, row.trade) for row in matches}
+    if len(identities) != 1 or any(row.vendor_id is None for row in matches):
+        return clarify
+    booked = [row for row in matches if row.status == "booked" and row.day is not None]
+    if not booked:
+        return [f"{matches[0].vendor} ({BY_CODE[matches[0].trade].ko})의 " + no_date[0]]
+    if len(booked) != 1:
+        return clarify
+    row = booked[0]
+    return [f"{row.vendor} ({BY_CODE[row.trade].ko}) 실측 확정 날짜는 {templates.md(row.day)}예요."]
+
 
 # 공종 사이 순서만 묻는 완결된 단문. 공법·기간·가격 등 별도 요청은 기존 담당에게 보낸다.
 _WOOD_FIRST = re.compile(
@@ -241,16 +362,24 @@ def run(task: Task, kb: KB) -> Part:
     ):
         return wood_order(order_task, kb)
     part = Part(route="schedule")
-    visit = bool(VISIT_Q.search(task.text)) or task.ctx.view in VISIT_VIEWS
+    visit = (
+        bool(VISIT_Q.search(task.text))
+        or task.ctx.view in VISIT_VIEWS
+        or task.visit_target is not None
+    )
     if period_only(task.text, task.ctx, task.facts) is not None:
         visit = False
-    lines = _draft(part, task) if visit else _plan(part, task)
+    booked = _booked(task) if visit else None
+    lines = booked if booked is not None else (_draft(part, task) if visit else _plan(part, task))
     filled = " ".join(c.note for c in part.calc) + " " + " ".join(lines)
     part.add(
         templates.section(lines, route="schedule"),
         "\n".join([*lines, filled, templates.ALLOWED]),
         calc_text=filled,
     )
+    if booked is not None:
+        part.vendor_request = ()
+        return part
     # 순서 · 준비 질문이면 공통 카드를 덧붙인다(숫자 없음). 모름 문장은 붙이지 않는다
     if not visit and DATE_ONLY.search(task.text) and not AFTER.search(task.text):
         return part

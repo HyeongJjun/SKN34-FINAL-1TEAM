@@ -95,6 +95,7 @@ def ignore_words(facts: ProjectFacts | None) -> list[str]:
     if facts.visit_draft:
         names += [item.vendor for item in facts.visit_draft.ranges]
     names += [item.vendor for item in facts.estimates]
+    names += [item.vendor for item in facts.visit_requests]
     return sorted({name for name in names if name}, key=len, reverse=True)
 
 
