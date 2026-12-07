@@ -44,10 +44,10 @@ from app.agent.v3.schemas import (
 )
 from app.agent.v3.specialists import registered
 from app.agent.v3.specialists.mokgong.agent import (
-    MOLDING_WALLPAPER_CHOICE,
+    molding_wallpaper_choice as _molding_wallpaper_choice,
 )
 from app.agent.v3.specialists.mokgong.agent import (
-    molding_wallpaper_choice as _molding_wallpaper_choice,
+    molding_wallpaper_match,
 )
 from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
@@ -768,7 +768,7 @@ async def _run_turn(
         followup = (
             read is not None
             and masked != customer
-            and MOLDING_WALLPAPER_CHOICE.fullmatch(customer)
+            and molding_wallpaper_match(customer)
             and _molding_wallpaper_choice(masked)
         )
         choice = MOLDING_CHOICE_LAST.search(customer)

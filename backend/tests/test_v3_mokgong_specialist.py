@@ -308,6 +308,17 @@ MOLDING_CHOICE = "몰딩 상태가 좋으면 도배할 때 꼭 교체해야 하�
 MOLDING_CHOICE_EXPLICIT = "몰딩 상태가 좋은데 도배만 다시 하면 몰딩도 교체해야 하나요?"
 
 
+@pytest.mark.parametrize("gap", ["", " ", " \t\n\u3000" * 25000])
+def test_molding_wallpaper_choice_whitespace_and_followup(gap):
+    question = gap + gap.join(MOLDING_CHOICE_EXPLICIT.split()) + gap
+    followup = gap.join(("그럼", "꼭", "교체해야", "하나요?"))
+    assert agent.molding_wallpaper_choice(question)
+    assert agent.molding_wallpaper_match(followup)
+    assert not agent.molding_wallpaper_choice(followup)
+    assert not agent.molding_wallpaper_match(question + "별도 질문")
+    assert not agent.molding_wallpaper_match(followup + gap + "별도 질문")
+
+
 @pytest.mark.parametrize("has_project", [False, True])
 def test_molding_choice_uses_existing_reviewed_card_before_wood_request(monkeypatch, has_project):
     kb = repo_kb()
@@ -463,7 +474,8 @@ def test_molding_wallpaper_choice_with_no_context_read(monkeypatch, molding_turn
     assert answer.trace.route == "trade" and not answer.failed
 
 
-def test_molding_wallpaper_choice_followup(monkeypatch, molding_turn):
+@pytest.mark.parametrize("gap", [" ", " " * 700])
+def test_molding_wallpaper_choice_followup(monkeypatch, molding_turn, gap):
     seen, _, _ = molding_turn
     history = [Turn(role="user", text="몰딩 상태가 좋고 도배만 다시 하려고 해요.")]
 
@@ -477,7 +489,7 @@ def test_molding_wallpaper_choice_followup(monkeypatch, molding_turn):
 
     monkeypatch.setattr(context, "read", read)
     answer = asyncio.run(
-        run_turn("그럼 꼭 교체해야 하나요?", _context(), kb=repo_kb(), history=history)
+        run_turn(f"그럼{gap}꼭 교체해야 하나요?", _context(), kb=repo_kb(), history=history)
     ).answer
     assert seen == [("mokgong", MOLDING_CHOICE)]
     assert answer.trace.route == "trade" and not answer.failed

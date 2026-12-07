@@ -20,22 +20,27 @@ from . import source_policy, topics
 
 logger = logging.getLogger(__name__)
 
-MOLDING_WALLPAPER_CHOICE = re.compile(
-    r"(?:(?:그럼|그러면)\s*)?"
-    r"(?P<condition>몰딩(?:의)?\s*상태가\s*(?:좋으면|좋은데|괜찮으면|괜찮은데)\s*[,，]?\s*)?"
-    r"(?P<wallpaper>도배(?:만|를)?\s*(?:(?:다시|새로)\s*)?"
-    r"(?:하면|할\s*때(?:도|는)?|하는\s*경우(?:에도|에는)?)\s*)?"
-    r"(?P<subject>몰딩(?:도|을|은|이)?\s*)?"
-    r"(?:(?:꼭|반드시)\s*)?"
-    r"(?:(?:교체해야|바꿔야)\s*(?:하나요|하죠|할까요|해요|돼요|되나요)|"
-    r"유지해도\s*(?:되나요|돼요|될까요|괜찮나요))\s*[?？]?"
+_MOLDING_WALLPAPER_CHOICE = re.compile(
+    r"(?:(?:그럼|그러면) ?)?"
+    r"(?P<condition>몰딩(?:의)? ?상태가 ?(?:좋으면|좋은데|괜찮으면|괜찮은데) ?[,，]? ?)?"
+    r"(?P<wallpaper>도배(?:만|를)? ?(?:(?:다시|새로) ?)?"
+    r"(?:하면|할 ?때(?:도|는)?|하는 ?경우(?:에도|에는)?) ?)?"
+    r"(?P<subject>몰딩(?:도|을|은|이)? ?)?"
+    r"(?:(?:꼭|반드시) ?)?"
+    r"(?:(?:교체해야|바꿔야) ?(?:하나요|하죠|할까요|해요|돼요|되나요)|"
+    r"유지해도 ?(?:되나요|돼요|될까요|괜찮나요)) ?[?？]?"
 )
 MOLDING_DOBAE_CARD = "mokgong.choose.molding-dobae-only"
 
 
+def molding_wallpaper_match(text: str) -> re.Match[str] | None:
+    """공백을 한 번 정리하고 반복 없는 고정 길이 패턴으로 확인한다."""
+    return _MOLDING_WALLPAPER_CHOICE.fullmatch(" ".join(text.split()))
+
+
 def molding_wallpaper_choice(text: str) -> bool:
     """도배는 조건이고 몰딩 교체·유지만 묻는 한 물음인지 확인한다."""
-    match = MOLDING_WALLPAPER_CHOICE.fullmatch(text.strip())
+    match = molding_wallpaper_match(text)
     return bool(
         match and match.group("wallpaper") and (match.group("condition") or match.group("subject"))
     )
