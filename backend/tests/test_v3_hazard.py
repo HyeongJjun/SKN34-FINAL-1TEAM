@@ -214,17 +214,59 @@ def test_load_wall_precheck_does_not_capture_ordinary_questions(said):
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
 def test_unchecked_load_wall_gets_fixed_precheck_without_emergency(no_llm, monkeypatch, mode):
-    async def unexpected(*a, **k):
-        pytest.fail("명시적인 구조 확인 질문에 문맥 모델을 호출하지 않는다")
+    seen = []
 
-    monkeypatch.setattr(context, "read", unexpected)
+    async def read(text, history, **kwargs):
+        seen.append(text)
+
+    monkeypatch.setattr(context, "read", read)
     ans = _run(LOAD_WALL_REPRO, mode)
+    assert seen == ([LOAD_WALL_REPRO] if mode == "llm" else [])
     assert [x.text for s in ans.sections for x in s.sentences] == list(hazard.LOAD_WALL_NOTICE)
     assert "확인하기 전에는" in ans.plain() and "철거하거나 절단하지 마세요" in ans.plain()
     assert "119" not in ans.plain() and templates.SAFETY_AFTER not in ans.plain()
     assert ans.trace.parts == ["structure_check"] and not ans.trace.prompts
     assert not (ans.unknown or ans.calc or ans.cards or ans.ask or ans.failed)
     assert no_llm == []
+
+
+def test_load_wall_precheck_keeps_original_when_context_rewrites_question(no_llm, monkeypatch):
+    async def read(text, history, **kwargs):
+        return context.Read(
+            "거실 벽 철거 여부를 알고 싶어요.",
+            GateResult(route="trade", trades=["demolition"], source="context"),
+        )
+
+    monkeypatch.setattr(context, "read", read)
+    ans = _run(LOAD_WALL_REPRO, "llm")
+    assert [x.text for s in ans.sections for x in s.sentences] == list(hazard.LOAD_WALL_NOTICE)
+    assert ans.trace.parts == ["structure_check"] and no_llm == []
+
+
+@pytest.mark.parametrize(
+    ("said", "danger", "want"),
+    [
+        (" 두꺼비집이 계속 내려가고 콘센트가 뜨거워요.", "electric", ELEC),
+        (" 천장이 심하게 처지고 기둥이 흔들려요.", "collapse", FALL),
+    ],
+)
+def test_context_detected_emergency_precedes_load_wall_precheck(
+    no_llm, monkeypatch, said, danger, want
+):
+    question = LOAD_WALL_REPRO + said
+    assert hazard.load_wall_precheck(question)
+    assert not hazard.notices(question)
+    seen = []
+
+    async def read(text, history, **kwargs):
+        seen.append(text)
+        return context.Read(text, GateResult(route="guide", source="context"), danger=(danger,))
+
+    monkeypatch.setattr(context, "read", read)
+    ans = _run(question, "llm")
+    assert seen == [question]
+    _only(ans, want)
+    assert ans.trace.parts == ["safety"] and no_llm == []
 
 
 def test_context_resolved_load_wall_gets_same_precheck(no_llm, monkeypatch):
