@@ -4,10 +4,25 @@
 
 import uuid
 
+import pytest
+
 from app.calc import deadline
 from tests.conftest import query
 from tests.helpers import signup, use
-from tests.test_v3_visit_kit import booked, choose, d, day, notes, offered, pending_jobs, vendor
+from tests.test_v3_visit_kit import (
+    add,
+    answer,
+    ask,
+    booked,
+    choose,
+    d,
+    day,
+    notes,
+    offered,
+    pending_jobs,
+    vendor,
+    visit_of,
+)
 from tests.test_visit_inbox import login
 
 
@@ -167,3 +182,54 @@ def test_change_permissions(api):
     wrong = api.post(f"{base}/changes/{uuid.uuid4()}/withdraw")
     assert wrong.status_code == 404
     assert other
+
+
+@pytest.mark.parametrize("counter", [False, True])
+def test_change_cannot_overlap_another_vendor_in_same_project(api, counter):
+    f = booked(api)
+    r = ask_change(api, f, 8, "pm")
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    other = vendor(api, "other@mitjip.test", "다른도배")
+    use(api, f["token"])
+    assert add(api, f["pid"], other).status_code == 201
+    assert ask(api, f["pid"], [other]).status_code == 201
+    second = visit_of(f["pid"], other)
+    login(api, "other@mitjip.test")
+    assert answer(api, second).status_code == 200
+    use(api, f["token"])
+    assert code(choose(api, f["pid"], second, 6, "am")) == (409, "slot_taken")
+    assert choose(api, f["pid"], second, 8, "pm").status_code == 200
+
+    login(api, f["email"])
+    vendor_url = f"/vendor/visits/{f['visit']}/changes/{cid}"
+    customer_url = f"/projects/{f['pid']}/visits/{f['visit']}/changes/{cid}"
+    slot = {"day": d(8), "half": "pm"}
+    if counter:
+        r = api.post(vendor_url + "/propose", json={"slots": [slot]})
+        assert r.status_code == 200, r.text
+        use(api, f["token"])
+
+    tables = ("visits", "visit_holds", "visit_events", "visit_changes", "visit_proposals")
+    before = [query(f"select * from {table} order by id") for table in tables]
+    r = api.post(customer_url + "/pick", json=slot) if counter else api.post(vendor_url + "/accept")
+    assert code(r) == (409, "slot_taken"), r.text
+    assert [query(f"select * from {table} order by id") for table in tables] == before
+
+    use(api, f["token"])
+    assert api.post(customer_url + "/withdraw").status_code == 200
+    assert code(ask_change(api, f, 8, "pm")) == (409, "slot_taken")
+
+
+def test_change_can_overlap_another_project(api):
+    f = booked(api)
+    other = offered(api, email="other@mitjip.test", customer_email="other-home@mitjip.test")
+    assert choose(api, other["pid"], other["visit"], 8, "pm").status_code == 200
+    use(api, f["token"])
+    r = ask_change(api, f, 8, "pm")
+    assert r.status_code == 201, r.text
+    login(api, f["email"])
+    r = api.post(f"/vendor/visits/{f['visit']}/changes/{r.json()['id']}/accept")
+    assert r.status_code == 200, r.text
+    assert r.json()["booked"]["day"] == d(8)
+    assert r.json()["booked"]["half"] == "pm"
