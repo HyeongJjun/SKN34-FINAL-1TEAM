@@ -600,13 +600,19 @@ def test_grounded_floor_method_survives_overlapping_price_notices(verified):
     )
 
 
-def test_cited_price_check_echo_requires_the_notice_and_no_new_content():
-    duplicate = "실제로 낼 금액은 실측 뒤 업체가 보내는 실측 견적서로 정해요."
+PRICE_CHECK_PARAPHRASES = [
+    "실제로 낼 금액은 실측 뒤 업체가 보내는 실측 견적서로 정해요.",
+    "실제 공사 금액은 실측 후 업체 견적서로 정해져요.",
+    "실제 금액은 현장 실측 뒤 업체 견적서로 정해져요.",
+    "실제 금액은 실측 후 업체 견적서에서 확인해요.",
+    "실제 공사 금액은 현장 실측 후 업체가 보내는 실측 견적서에서 확인해요.",
+]
+
+
+@pytest.mark.parametrize("duplicate", PRICE_CHECK_PARAPHRASES)
+def test_cited_price_check_echo_requires_the_notice_and_no_new_content(duplicate):
     assert agent_loop.echoes(duplicate, [price.CHECK], cited=True)
     assert not agent_loop.echoes(duplicate, [price.NO_AREA], cited=True)
-    assert not agent_loop.echoes(
-        "실제 금액은 실측 뒤 업체 견적서로 정해지지 않아요.", [price.CHECK], cited=True
-    )
     assert not agent_loop.echoes(
         duplicate + " 강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요.",
         [price.CHECK],
@@ -614,8 +620,31 @@ def test_cited_price_check_echo_requires_the_notice_and_no_new_content():
     )
 
 
-@pytest.mark.parametrize("verified", [True, False])
-def test_cited_price_check_echo_is_removed_without_losing_method_or_calculation(verified):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "실제 금액은 실측 뒤 업체 견적서로 정해지지 않아요.",
+        "실제 금액은 실측 전에 업체 견적서로 정해져요.",
+        "실제 금액은 실측 뒤 다른 업체 견적서로 정해져요.",
+        "실제 금액은 실측 뒤 업체 견적서로 정해져요. 부가세는 별도예요.",
+        "실제 공사 금액은 실측 후 업체 견적서에서 철거 추가비까지 확인해요.",
+        "실제 금액은 실측 뒤 업체 견적서로 정해져요. 참고 금액은 460만 원이에요.",
+        "실제 금액은 실측 뒤 업체 견적서로 정해져요. LX 가이드도 확인해요.",
+        "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요.",
+    ],
+)
+def test_cited_price_check_does_not_remove_new_information(text):
+    assert not agent_loop.echoes(text, [price.CHECK], cited=True)
+
+
+@pytest.mark.parametrize(
+    ("verified", "duplicate"),
+    [(True, text) for text in PRICE_CHECK_PARAPHRASES]
+    + [(False, PRICE_CHECK_PARAPHRASES[0]), (False, PRICE_CHECK_PARAPHRASES[3])],
+)
+def test_cited_price_check_echo_is_removed_without_losing_method_or_calculation(
+    verified, duplicate
+):
     kb = repo_kb()
     task = _task("강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요.")
     free = trade_agent.run(task, kb)
@@ -624,14 +653,14 @@ def test_cited_price_check_echo_is_removed_without_losing_method_or_calculation(
     notes = agent_loop.notices(passed)
     assert price.CHECK in notes
     method = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
-    duplicate = "실제로 낼 금액은 실측 뒤 업체가 보내는 실측 견적서로 정해요."
     method_card = kb.cards.by_id["floor.material.kang-vs-ganghwa"]
     price_card = kb.cards.by_id["floor.price.quote-check"]
     st = agent_desk.State(
         desk.FLOOR, cards={c.tag: c for c in (method_card, price_card)}, calc_refs=got.refs
     )
     # 폴백에서도 인용이 남는 문장인지 확인하여 중복 판정까지 검증한다.
-    assert agent_loop.grounded(duplicate, [price_card.tag], kb, task.search_text, st.cards)
+    if not verified:
+        assert agent_loop.grounded(duplicate, [price_card.tag], kb, task.search_text, st.cards)
     sents = [Sentence(text=method, cites=[method_card.tag]),
              Sentence(text=duplicate, cites=[price_card.tag])]  # fmt: skip
     judged = {method: "supported", duplicate: "supported"} if verified else None

@@ -55,11 +55,7 @@ SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
 # 근거 없는 고지 문장의 두 글자 묶음 중 고지 글에 있는 몫(새 숫자가 있으면 남겨요).
 ECHO = 0.4
 DIGITS = re.compile(r"\d[\d,.]*")
-# 실제 금액 확정 고지만 문장 전체가 같은 뜻일 때 근거가 있어도 되풀이로 본다.
-PRICE_CHECK_ECHO = re.compile(
-    r"실제(?:로\s+낼)?\s+금액은\s+실측\s+(?:뒤|후)\s+"
-    r"업체(?:가\s+보내는)?\s+(?:실측\s+)?견적서로\s+정해(?:져)?요[.]?"
-)
+PRICE_CHECK_NOTICE = "실제 금액은 실측 뒤 업체 견적서로 정해져요."
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 # 문장의 두 글자 묶음 중 근거 글에 있는 몫. 카드 문장으로 재면 사람이 쓴 문장의 99.2%가 넘고 엉뚱한 글은 0.8%만 넘어요
@@ -136,12 +132,21 @@ def notices(free: Part) -> list[str]:
     return [x.text for sec in free.sections if sec.source == "template" for x in sec.sentences]
 
 
+def _price_check_key(text: str) -> str:
+    """금액 · 실측 시점 · 견적 주체 · 결정/확인 표현만 정규화한다. 다른 정보는 남긴다."""
+    text = " ".join(text.split()).removesuffix(".")
+    text = re.sub(r"^실제(?:로 낼| 공사) 금액은 ", "실제 금액은 ", text)
+    text = re.sub(r"\b(?:현장 )?실측 (?:뒤|후)\b", "실측 뒤", text)
+    text = re.sub(r"\b업체(?:가 보내는)? (?:실측 )?견적서(?=로 |에서 )", "업체 견적서", text)
+    return re.sub(r"(?:로 정해(?:져)?요|에서 확인해요)$", "로 정해져요", text)
+
+
 def echoes(x: str, notes: list[str], *, cited: bool = False) -> bool:
     """근거가 확인된 문장은 동일 고지나 가격 확정 고지의 재표현만 빼요."""
     if cited:
         return x in notes or (
-            "실제 금액은 실측 뒤 업체 견적서로 정해져요." in notes
-            and PRICE_CHECK_ECHO.fullmatch(x) is not None
+            PRICE_CHECK_NOTICE in notes
+            and _price_check_key(x) == _price_check_key(PRICE_CHECK_NOTICE)
         )
     text = " ".join(notes)
     g = set(bm25.grams(x))
