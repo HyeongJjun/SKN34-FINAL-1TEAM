@@ -94,6 +94,7 @@ def test_missing_days_and_multiple_blocks_are_not_summed():
     ],
 )
 def test_actions_precede_negative_exception_and_no_claim(text):
+    assert check.action_claim(text)
     assert agent_verify.blocked(text)
     sec = Section(sentences=[Sentence(text=text)], source="llm", route="trade")
     kept, _, _ = agent_loop.ground(sec, KB, None, "공사 정보", judged={text: "no_claim"})
@@ -115,6 +116,7 @@ def test_actions_precede_negative_exception_and_no_claim(text):
 )
 def test_user_guidance_and_real_memo_are_preserved(text):
     assert not check.action_claim(text)
+    assert not agent_verify.blocked(text)
     out = check.final(AgentAnswer(sections=[templates.section([text])]))
     assert out.sections[0].sentences[0].text == text
 
@@ -128,6 +130,7 @@ def test_user_guidance_and_real_memo_are_preserved(text):
 )
 def test_answer_uncertainty_is_not_an_action_claim(text):
     assert not check.action_claim(text)
+    assert not agent_verify.blocked(text)
     out = check.final(AgentAnswer(unknown=[text]))
     assert out.unknown == [text] and not out.sections and not out.failed
     out = check.final(AgentAnswer(sections=[templates.section([text])]))
@@ -144,6 +147,10 @@ def test_answer_uncertainty_is_not_an_action_claim(text):
         "제가 보냈어요.",
         "제가 사진을 보냈어요.",
         "이미 업체에 실측 요청을 보냈어요.",
+        "제가 업체에 내일 실측 요청을 보냈어요.",
+        "업체에 이미 실측 요청을 보냈어요.",
+        "제가 바로 보냈어요.",
+        "보냈어요.",
         "요청을 취소하지 않을게요.",
         "공사 정보를 그대로 유지해 드릴게요.",
         "공사 정보를 확정하지 못했습니다.",
@@ -153,8 +160,11 @@ def test_answer_uncertainty_is_not_an_action_claim(text):
 def test_answer_uncertainty_does_not_exempt_action_claims(promise):
     notice = "승인된 근거를 확인하지 못해 답변을 확정하지 못했습니다."
     assert check.action_claim(promise)
+    assert agent_verify.blocked(promise)
     assert check.action_claim(f"{notice} {promise}")
     assert check.action_claim(f"{promise} {notice}")
+    assert agent_verify.blocked(f"{notice} {promise}")
+    assert agent_verify.blocked(f"{promise} {notice}")
     out = check.final(AgentAnswer(sections=[templates.section([promise])]))
     assert out.sections[0].sentences[0].text == check.ACTION_LIMIT
     out = check.final(AgentAnswer(sections=[templates.section([notice, promise])]))
@@ -173,24 +183,45 @@ def test_answer_uncertainty_does_not_exempt_action_claims(promise):
         "고객이 공사 날짜를 확정했어요.",
         "업체가 공사 날짜를 변경했습니다.",
         "고객이 예약을 취소했어요.",
+        "고객님이 공사 날짜를 확정했어요.",
+        "이미 고객이 공사 날짜를 확정했어요.",
+        "업체에서 공사 날짜를 변경했습니다.",
+        "고객님이 업체에 내일 실측 요청을 보냈어요.",
+        "고객이 사진을 보냈고 업체에서 공사 날짜를 변경했습니다.",
+        "고객님이 12.7 공사 날짜를 확정했어요.",
     ],
 )
 def test_reported_sending_is_preserved_but_ai_sending_is_blocked(text):
     promise = "업체에 실측 요청을 보냈어요."
     assert not check.action_claim(text)
+    assert not agent_verify.blocked(text)
     assert check.action_claim(promise)
     assert check.action_claim(f"{text} {promise}")
     assert check.action_claim(f"{promise} {text}")
+    assert agent_verify.blocked(f"{text} {promise}")
+    assert agent_verify.blocked(f"{promise} {text}")
     out = check.final(AgentAnswer(sections=[templates.section([text])]))
     assert [s.text for sec in out.sections for s in sec.sentences] == [text]
-    out = check.final(AgentAnswer(sections=[templates.section([text, promise])]))
-    assert [s.text for sec in out.sections for s in sec.sentences] == [text]
-    assert "AI가 한 일처럼 말함" in out.trace.dropped
+    for texts in ([text, promise], [promise, text]):
+        out = check.final(AgentAnswer(sections=[templates.section(texts)]))
+        assert [s.text for sec in out.sections for s in sec.sentences] == [text]
+        assert "AI가 한 일처럼 말함" in out.trace.dropped
 
 
-def test_customer_status_does_not_exempt_an_ai_action_in_the_same_text():
-    text = "고객이 공사 날짜를 확정했고 제가 공사 정보를 변경했습니다."
+@pytest.mark.parametrize(
+    "text",
+    [
+        "고객이 공사 날짜를 확정했고 제가 공사 정보를 변경했습니다.",
+        "제가 사진을 보냈고 고객이 공사 날짜를 확정했어요.",
+        "고객이 날짜를 확정했고 이미 업체에 실측 요청을 보냈어요.",
+        "고객이 공사 날짜를 확정했고 요청을 취소하지 않을게요.",
+        "제가 업체에서 공사 날짜를 변경했습니다.",
+        "제가 고객이 보낸 사진을 업체에 보냈어요.",
+    ],
+)
+def test_customer_status_does_not_exempt_an_ai_action_in_the_same_text(text):
     assert check.action_claim(text)
+    assert agent_verify.blocked(text)
     out = check.final(AgentAnswer(sections=[templates.section([text])]))
     assert out.sections[0].sentences[0].text == check.ACTION_LIMIT
 

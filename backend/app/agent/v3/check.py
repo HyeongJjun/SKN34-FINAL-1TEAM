@@ -11,6 +11,7 @@
 """
 
 import re
+from itertools import pairwise
 
 from app.agent import intent as intent_model
 from app.agent.v3.schemas import AgentAnswer, Section, Sentence
@@ -31,26 +32,23 @@ URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 AI_ACTS = re.compile(
     r"(?:예약|확정|신청|접수|결제|저장|연락|변경|유지|취소|수정|처리|반영|전송|전달|삭제|바꿔|바꾸|보내|보냈)"
     r"(?:을|를)?\s*(?:안\s*)?(?:하지\s*않|하지\s*못|하지|하|해|했|되|됐|된|할|드릴|드렸)?"
-    r"[^.?!\n]{0,16}(?:드릴게|드렸|둘게|뒀|놨|두었|놓았|할게|하겠|하겠습니다|해줄게|해드릴|해드렸|해놨|했어요|했습니다|됐어요|되었습니다|않을게|않겠|않았어요|못했어요|않았습니다|할\s*거예요|할\s*예정|해\s*드릴\s*예정|게요|겠습니다)"
-    r"|그대로\s*(?:두|둘|놔|놓)[^.?!\n]{0,8}(?:게요|겠습니다|뒀어요|놨어요)"
-    r"|(?<!\w)(?:제가|저는|AI가|AI는|재재가|재재는)\s+(?:이미\s+)?"
-    r"(?:[가-힣]{1,16}(?:을|를)\s+)?보냈(?:어요|습니다)"
-    r"|(?:^|[.!?\n])\s*(?:(?:제가|저는|AI가|AI는|재재가|재재는)\s+)?(?:이미\s+)?"
-    r"(?:업체|시공사)(?:에게|에)\s+(?:실측\s+)?요청을\s+보냈(?:어요|습니다)"
+    r"[^.?!\n]{0,16}?(?:(?P<done>드렸|뒀|놨|두었|놓았|해드렸|해놨|했어요|했습니다|됐어요|되었습니다|않았어요|못했어요|않았습니다|(?:했|됐|냈|았|었)(?:고|으며|지만|는데)(?=\s|$))"
+    r"|드릴게|둘게|할게|하겠|하겠습니다|해줄게|해드릴|않을게|않겠|할\s*거예요|할\s*예정|해\s*드릴\s*예정|게요|겠습니다)"
+    r"|그대로\s*(?:두|둘|놔|놓)[^.?!\n]{0,8}(?:(?P<left_done>뒀어요|놨어요)|게요|겠습니다)"
+    r"|(?P<sent_done>보냈(?:어요|습니다|고|으며|지만|는데))"
 )
 # 답변의 근거 부족으로 판단을 못 했다는 안내는 실제 업무의 확정과 다르다.
 ANSWER_UNCERTAINTY = re.compile(
     r"(?<!\w)답변을\s+확정(?:하지\s*못했(?:습니다|어요)|할\s*수\s*없(?:습니다|어요))"
     r"(?=[.!?\s]|$)"
 )
-# 명시된 고객 · 업체의 단순 완료 상태만 허용한다. AI의 약속이나 복합 절은 제외한다.
-THIRD_PARTY_DONE = re.compile(
-    r"(?:^|(?<=[.!?\n]))[ \t]*(?:고객(?:이|은)|(?:업체|시공사)(?:가|는))[ \t]+"
-    r"(?:(?:이미|직접)[ \t]+)?(?:(?:고객|업체|시공사)(?:에게|에)[ \t]+)?"
-    r"(?:(?:(?:공사|실측|방문|견적|계약|결제|예약)[ \t]+)?"
-    r"(?:날짜|일정|정보|요청|예약|견적서|계약|결제|사진|공정표|업체|내용)(?:을|를)[ \t]+)?"
-    r"(?:예약|확정|신청|접수|결제|저장|연락|변경|유지|취소|수정|처리|반영|전송|전달|삭제)"
-    r"(?:했어요|했습니다)(?=[ \t]*(?:[.!?\n]|$))"
+# 주체와 절 경계를 따로 찾아 행동 동사의 목적어 · 부사와 무관하게 판정한다.
+ACTOR = re.compile(
+    r"(?<!\w)(?:(?P<other>고객(?:님)?(?:이|은|께서)|(?:업체|시공사)(?:가|는|에서))"
+    r"|제가|저는|내가|나는|저희가|저희는|AI가|AI는|재재가|재재는|믿집이|믿집은)(?=\s|$)"
+)
+ACT_BOUNDARY = re.compile(
+    r"[!?;\n]+|(?<!\d)[.,]|[.,](?!\d)|(?:했|됐|냈|았|었)(?:고|으며|지만|는데)(?=\s|$)"
 )
 ACTION_LIMIT = "이 대화로 공사 정보가 변경되거나 요청이 취소되지는 않아요. 실제 변경 · 취소는 해당 화면에서 직접 해 주세요."
 
@@ -68,13 +66,26 @@ def action_claim(text: str) -> bool:
         r"(?:보내|전달|요청|말해)[^.?!]{0,12}(?:세요|보세요)[.!]?$", text
     ):
         text = re.sub(r"['\"‘“][^'\"’”]{1,500}['\"’”]", "", text)
-    allowed = [
-        m.span() for rule in (ANSWER_UNCERTAINTY, THIRD_PARTY_DONE) for m in rule.finditer(text)
-    ]
-    return any(
-        not any(start <= m.start() and m.end() <= end for start, end in allowed)
-        for m in AI_ACTS.finditer(text)
-    )
+    # 절이 끝나거나 주체가 바뀌면 앞 주체를 다음 행동에 적용하지 않는다.
+    clause_starts = {0, len(text), *(m.end() for m in ACT_BOUNDARY.finditer(text))}
+    boundaries = sorted(clause_starts | {m.start() for m in ACTOR.finditer(text)})
+    ai_actor = False
+    for start, end in pairwise(boundaries):
+        if start in clause_starts:
+            ai_actor = False
+        clause = text[start:end].strip()
+        actor = ACTOR.match(clause)
+        if actor and not actor.group("other"):
+            ai_actor = True  # 같은 절에 AI 주체가 있으면 뒤의 고객 · 업체 말로 덮지 않는다.
+        allowed = [m.span() for m in ANSWER_UNCERTAINTY.finditer(clause)]
+        for m in AI_ACTS.finditer(clause):
+            if any(a <= m.start() and m.end() <= b for a, b in allowed):
+                continue
+            done = m.group("done") or m.group("left_done") or m.group("sent_done")
+            if actor and actor.group("other") and done and not ai_actor:
+                continue  # 고객 · 업체가 한 일의 상태 서술만 보존한다.
+            return True  # AI · 주체 생략 실행 주장이나 약속은 차단한다.
+    return False
 
 
 def mask(text: str) -> str:
