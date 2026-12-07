@@ -23,7 +23,15 @@ from app.agent.v3.answer import (
     plan_order,
     plan_range,
 )
-from app.agent.v3.schemas import CalcBox, Choice, DraftCard, Section, Sentence, UiCard, VisitRequestFact
+from app.agent.v3.schemas import (
+    CalcBox,
+    Choice,
+    DraftCard,
+    Section,
+    Sentence,
+    UiCard,
+    VisitRequestFact,
+)
 from app.agent.v3.trades import BY_CODE, ORDER_RULES, rules, trades_in
 
 VISIT_Q = re.compile(r"실측|방문\s*(?:날|일정)|희망\s*기간|반나절|언제\s*와|요청\s*(?:보내|초안)")
@@ -142,6 +150,7 @@ def _booked(task: Task) -> list[str] | None:
         return clarify
     row = booked[0]
     return [f"{row.vendor} ({BY_CODE[row.trade].ko}) 실측 확정 날짜는 {templates.md(row.day)}예요."]
+
 
 # 공종 사이 순서만 묻는 완결된 단문. 공법·기간·가격 등 별도 요청은 기존 담당에게 보낸다.
 _WOOD_FIRST = re.compile(
