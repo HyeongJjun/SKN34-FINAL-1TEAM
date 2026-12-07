@@ -5,7 +5,7 @@
 import { createContext, useContext, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CalcBox, type CalcLine } from "@/components/ui/CalcBox";
-import { md } from "@/lib/format";
+import { md, stripEvidenceSuffix } from "@/lib/format";
 import type { AiAnswer as Answer, AiButton, AiCalc, AiCard, AiChoice, AiTable } from "@/lib/api/chat";
 import s from "./ai.module.css";
 
@@ -125,11 +125,11 @@ export function AiAnswer({ answer, projectId, onPick }: { answer: Answer; projec
   const lead = answer.lead || (lifted ? answer.sections[0].sentences[0] : "");
   return (
     <div className={s.answer}>
-      {lead ? <p className={s.lead}>{lead}</p> : null}
+      {lead ? <p className={s.lead}>{stripEvidenceSuffix(lead)}</p> : null}
       {answer.sections.map((sec, i) => (
         <div key={i} className={s.section}>
           {many && sec.title ? <p className={s.secTitle}><span>{sec.title.replace(/^\[(.+)\]$/, "$1")}</span></p> : null}
-          {(lifted && i === 0 ? sec.sentences.slice(1) : sec.sentences).map((t, j) => <p key={j}>{t}</p>)}
+          {(lifted && i === 0 ? sec.sentences.slice(1) : sec.sentences).map((t, j) => <p key={j}>{stripEvidenceSuffix(t)}</p>)}
           {sec.caution ? <p className={s.caution}><b>주의</b>{sec.caution}</p> : null}
           {sec.tip ? <p className={s.tip}><b>팁</b>{sec.tip}</p> : null}
         </div>

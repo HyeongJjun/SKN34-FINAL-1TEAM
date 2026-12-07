@@ -1,0 +1,11 @@
+04_lhcs_gypsum_rag.csv
+05_lhcs_wallpaper_rag.csv
+07_housing_management_rules_rag.csv
+08_kcs_carpentry_rag.csv
+09_kcs_insulation_rag.csv
+10_kcs_condensation_rag.csv
+11_kcs_wallpaper_rag.csv
+12_housing_bylaws_commentary_rag.csv
+13_interior_guide_book_rag.csv
+14_interior_guide_floor_rag.csv
+15_kcs_flooring_rag.csv

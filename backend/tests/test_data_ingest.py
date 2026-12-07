@@ -759,6 +759,78 @@ def test_activation_transaction_failure_rolls_back_retirement(tmp_path):
     asyncio.run(run())
 
 
+def test_staging_job_repeated_load_preserves_active_rows_and_embeddings(tmp_path, monkeypatch):
+    directory = tmp_path / "processed"
+    directory.mkdir()
+    path, rows = sample(directory, "knowledge")
+    path = path.rename(directory / "00_rag.csv")
+    for index in range(1, 11):
+        (directory / f"{index:02}_rag.csv").write_bytes(path.read_bytes())
+    other_path = tmp_path / "other_rag.csv"
+    other_path.write_bytes(path.read_bytes())
+
+    async def prepare():
+        for file in (path, other_path):
+            version = await load(file)
+            await embed(version, MockEmbedding())
+
+    asyncio.run(prepare())
+    query("UPDATE ref_dataset_versions SET status=true")
+    before_versions = query("SELECT * FROM ref_dataset_versions ORDER BY id")
+    before_rows = query("SELECT * FROM rag_chunks ORDER BY dataset_id,record_key")
+    manifest = tmp_path / "manifest.json"
+
+    def approve_files():
+        manifest.write_text(
+            json.dumps({p.name: ingest.digest_file(p) for p in directory.glob("*.csv")})
+        )
+
+    approve_files()
+    from sqlalchemy.engine import make_url
+
+    url = make_url(ingest.settings.database_url)
+    monkeypatch.setattr(ingest.settings, "app_env", "staging")
+    for name, value in {
+        "DATA_INGEST_STAGING_JOB": "1",
+        "DATA_INGEST_ALLOW_WRITE": "1",
+        "DATA_INGEST_JOB_DIRECTORY": str(directory),
+        "DATA_INGEST_JOB_MANIFEST": str(manifest),
+        "DATA_INGEST_EXPECTED_DB_HOST": url.host,
+        "DATA_INGEST_EXPECTED_DB_PORT": str(url.port or 5432),
+        "DATA_INGEST_EXPECTED_DB_NAME": url.database,
+    }.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(rag, "token_counter", lambda: lambda _: 10)
+    arguments = [
+        "load",
+        "--execute",
+        "--directory",
+        str(directory),
+        "--dataset",
+        path.stem,
+        "--dimensions",
+        "3",
+        "--json",
+    ]
+    for _ in range(2):
+        asyncio.run(ingest.run(ingest.parser().parse_args(arguments)))
+    assert query("SELECT * FROM ref_dataset_versions ORDER BY id") == before_versions
+    assert query("SELECT * FROM rag_chunks ORDER BY dataset_id,record_key") == before_rows
+    rows[0]["source"] = "변경한 출처.pdf"
+    write(path, rows)
+    approve_files()
+    for _ in range(2):
+        asyncio.run(ingest.run(ingest.parser().parse_args(arguments)))
+    old_ids = {v["id"] for v in before_versions}
+    versions = query("SELECT * FROM ref_dataset_versions ORDER BY id")
+    assert [v for v in versions if v["id"] in old_ids] == before_versions
+    new = [v for v in versions if v["id"] not in old_ids]
+    assert len(new) == 1 and new[0]["status"] is False
+    after_rows = query("SELECT * FROM rag_chunks ORDER BY dataset_id,record_key")
+    assert [r for r in after_rows if r["dataset_id"] in old_ids] == before_rows
+    assert len(after_rows) == len(before_rows) + 2
+
+
 def test_activation_cli_requires_explicit_flags_and_preserves_readonly_verify(
     tmp_path, monkeypatch, capsys
 ):
