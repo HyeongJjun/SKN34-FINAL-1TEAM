@@ -292,6 +292,76 @@ def test_visit_cancel_guides_without_changing_status(mode, question, status, exp
 
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "vendors", "expected", "excluded"),
+    [
+        ("알뜰도배는 아니고 한빛도배 실측 요청을 취소해 주세요", ("알뜰도배",), None, "알뜰도배"),
+        (
+            "알뜰도배는 아니고 한빛도배 실측 요청을 취소해 주세요",
+            ("알뜰도배", "한빛도배"),
+            "한빛도배",
+            "알뜰도배",
+        ),
+        (
+            "한빛도배 말고 알뜰도배 실측 요청을 취소해 줘",
+            ("알뜰도배", "한빛도배"),
+            "알뜰도배",
+            "한빛도배",
+        ),
+        ("한빛도배 말고 알뜰도배 실측 요청을 취소해 줘", ("한빛도배",), None, "한빛도배"),
+        (
+            "알뜰도배가 아닌 한빛도배 실측 요청을 취소해 줘",
+            ("알뜰도배", "한빛도배"),
+            "한빛도배",
+            "알뜰도배",
+        ),
+        ("알뜰도배 말고 실측 요청을 취소해 줘", ("알뜰도배", "한빛도배"), None, "알뜰도배"),
+        (
+            "알뜰도배는 아니고 한빛도배랑 다온도배 실측 요청을 취소해 줘",
+            ("알뜰도배", "한빛도배", "다온도배"),
+            None,
+            "알뜰도배",
+        ),
+    ],
+)
+def test_visit_cancel_resolves_only_positive_target(
+    mode, question, vendors, expected, excluded, monkeypatch
+):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", mode == "llm")
+
+    async def do_for_me(role, schema, messages):
+        assert schema is context.Reading
+        return context.Reading(
+            kind="new", social="none", danger=[], standalone=question,
+            asks=[context.Ask(text=question, route="do_for_me", trades=[])], brief=[],
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm, "structured", do_for_me)
+    facts = ProjectFacts(stage="visit", visit_requests=[
+        VisitRequestFact(
+            vendor_id=uuid.uuid4(), vendor=name, trade="dobae",
+            status="booked" if name == "한빛도배" else "requested",
+        ) for name in vendors
+    ])  # fmt: skip
+    before = facts.model_dump()
+    ctx = CTX.model_copy(update={"mode": mode, "view": "visits", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+    plain = result.answer.plain()
+    assert result.answer.trace.route == "guide"
+    assert excluded not in plain
+    if expected is None:
+        assert "업체 카드의" not in plain
+        assert "실측 요청을 찾을 수 없어요" in plain or "업체와 공정을 확인" in plain
+    else:
+        label = "실측 취소" if expected == "한빛도배" else "요청 취소"
+        assert f"{expected} 업체 카드의 {label}" in plain
+        assert "직접" in plain
+    assert "1372" not in plain and not check.action_claim(plain)
+    assert facts.model_dump() == before
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
 def test_visit_cancel_keeps_other_requests_and_does_not_guess_target(mode, monkeypatch):
     monkeypatch.setattr(settings, "agent_context", True)
 
@@ -323,11 +393,16 @@ def test_visit_cancel_keeps_other_requests_and_does_not_guess_target(mode, monke
     assert not check.action_claim(result.answer.plain()) and "1372" not in result.answer.plain()
     for question in (
         "알뜰도배랑 다른업체 실측 요청을 취소해 줘",
-        "알뜰도배 말고 다른업체 실측 요청을 취소해 줘",
+        "알뜰도배 말고 알뜰도배 실측 요청을 취소해 줘",
     ):
         result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
         assert "업체와 공정을 확인" in result.answer.plain()
         assert "업체 카드의" not in result.answer.plain()
+    result = asyncio.run(
+        turn.run_turn("알뜰도배 말고 다른업체 실측 요청을 취소해 줘", ctx, kb=KB, facts=facts)
+    )
+    assert "다른업체 업체 카드의 실측 취소" in result.answer.plain()
+    assert "알뜰도배" not in result.answer.plain()
     for question in (
         "알뜰도배 실측 요청을 취소하지 말아줘",
         "알뜰도배 실측 요청 상태를 알려줘",
