@@ -14,6 +14,10 @@ from tests.conftest import query
 from tests.helpers import PDF, no_surprises, signup, upload, use
 from tests.test_dates import ready
 from tests.test_extras import scheduled
+from tests.test_v3_quote_send import to_v3
+from tests.test_vendor_quote import FULL, url
+from tests.test_visit_inbox import login
+from tests.test_visit_request import home, send
 
 TODAY = today_seoul()
 
@@ -145,6 +149,44 @@ def test_file_from_other_quote_is_409_same_deal_reuse_ok(api):
     v1 = api.post(f"/vendor/deals/{did}/final-quotes", json=body(api)).json()
     again = body(api) | {"file_ids": [v1["files"][0]["file_id"]]}
     assert api.post(f"/vendor/deals/{did}/final-quotes", json=again).status_code == 201
+
+
+def test_final_file_cannot_be_reused_in_another_customers_visit(api):
+    customer, pid, did = scheduled(api)
+    started_in_past(did)
+    r = api.post(f"/vendor/deals/{did}/final-quotes", json=body(api))
+    assert r.status_code == 201, r.text
+    final = r.json()
+    file_id = final["files"][0]["file_id"]
+    vendor = str(query("select vendor_id from deals where id = $1", uuid.UUID(did))[0][0])
+    use(api, customer)
+    assert api.get(f"/projects/{pid}/final-quotes/{final['id']}/files/{file_id}").status_code == 200
+
+    other, p = home(api, "other-home@mitjip.test")
+    r = send(api, p["id"], [vendor])
+    assert r.status_code == 201, r.text
+    visit = r.json()["created"][0]["id"]
+    to_v3(visit, "booked")
+    final_path = f"/projects/{p['id']}/final-quotes/{final['id']}/files/{file_id}"
+    assert api.get(final_path).status_code == 404
+
+    login(api, "maru@mitjip.test")
+    r = api.put(url(visit), json={**FULL, "file_ids": [file_id]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "file_used", r.text
+    assert api.get(url(visit)).json()["draft"] is None
+    assert api.post(f"{url(visit)}/send").status_code == 422
+    assert not query("select 1 from vendor_quote_files where file_id = $1", uuid.UUID(file_id))
+
+    own_file = doc(api, "다른 고객 실측견적서.pdf")
+    assert api.put(url(visit), json={**FULL, "file_ids": [own_file]}).status_code == 200
+    r = api.post(f"{url(visit)}/send")
+    assert r.status_code == 200, r.text
+    quote = r.json()["sent"][0]
+    use(api, other)
+    path = f"/projects/{p['id']}/quotes/{quote['id']}/files"
+    assert api.get(f"{path}/{own_file}").status_code == 200
+    assert api.get(f"{path}/{file_id}").status_code == 404
+    assert api.get(final_path).status_code == 404
 
 
 def _tax(did: str, kind: str) -> None:

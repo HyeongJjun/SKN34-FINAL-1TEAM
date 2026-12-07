@@ -1055,6 +1055,7 @@ async def request_change(
             raise app_error("slot_taken")
     elif data.day <= today:
         raise _invalid("내일부터 골라 주세요.", ["day"])
+    await _no_same_half(s, v, data.day, data.half)
     c = VisitChange(
         id=uuid7(),
         visit_id=v.id,
@@ -1149,6 +1150,7 @@ async def _move_booking(
 ) -> VisitHold:
     """바꾸기를 받는다: 옛 확정 잡기를 풀고 새 반나절을 확정으로 잡는다(차 있으면 409 slot_taken,
     트랜잭션이 통째로 되돌아가 옛 일정 그대로). 요청의 확정 사본 · 기한 일을 새 날로."""
+    await _no_same_half(s, v, day, half)
     await repo.release_holds(s, v.id, now)
     hold = await take_seat(
         s,

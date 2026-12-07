@@ -148,6 +148,41 @@ def test_quote_line_after_visit_uses_9pan_text_and_calc_box():
     assert box and box[0].amount == 299635 and box[0].in_total is False
 
 
+@pytest.mark.parametrize("status", ["requested", "booked"])
+@pytest.mark.parametrize(
+    ("trade", "expected"),
+    [
+        ("dobae", "가구 앞 벽이 보이게 비워 두고"),
+        ("mokgong", "문과 벽 아래가 보이게 짐을 떼어 두고"),
+        ("floor", "바닥이 보이게 짐을 한쪽으로 옮겨 두고"),
+        ("tile", "현관 · 베란다 바닥과 주방 벽이 보이게 짐을 옮겨 두고"),
+    ],
+)
+def test_visit_prep_suggestion_uses_only_active_trade(status, trade, expected):
+    facts = FACTS.model_copy(update={
+        "stage": "visit",
+        "trades": ["dobae", "mokgong", "floor", "tile"],
+        "visit_requests": [
+            VisitRequestFact(
+                vendor_id=uuid.uuid4(), vendor="실측업체", trade=trade,
+                status=status, day=date(2026, 12, 9) if status == "booked" else None,
+            ),
+            VisitRequestFact(
+                vendor_id=uuid.uuid4(), vendor="취소업체",
+                trade="tile" if trade != "tile" else "dobae", status="cancelled",
+            ),
+        ],
+    })  # fmt: skip
+    a = turn("실측 날에는 뭘 준비해요?", facts=facts, view="quotes").answer
+    said = words(a)
+    assert a.trace.route == "guide" and not a.unknown and not a.calc
+    assert expected in said and "철거 · 폐기물이 견적에 들어가는지" in said
+    assert said.count("실측 전날:") == 1
+    assert "실측업체" not in said and "취소업체" not in said
+    assert "확정" not in said and "12.9" not in said
+    assert any(c.kind == "next_step" for c in a.cards)
+
+
 def test_visit_draft_card_before_vendor_answer():
     a = turn("실측 일정 요청 초안 만들어 줘", facts=FACTS, view="visit_request").answer
     assert a.trace.route == "schedule"
@@ -680,6 +715,20 @@ def test_final_keeps_sentences_about_other_things_or_numbers():
     assert "같은 말 되풀이" not in ans.trace.dropped
 
 
+def test_final_deduplicates_only_the_same_standard_calculation():
+    from app.agent.v3.schemas import CalcBox
+
+    total = CalcBox(
+        ref="standard.total", label="시장견적서 합계", amount=4_928_000, note="부가세 포함"
+    )
+    duplicate = total.model_copy(update={"label": "시장견적서"})
+    dobae = total.model_copy(update={"ref": "standard.trades.dobae", "label": "도배"})
+    floor = total.model_copy(update={"ref": "standard.trades.floor", "label": "마루"})
+    different = total.model_copy(update={"amount": 4_927_000})
+    a = check.final(AgentAnswer(calc=[total, duplicate, dobae, floor, different]))
+    assert a.calc == [total, dobae, floor, different]
+
+
 def test_mask_covers_email_rrn_account_but_not_dates():
     t = check.mask("메일 a@b.kr, 900101-1234567, 국민 123456-78-901234, 날짜 2026-11-18")
     assert "a@b.kr" not in t and "900101-1234567" not in t and "123456-78-901234" not in t
@@ -924,6 +973,41 @@ def test_market_standard_says_market_price_not_public(text, view):
     w = words(a)
     assert "시장 단가" in w and "공공" not in w
     assert [c.amount for c in a.calc if c.ref == "standard.total"] == [4070000]
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+def test_market_quote_explanation_keeps_one_notice_and_one_total(monkeypatch, mode):
+    from app.agent.v3 import context
+    from app.agent.v3.schemas import GateResult
+    from app.config import settings
+
+    question = "시장견적서 492만 8천 원은 어떻게 계산됐어요?"
+    facts = MARKET.model_copy(update={"standard": MARKET.standard.model_copy(update={
+        "total": 4_928_000, "supply": 4_480_000, "vat": 448_000,
+    })})  # fmt: skip
+
+    async def read(text, history, **kwargs):
+        return context.Read(text, GateResult(route="quote_explanation", source="context"))
+
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(context, "read", read)
+    a = turn(question, facts=facts, view="visits", mode=mode).answer
+    assert a.trace.route == "quote_explanation"
+    w = words(a)
+    assert w.count("실측 뒤 업체") == 1
+    assert "시장 단가" in w and "공공 기준" not in w
+    assert [(c.ref, c.amount, c.note) for c in a.calc] == [
+        ("standard.total", 4_928_000, "부가세 포함 · 시장 단가 기준")
+    ]
+    card = next(s for s in a.sections if s.source == "card")
+    assert any("doc:screen-c57" in x.cites for x in card.sentences)
+    assert any("doc:screen-c10" in x.cites for x in card.sentences)
+    assert card.tip and "부가세 포함" in card.tip.text and "doc:screen-c07" in card.tip.cites
+    assert {s["ref"] for s in card.sources} == {
+        "doc:screen-c57",
+        "doc:screen-c10",
+        "doc:screen-c07",
+    }
 
 
 def test_public_standard_still_says_public():

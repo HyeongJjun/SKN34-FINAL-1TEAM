@@ -14,7 +14,7 @@ import re
 from itertools import pairwise
 
 from app.agent import intent as intent_model
-from app.agent.v3.schemas import AgentAnswer, Section, Sentence
+from app.agent.v3.schemas import AgentAnswer, CalcBox, Section, Sentence
 from app.knowledge import bm25
 from app.v2 import guard
 
@@ -211,18 +211,45 @@ def _same(a: str, b: str) -> bool:
     )
 
 
+PRICE_CHECK_NOTICE = "실제 금액은 실측 뒤 업체 견적서로 정해져요."
+
+
+def price_check_key(text: str) -> str:
+    """금액 · 실측 시점 · 견적 주체 · 결정/확인 표현만 정규화한다. 다른 정보는 남긴다."""
+    text = " ".join(text.split()).removesuffix(".")
+    text = re.sub(r"^실제(?:로 낼| 공사) 금액은 ", "실제 금액은 ", text)
+    text = re.sub(r"\b(?:현장 )?실측 (?:뒤|후)\b", "실측 뒤", text)
+    text = re.sub(r"\b업체(?:가 보내는)? (?:실측 )?견적서(?=로 |에서 )", "업체 견적서", text)
+    return re.sub(r"(?:로 정해(?:져)?요|에서 확인해요)$", "로 정해져요", text)
+
+
 def _once(sections: list[Section]) -> tuple[list[Section], int]:
     """묶음이 달라도 같은 말은 처음 한 번만(정해 둔 안내와 LLM 글이 같은 말을 할 때).
     두 문장짜리 줄은 겹친 문장만 뺀다. 돌려주는 값: (남은 묶음, 뺀 문장 수)."""
     seen: list[str] = []
     out: list[Section] = []
     gone = 0
+    cited_price_notice = any(
+        sec.route == "quote_explanation"
+        and x.cites
+        and price_check_key(x.text) == price_check_key(PRICE_CHECK_NOTICE)
+        for sec in sections
+        for x in sec.sentences
+    )  # 견적 풀이와 근거 카드의 가격 확정 고지는 근거 쪽을 남긴다.
     for sec in sections:
         kept = []
         for x in sec.sentences:
             parts = [p for p in ENDS.split(x.text) if p.strip()]
-            left = [p for p in parts if not any(_same(a, p) for a in seen)]
-            seen += parts
+            candidates = parts
+            if (
+                cited_price_notice
+                and sec.route == "quote_explanation"
+                and sec.source == "template"
+                and not x.cites
+            ):
+                candidates = [p for p in parts if p != PRICE_CHECK_NOTICE]
+            left = [p for p in candidates if not any(_same(a, p) for a in seen)]
+            seen += candidates
             gone += len(parts) - len(left)
             if left:
                 kept.append(
@@ -231,6 +258,20 @@ def _once(sections: list[Section]) -> tuple[list[Section], int]:
         if kept or sec.caution or sec.tip or sec.sources:
             out.append(sec.model_copy(update={"sentences": kept}))
     return out, gone
+
+
+def _calc_once(boxes: list[CalcBox]) -> list[CalcBox]:
+    """같은 시장견적서 항목의 계산값은 표시 이름만 달라도 한 번만 둔다."""
+    seen: set[str] = set()
+    out = []
+    for box in boxes:
+        if box.ref.startswith("standard."):
+            key = box.model_dump_json(exclude={"label"})
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(box)
+    return out
 
 
 def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
@@ -284,6 +325,7 @@ def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
     return ans.model_copy(
         update={
             "sections": sections,
+            "calc": _calc_once(ans.calc),
             "unknown": unknown,
             "failed": failed,
             "trace": trace,

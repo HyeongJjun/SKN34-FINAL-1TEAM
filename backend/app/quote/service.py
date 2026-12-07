@@ -898,7 +898,10 @@ async def save_draft(
             .join(VendorQuote, VendorQuote.id == VendorQuoteFile.quote_id)
             .where(VendorQuoteFile.file_id.in_(data.file_ids), VendorQuote.visit_id != visit_id)
         )
-        if (await s.execute(used)).first():
+        # 최종견적서에 붙인 파일도 다른 실측 견적서에 재사용할 수 없다.
+        final_files = table("final_quote_files", column("file_id"))
+        in_final = select(final_files.c.file_id).where(final_files.c.file_id.in_(data.file_ids))
+        if (await s.execute(used.union_all(in_final))).first():
             raise AppError(409, "file_used", "다른 견적서에 붙인 파일이에요.")
     if draft is None:
         if rows:  # 다시 올리기: 같은 번호에 버전만 올린다

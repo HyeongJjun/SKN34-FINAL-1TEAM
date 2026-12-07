@@ -1,7 +1,7 @@
 // 재재 대화 → 보드 연동 시험(#197): pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer, visitRowKey, batchOutcome, batchFailText } from "./boardLink.ts";
+import { autoDone, boardStateFor, myVendorRows, boardTarget, clampTarget, stdSource, tradeQuery, withQuery, withTrade, cameFrom, CAME_KEYS, reviewState, vendorView, shortlistBody, compareBasis, scheduleState, quotesTarget, followNow, quoteAction, isWaiting, visitSummary, closedVisitLines, closedVisitSummary, fitTrade, fitVendorOpen, scheduleRedirect, vendorWorkPath, pickRule, pickStateOf, requestSaid, tabVendors, threadOf, pickedOf, stuckSaid, stuckWhy, sendable, requestButton, type BoardAnswer, visitRowKey, batchOutcome, batchFailText } from "./boardLink.ts";
 
 const A = (over: Partial<BoardAnswer> = {}): BoardAnswer => ({ notice: "", sections: [], cards: [], ...over });
 const V = [
@@ -183,6 +183,49 @@ test("기다림 카드는 그 공정의 확정 · 견적서 · 고를 날만 봐
   assert.equal(isWaiting(req, { deal: false, quoted: 0, toPick: 1 }), false);
   assert.equal(isWaiting([{ status: "offered" }], { deal: false, quoted: 0, toPick: 0 }), false);
   assert.equal(isWaiting([], { deal: false, quoted: 0, toPick: 0 }), false);
+});
+
+test("실측 수락 전후와 다녀간 뒤의 안내가 달라요(#382)", () => {
+  const visit = { vendor_name: "알뜰도배" };
+  assert.equal(visitSummary([{ ...visit, status: "picked" }])?.title, "업체 답 기다리는 중");
+  assert.equal(visitSummary([{ ...visit, status: "booked" }])?.title, "실측일 기다리는 중");
+  assert.equal(visitSummary([{ ...visit, status: "booked" }])?.short, "실측 예정");
+  assert.equal(visitSummary([{ ...visit, status: "visited" }])?.title, "실측 견적서 기다리는 중");
+  assert.equal(visitSummary([{ ...visit, status: "cancelled" }]), null);
+});
+
+test("여러 업체의 실측 진행 상태를 섞지 않아요(#382)", () => {
+  const picked = { vendor_name: "알뜰도배", status: "picked" };
+  const booked = { vendor_name: "다른도배", status: "booked" };
+  const cancelled = { vendor_name: "취소도배", status: "cancelled" };
+  for (const rows of [[picked, booked, cancelled], [booked, picked, cancelled]]) {
+    const summary = visitSummary(rows);
+    assert.equal(summary?.title, "업체별 실측 진행 중");
+    assert.match(summary!.detail, /알뜰도배: 업체가 고른 날을 수락하길 기다려요/);
+    assert.match(summary!.detail, /다른도배: 실측 날짜가 확정됐어요/);
+    assert.doesNotMatch(summary!.detail, /취소도배/);
+  }
+});
+
+test("실측 종료 원인은 실제 상태를 따르고 새 요청이 옛 취소보다 우선해요(#382)", () => {
+  const visit = (vendor_id: string, status: string, day: number = 7) => ({ id: `${vendor_id}-${day}`, vendor_id, vendor_name: vendor_id, status, created_at: `2026-12-0${day}T00:00:00Z` });
+  const rows = [
+    visit("A", "booked"), visit("B", "cancelled", 6), visit("C", "expired", 5), visit("D", "declined", 4),
+    visit("A", "cancelled", 3), visit("B", "expired", 2),
+  ];
+  for (const ordered of [rows, [...rows].reverse()]) {
+    assert.deepEqual(closedVisitLines(ordered), ["B: 고객이 실측 요청을 취소했어요", "C: 실측 요청 기한이 지났어요", "D: 업체가 실측 요청을 받지 못한대요"]);
+  }
+  const attempts = [visit("A", "cancelled", 7), visit("A", "expired", 6)];
+  for (const ordered of [attempts, [...attempts].reverse()]) {
+    assert.deepEqual(closedVisitSummary(ordered), {
+      short: "취소", title: "실측 취소 · 다시 요청",
+      detail: "A: 고객이 실측 요청을 취소했어요. 다른 업체에 다시 실측을 요청해 주세요",
+    });
+  }
+  assert.equal(closedVisitSummary([visit("A", "booked"), visit("B", "cancelled")]), null);
+  assert.equal(closedVisitSummary([visit("A", "expired")])?.short, "기한 지남");
+  assert.equal(closedVisitSummary([]), null);
 });
 
 test("보드 이동은 고른 공정 탭 상태로(#234 리뷰): 목공 탭은 도배 견적서 · 확정을 보지 않고 실측 칸까지만", () => {
