@@ -530,7 +530,7 @@ async def _run_turn(
     period_task = period_only(masked, ctx, facts) if button is None and not waiting else None
     if (
         period_task is not None
-        and (period_task.trades or re.search(r"전체|공사|시공", masked))
+        and (period_task.trades or re.search(r"전체", masked))
         and not hazard.notices(customer)
     ):
         part = orchestrator.AGENTS["schedule"](period_task, kb)
@@ -600,6 +600,17 @@ async def _run_turn(
     if warn:
         return _safety(warn, g, ctx, brief)
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
+    if (
+        period_task is not None
+        and ctx.mode == "llm"
+        and facts is not None
+        and not period_task.trades
+        and not re.search(r"전체", masked)
+        and (read is None or not g.trades)
+    ):
+        # 공사·시공만으로는 전체인지 이전 공종인지 알 수 없다. 문맥 해석도 못 정하면 묻는다.
+        g = g.model_copy(update={"route": "ask_back", "trades": [], "candidates": []})
+        ask_prompt = "전체 공사 기간이 궁금하세요, 아니면 특정 공종의 작업 기간이 궁금하세요?"
     before_split: dict[TradeCode, object | None] = {}
     excluded_trades: set[TradeCode] = set()
     if ctx.mode == "llm" and button is None:

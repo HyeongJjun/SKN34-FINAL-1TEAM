@@ -13,6 +13,7 @@ from app.agent.v3 import agent_loop, agent_verify, check, context, dispatch, tem
 from app.agent.v3.answer import plan_lines
 from app.agent.v3.schemas import (
     AgentAnswer,
+    CalcBox,
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
@@ -137,24 +138,24 @@ def test_one_deadline_cancels_every_stage_without_later_calls(stage, monkeypatch
     async def slow(*args, **kwargs):
         started.append(stage)
         try:
-            if stage == "multi" and len(started) == 2:
-                # 두 담당이 시작된 뒤 같은 턴 마감을 만료시켜 준비 시간과 취소 검사를 분리한다.
+            if stage != "multi" or len(started) == 2:
+                # 대상 함수가 시작된 뒤 마감을 만료시켜 준비 시간과 취소 검사를 분리한다.
                 deadline.reschedule(asyncio.get_running_loop().time())
             await asyncio.sleep(10)
         finally:
             stopped.append(stage)
 
-    monkeypatch.setattr(turn, "TURN_SECONDS", 0.02)
-    if stage == "multi":
-        real_timeout_at = asyncio.timeout_at
+    real_timeout_at = asyncio.timeout_at
 
-        def capture_deadline(until):
-            nonlocal deadline
-            deadline = real_timeout_at(until)
-            return deadline
+    def capture_deadline(until):
+        nonlocal deadline
+        timeout = real_timeout_at(until)
+        if deadline is None:
+            deadline = timeout
+        return timeout
 
-        monkeypatch.setattr(turn, "TURN_SECONDS", 5)
-        monkeypatch.setattr(asyncio, "timeout_at", capture_deadline)
+    monkeypatch.setattr(turn, "TURN_SECONDS", 5)
+    monkeypatch.setattr(asyncio, "timeout_at", capture_deadline)
     monkeypatch.setattr(settings, "agent_context", stage == "context")
     if stage == "context":
         monkeypatch.setattr(context, "read", slow)
@@ -198,7 +199,8 @@ def test_one_deadline_cancels_every_stage_without_later_calls(stage, monkeypatch
         assert result.answer.unknown == [turn.FAILED_TEXT]
         assert not result.answer.sections
         await asyncio.sleep(0)
-        assert stopped
+        assert started == stopped
+        assert len(started) == (2 if stage == "multi" else 1)
         if stage == "multi":
             assert len(started) == len(stopped) == 2
 
@@ -283,7 +285,16 @@ def test_price_uses_fact_area_and_never_accepts_same_amount_for_another_area(bas
     assert "25.7평" not in first
 
 
-def test_mixed_price_keeps_the_technical_subtask(monkeypatch):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "강마루 얼마예요? 그리고 바탕은 어떻게 준비해요?",
+        "강마루 가격과 바탕 준비 방법 알려주세요",
+        "강마루 바탕 준비 방법과 가격 알려주세요",
+        "강마루 비용하고 접착제 선택 기준 알려주세요",
+    ],
+)
+def test_mixed_price_keeps_the_technical_subtask(text, monkeypatch):
     from test_v3_floor_price import OWN, _task
 
     from app.agent.v3 import trade_agent
@@ -303,11 +314,76 @@ def test_mixed_price_keeps_the_technical_subtask(monkeypatch):
         return SimpleNamespace(part=part)
 
     monkeypatch.setattr(floor_agent, "loop", technical)
-    task = _task("강마루 얼마예요? 그리고 바탕은 어떻게 준비해요?", facts=OWN)
-    part = asyncio.run(floor_agent.run_llm(task, KB, trade_agent.run(task, KB)))
+    task = _task(text, facts=OWN)
+    free = trade_agent.run(task, KB)
+    part = asyncio.run(floor_agent.run_llm(task, KB, free))
     said = " ".join(x.text for s in part.sections for x in s.sentences)
     assert seen and all("얼마" not in text for text in seen)
     assert "460만 9,000원" in said and "바탕 상태" in said
+    assert part.calc == free.calc
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "강마루와 장판 가격 알려주세요",
+        "강마루 가격과 시공 기간 알려주세요",
+        "강마루 가격 알고 싶어요",
+        "강마루 가격은 4,609,000원인가요?",
+    ],
+)
+def test_calculation_list_does_not_become_a_technical_question(text, monkeypatch):
+    from test_v3_floor_price import OWN, _task
+
+    from app.agent.v3 import trade_agent
+    from app.agent.v3.specialists.floor import agent as floor_agent
+
+    async def forbidden(*args):
+        pytest.fail("자재 나열과 계산 질문만으로 기술 설명을 생성하지 않는다")
+
+    monkeypatch.setattr(floor_agent, "loop", forbidden)
+    task = _task(text, facts=OWN)
+    free = trade_agent.run(task, KB)
+    assert asyncio.run(floor_agent.run_llm(task, KB, free)) == free
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_mixed_price_preserves_calculation_when_technical_generation_is_wrong_or_fails(
+    failed, monkeypatch
+):
+    from test_v3_floor_price import OWN, _task
+
+    from app.agent.v3 import trade_agent
+    from app.agent.v3.answer import Part
+    from app.agent.v3.specialists.floor import agent as floor_agent
+
+    async def technical(task, kb, free):
+        if failed:
+            return SimpleNamespace(part=None)
+        part = Part(route="trade", trade="floor")
+        part.sections = [
+            templates.section(
+                ["25.7평 기준 460만 9,000원이에요.", "바탕 상태를 확인해 주세요."],
+                source="llm",
+                route="trade",
+                trade="floor",
+            )
+        ]
+        part.calc = [CalcBox(label="잘못된 금액", ref="floor.kang.total", amount=1)]
+        return SimpleNamespace(part=part)
+
+    monkeypatch.setattr(floor_agent, "loop", technical)
+    task = _task("강마루 가격과 바탕 준비 방법 알려주세요", facts=OWN)
+    free = trade_agent.run(task, KB)
+    part = asyncio.run(floor_agent.run_llm(task, KB, free))
+    assert part.sections[0].sentences[0] == free.sections[0].sentences[0]
+    assert part.calc == free.calc
+    said = " ".join(x.text for s in part.sections for x in s.sentences)
+    assert "25.7평" not in said
+    if failed:
+        assert turn.FAILED_TEXT in part.unknown
+    else:
+        assert "바탕 상태" in said
 
 
 def test_drying_is_not_construction_duration(monkeypatch):
@@ -427,7 +503,10 @@ def test_final_still_removes_false_promises_from_notice_only_sections(name):
     assert not answer.failed and not answer.sections
 
 
-def test_period_followup_uses_history_instead_of_the_whole_plan(monkeypatch):
+@pytest.mark.parametrize(
+    "text", ["며칠 걸려요?", "공사 기간은 며칠이에요?", "시공 기간 알려주세요"]
+)
+def test_period_followup_uses_history_instead_of_the_whole_plan(text, monkeypatch):
     from app.agent.schemas import Turn
     from app.agent.v3.schemas import GateResult
 
@@ -443,9 +522,21 @@ def test_period_followup_uses_history_instead_of_the_whole_plan(monkeypatch):
         )
 
     monkeypatch.setattr(context, "read", read)
-    answer = asyncio.run(
-        turn.run_turn("며칠 걸려요?", CTX, kb=KB, facts=FACTS, history=history)
-    ).answer
-    assert seen == [("며칠 걸려요?", history)]
+    answer = asyncio.run(turn.run_turn(text, CTX, kb=KB, facts=FACTS, history=history)).answer
+    assert seen == [(text, history)]
     assert answer.sections[0].sentences[0].text.startswith("바닥은 일하는 날로 2일")
     assert "전체 공사 기간" not in answer.plain()
+
+
+@pytest.mark.parametrize("text", ["며칠 걸려요?", "공사 기간은 며칠이에요?"])
+def test_period_without_a_resolved_scope_asks_instead_of_guessing(text, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+
+    async def unresolved(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(context, "read", unresolved)
+    answer = asyncio.run(turn.run_turn(text, CTX, kb=KB, facts=FACTS)).answer
+    assert answer.trace.route == "ask_back"
+    assert "특정 공종" in answer.plain()
+    assert not answer.calc
