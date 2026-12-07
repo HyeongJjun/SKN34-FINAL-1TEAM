@@ -28,12 +28,12 @@ SK Networks Family AI Camp 34기 · FINAL 1팀
 
 ## 🎬 시연 영상
 
-**핵심 기능 시연 (7분 5초)**
+**핵심 기능 시연 (6분 8초 · 1.25배속)**
 
-https://github.com/user-attachments/assets/fe22dfd9-1884-4d4a-a8b0-b2e3c20210df
+https://github.com/user-attachments/assets/a859b788-975b-46d0-b171-de5c2cfaca90
 
-- 흐름: 집 정보부터 시장견적서 · 업체 실측 · 견적 비교 · 공사 일정 · 최종견적서까지 핵심 기능
-- 파일: [시연영상 mp4 내려받기](산출물/8주차/%5B모델배포%5D%20시연영상_SKN34%201Team_믿집%20핵심기능%207분.mp4?raw=true)
+- 흐름: 집 정보부터 시장견적서 · 업체 실측 · 견적 비교 · 업체 바꾸기 · 공사 일정(공사 순서) · 최종견적서까지 핵심 기능
+- 8주차 산출물 원본(1배속): [시연영상 mp4 내려받기](산출물/8주차/%5B모델배포%5D%20시연영상_SKN34%201Team_믿집%20핵심기능%207분.mp4?raw=true)
 
 <br>
 
