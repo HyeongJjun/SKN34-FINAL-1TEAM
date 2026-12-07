@@ -464,6 +464,18 @@ def _safety(warn: list[str], g: GateResult, ctx: TurnContext, brief: tuple[str, 
     return TurnResult(check.final(ans), None, g.label, g.confidence, g.source, brief)
 
 
+def _load_wall_precheck(ctx: TurnContext, brief: tuple[str, ...]) -> TurnResult:
+    """긴급 대피가 아닌 철거 전 확인 안내. 구조·허가 판정을 하지 않는다."""
+    ans = AgentAnswer(
+        sections=[templates.section(list(hazard.LOAD_WALL_NOTICE), route="guide")],
+        trace=Trace(
+            route="guide", trades=["demolition"], policy=["safety"],
+            mode=ctx.mode, parts=["structure_check"],
+        ),
+    )  # fmt: skip
+    return TurnResult(check.final(ans), None, None, None, "rule", brief)
+
+
 async def run_turn(
     text: str,
     ctx: TurnContext,
@@ -545,7 +557,13 @@ async def _run_turn(
         )
         return TurnResult(ans, None, None, None, "rule", memo)
 
-    period_task = period_only(masked, ctx, facts) if button is None and not waiting else None
+    # 구조 확인 문의도 기존 문맥 위험 판정을 먼저 받는다.
+    load_wall = button is None and hazard.load_wall_precheck(customer)
+    period_task = (
+        period_only(masked, ctx, facts)
+        if button is None and not waiting and not load_wall
+        else None
+    )
     if (
         period_task is not None
         and (period_task.trades or re.search(r"전체", masked))
@@ -617,6 +635,9 @@ async def _run_turn(
     warn = hazard.texts(read.danger) if read is not None else hazard.notices(customer)
     if warn:
         return _safety(warn, g, ctx, brief)
+    # 위험이 없을 때만 원문과 문맥으로 확인한 구조 문의에 예방 안내를 적용한다.
+    if load_wall or hazard.load_wall_precheck(masked):
+        return _load_wall_precheck(ctx, brief)
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
     if (
         period_task is not None
