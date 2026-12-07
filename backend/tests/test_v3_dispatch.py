@@ -11,7 +11,16 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import agent_desk, agent_loop, context, dispatch, orchestrator, templates, turn
+from app.agent.v3 import (
+    agent_desk,
+    agent_loop,
+    context,
+    dispatch,
+    llm_mode,
+    orchestrator,
+    templates,
+    turn,
+)
 from app.agent.v3.answer import Part, Task
 from app.agent.v3.schemas import GateResult, TurnContext
 from app.agent.v3.specialists import Specialist
@@ -177,6 +186,62 @@ def test_turn_keeps_completed_trade_evidence_at_deadline(no_llm, monkeypatch, sl
             for sec in answer.sections
             for s in sec.sentences
         )
+
+
+@pytest.mark.parametrize("other", ["timeout", "failed", "completed"])
+def test_partial_timeout_skips_rewrite_of_completed_extract(no_llm, monkeypatch, other):
+    question = "도배만 다시 하는 방법을 알려 주고 몰딩도 꼭 교체해야 하나요?"
+    g = GateResult(route="multi", trades=["dobae", "mokgong"], source="context")
+    asks = (
+        context.Ask(text="도배만 다시 하는 방법을 알려 주세요.", route="trade", trades=["dobae"]),
+        context.Ask(text="몰딩도 꼭 교체해야 하나요?", route="trade", trades=["mokgong"]),
+    )
+    _read_as(monkeypatch, context.Read(question, g, asks=asks))
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(turn, "TURN_SECONDS", 1)
+    monkeypatch.setattr(turn, "registered", dict)
+    ref = "K178"
+    text = KB.ix.by_ref[ref].chunk.text.split(". ")[0] + "."
+    sources = [{"ref": ref, "title": KB.ix.by_ref[ref].doc.title}]
+    rewrites, cancelled = [], []
+
+    async def one(task, kb):
+        if task.trades == ["dobae"]:
+            if other == "timeout":
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    cancelled.append("dobae")
+            if other == "failed":
+                return Part(route="trade", trade="dobae"), False
+            return _part("dobae", "도배 답이에요."), False
+        part = _part("mokgong", text)
+        part.sections[0].source = "extract"
+        part.sections[0].sentences[0].cites = [ref]
+        part.sections[0].sources = sources
+        part.used_chunks = [ref]
+        return part, False
+
+    async def structured(role, schema, messages):
+        assert schema is llm_mode.LlmSection
+        rewrites.append(role)
+        if other == "timeout":
+            await asyncio.Event().wait()
+        return schema(sentences=[{"text": text, "cites": [ref]}])
+
+    monkeypatch.setattr(dispatch, "_one", one)
+    monkeypatch.setattr(llm, "structured", structured)
+    answer = asyncio.run(turn.run_turn(question, CTX, kb=KB)).answer
+    assert not answer.failed
+    assert answer.trace.failed_parts == (other != "completed")
+    assert cancelled == (["dobae"] if other == "timeout" else [])
+    assert rewrites == ([] if other == "timeout" else ["trade"])
+    section = next(s for s in answer.sections if s.trade == "mokgong")
+    assert section.source == ("extract" if other == "timeout" else "llm")
+    assert section.sentences[0].text == text
+    assert section.sentences[0].cites == [ref]
+    assert section.sources == sources
+    assert answer.trace.chunks == [ref]
 
 
 def test_turn_gives_each_desk_the_asked_piece_without_splitting_again(no_llm, monkeypatch):

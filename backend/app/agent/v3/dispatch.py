@@ -27,6 +27,7 @@ class Done:
     names: list[str]
     failed: int
     looped: list[str] = field(default_factory=list)
+    timed_out: bool = False
 
 
 def _loop_of(task: Task):
@@ -65,6 +66,7 @@ async def run(task: Task, kb: KB, tasks: list[Task], *, until: float | None = No
             agent_loop.UNTIL.set(until)  # 각 조각의 작업에만 걸린다
         return await _one(t, kb)
 
+    timed_out = False
     if until is None or not tasks:
         got = await asyncio.gather(*(one(t) for t in tasks))
     else:
@@ -89,6 +91,7 @@ async def run(task: Task, kb: KB, tasks: list[Task], *, until: float | None = No
         ]
         if pending and not any(p.sections or p.calc for p, _ in got):
             raise TimeoutError  # 답한 조각이 없으면 기존 한 턴 실패로 처리한다.
+        timed_out = bool(pending)
     owners = {t.trades[0] for t in tasks if t.route == "trade" and t.trades}
     parts: list[Part] = []
     looped: list[str] = []
@@ -104,7 +107,9 @@ async def run(task: Task, kb: KB, tasks: list[Task], *, until: float | None = No
         parts.append(p)
     failed = sum(1 for p in parts if not p.sections and not p.calc)
     names = [f"{t.route}:{t.trades[0] if t.trades else '-'}" for t in tasks]
-    return Done(_tidy(orchestrator.merge(parts, kb, asked=task.text)), names, failed, looped)
+    return Done(
+        _tidy(orchestrator.merge(parts, kb, asked=task.text)), names, failed, looped, timed_out
+    )
 
 
 def _same(a: str, b: str) -> bool:
