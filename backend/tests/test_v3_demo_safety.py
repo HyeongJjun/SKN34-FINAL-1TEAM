@@ -20,6 +20,7 @@ from app.agent.v3.schemas import (
     Section,
     Sentence,
     TurnContext,
+    VisitRequestFact,
 )
 from app.agent.v3.specialists import Specialist
 from app.agent.v3.specialists.mokgong import agent as wood
@@ -174,12 +175,14 @@ def test_missing_days_and_multiple_blocks_are_not_summed():
         ("주세요", True),
         (" 주실래요?", True),
         ("주실수있나요", True),
+        ("줄 수 있을까요?", True),
         ("\t주실  수\u3000있나요 ? .! ", True),
         (" " * 1000 + "주라" + " " * 1000, True),
         (" " * 1000, False),
         (" " * 1000 + "주세요 뒤에 다른 요청", False),
         ("주 세요", False),
         ("주실 수 있나요 그리고", False),
+        ("줄 수 없나요?", False),
     ],
 )
 def test_service_request_suffix_without_backtracking(suffix, expected):
@@ -230,6 +233,113 @@ def test_service_actions_are_guidance_not_execution(
     assert not answer.calc and not answer.trace.prompts and not answer.trace.cards
     if action:
         assert any(c.action == action for card in answer.cards for c in card.choices)
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "status", "expected"),
+    [
+        ("알뜰도배 실측 요청을 취소해 줘", "requested", "요청 취소"),
+        ("혹시 알뜰도배 실측 요청을 취소해 줄 수 있나요?", "requested", "요청 취소"),
+        ("알뜰도배에서 잡은 실측 요청을 취소해 주세요", "booked", "실측 취소"),
+        (
+            "혹시 알뜰도배플러스 실측을 취소해 주실 수 있나요?",
+            "requested",
+            "실측 요청을 찾을 수 없어요",
+        ),
+        ("알뜰도배의 실측 요청을 취소해 주세요", "offered", "요청 취소"),
+        ("도배 알뜰도배 실측 요청 취소해 줘", "picked", "요청 취소"),
+        ("알뜰도배 실측 일정 취소해 줘", "proposed", "요청 취소"),
+        ("알뜰도배 실측을 취소해 주세요", "booked", "실측 취소"),
+        ("알뜰도배 실측 요청 취소해 줘", "cancelled", "취소할 수 있는"),
+        ("알뜰도배 실측 취소해 줘", "visited", "취소할 수 있는"),
+        ("알뜰도배 실측 취소해 줘", "quoted", "취소할 수 있는"),
+        ("없는업체 실측 요청을 취소해 줘", "requested", "실측 요청을 찾을 수 없어요"),
+        ("실측 요청 취소해 줘", None, "취소할 수 있는"),
+    ],
+)
+def test_visit_cancel_guides_without_changing_status(mode, question, status, expected, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", mode == "llm")
+
+    async def do_for_me(role, schema, messages):
+        assert schema is context.Reading
+        return context.Reading(
+            kind="new", social="none", danger=[], standalone=question,
+            asks=[context.Ask(text=question, route="do_for_me", trades=[])], brief=[],
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm, "structured", do_for_me)
+    rows = [
+        VisitRequestFact(vendor_id=uuid.uuid4(), vendor="알뜰도배", trade="dobae", status=status),
+        VisitRequestFact(vendor_id=uuid.uuid4(), vendor="다른업체", trade="dobae", status="booked"),
+    ] if status else []  # fmt: skip
+    facts = ProjectFacts(stage="visit", visit_requests=rows)
+    before = facts.model_dump()
+    ctx = CTX.model_copy(update={"mode": mode, "view": "quotes", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+    answer = result.answer
+    plain = answer.plain()
+    assert answer.trace.route == "guide" and answer.trace.source == "rule"
+    assert expected in plain
+    assert "1372" not in plain and not check.action_claim(plain)
+    assert "다른업체" not in plain
+    assert not answer.failed and not answer.calc and result.waiting is None
+    assert facts.model_dump() == before
+    if expected in {"요청 취소", "실측 취소"}:
+        assert "알뜰도배" in plain and "직접" in plain
+        assert any(c.action == "visits" for card in answer.cards for c in card.choices)
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+def test_visit_cancel_keeps_other_requests_and_does_not_guess_target(mode, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+
+    async def read(text, history, **kwargs):
+        return context.Read(text, turn.GateResult(route="schedule", source="context"))
+
+    monkeypatch.setattr(context, "read", read)
+    rows = [
+        VisitRequestFact(
+            vendor_id=uuid.uuid4(), vendor="알뜰도배", trade="dobae", status="requested"
+        ),
+        VisitRequestFact(vendor_id=uuid.uuid4(), vendor="다른업체", trade="floor", status="booked"),
+    ]
+    facts = FACTS.model_copy(update={"stage": "visit", "visit_requests": rows})
+    before = facts.model_dump()
+    ctx = CTX.model_copy(update={"mode": mode, "view": "plan", "project_id": uuid.uuid4()})
+    result = asyncio.run(
+        turn.run_turn(
+            "전체 공사 기간은 며칠이에요? 알뜰도배 실측 요청 취소해 줘", ctx, kb=KB, facts=facts
+        )
+    )
+    assert result.answer.trace.route == "multi"
+    assert "전체 공사 기간은 일하는 날로 4일" in result.answer.plain()
+    assert "알뜰도배" in result.answer.plain() and "요청 취소" in result.answer.plain()
+    assert "다른업체" not in result.answer.plain()
+    result = asyncio.run(turn.run_turn("실측 요청을 취소해 줘", ctx, kb=KB, facts=facts))
+    assert "업체와 공정을 확인" in result.answer.plain()
+    assert "알뜰도배" not in result.answer.plain() and "다른업체" not in result.answer.plain()
+    assert not check.action_claim(result.answer.plain()) and "1372" not in result.answer.plain()
+    for question in (
+        "알뜰도배랑 다른업체 실측 요청을 취소해 줘",
+        "알뜰도배 말고 다른업체 실측 요청을 취소해 줘",
+    ):
+        result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+        assert "업체와 공정을 확인" in result.answer.plain()
+        assert "업체 카드의" not in result.answer.plain()
+    for question in (
+        "알뜰도배 실측 요청을 취소하지 말아줘",
+        "알뜰도배 실측 요청 상태를 알려줘",
+    ):
+        assert not turn._service_action(question)
+        result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+        assert "업체 카드의" not in result.answer.plain()
+    assert facts.model_dump() == before
+    guest = ctx.model_copy(update={"project_id": None})
+    result = asyncio.run(turn.run_turn("실측 요청을 취소해 줘", guest, kb=KB))
+    assert "실측 요청을 보낸 공사를 열어 주세요" in result.answer.plain()
+    assert "1372" not in result.answer.plain()
 
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
