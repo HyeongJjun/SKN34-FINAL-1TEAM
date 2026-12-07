@@ -84,7 +84,7 @@ function backSaid(rows: [string, number, string | undefined][]): string {
     const k = n >= 8 ? "" : NOW_TASK[n]?.[0] ?? ""; by.set(k, [...(by.get(k) ?? []), w]);
   }
   const parts = [...by].map(([k, ws]) => (k ? `${ws.join(" · ")}${ws.length > 1 ? " 모두" : ""} '${k}' 차례예요.` : `${ws.join(" · ")} 공사는 끝났어요.`));
-  return `${[...parts, ...current].join(" ")} 이어서 아래 카드에서 진행을 볼 수 있어요.`;
+  return `${[...parts, ...current].join(" ")} ${current.length ? "이어서 아래 카드에서 진행을 볼 수 있어요." : "이어서 아래 카드에서 해요."}`;
 }
 /** 처음 본 공사인지 이 기기에 적어 둬요(가입 인사 · 공사 순서 카드는 처음 한 번만) */
 const SEEN_KEY = (pid: string) => `mj_seen_${pid}`;
@@ -780,7 +780,6 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     cards.push({ key: "wait", node: (
       <>
         <div className={s.wait} role="status"><span className={s.waitBar} aria-hidden="true" /><span>{visitSummary(both)?.title}</span></div>
-        <p>{visitSummary(both)?.detail}.</p>
         <p>기다리는 동안 미리 해 두면 좋은 것들이에요. 다른 업체도 둘러보고 실측을 더 요청할 수 있어요(공정마다 3곳까지).</p>
         <div className={s.row}>
           <button type="button" className={s.boardLink} onClick={() => toBoard(2)}>다른 업체 둘러보기</button>
@@ -1244,7 +1243,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const planDays = (t: string) => new Set((data.win.plan?.days ?? []).filter((d) => d.trade === t).map((d) => d.day)).size || null;
   // 맨 아래 카드 앞 재재 한마디: 지금 단계면 할 일, 지난 단계면 끝난 것, 앞 단계면 아직(글은 화면 문구, 숫자 없음)
   const liveWait = tab === now ? waitOf(active) : null;
-  const liveSay = liveWait ? `${TRADE_WORD[active]} · ${liveWait[0]}. ${liveWait[1]}. 아래 카드에서 진행을 볼 수 있어요.`
+  const liveSay = liveWait ? `${tab === 3 ? `${TRADE_WORD[active]} · ${liveWait[0]}.` : `${eunNeun(TRADE_WORD[active])} 지금 업체 차례예요.`} ${liveWait[1]}. 아래 카드에서 진행을 볼 수 있어요.`
     : tab === now && tab === 3 ? `${TRADE_WORD[active]} · ${visitTaskOf(active)[0]}. ${visitTaskOf(active)[1]}. 아래 카드에서 이어서 진행해요.`
     : tab === now && taskOf(tab, active)
     ? `${eunNeun(TRADE_WORD[active])} 지금 '${taskOf(tab, active)[0]}' 차례예요. ${taskOf(tab, active)[1]}. 아래 카드에서 해요.`

@@ -208,17 +208,23 @@ test("여러 업체의 실측 진행 상태를 섞지 않아요(#382)", () => {
 });
 
 test("실측 종료 원인은 실제 상태를 따르고 새 요청이 옛 취소보다 우선해요(#382)", () => {
-  const visit = (vendor_id: string, status: string, expired_reason?: string) => ({ vendor_id, vendor_name: vendor_id, status, expired_reason });
-  assert.deepEqual(closedVisitLines([
-    visit("A", "booked"), visit("B", "cancelled"), visit("C", "expired", "pick"), visit("D", "declined"),
-    visit("A", "cancelled"), visit("B", "expired", "reply"),
-  ]), ["B: 고객이 실측 요청을 취소했어요", "C: 날짜를 고르는 기한이 지났어요", "D: 업체가 실측 요청을 받지 못한대요"]);
-  assert.deepEqual(closedVisitSummary([visit("A", "cancelled"), visit("A", "expired", "reply")]), {
-    short: "취소", title: "실측 취소 · 다시 요청",
-    detail: "A: 고객이 실측 요청을 취소했어요. 다른 업체에 다시 실측을 요청해 주세요",
-  });
+  const visit = (vendor_id: string, status: string, day: number = 7) => ({ id: `${vendor_id}-${day}`, vendor_id, vendor_name: vendor_id, status, created_at: `2026-12-0${day}T00:00:00Z` });
+  const rows = [
+    visit("A", "booked"), visit("B", "cancelled", 6), visit("C", "expired", 5), visit("D", "declined", 4),
+    visit("A", "cancelled", 3), visit("B", "expired", 2),
+  ];
+  for (const ordered of [rows, [...rows].reverse()]) {
+    assert.deepEqual(closedVisitLines(ordered), ["B: 고객이 실측 요청을 취소했어요", "C: 실측 요청 기한이 지났어요", "D: 업체가 실측 요청을 받지 못한대요"]);
+  }
+  const attempts = [visit("A", "cancelled", 7), visit("A", "expired", 6)];
+  for (const ordered of [attempts, [...attempts].reverse()]) {
+    assert.deepEqual(closedVisitSummary(ordered), {
+      short: "취소", title: "실측 취소 · 다시 요청",
+      detail: "A: 고객이 실측 요청을 취소했어요. 다른 업체에 다시 실측을 요청해 주세요",
+    });
+  }
   assert.equal(closedVisitSummary([visit("A", "booked"), visit("B", "cancelled")]), null);
-  assert.equal(closedVisitSummary([visit("A", "expired", "reply")])?.short, "기한 지남");
+  assert.equal(closedVisitSummary([visit("A", "expired")])?.short, "기한 지남");
   assert.equal(closedVisitSummary([]), null);
 });
 

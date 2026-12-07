@@ -103,7 +103,7 @@ export function visitSummary(visits: { status: string; vendor_name: string }[]) 
   };
 }
 
-type VisitRow = { status: string; vendor_name: string; vendor_id: string | null; expired_reason?: string | null };
+type VisitRow = { id: string; created_at: string; status: string; vendor_name: string; vendor_id: string | null };
 const CLOSED_COPY: Record<string, readonly [string, string]> = {
   cancelled: ["취소", "고객이 실측 요청을 취소했어요"],
   declined: ["거절", "업체가 실측 요청을 받지 못한대요"],
@@ -115,19 +115,19 @@ const CLOSED_COPY: Record<string, readonly [string, string]> = {
 /** 실제 종료 원인만 표시하고, 같은 업체의 새 요청이 있으면 옛 종료 상태를 숨겨요. */
 function currentClosedVisits(visits: VisitRow[]): VisitRow[] {
   const seen = new Set(visits.filter((v) => !CLOSED_VISITS.includes(v.status)).map((v) => v.vendor_id).filter(Boolean));
-  return visits.filter((v) => {
-    if (!CLOSED_VISITS.includes(v.status) || (v.vendor_id && seen.has(v.vendor_id))) return false;
-    if (v.vendor_id) seen.add(v.vendor_id);
-    return true;
-  });
+  return visits.filter((v) => CLOSED_VISITS.includes(v.status))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id))
+    .filter((v) => {
+      if (v.vendor_id && seen.has(v.vendor_id)) return false;
+      if (v.vendor_id) seen.add(v.vendor_id);
+      return true;
+    });
 }
 
+const closedVisitLine = (v: VisitRow) => `${v.vendor_name}: ${CLOSED_COPY[v.status][1]}`;
+
 export function closedVisitLines(visits: VisitRow[]): string[] {
-  return currentClosedVisits(visits).map((v) => {
-    const reason = v.status === "expired" && v.expired_reason === "pick" ? "날짜를 고르는 기한이 지났어요"
-      : v.status === "expired" && v.expired_reason === "reply" ? "업체 답변 기한이 지났어요" : CLOSED_COPY[v.status][1];
-    return `${v.vendor_name}: ${reason}`;
-  });
+  return currentClosedVisits(visits).map(closedVisitLine);
 }
 
 /** 개요의 실측 단계가 남아 있어도 진행 중인 요청이 없다면 종료와 다음 할 일을 알려요. */
@@ -137,7 +137,7 @@ export function closedVisitSummary(visits: VisitRow[]) {
   if (!rows.length) return null;
   const statuses = new Set(rows.map((v) => v.status));
   const short = statuses.size === 1 ? CLOSED_COPY[rows[0].status][0] : "종료";
-  return { short, title: `실측 ${short} · 다시 요청`, detail: `${closedVisitLines(rows).join(". ")}. 다른 업체에 다시 실측을 요청해 주세요` };
+  return { short, title: `실측 ${short} · 다시 요청`, detail: `${rows.map(closedVisitLine).join(". ")}. 다른 업체에 다시 실측을 요청해 주세요` };
 }
 /** 한 공정의 담기 상태: 그 공정 업체를 확정(공사 일정에 그 공정 계약 · 실측에서 고름)했으면 잠그고, 진행 중 실측 업체는 담기 · 빼기를 막아요 */
 export function pickStateOf(trade: string, dealTrades: string[], visits: { trade: string; status: string; vendor_id: string | null }[], left: number): PickState {

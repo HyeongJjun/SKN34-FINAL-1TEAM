@@ -70,7 +70,7 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
   // 큰 단추: 업체 단계에서 한 곳이라도 담았으면 담은 공정의 실측 날짜로, 아니면 지금 할 일 카드로
   const pickedT = step === 2 ? live.filter((x) => x.now === 2 && pickedOf(x.trade) > 0) : [];
   const pickedN = pickedT.reduce((n, x) => n + pickedOf(x.trade), 0);
-  const goLabel = pickedT.length ? `${pickedN}곳 실측 날짜 고르기 ›` : step === 2 ? "대화에서 실측 요청하기 ›" : allSet ? "공사 전 할 일 보기 ›" : waiting ? (step === 3 ? "실측 진행 보기 ›" : "진행 보기 ›") : `${task?.[0] ?? ""} ›`;
+  const goLabel = pickedT.length ? `${pickedN}곳 실측 날짜 고르기 ›` : step === 2 ? "대화에서 실측 요청하기 ›" : allSet ? "공사 전 할 일 보기 ›" : waiting ? (step === 3 ? "보낸 요청 보기 ›" : "진행 보기 ›") : `${task?.[0] ?? ""} ›`;
   // 날짜 막대: 공사 날짜 단계부터 서버가 준 공정별 시작 · 끝 날짜를 한 축에 놓아요
   const ds = trades.flatMap((x) => (x.start && x.end ? [x.start, x.end] : [])).sort();
   const lo = ds[0] ? Date.parse(ds[0]) : 0;
