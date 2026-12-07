@@ -699,3 +699,177 @@ def test_free_molding_direct_question_keeps_single_wood_route(monkeypatch, moldi
     answer = asyncio.run(run_turn(MOLDING_CHOICE_EXPLICIT, ctx, kb=repo_kb())).answer
     assert seen == [("mokgong", MOLDING_CHOICE_EXPLICIT)]
     assert answer.trace.route == "trade" and not answer.failed
+
+
+@pytest.mark.parametrize(
+    ("separator", "assignment"),
+    [(None, "separate")]
+    + [
+        (s, assignment)
+        for s in ("알려 주고 ", "알려 주세요. ", "알려 주세요. 그리고 ")
+        for assignment in ("separate", "combined", "contextual", "contextual_rephrased")
+    ],
+)
+def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, assignment):
+    import json
+
+    from app.agent.v3.specialists.dobae.generation import AnswerOutput
+    from app.agent.v3.specialists.dobae.question import QuestionOutput
+
+    method = "도배만 다시 하는 방법"
+    wood = "몰딩도 꼭 교체해야 하나요?"
+    question = f"{method}을 {separator}{wood}" if separator else f"{method} 알려 주세요"
+    asks = [context.Ask(text=f"{method}을 알려 주세요.", route="trade", trades=["dobae"])]
+    if separator:
+        codes = ["dobae", "mokgong"] if assignment.startswith("contextual") else ["mokgong"]
+        wood_ask = f"도배만 다시 할 때 {wood}" if assignment == "contextual_rephrased" else wood
+        asks.append(context.Ask(text=wood_ask, route="trade", trades=codes))
+    if assignment == "combined":
+        asks = [context.Ask(text=question, route="trade", trades=["dobae", "mokgong"])]
+    interpreted = []
+
+    async def structured(role, schema, messages):
+        if schema is context.Reading:
+            return schema(
+                kind="new", social="none", danger=[], standalone=question, asks=asks, brief=[]
+            )
+        if schema is QuestionOutput:
+            said = json.loads(messages[1][1])["질문"]
+            assert said in question and "몰딩" not in said and method in said
+            interpreted.append(said)
+            return schema(
+                facts=[],
+                request={
+                    "question": method,
+                    "quote": said,
+                    "card_indices": [],
+                    "purpose": "explain",
+                    "answer_items": [method],
+                },
+                trade_mentions=[{"trade": "dobae", "role": "requested", "quote": "도배"}],
+                intent={
+                    "scope": "construction",
+                    "quote": said,
+                    "price_requested": False,
+                    "requested_routes": ["trade"],
+                },
+            )
+        assert schema is AnswerOutput  # 검토 완료된 목공 카드를 다시 쓰지 않는다.
+        # 생성 문장이 없어도 검토된 방법 카드가 원문 요구를 답한다.
+        return schema(answer_points=[])
+
+    async def unexpected(*args, **kwargs):
+        pytest.fail("검토 완료된 카드가 있는데 목공 하위 상담을 호출했어요")
+
+    monkeypatch.setattr(context.llm, "structured", structured)
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", True)
+    monkeypatch.setattr(agent, "_run_assigned", unexpected)
+    kb = repo_kb()
+    seen = []
+    real_run = orchestrator.AGENTS["trade"]
+
+    def observe(task, knowledge):
+        seen.append(task)
+        return real_run(task, knowledge)
+
+    monkeypatch.setitem(orchestrator.AGENTS, "trade", observe)
+    answer = asyncio.run(run_turn(question, _context(), kb=kb)).answer
+    assert sorted(task.trades[0] for task in seen) == (
+        ["dobae", "mokgong"] if separator else ["dobae"]
+    )
+    assert len(interpreted) == 1
+    tasks = {task.trades[0]: task for task in seen}
+    assert tasks["dobae"].text.startswith(method) and "몰딩" not in tasks["dobae"].text
+    assert "초배" in answer.plain() and "정배" in answer.plain()
+    assert "확인하지 못" not in answer.plain() and "확실하게는 모르겠어요" not in answer.plain()
+    assert not answer.failed and not answer.unknown
+    if not separator:
+        assert answer.trace.route == "trade" and answer.trace.trades == ["dobae"]
+        assert answer.trace.cards == ["card:dobae.method.steps@1"]
+        assert {"K188", "K149", "K743", "K189"} <= set(answer.trace.chunks)
+        return
+    assert tasks["mokgong"].text == f"도배만 다시 할 때 {wood}"
+    for task in tasks.values():
+        assert task.source_question == question
+        assert all(question[start:end] == quote for start, end, quote in task.source_spans)
+    assigned = agent._request_for_task(tasks["mokgong"])
+    assert assigned.assigned_question == f"도배만 다시\n{wood}"
+    assert answer.trace.route == "multi" and answer.trace.failed_parts == 0
+    assert sorted(answer.trace.parts) == ["trade:dobae", "trade:mokgong"]
+    assert set(answer.trace.cards) == {
+        "card:dobae.method.steps@1",
+        "card:mokgong.choose.molding-dobae-only@1",
+    }
+    assert {"K188", "K149", "K743", "K189", "K913", "K178", "K136"} <= set(answer.trace.chunks)
+    assert "꼭 교체할 필요는 없어요" in answer.plain()
+
+
+def test_single_molding_question_with_real_context_stays_wood_only(monkeypatch):
+    question = MOLDING_CHOICE_EXPLICIT
+
+    async def structured(role, schema, messages):
+        assert schema is context.Reading
+        return schema(
+            kind="new",
+            social="none",
+            danger=[],
+            standalone=question,
+            asks=[
+                context.Ask(text=question, route="trade", trades=[code])
+                for code in ("dobae", "mokgong")
+            ],
+            brief=[],
+        )
+
+    monkeypatch.setattr(context.llm, "structured", structured)
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", True)
+    answer = asyncio.run(run_turn(question, _context(), kb=repo_kb())).answer
+    assert answer.trace.route == "trade" and answer.trace.trades == ["mokgong"]
+    assert answer.trace.cards == ["card:mokgong.choose.molding-dobae-only@1"]
+    assert {"K913", "K178", "K136"} <= set(answer.trace.chunks)
+    assert "꼭 교체할 필요는 없어요" in answer.plain()
+    assert not answer.failed and not answer.unknown
+
+
+def test_combined_trade_order_is_not_split_into_independent_requests():
+    question = "몰딩을 바꿔 주고 도배할 때 작업 순서는 어떻게 돼요?"
+    asks = (context.Ask(text=question, route="trade", trades=["mokgong", "dobae"]),)
+    task = Task(
+        text=question, route="multi", trades=["mokgong", "dobae"], policy=[], ctx=_context()
+    )
+    assert [t.text for t in turn._ask_tasks(asks, task, own=True, request_asks=asks)] == [
+        question,
+        question,
+    ]
+
+
+def test_independent_request_explicitly_asking_both_trades_keeps_both(monkeypatch):
+    method = "도배만 다시 하는 방법을 알려 주고"
+    order = "도배와 몰딩 작업 순서도 알려 주세요"
+    question = f"{method} {order}."
+    asks = [
+        context.Ask(text="도배만 다시 하는 방법을 알려 주세요.", route="trade", trades=["dobae"]),
+        context.Ask(text=order, route="trade", trades=["dobae", "mokgong"]),
+    ]
+
+    async def structured(role, schema, messages):
+        assert schema is context.Reading
+        return schema(
+            kind="new", social="none", danger=[], standalone=question, asks=asks, brief=[]
+        )
+
+    monkeypatch.setattr(context.llm, "structured", structured)
+    read = asyncio.run(context.read(question, []))
+    assert read is not None and read.gate.route == "multi"
+    task = Task(text=question, route="multi", trades=read.gate.trades, policy=[], ctx=_context())
+    tasks = turn._ask_tasks(read.asks, task, own=read.own, request_asks=read.request_asks)
+    assert [(t.trades, t.text) for t in tasks] == [
+        (["dobae"], method),
+        (["dobae"], order),
+        (["mokgong"], order),
+    ]
+    for t in tasks:
+        assert t.source_question == question
+        assert all(question[start:end] == quote for start, end, quote in t.source_spans)

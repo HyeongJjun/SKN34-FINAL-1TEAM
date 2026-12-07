@@ -328,6 +328,8 @@ def merge(parts: list[Part], kb: KB | None = None, asked: str = "") -> Part:
         out.used_cards.extend(p.used_cards)
         out.used_chunks.extend(p.used_chunks)
         out.dropped.extend(p.dropped)
+        for tag, score in p.scores.items():
+            out.scores[tag] = max(out.scores.get(tag, 0.0), score)
     if failed:
         if out.sections or out.calc:  # 답한 공종이 있으면 못 찾은 공종을 한 줄로
             names = list(dict.fromkeys(k for k in failed if k))
