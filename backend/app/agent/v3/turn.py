@@ -207,8 +207,9 @@ def _visit_cancel_guidance(facts: ProjectFacts | None, question: str) -> str:
     if facts is None:
         return "먼저 실측 요청을 보낸 공사를 열어 주세요. 실측 칸에서 직접 취소할 수 있어요."
     rows = facts.visit_requests
-    match = VISIT_CANCEL_REQUEST.search(question)
-    target = " ".join(question[: match.start()].split()) if match else ""
+    # 서비스 판별과 동일한 마지막 요청 동작을 기준으로 업체를 찾는다.
+    matches = list(VISIT_CANCEL_REQUEST.finditer(question))
+    target = " ".join(question[: matches[-1].start()].split()) if matches else ""
     clarify = (
         "실측 칸에서 취소하려는 업체와 공정을 확인해 주세요. "
         "확정 전이면 요청 취소, 확정된 일정이면 실측 취소를 눌러 이유를 고른 뒤 직접 취소해 주세요."
