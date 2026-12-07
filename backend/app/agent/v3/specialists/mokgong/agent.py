@@ -4,19 +4,60 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from app.agent.v3.answer import KB, Part, Task
+from app.agent.v3 import templates
+from app.agent.v3.answer import KB, Part, Task, card_allowed, use_card
 from app.agent.v3.schemas import Section, Sentence
 from app.knowledge import bm25
 
 from . import source_policy, topics
 
 logger = logging.getLogger(__name__)
+
+_MOLDING_WALLPAPER_CHOICE = re.compile(
+    r"(?:(?:그럼|그러면) ?)?"
+    r"(?P<condition>몰딩(?:의)? ?상태가 ?(?:좋으면|좋은데|괜찮으면|괜찮은데) ?[,，]? ?)?"
+    r"(?P<wallpaper>도배(?:만|를)? ?(?:(?:다시|새로) ?)?"
+    r"(?:하면|할 ?때(?:도|는)?|하는 ?경우(?:에도|에는)?) ?)?"
+    r"(?P<subject>몰딩(?:도|을|은|이)? ?)?"
+    r"(?:(?:꼭|반드시) ?)?"
+    r"(?:(?:교체해야|바꿔야) ?(?:하나요|하죠|할까요|해요|돼요|되나요)|"
+    r"유지해도 ?(?:되나요|돼요|될까요|괜찮나요)) ?[?？]?"
+)
+MOLDING_DOBAE_CARD = "mokgong.choose.molding-dobae-only"
+
+
+def molding_wallpaper_match(text: str) -> re.Match[str] | None:
+    """공백을 한 번 정리하고 반복 없는 고정 길이 패턴으로 확인한다."""
+    return _MOLDING_WALLPAPER_CHOICE.fullmatch(" ".join(text.split()))
+
+
+def molding_wallpaper_choice(text: str) -> bool:
+    """도배는 조건이고 몰딩 교체·유지만 묻는 한 물음인지 확인한다."""
+    match = molding_wallpaper_match(text)
+    if match and match.group("wallpaper") and (match.group("condition") or match.group("subject")):
+        return True
+    # 문맥에서 복원한 물음은 배경 조건의 어미가 달라질 수 있다.
+    # 마지막 명시적 대상과 기존 교체 판단 물음만 확인하고, 독립 물음은 합치지 않는다.
+    from app.agent.v3.gate import JOIN, TRADE_METHOD_ORDER, parts_of
+
+    normalized = " ".join(text.split())
+    background, subject, tail = normalized.rpartition("몰딩")
+    if not subject or "도배만" not in background.replace(" ", ""):
+        return False
+    if len(parts_of(normalized)) != 1:
+        return False
+    if JOIN.search(background) and TRADE_METHOD_ORDER.search(background):
+        return False
+    target = molding_wallpaper_match(subject + tail)
+    return bool(target and target.group("subject") and not target.group("wallpaper"))
+
 
 _APPROVED_CACHE_SHA256 = "eee168b70680cc4d4c2e41f6cb32efd332160fde14518d49b2c02922238e9972"
 _APPROVED_BASE_INDEX_FINGERPRINT = (
@@ -345,6 +386,49 @@ def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
 
 def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
     """공통 카드 · 계산 답을 먼저 만들고, 네트워크 실행은 run_llm이 맡는다."""
+    if (
+        task.trades == ["mokgong"]
+        and not task.slot
+        and not (set(task.policy) - {"my_house"})
+        and molding_wallpaper_choice(task.text)
+    ):
+        card = kb.cards.by_id.get(MOLDING_DOBAE_CARD)
+        if card is not None and card.trade == "mokgong":
+            part = Part(route="trade", trade="mokgong")
+            # 현재 승인 상태·검토 기한·인용 원문을 기존 검증 함수로 확인한다.
+            if _common_answer_approved(Part(used_cards=[card.tag]), kb, task.text):
+                use_card(part, kb, card, route="trade", trade="mokgong", facts=task.facts)
+                if part.sections:
+                    refs = ["K913", "K178"]
+                    if set(refs) <= set(card.cites()):
+                        # 비탈거 마감과 교체 시 접점 보수 근거로 조건부 선택을 안내한다.
+                        # 실제 현장 상태나 교체 필요성을 확정하지 않는다.
+                        n = len(part.sections)
+                        part.add(
+                            Section(
+                                title="[목공]",
+                                route="trade",
+                                trade="mokgong",
+                                source="template",
+                                sentences=[
+                                    Sentence(
+                                        text="몰딩 상태가 좋고 새 벽지 마감에 지장이 없다면 꼭 교체할 필요는 없어요.",
+                                        cites=refs,
+                                    )
+                                ],
+                                sources=[s for s in part.sections[0].sources if s["ref"] in refs],
+                            ),
+                            card_allowed(kb, card),
+                        )
+                        if len(part.sections) > n:
+                            part.sections.insert(0, part.sections.pop())
+                            part.vendor_request = ()  # 결론과 문장별 근거를 함께 보존한다.
+                    if "my_house" in task.policy:
+                        part.add(
+                            templates.section([templates.MY_HOUSE], route="trade", trade="mokgong"),
+                            templates.MY_HOUSE,
+                        )
+                    return part
     return run_common(task, kb)
 
 
@@ -355,6 +439,15 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     if task.ctx.mode != "llm" or not settings.llm_live:
         return free
     if {"price", "period"}.intersection(task.policy):
+        return free
+    # 이미 검증된 단일 교체 판단 카드는 하위 상담 요청 구성보다 먼저 확정한다.
+    # 승인 카드가 없거나 검증이 실패한 경우에는 기존 상담/실패 경로를 유지한다.
+    if (
+        molding_wallpaper_choice(task.text)
+        and free.sections
+        and any(tag.startswith(f"card:{MOLDING_DOBAE_CARD}@") for tag in free.used_cards)
+        and _common_answer_approved(free, kb, task.text)
+    ):
         return free
     try:
         request = _request_for_task(task)

@@ -43,6 +43,12 @@ from app.agent.v3.schemas import (
     UiCard,
 )
 from app.agent.v3.specialists import registered
+from app.agent.v3.specialists.mokgong.agent import (
+    molding_wallpaper_choice as _molding_wallpaper_choice,
+)
+from app.agent.v3.specialists.mokgong.agent import (
+    molding_wallpaper_match,
+)
 from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
 from app.knowledge import search_diagnostics
@@ -335,6 +341,14 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
 
 
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
+
+
+def _one_molding_request(asks: tuple[context.Ask, ...]) -> bool:
+    """원문 복원 전 물음 단위로 확인한다. 같은 물음의 중복 공종 배정만 합친다."""
+    if any(a.route != "trade" or set(a.trades) - {"mokgong", "dobae"} for a in asks):
+        return False
+    questions = {" ".join(a.text.split()) for a in asks}
+    return len(questions) <= 1
 
 
 def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
@@ -721,19 +735,6 @@ async def _run_turn(
     if read is not None:
         masked, g = read.text, read.gate
         waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
-        choice = MOLDING_CHOICE_LAST.search(customer)
-        if (
-            waiting is None
-            and g.route in ("trade", "multi")
-            and "dobae" in g.trades
-            and set(g.trades) <= {"dobae", "mokgong"}
-            and re.search(r"도배\s*만", customer)
-            and len(read.asks) <= 1
-            and choice
-            and "도배" not in choice.group()
-        ):
-            # 끝 물음이 몰딩 교체 여부인데 도배만 배정한 문맥 해석을 바로잡는다.
-            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     else:
         g = gate_mod.gate(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
@@ -764,6 +765,42 @@ async def _run_turn(
     ):
         g = GateResult(route="schedule", policy=policy.policy_of(customer), source="rule")
         social = ""
+    if (
+        button is None
+        and waiting is None
+        and not social
+        and g.route in ("guide", "trade", "multi")
+        and set(g.trades) <= {"dobae", "mokgong"}
+    ):
+        # 원문 복원으로 서로 다른 물음이 같은 마디에 놓여도 독립 요청은 보존한다.
+        one_request = read is None or _one_molding_request(
+            read.request_asks if read.request_asks is not None else read.asks
+        )
+        explicit = one_request and _molding_wallpaper_choice(customer)
+        followup = (
+            read is not None
+            and masked != customer
+            and molding_wallpaper_match(customer)
+            and _molding_wallpaper_choice(masked)
+            and one_request
+        )
+        choice = MOLDING_CHOICE_LAST.search(customer)
+        previous_rule = (
+            read is not None
+            and g.route in ("trade", "multi")
+            and "dobae" in g.trades
+            and re.search(r"도배\s*만", customer)
+            and len(gate_mod.parts_of(customer)) == 1
+            and one_request
+            and len(read.asks) <= 1
+            and choice
+            and "도배" not in choice.group()
+        )
+        if explicit or followup or previous_rule:
+            # 별도 도배 물음이 없는 교체 판단은 목공에 원문 조건까지 전달한다.
+            if explicit:
+                masked = customer
+            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     search_diagnostics.record_decision(
         "gate",
         {
