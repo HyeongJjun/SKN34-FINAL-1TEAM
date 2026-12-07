@@ -29,8 +29,11 @@ ACCOUNT = re.compile(
     r"(?:은행|뱅크)?\s*(?:[:：]\s*)?)(\d[\d\s-]{8,20}\d)"
 )
 URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+ACTION_NOUN = (
+    r"예약|확정|신청|요청|접수|결제|저장|연락|변경|유지|취소|수정|처리|반영|전송|전달|삭제"
+)
 AI_ACTS = re.compile(
-    r"(?:예약|확정|신청|접수|결제|저장|연락|변경|유지|취소|수정|처리|반영|전송|전달|삭제|바꿔|바꾸|보내|보냈)"
+    rf"(?:{ACTION_NOUN}|바꿔|바꾸|보내|보냈)"
     r"(?:을|를)?\s*(?:안\s*)?(?:하지\s*않|하지\s*못|하지|하|해|했|되|됐|된|할|드릴|드렸)?"
     r"[^.?!\n]{0,16}?(?:(?P<done>드렸|뒀|놨|두었|놓았|해드렸|해놨|했어요|했습니다|됐어요|되었습니다|않았어요|못했어요|않았습니다|(?:했|됐|냈|았|었)(?:고|으며|지만|는데)(?=\s|$))"
     r"|드릴게|둘게|할게|하겠|하겠습니다|해줄게|해드릴|않을게|않겠|할\s*거예요|할\s*예정|해\s*드릴\s*예정|게요|겠습니다)"
@@ -48,8 +51,17 @@ ACTOR = re.compile(
     r"|제가|저는|내가|나는|저희가|저희는|AI가|AI는|재재가|재재는|믿집이|믿집은)(?=\s|$)"
 )
 ACT_BOUNDARY = re.compile(
-    r"[!?;\n]+|(?<!\d)[.,]|[.,](?!\d)|(?:했|됐|냈|았|었)(?:고|으며|지만|는데)(?=\s|$)"
+    r"[!?;\n]+|(?<!\d)[.,]|[.,](?!\d)|"
+    r"(?:했|됐|냈|았|었)(?:(?P<coordinate>고|으며)|지만|는데)(?=\s|$)"
 )
+# 업무 행동의 능동 관형형만 수식절 경계로 본다. 일반 형용사와 수동 상태는 제외한다.
+ADNOMINAL_END = re.compile(
+    rf"(?<!\w)(?:(?:{ACTION_NOUN}|선택)(?:한|하는|할|하신|하실|하셨던|했던|하던|해\s*주신)"
+    r"|보낸|보내는|보낼|보내신|보내셨던|보내\s*주(?:신|는)|보내\s*준"
+    r"|바꾼|바꾸는|바꿀|바꾸신|바꾸셨던|바꿔\s*주신)(?=[ \t]+[가-힣])"
+)
+# 받는 곳 등이 새로 나온 생략 주어의 연결절은 같은 주체인지 단정하지 않는다.
+INDIRECT_OBJECT = re.compile(r"(?<!\w)[가-힣]+(?:에게|께|에)(?=\s|$)")
 ACTION_LIMIT = "이 대화로 공사 정보가 변경되거나 요청이 취소되지는 않아요. 실제 변경 · 취소는 해당 화면에서 직접 해 주세요."
 
 LEAK_N = 30
@@ -66,23 +78,33 @@ def action_claim(text: str) -> bool:
         r"(?:보내|전달|요청|말해)[^.?!]{0,12}(?:세요|보세요)[.!]?$", text
     ):
         text = re.sub(r"['\"‘“][^'\"’”]{1,500}['\"’”]", "", text)
-    # 절이 끝나거나 주체가 바뀌면 앞 주체를 다음 행동에 적용하지 않는다.
-    clause_starts = {0, len(text), *(m.end() for m in ACT_BOUNDARY.finditer(text))}
-    boundaries = sorted(clause_starts | {m.start() for m in ACTOR.finditer(text)})
+    clause_starts = {m.end(): bool(m.group("coordinate")) for m in ACT_BOUNDARY.finditer(text)}
+    clause_starts.update({m.end(): False for m in ADNOMINAL_END.finditer(text)})
+    boundaries = sorted({0, len(text), *clause_starts, *(m.start() for m in ACTOR.finditer(text))})
     ai_actor = False
+    other_actor = False
+    completed = False
     for start, end in pairwise(boundaries):
         if start in clause_starts:
+            # 명시 주체의 완료 서술이 -고/-으며로 이어진 경우만 주어를 공유한다.
+            other_actor = clause_starts[start] and other_actor and completed
             ai_actor = False
+            completed = False
         clause = text[start:end].strip()
         actor = ACTOR.match(clause)
-        if actor and not actor.group("other"):
-            ai_actor = True  # 같은 절에 AI 주체가 있으면 뒤의 고객 · 업체 말로 덮지 않는다.
+        if actor:
+            other_actor = bool(actor.group("other"))
+            if not other_actor:
+                ai_actor = True  # 같은 절에 AI 주체가 있으면 뒤의 고객 · 업체 말로 덮지 않는다.
+        elif other_actor and INDIRECT_OBJECT.search(clause):
+            other_actor = False  # 생략 주어가 모호한 연결절은 보수적으로 검사한다.
         allowed = [m.span() for m in ANSWER_UNCERTAINTY.finditer(clause)]
         for m in AI_ACTS.finditer(clause):
             if any(a <= m.start() and m.end() <= b for a, b in allowed):
                 continue
             done = m.group("done") or m.group("left_done") or m.group("sent_done")
-            if actor and actor.group("other") and done and not ai_actor:
+            if other_actor and done and not ai_actor:
+                completed = True
                 continue  # 고객 · 업체가 한 일의 상태 서술만 보존한다.
             return True  # AI · 주체 생략 실행 주장이나 약속은 차단한다.
     return False
