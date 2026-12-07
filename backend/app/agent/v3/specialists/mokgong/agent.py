@@ -45,13 +45,15 @@ def molding_wallpaper_choice(text: str) -> bool:
         return True
     # 문맥에서 복원한 물음은 배경 조건의 어미가 달라질 수 있다.
     # 마지막 명시적 대상과 기존 교체 판단 물음만 확인하고, 독립 물음은 합치지 않는다.
-    from app.agent.v3.gate import parts_of
+    from app.agent.v3.gate import JOIN, TRADE_METHOD_ORDER, parts_of
 
     normalized = " ".join(text.split())
     background, subject, tail = normalized.rpartition("몰딩")
     if not subject or "도배만" not in background.replace(" ", ""):
         return False
     if len(parts_of(normalized)) != 1:
+        return False
+    if JOIN.search(background) and TRADE_METHOD_ORDER.search(background):
         return False
     target = molding_wallpaper_match(subject + tail)
     return bool(target and target.group("subject") and not target.group("wallpaper"))

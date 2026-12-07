@@ -322,6 +322,9 @@ def test_molding_wallpaper_choice_whitespace_and_followup(gap):
 
 def test_molding_choice_uses_explicit_target_in_resolved_question():
     assert agent.molding_wallpaper_choice(MOLDING_CHOICE_REWRITTEN)
+    assert not agent.molding_wallpaper_choice(
+        "도배만 다시 하는 방법을 알려 주고 몰딩도 꼭 교체해야 하나요?"
+    )
     assert not agent.molding_wallpaper_choice(MOLDING_CHOICE_REWRITTEN + " 도배 방법도 알려주세요.")
     assert not agent.molding_wallpaper_choice(
         "몰딩 상태가 좋고 도배만 다시 하려는데 문틀도 꼭 교체해야 하나요?"
@@ -331,8 +334,8 @@ def test_molding_choice_uses_explicit_target_in_resolved_question():
 def test_resolved_molding_request_does_not_merge_distinct_dobae_ask():
     molding = context.Ask(text=MOLDING_CHOICE_REWRITTEN, route="trade", trades=["mokgong"])
     wallpaper = context.Ask(text="도배 시공 방법도 알려주세요.", route="trade", trades=["dobae"])
-    assert turn._one_molding_request((molding,), "그럼 꼭 교체해야 하나요?")
-    assert not turn._one_molding_request((molding, wallpaper), "그럼 꼭 교체해야 하나요?")
+    assert turn._one_molding_request((molding,))
+    assert not turn._one_molding_request((molding, wallpaper))
 
 
 @pytest.mark.parametrize("has_project", [False, True])
@@ -601,3 +604,98 @@ def test_molding_and_independent_wallpaper_question_keep_both_parts(monkeypatch,
     assert answer.trace.failed_parts == 1
     assert evidence in answer.trace.chunks
     assert abstention in answer.plain()
+
+
+def test_free_molding_and_independent_wallpaper_question_keep_both_parts(molding_turn):
+    seen, _, _ = molding_turn
+    question = "도배만 다시 하는 방법을 알려 주고 몰딩도 꼭 교체해야 하나요?"
+    ctx = _context().model_copy(update={"mode": "free"})
+    facts = ProjectFacts(trades=["dobae", "mokgong"])
+    answer = asyncio.run(run_turn(question, ctx, kb=repo_kb(), facts=facts)).answer
+    assert answer.trace.route == "multi"
+    assert {trade for trade, _ in seen} == {"dobae", "mokgong"}
+
+
+@pytest.mark.parametrize("has_project", [False, True])
+@pytest.mark.parametrize("independent", [False, True])
+def test_molding_preserves_context_request_units_before_own_words(
+    monkeypatch, molding_turn, has_project, independent
+):
+    seen, _, abstention = molding_turn
+    question = (
+        "도배만 다시 하는 방법을 알려 주고 몰딩도 꼭 교체해야 하나요?"
+        if independent
+        else MOLDING_CHOICE_REWRITTEN
+    )
+    wood = "몰딩도 꼭 교체해야 하나요?" if independent else question
+    wallpaper = "도배만 다시 하는 방법을 알려 주세요." if independent else question
+    model_asks = [
+        context.Ask(text=wallpaper, route="trade", trades=["dobae"]),
+        context.Ask(text=wood, route="trade", trades=["mokgong"]),
+    ]
+    assert len(gate.parts_of(question)) == 1
+
+    async def structured(role, schema, messages):
+        assert schema is context.Reading
+        return schema(
+            kind="new",
+            social="none",
+            danger=[],
+            standalone=question,
+            asks=model_asks,
+            brief=[],
+        )
+
+    monkeypatch.setattr(context.llm, "structured", structured)
+    read = asyncio.run(context.read(question, [], has_project=has_project))
+    assert read is not None and read.gate.route == "multi"
+    # 두 물음이 같은 원문 마디를 찾아도 원래 요청 단위가 사라지지 않는다.
+    assert [a.text for a in read.asks] == [question, question]
+    assert read.request_asks == tuple(model_asks)
+    assert turn._one_molding_request(read.request_asks) is not independent
+
+    run_trade = orchestrator.AGENTS["trade"]
+
+    def answered_trade(task, kb):
+        if task.trades != ["dobae"]:
+            return run_trade(task, kb)
+        seen.append(("dobae", task.text))
+        return Part(
+            route="trade",
+            trade="dobae",
+            sections=[
+                Section(
+                    route="trade",
+                    trade="dobae",
+                    source="template",
+                    sentences=[Sentence(text="도배 전에는 벽 바탕을 확인해 주세요.")],
+                )
+            ],
+        )
+
+    monkeypatch.setitem(orchestrator.AGENTS, "trade", answered_trade)
+    facts = ProjectFacts(trades=["mokgong", "dobae"]) if has_project else None
+    answer = asyncio.run(run_turn(question, _context(), kb=repo_kb(), facts=facts)).answer
+    expected = ["dobae", "mokgong"] if independent else ["mokgong"]
+    assert sorted(code for code, _ in seen) == sorted(expected)
+    assert answer.trace.route == ("multi" if independent else "trade")
+    assert set(answer.trace.trades) == set(expected)
+    assert ("도배 전에는 벽 바탕을 확인해 주세요." in answer.plain()) is independent
+    assert "몰딩 유지 가능 여부" in answer.plain()
+    assert abstention not in answer.plain()
+    assert not answer.failed and answer.trace.failed_parts == 0
+
+
+def test_free_molding_direct_question_keeps_single_wood_route(monkeypatch, molding_turn):
+    seen, _, _ = molding_turn
+    monkeypatch.setattr(
+        gate,
+        "gate",
+        lambda *args, **kwargs: GateResult(
+            route="multi", trades=["dobae", "mokgong"], source="rule"
+        ),
+    )
+    ctx = _context().model_copy(update={"mode": "free"})
+    answer = asyncio.run(run_turn(MOLDING_CHOICE_EXPLICIT, ctx, kb=repo_kb())).answer
+    assert seen == [("mokgong", MOLDING_CHOICE_EXPLICIT)]
+    assert answer.trace.route == "trade" and not answer.failed
