@@ -55,6 +55,11 @@ SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
 # 근거 없는 고지 문장의 두 글자 묶음 중 고지 글에 있는 몫(새 숫자가 있으면 남겨요).
 ECHO = 0.4
 DIGITS = re.compile(r"\d[\d,.]*")
+# 실제 금액 확정 고지만 문장 전체가 같은 뜻일 때 근거가 있어도 되풀이로 본다.
+PRICE_CHECK_ECHO = re.compile(
+    r"실제(?:로\s+낼)?\s+금액은\s+실측\s+(?:뒤|후)\s+"
+    r"업체(?:가\s+보내는)?\s+(?:실측\s+)?견적서로\s+정해(?:져)?요[.]?"
+)
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 # 문장의 두 글자 묶음 중 근거 글에 있는 몫. 카드 문장으로 재면 사람이 쓴 문장의 99.2%가 넘고 엉뚱한 글은 0.8%만 넘어요
@@ -132,9 +137,12 @@ def notices(free: Part) -> list[str]:
 
 
 def echoes(x: str, notes: list[str], *, cited: bool = False) -> bool:
-    """근거가 확인된 문장은 고지와 동일할 때만 빼요. 낱말이 겹쳐도 새 사실일 수 있어요."""
+    """근거가 확인된 문장은 동일 고지나 가격 확정 고지의 재표현만 빼요."""
     if cited:
-        return x in notes
+        return x in notes or (
+            "실제 금액은 실측 뒤 업체 견적서로 정해져요." in notes
+            and PRICE_CHECK_ECHO.fullmatch(x) is not None
+        )
     text = " ".join(notes)
     g = set(bm25.grams(x))
     if not g or not set(DIGITS.findall(x)) <= set(DIGITS.findall(text)):
