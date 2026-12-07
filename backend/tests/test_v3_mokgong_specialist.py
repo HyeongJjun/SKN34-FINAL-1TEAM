@@ -702,15 +702,15 @@ def test_free_molding_direct_question_keeps_single_wood_route(monkeypatch, moldi
 
 
 @pytest.mark.parametrize(
-    ("separator", "combined"),
-    [(None, False)]
+    ("separator", "assignment"),
+    [(None, "separate")]
     + [
-        (s, c)
+        (s, assignment)
         for s in ("알려 주고 ", "알려 주세요. ", "알려 주세요. 그리고 ")
-        for c in (False, True)
+        for assignment in ("separate", "combined", "contextual", "contextual_rephrased")
     ],
 )
-def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, combined):
+def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, assignment):
     import json
 
     from app.agent.v3.specialists.dobae.generation import AnswerOutput
@@ -721,9 +721,12 @@ def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, combined):
     question = f"{method}을 {separator}{wood}" if separator else f"{method} 알려 주세요"
     asks = [context.Ask(text=f"{method}을 알려 주세요.", route="trade", trades=["dobae"])]
     if separator:
-        asks.append(context.Ask(text=wood, route="trade", trades=["mokgong"]))
-    if combined:
+        codes = ["dobae", "mokgong"] if assignment.startswith("contextual") else ["mokgong"]
+        wood_ask = f"도배만 다시 할 때 {wood}" if assignment == "contextual_rephrased" else wood
+        asks.append(context.Ask(text=wood_ask, route="trade", trades=codes))
+    if assignment == "combined":
         asks = [context.Ask(text=question, route="trade", trades=["dobae", "mokgong"])]
+    interpreted = []
 
     async def structured(role, schema, messages):
         if schema is context.Reading:
@@ -733,6 +736,7 @@ def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, combined):
         if schema is QuestionOutput:
             said = json.loads(messages[1][1])["질문"]
             assert said in question and "몰딩" not in said and method in said
+            interpreted.append(said)
             return schema(
                 facts=[],
                 request={
@@ -771,6 +775,10 @@ def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, combined):
 
     monkeypatch.setitem(orchestrator.AGENTS, "trade", observe)
     answer = asyncio.run(run_turn(question, _context(), kb=kb)).answer
+    assert sorted(task.trades[0] for task in seen) == (
+        ["dobae", "mokgong"] if separator else ["dobae"]
+    )
+    assert len(interpreted) == 1
     tasks = {task.trades[0]: task for task in seen}
     assert tasks["dobae"].text.startswith(method) and "몰딩" not in tasks["dobae"].text
     assert "초배" in answer.plain() and "정배" in answer.plain()
@@ -788,7 +796,7 @@ def test_wallpaper_method_uses_reviewed_cards(monkeypatch, separator, combined):
     assigned = agent._request_for_task(tasks["mokgong"])
     assert assigned.assigned_question == f"도배만 다시\n{wood}"
     assert answer.trace.route == "multi" and answer.trace.failed_parts == 0
-    assert set(answer.trace.parts) == {"trade:dobae", "trade:mokgong"}
+    assert sorted(answer.trace.parts) == ["trade:dobae", "trade:mokgong"]
     assert set(answer.trace.cards) == {
         "card:dobae.method.steps@1",
         "card:mokgong.choose.molding-dobae-only@1",
@@ -835,3 +843,33 @@ def test_combined_trade_order_is_not_split_into_independent_requests():
         question,
         question,
     ]
+
+
+def test_independent_request_explicitly_asking_both_trades_keeps_both(monkeypatch):
+    method = "도배만 다시 하는 방법을 알려 주고"
+    order = "도배와 몰딩 작업 순서도 알려 주세요"
+    question = f"{method} {order}."
+    asks = [
+        context.Ask(text="도배만 다시 하는 방법을 알려 주세요.", route="trade", trades=["dobae"]),
+        context.Ask(text=order, route="trade", trades=["dobae", "mokgong"]),
+    ]
+
+    async def structured(role, schema, messages):
+        assert schema is context.Reading
+        return schema(
+            kind="new", social="none", danger=[], standalone=question, asks=asks, brief=[]
+        )
+
+    monkeypatch.setattr(context.llm, "structured", structured)
+    read = asyncio.run(context.read(question, []))
+    assert read is not None and read.gate.route == "multi"
+    task = Task(text=question, route="multi", trades=read.gate.trades, policy=[], ctx=_context())
+    tasks = turn._ask_tasks(read.asks, task, own=read.own, request_asks=read.request_asks)
+    assert [(t.trades, t.text) for t in tasks] == [
+        (["dobae"], method),
+        (["dobae"], order),
+        (["mokgong"], order),
+    ]
+    for t in tasks:
+        assert t.source_question == question
+        assert all(question[start:end] == quote for start, end, quote in t.source_spans)

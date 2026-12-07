@@ -366,10 +366,6 @@ def _request_spans(
     units = tuple(a.model_copy(update={"trades": [code]}) for a in asks for code in a.trades)
     if len(units) < 2:
         return None
-    shared = len({" ".join(a.text.split()) for a in units}) != len(units)
-    codes = {a.trades[0] for a in units}
-    if shared and len(codes) != len(units):
-        return None
     pieces = []
     cursor = 0
     for clause in gate_mod.parts_of(text):
@@ -388,7 +384,31 @@ def _request_spans(
             if quote:
                 left = offset + start + len(raw) - len(raw.lstrip())
                 pieces.append((left, left + len(quote), quote))
-    if len(pieces) != len(units) or text[cursor:].strip(" ,."):
+    if text[cursor:].strip(" ,."):
+        return None
+    # 독립 요청부터 원문에 대응시킨다. 다른 요청의 공종을 문맥으로 함께
+    # 배정했더라도 현재 요청에 명시되지 않았다면 중복 담당으로 만들지 않는다.
+    if len(pieces) == len(asks) > 1 and len({" ".join(a.text.split()) for a in asks}) == len(asks):
+        selected = [max(pieces, key=lambda p: context._near(p[2], a)) for a in asks]
+        explicit = [
+            {code for code in a.trades if BY_CODE[code].pattern.search(span[2])}
+            for a, span in zip(asks, selected, strict=True)
+        ]
+        if len(set(selected)) != len(asks) or not all(explicit):
+            return None
+        named = set().union(*explicit)
+        mapped = [
+            (a.model_copy(update={"trades": [code]}), span)
+            for a, span, codes in zip(asks, selected, explicit, strict=True)
+            for code in a.trades
+            if code in codes or code not in named
+        ]
+        return tuple(a for a, _ in mapped), [span for _, span in mapped]
+    if len(pieces) != len(units):
+        return None
+    shared = len({" ".join(a.text.split()) for a in units}) != len(units)
+    codes = {a.trades[0] for a in units}
+    if shared and len(codes) != len(units):
         return None
     # 모델이 여러 공종을 한 물음에 담았더라도 명확히 나뉜 원문 요청은 각각 보존한다.
     if shared:
