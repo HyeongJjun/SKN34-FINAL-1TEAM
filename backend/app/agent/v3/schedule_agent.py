@@ -51,10 +51,14 @@ _WOOD_PAIR = re.compile(
 
 def wood_order_only(text, ctx, facts) -> Task | None:
     question = re.sub(r"\s+", "", text).rstrip("?!。.")
-    if not (_WOOD_FIRST.fullmatch(question) or _WOOD_PAIR.fullmatch(question)):
+    first = _WOOD_FIRST.fullmatch(question)
+    if not (first or _WOOD_PAIR.fullmatch(question)):
         return None
     trades = trades_in(text)
     if "mokgong" not in trades or not set(trades) <= {"mokgong", "floor", "dobae"}:
+        return None
+    # 일반 복수 공종 순서 상담은 기존 공종 분배·해석을 유지한다.
+    if not first and not all(plan_blocks(facts, code) for code in trades):
         return None
     return Task(text=text, route="schedule", trades=trades, policy=[], ctx=ctx, facts=facts)
 
