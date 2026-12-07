@@ -71,6 +71,93 @@ def test_period_before_context_has_no_llm_or_money(text, first, monkeypatch):
     assert all(c.amount is None for c in result.calc)
 
 
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    "question",
+    [
+        "왜 목공을 제일 먼저 해요?",
+        "목공과 마루는 어떤 순서로 진행해요?",
+        "목공과 도배는 어떤 순서로 진행해요?",
+        "목공, 마루, 도배 순서가 어떻게 돼요?",
+    ],
+)
+def test_wood_order_uses_public_reason_and_actual_plan_without_model(question, mode, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", True)
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("명확한 공정 순서는 문맥 해석·목공 하위 상담을 호출하지 않는다")
+
+    monkeypatch.setattr(context, "read", forbidden)
+    monkeypatch.setattr(wood, "_run_assigned", forbidden)
+    blocks = [
+        PlanBlockFact(
+            trade="dobae", ko="도배", start=date(2026, 12, 16), end=date(2026, 12, 17), days=2
+        ),
+        PlanBlockFact(
+            trade="mokgong", ko="목공", start=date(2026, 12, 7), end=date(2026, 12, 10), days=4
+        ),
+        PlanBlockFact(
+            trade="floor", ko="마루", start=date(2026, 12, 11), end=date(2026, 12, 15), days=3
+        ),
+    ]
+    facts = ProjectFacts(
+        trades=["mokgong", "floor", "dobae"],
+        plan=PlanFacts(start=date(2026, 12, 7), end=date(2026, 12, 17), work_days=9, blocks=blocks),
+    )
+    ctx = CTX.model_copy(update={"mode": mode, "project_id": uuid.uuid4(), "view": "plan"})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts)).answer
+    assert "마감의 기초" in result.plain()
+    assert "목공 → 마루 → 도배" in result.plain()
+    assert "먼지 나는 공정" in result.plain()
+    assert not result.unknown and not result.calc
+    assert not result.trace.prompts and result.trace.route == "schedule"
+    assert {"K136", "K1360", "rule:plan-order"} <= {
+        cite
+        for section in result.sections
+        for sentence in section.sentences
+        for cite in sentence.cites
+    }
+    assert {"K136", "K1360", "rule:plan-order"} <= {
+        source["ref"] for section in result.sections for source in section.sources
+    }
+
+
+def test_wood_order_without_project_is_general_and_other_requests_keep_original_path(monkeypatch):
+    from app.agent.v3.schedule_agent import wood_order_only
+
+    monkeypatch.setattr(settings, "agent_context", True)
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("명확한 일반 공정 순서는 문맥 해석을 호출하지 않는다")
+
+    monkeypatch.setattr(context, "read", forbidden)
+    result = asyncio.run(turn.run_turn("왜 목공을 제일 먼저 해요?", CTX, kb=KB)).answer
+    assert "마감의 기초" in result.plain()
+    assert "모든 공사에서 목공이 첫 단계라는 뜻은 아니에요" in result.plain()
+    assert "우리 집" not in result.plain() and not result.calc and not result.cards
+    for text in (
+        "목공을 왜 먼저 해요? 마루 비용은 얼마예요?",
+        "목공 전에 콘센트 배선을 옮기는 방법과 순서를 알려주세요.",
+        "목공 먼저 하고 도배는 며칠 걸려요?",
+        "왜 먼저 해요?",
+        "목공을 먼저 해요? 벽이 무너지고 있어요.",
+    ):
+        assert wood_order_only(text, CTX, FACTS) is None
+
+
+def test_wood_order_does_not_invent_unavailable_public_evidence():
+    from dataclasses import replace
+
+    from app.knowledge import bm25
+
+    empty = replace(KB, ix=bm25.build([], {}))
+    result = asyncio.run(turn.run_turn("왜 목공을 제일 먼저 해요?", CTX, kb=empty)).answer
+    assert result.unknown and not result.trace.chunks
+    assert "마감의 기초" not in result.plain()
+    assert not any(section.sources for section in result.sections)
+
+
 def test_missing_days_and_multiple_blocks_are_not_summed():
     duplicate = PLAN.blocks[0].model_copy(update={"days": 3})
     for blocks in ([PLAN.blocks[0].model_copy(update={"days": None})], [*PLAN.blocks, duplicate]):
