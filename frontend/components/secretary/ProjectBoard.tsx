@@ -11,7 +11,7 @@ import s from "./board.module.css";
 
 export type BoardVendor = { trade: string; label: string; name: string; state: string; picked?: number };
 /** wait: 그 공정이 업체 차례(고객이 할 일 없음)면 그 글(12/4) */
-export type BoardTrade = { trade: string; label: string; now: number; start?: string | null; end?: string | null; wait?: string | null; /** 예정 공정표의 공사일 수(12/4 멘토 피드백 4) */ days?: number | null; /** 공사 날짜를 수락했어요(12/6) */ set?: boolean };
+export type BoardTrade = { trade: string; label: string; now: number; start?: string | null; end?: string | null; wait?: readonly [string, string] | null; visitTask?: readonly [string, string]; /** 예정 공정표의 공사일 수(12/4 멘토 피드백 4) */ days?: number | null; /** 공사 날짜를 수락했어요(12/6) */ set?: boolean };
 
 /** 공정 카드 '다음:' 글. 업체 단계에서 이미 담았으면 실측 날짜가 다음이에요 */
 export function nextTask(now: number, picked = 0): string {
@@ -57,14 +57,15 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
   const live = trades.filter((x) => x.now < 8);
   const step = live.length ? Math.min(...live.map((x) => x.now)) : 8;
   /** 지금 단계에 있는 공정(카드 단추는 이 공정의 대화 카드로) */
-  const lead = live.find((x) => x.now === step) ?? null;
+  const current = live.filter((x) => x.now === step);
+  const lead = (step === 3 ? current.find((x) => !x.wait) : undefined) ?? current[0] ?? null;
   // 업체 단계에서 지금 단계 공정이 모두 담았으면 실측 날짜 고르기가 지금 할 일이에요(공정 카드 '다음:' 글과 같은 말)
   const toVisit = step === 2 && live.filter((x) => x.now === 2).every((x) => pickedOf(x.trade) > 0);
   // 지금 단계 공정이 모두 업체 차례면 할 일 대신 '업체 답 기다리는 중'(12/4: 기다리는 단계가 할 일처럼 보이던 것)
   const waiting = !toVisit && !!lead && live.filter((x) => x.now === step).every((x) => x.wait);
   // 12/6: 공사 날짜 단계 공정이 모두 날짜를 수락했으면 '수락' 할 일 대신 공사 전 준비
   const allSet = step === 5 && live.filter((x) => x.now === 5).every((x) => x.set);
-  const task: readonly [string, string] | null = step >= 8 ? null : toVisit ? ["실측 날짜 고르기", "고른 업체 날짜를 한 표에서 골라요"] : allSet ? ["공사 날짜 확정", "공사 전에 관리사무소 신고 · 이웃 안내를 챙겨요"] : waiting ? ["업체 답 기다리는 중", lead!.wait!] : NOW_TASK[step] ?? null;
+  const task: readonly [string, string] | null = step >= 8 ? null : toVisit ? ["실측 날짜 고르기", "고른 업체 날짜를 한 표에서 골라요"] : allSet ? ["공사 날짜 확정", "공사 전에 관리사무소 신고 · 이웃 안내를 챙겨요"] : waiting ? lead!.wait! : step === 3 && lead?.visitTask ? lead.visitTask : NOW_TASK[step] ?? null;
   const done = Math.min(step, STEP_NAME.length);
   // 큰 단추: 업체 단계에서 한 곳이라도 담았으면 담은 공정의 실측 날짜로, 아니면 지금 할 일 카드로
   const pickedT = step === 2 ? live.filter((x) => x.now === 2 && pickedOf(x.trade) > 0) : [];
@@ -128,7 +129,7 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
 
       {task ? (
         <section className={s.card} aria-labelledby="jj-now-t">
-          <small>{waiting ? "지금은 업체 차례" : "지금 할 일"}{lead && live.length > 1 ? ` · ${lead.label}부터` : ""}</small>
+          <small>{waiting ? (step === 3 ? "실측 진행 중" : "지금은 업체 차례") : "지금 할 일"}{lead && live.length > 1 ? ` · ${lead.label}부터` : ""}</small>
           <h3 id="jj-now-t">{task[0]}</h3>
           <p>{task[1]}</p>
           <ul className={s.rows}>{trades.map(row)}</ul>

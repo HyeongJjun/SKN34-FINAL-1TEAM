@@ -35,7 +35,7 @@ import { send } from "@/lib/mock/v3b/client";
 import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, supplyPyeongText, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
-import { boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
+import { boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, visitSummary, closedVisitLines, closedVisitSummary, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
 import { FILTERS, SORTS, passes, sortAsk, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
 import { checkLeft, finalSum, flowCards, sameHalf } from "./flowAll";
 import { Jaejae } from "./Jaejae";
@@ -76,19 +76,21 @@ function clockNow(at: Date = new Date()): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
 /** 다시 왔을 때 한 줄: 공정마다 지금 할 일(같은 할 일이면 묶어요). rows = [공정 이름, 단계 0~8] */
-function backSaid(rows: [string, number][]): string {
+function backSaid(rows: [string, number, string | undefined][]): string {
   const by = new Map<string, string[]>();
-  for (const [w, n] of rows) { const k = n >= 8 ? "" : NOW_TASK[n]?.[0] ?? ""; by.set(k, [...(by.get(k) ?? []), w]); }
+  const current: string[] = [];
+  for (const [w, n, detail] of rows) {
+    if (detail) { current.push(`${w} · ${detail}.`); continue; }
+    const k = n >= 8 ? "" : NOW_TASK[n]?.[0] ?? ""; by.set(k, [...(by.get(k) ?? []), w]);
+  }
   const parts = [...by].map(([k, ws]) => (k ? `${ws.join(" · ")}${ws.length > 1 ? " 모두" : ""} '${k}' 차례예요.` : `${ws.join(" · ")} 공사는 끝났어요.`));
-  return `${parts.join(" ")} 이어서 아래 카드에서 해요.`;
+  return `${[...parts, ...current].join(" ")} ${current.length ? "이어서 아래 카드에서 진행을 볼 수 있어요." : "이어서 아래 카드에서 해요."}`;
 }
 /** 처음 본 공사인지 이 기기에 적어 둬요(가입 인사 · 공사 순서 카드는 처음 한 번만) */
 const SEEN_KEY = (pid: string) => `mj_seen_${pid}`;
 const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" };
 const MAX_PICK = 3;
 /** 보드 업체 줄 상태 글(지금 단계) */
-/** 패널 공정 줄 실측 상태(짧게, 12/4) */
-const VISIT_SHORT: Record<string, string> = { requested: "답 기다림", picked: "수락 기다림", offered: "날짜 고르기", proposed: "다른 날 제안 옴", booked: "실측 예정", visited: "견적서 기다림", quoted: "견적서 옴" };
 const BOARD_STATE = ["집 정보", "견적", "고르는 중", "실측", "견적 비교", "날짜 정하기", "공사 중", "끝 확인"];
 /** 마루 탭 기다림 카드의 백과 용어(용어 사전에 있는 것) */
 const FLOOR_TERM = "마루";
@@ -635,7 +637,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const tradeStd = multi ? ovStd ?? stdSrc?.per?.[active] ?? null : null;
   // 담은 업체는 상태와 상관없이 담은 곳으로 세고, 그중 지금 요청할 수 없는 곳(stuck)은 따로 알려요(#291 리뷰: 탭 숫자 · 업체 칸과 대화가 같게)
   const mokPick = pickedOf(listOf(oTrade));
-  const closed = all.filter((v) => CLOSED.includes(v.status));
+  const visitRowsOf = (t: Trade) => (visits?.visits ?? []).filter((v) => v.trade === t);
+  const openVisits = (t: Trade) => visitRowsOf(t).filter((v) => !CLOSED.includes(v.status));
+  const visitSummaryOf = (t: Trade) => visitSummary(openVisits(t)) ?? closedVisitSummary(visitRowsOf(t));
+  const closedOf = (t: Trade) => closedVisitLines(visitRowsOf(t));
+  const visitTaskOf = (t: Trade): readonly [string, string] => {
+    const summary = visitSummaryOf(t);
+    return summary ? [openVisits(t).length ? NOW_TASK[3][0] : summary.title, summary.detail] : NOW_TASK[3];
+  };
+  const visitTodo = (code: string, t: Trade) => code === "visit_requested" || code === "quotes_partial" ? visitSummaryOf(t)?.detail : undefined;
   const ready = listOf("dobae").filter((v) => v.state === "ok");
   const pick = pickedOf(listOf("dobae"));
   // 실측 칸은 요청서 초안 업체 중 지금 요청할 수 있는 곳만 세요(못 하는 곳은 보내도 실패해요)
@@ -701,7 +711,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   ) });
   // 지금 할 일은 그 공정 것만(다른 공정 할 일은 그 탭에서)
   const myTodo = multi ? ov.trades.find((t) => t.trade === active)?.todo : ov.todo;
-  if (myTodo?.text) cards.push({ key: "todo", alert: true, node: <p><b>{myTodo.text}</b></p> });
+  if (myTodo?.text) cards.push({ key: "todo", alert: true, node: <p><b>{visitTodo(myTodo.code, active) ?? myTodo.text}</b></p> });
   // 공사 순서는 목공 → 도배(→ 마루)예요. 앞 공정이 뒤처져 있으면 뒤 공정 탭에서 먼저 알려요(막지는 않아요)
   const mokStep = multi ? stepOf(data, "mokgong") : 8;
   if (multi && isDobae && mokStep < 6 && now > mokStep) {
@@ -714,10 +724,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
   // 업체가 안 옴 · 답 없음 · 못 받음(12/2 6B): 서버 흐름 글 그대로 먼저 말하고 업체 칸으로
   const lostLine = ov.flow.find((l) => l.kind === "visit_lost" && l.trade === active);
-  if (lostLine) cards.push({ key: "lost", alert: true, node: <><p>{lostLine.text}</p>{go(2, "다른 업체 고르기")}</> });
-  if (showDobae && !vs.length && !deal && closed.length && !lostLine) {
-    cards.push({ key: "closed", alert: true, node: <p>{closed.map((v) => v.vendor_name).join(" · ")} 실측 요청은 닫혔어요(거절 · 기한 지남 등). 다른 업체에 다시 실측을 요청해 주세요.</p> });
-  }
+  const closed = !myDeal ? closedOf(active) : [];
+  if (closed.length) {
+    cards.push({ key: "closed", alert: true, node: <>{closed.map((line) => <p key={line}>{line}.</p>)}{!both.length ? <p>다른 업체에 다시 실측을 요청해 주세요.</p> : null}{!both.length ? go(2, "다른 업체 고르기") : null}</> });
+  } else if (lostLine) cards.push({ key: "lost", alert: true, node: <><p>{lostLine.text}</p>{go(2, "다른 업체 고르기")}</> });
   if (showDobae && !vs.length && !deal) {
     cards.push({ key: "vendors", keep: true, node: (
       <>
@@ -769,7 +779,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   if (waiting) {
     cards.push({ key: "wait", node: (
       <>
-        <div className={s.wait} role="status"><span className={s.waitBar} aria-hidden="true" /><span>업체 답을 기다리는 중이에요</span></div>
+        <div className={s.wait} role="status"><span className={s.waitBar} aria-hidden="true" /><span>{visitSummary(both)?.title}</span></div>
         <p>기다리는 동안 미리 해 두면 좋은 것들이에요. 다른 업체도 둘러보고 실측을 더 요청할 수 있어요(공정마다 3곳까지).</p>
         <div className={s.row}>
           <button type="button" className={s.boardLink} onClick={() => toBoard(2)}>다른 업체 둘러보기</button>
@@ -845,7 +855,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     // 다시 들어오면 가입 인사 · 공사 순서 카드 대신 한 줄로 이어요(공사 순서는 단추로 다시 봐요)
     allCards.push(back ? { key: "all-home", keep: true, node: (
       <>
-        <p>다시 오셨어요. {backSaid(tradeKeys.map((t) => [TRADE_WORD[t], stepOf(data, t)] as [string, number]))}</p>
+        <p>다시 오셨어요. {backSaid(tradeKeys.map((t) => [TRADE_WORD[t], stepOf(data, t), stepOf(data, t) === 3 ? visitSummaryOf(t)?.detail : undefined]))}</p>
         <OrderCard plan={data.win.plan} trades={tradeKeys} std={(t) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null} onStd={std ? () => setStdOpen(true) : undefined} />
       </>
     ) } : { key: "all-home", keep: true, node: (
@@ -864,6 +874,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           {chatOf(c.who, c.trade) ? <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "chat", vendorName: c.who!, visitId: chatOf(c.who, c.trade)! })}>{gwaWa(c.who!)} 대화 열기</button> : null}
         </>
       ) });
+    }
+    for (const t of tradeKeys) {
+      if (schedule?.trades.some((d) => d.deal.trade === t)) continue;
+      const lines = closedOf(t);
+      if (lines.length) allCards.push({ key: `closed-${t}`, alert: true, node: <><p><b>{TRADE_WORD[t]}</b></p>{lines.map((line) => <p key={line}>{line}.</p>)}{!openVisits(t).length ? <button type="button" className={s.boardLink} onClick={() => toBoard(2, t)}>다른 업체 고르기</button> : null}</> });
     }
     // 견적서가 온 공정: 비교로 가기 + 시장견적서와 왜 다른지 재재에게 묻기(멘토 12/1 #13-2, 설명은 재재 답)
     const q4 = tradeKeys.filter((t) => stepOf(data, t) === 4);
@@ -899,7 +914,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     // 다시 온 한 줄이 이미 지금 할 일을 말해요(같은 말을 두 번 하지 않게)
     if (top?.text && !back) {
       const t = tradeKeys.includes(top.trade as Trade) ? (top.trade as Trade) : null;
-      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => toBoard(Math.min(stepOf(data, t), 7), t)}>아래 카드에서 하기</button> : null}</> });
+      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{(t ? visitTodo(top.code, t) : undefined) ?? top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => toBoard(Math.min(stepOf(data, t), 7), t)}>아래 카드에서 하기</button> : null}</> });
     }
     const fin = cards.find((c) => c.key === "final");
     if (fin) allCards.push(fin);
@@ -1178,27 +1193,25 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const facts = [p.emd ?? p.sgg, sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), ...(ov.pyeong ? [supplyPyeongText(ov.pyeong, p.areaBasis)] : []), p.occupied ? "살면서 공사" : "빈 집",
     tradeKeys.map((t) => TRADE_WORD[t]).join(" · "), ...(p.startDate ? [`공사 시작 희망 ${dateShort(p.startDate)}`] : [])];
   // 실측 · 공사 날짜 단계에서 고객이 할 일이 없으면(업체 차례) 그 글(12/4: 기다리는 단계가 할 일처럼 보이던 것)
-  const openVisits = (t: Trade) => (visits?.visits ?? []).filter((v) => v.trade === t && !CLOSED.includes(v.status));
-  const waitOf = (t: Trade): string | null => {
+  const waitOf = (t: Trade): readonly [string, string] | null => {
     const n = stepOf(data, t);
     if (n === 3) {
       const vs = openVisits(t);
       if (!vs.length || vs.some((v) => v.status === "offered" || v.status === "proposed")) return null;
-      return vs.some((v) => v.status === "booked") ? "실측 날을 기다려요" : vs.some((v) => v.status === "visited") ? "업체가 실측 견적서를 쓰는 중이에요" : "업체가 날짜를 확인하는 중이에요";
+      const summary = visitSummary(vs);
+      return summary ? [summary.title, summary.detail] : null;
     }
     if (n === 5) {
       const dl = schedule?.trades.find((d) => d.deal.trade === t);
       // 12/6: 수락한 날짜(scheduled)는 업체 차례가 아니에요. 날짜를 기다리거나 다른 날짜를 요청했을 때만
-      return dl && (dl.dates_state === "waiting" || dl.dates_state === "requested" || dl.dates_state === "change_requested") ? "업체가 공사 날짜를 정하는 중이에요" : null;
+      return dl && (dl.dates_state === "waiting" || dl.dates_state === "requested" || dl.dates_state === "change_requested") ? ["업체 답 기다리는 중", "업체가 공사 날짜를 정하는 중이에요"] : null;
     }
     return null;
   };
   /** 패널 공정 줄 오른쪽 상태(12/4: '실측'만 쓰던 것을 업체 답 상태로) */
   const rowState = (t: Trade, n: number): string => {
     if (n === 3) {
-      const vs = openVisits(t);
-      const top = vs.find((v) => v.status === "offered" || v.status === "proposed") ?? vs[0];
-      return top ? VISIT_SHORT[top.status] ?? BOARD_STATE[n] : BOARD_STATE[n];
+      return visitSummaryOf(t)?.short ?? BOARD_STATE[n];
     }
     if (n === 5) {
       const st = schedule?.trades.find((d) => d.deal.trade === t)?.dates_state;
@@ -1218,18 +1231,20 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 고정 줄 · 진행 칸이 같은 공정을 가리키게: 가장 늦은(할 일이 남은) 공정이 '지금 할 일'이에요(ProjectBoard와 같은 규칙)
   const liveT = tradeKeys.filter((t) => stepOf(data, t) < 8);
   const leadStep = liveT.length ? Math.min(...liveT.map((t) => stepOf(data, t))) : 8;
-  const leadT = liveT.find((t) => stepOf(data, t) === leadStep) ?? active;
+  const leadTs = liveT.filter((t) => stepOf(data, t) === leadStep);
+  const leadT = (leadStep === 3 ? leadTs.find((t) => !waitOf(t)) : undefined) ?? leadTs[0] ?? active;
   // 12/6: 공사 날짜를 수락했으면(scheduled) '공사 날짜 수락' 대신 '공사 날짜 확정'(오른쪽 진행 칸과 같은 말)
   const DATES_SET: readonly [string, string] = ["공사 날짜 확정", "공사 전에 관리사무소 신고 · 이웃 안내를 챙겨요"];
   const datesSet = (t: string) => schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "scheduled";
-  const taskOf = (n: number, t: string) => (n === 5 && datesSet(t) ? DATES_SET : NOW_TASK[n]);
+  const taskOf = (n: number, t: Trade) => n === 3 ? visitTaskOf(t) : n === 5 && datesSet(t) ? DATES_SET : NOW_TASK[n];
   /** 12/4 멘토 피드백 9(추천 C): 한 곳에 실측 요청을 보내면 그 업체 채팅을 바로 열어요 */
   const openChatAfter = (sent: { visitId: string; vendorName: string }[]) => { if (sent.length === 1) setWin({ kind: "chat", vendorName: sent[0].vendorName, visitId: sent[0].visitId }); };
   /** 예정 공정표에서 그 공정의 공사일 수(서버 plan.days 그대로 셈) */
   const planDays = (t: string) => new Set((data.win.plan?.days ?? []).filter((d) => d.trade === t).map((d) => d.day)).size || null;
   // 맨 아래 카드 앞 재재 한마디: 지금 단계면 할 일, 지난 단계면 끝난 것, 앞 단계면 아직(글은 화면 문구, 숫자 없음)
   const liveWait = tab === now ? waitOf(active) : null;
-  const liveSay = liveWait ? `${eunNeun(TRADE_WORD[active])} 지금 업체 차례예요. ${liveWait}. 아래 카드에서 진행을 볼 수 있어요.`
+  const liveSay = liveWait ? `${tab === 3 ? `${TRADE_WORD[active]} · ${liveWait[0]}.` : `${eunNeun(TRADE_WORD[active])} 지금 업체 차례예요.`} ${liveWait[1]}. 아래 카드에서 진행을 볼 수 있어요.`
+    : tab === now && tab === 3 ? `${TRADE_WORD[active]} · ${visitTaskOf(active)[0]}. ${visitTaskOf(active)[1]}. 아래 카드에서 이어서 진행해요.`
     : tab === now && taskOf(tab, active)
     ? `${eunNeun(TRADE_WORD[active])} 지금 '${taskOf(tab, active)[0]}' 차례예요. ${taskOf(tab, active)[1]}. 아래 카드에서 해요.`
     : tab < now ? `${TRADE_WORD[active]} '${PLAN_STEPS[tab]}' 단계는 끝났어요. 한 내용을 아래 카드에서 볼 수 있어요.`
@@ -1252,12 +1267,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     </>
   ) : nudge === "visit" ? (
     <>
-      <p>실측 요청을 보냈어요. 이제 업체가 답할 차례예요.</p>
+      <p>업체별 실측 진행 상황이에요.</p>
       {/* 공정마다 지금 상태를 한곳에(12/4: 공정 탭을 하나씩 눌러 봐야 하던 것) */}
       <ul className={s.nudgeStat} aria-label="공정별 실측 상태">
-        {sentT.map((t) => <li key={t}><b>{TRADE_WORD[t]}</b><span>{openVisits(t).map((v) => v.vendor_name).join(" · ")}</span><em>{rowState(t, 3)}</em></li>)}
+        {sentT.flatMap((t) => openVisits(t).map((v) => <li key={v.id}><b>{TRADE_WORD[t]}</b><span>{v.vendor_name}</span><em>{visitSummary([v])?.short}</em></li>))}
       </ul>
-      <p className={s.why}>업체가 수락하면 실측 날짜가 잡히고 알림으로 알려 드려요. 다음은 실측 견적서예요.</p>
+      <p className={s.why}>실측을 마치면 업체가 실측 견적서를 보내요.</p>
       <div className={s.nudgeBtns}>
         <Button size="sm" variant="secondary" onClick={() => toBoard(3, sentT[0])}>보낸 요청 보기 →</Button>
         {emptyT.map((t) => <Button key={t} size="sm" variant="secondary" onClick={() => toBoard(2, t)}>{TRADE_WORD[t]} 업체 보기</Button>)}
@@ -1355,7 +1370,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           <div className={pinOpen ? `${s.pinWrap} ${s.pinWrapOpen}` : s.pinWrap}>
           <div className={s.pin}>
             <span className={s.pinTag}>지금 할 일</span>
-            <b>{leadStep >= 8 ? "공사가 모두 끝났어요" : `${TRADE_WORD[leadT]} · ${waitOf(leadT) ? "업체 답 기다리는 중" : taskOf(leadStep, leadT)?.[0] ?? PLAN_STEPS[leadStep]}`}</b>
+            <b>{leadStep >= 8 ? "공사가 모두 끝났어요" : `${TRADE_WORD[leadT]} · ${waitOf(leadT)?.[0] ?? taskOf(leadStep, leadT)?.[0] ?? PLAN_STEPS[leadStep]}`}</b>
             {/* 펼치면 대화는 그대로 두고 이 자리에서 카드를 써요. 접으면 카드는 대화 맨 아래로 돌아가요 */}
             <button type="button" className={s.pinGo} aria-expanded={pinOpen} onClick={() => { if (!pinOpen) toBoard(Math.min(leadStep, 7), leadT); setPinOpen((x) => !x); }}>{pinOpen ? "접기 ∨" : "펼치기 ∧"}</button>
           </div>
@@ -1379,7 +1394,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         </section>
         {vSide && sideCard ? <VendorSide pid={pid} trade={vSide.trade} card={sideCard} back="진행으로" onBack={() => setVSide(null)} onFull={() => { setVOpen({ vendorId: vSide.vendorId, trade: vSide.trade }); setVSide(null); }} />
           : <ProjectBoard open={open} facts={facts} onHome={() => setWin({ kind: "edit" })} std={stdTotal} onStd={() => (std ? setStdOpen(true) : router.push(withTrade(`/projects/${pid}/standard`, multi ? active : null)))}
-              vendors={boardVendors} onVendors={() => toBoard(2)} trades={tradeKeys.map((t) => { const x = ov.trades.find((y) => y.trade === t); return { trade: t, label: TRADE_WORD[t], now: stepOf(data, t), start: x?.start_date ?? null, end: x?.end_date ?? null, wait: waitOf(t), days: planDays(t), set: schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "scheduled" }; })} active={active} onTrade={(t) => pickTrade(t as Trade)}
+              vendors={boardVendors} onVendors={() => toBoard(2)} trades={tradeKeys.map((t) => { const x = ov.trades.find((y) => y.trade === t); return { trade: t, label: TRADE_WORD[t], now: stepOf(data, t), start: x?.start_date ?? null, end: x?.end_date ?? null, wait: waitOf(t), visitTask: visitTaskOf(t), days: planDays(t), set: schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "scheduled" }; })} active={active} onTrade={(t) => pickTrade(t as Trade)}
               onStep={(i, t) => toBoard(i, tradeKeys.find((k) => k === t))}
               period={per ? { start: per.start, end: per.end, days: per.work_days, final: per.kind === "final" } : null}
               onPlan={() => setWin({ kind: "plan" })} onDocs={() => setWin({ kind: "docs" })} onLog={() => setWin({ kind: "log" })} />}
