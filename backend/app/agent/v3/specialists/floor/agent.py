@@ -79,10 +79,16 @@ def calculation_parts(task: Task) -> list[str]:
     from app.agent.v3 import gate
     from app.agent.v3.policy import policy_of
     from app.agent.v3.specialists.floor import price
+    from app.agent.v3.trades import BY_CODE
 
     def calculated(text: str) -> bool:
         sub = replace(task, text=text, asked="", policy=policy_of(text))
         return price.asked_price(sub) or "period" in sub.policy
+
+    def technical_content(text: str) -> bool:
+        # 공종명과 접속 조사만 남는 쪽은 독립적인 기술 요청이 아니다.
+        rest = BY_CODE["floor"].pattern.sub("", text)
+        return bool(gate.JOIN.sub("", rest).strip())
 
     parts = []
     for text in gate.parts_of(task.text):
@@ -93,7 +99,10 @@ def calculation_parts(task: Task) -> list[str]:
             if not (join.group()[-1].isspace() or text[join.end() :].startswith(" ")):
                 continue
             left, right = text[: join.start()].strip(), text[join.end() :].strip()
-            if left and right and calculated(left) != calculated(right):
+            if not left or not right:
+                continue
+            left_calc, right_calc = calculated(left), calculated(right)
+            if left_calc != right_calc and technical_content(right if left_calc else left):
                 parts.extend((left, right))
                 break
         else:
@@ -144,14 +153,19 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
         task = replace(task, trades=["tile", *(t for t in task.trades if t != "tile")])
         return await tile.run_llm(task, kb, trade_agent.run(task, kb))
     if price.asked_price(task) or "period" in task.policy:
-        from app.agent.v3 import orchestrator
+        from app.agent.v3 import agent_loop, orchestrator, templates
         from app.agent.v3.policy import policy_of
         from app.agent.v3.trades import BY_CODE
 
         # 계산 질문은 고정하고, 같은 문장에 연결된 기술 물음도 별도 루프에 맡긴다.
         technical = []
+        head = ""
         pieces = calculation_parts(task)
         if len(pieces) > 1:
+            notes = []
+            if price.asked_price(task):
+                head = price.answer(task, {}).head
+                notes = agent_loop.notices(without(free, head))
             for text in pieces:
                 sub = replace(task, text=text, asked="", policy=policy_of(text))
                 if price.asked_price(sub) or "period" in sub.policy:
@@ -159,15 +173,46 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
                 if not BY_CODE["floor"].pattern.sub("", text).strip():
                     continue
                 base = trade_agent.run(sub, kb)
+                # 기술 루프에서도 계산 답에 붙는 고지를 알도록 하되 계산 첫 줄은 넘기지 않는다.
+                missing = [note for note in notes if note not in agent_loop.notices(base)]
+                if missing:
+                    base = replace(
+                        base,
+                        sections=[*base.sections, templates.section(missing, trade="floor")],
+                    )
                 generated = (await loop(sub, kb, base)).part
                 if generated is None:
                     from app.agent.schemas import FAILED_TEXT
 
                     technical.append(replace(base, sections=[], calc=[], unknown=[FAILED_TEXT]))
                 else:
+                    # 원래 계산 답의 고지는 merge에서 한 번만 붙인다.
+                    for note in notes:
+                        generated = without(generated, note)
                     technical.append(technical_only(generated))
-        fixed = [s for s in free.sections if s.source in ("template", "calc")]
         if technical:
+            fixed = []
+            for sec in free.sections:
+                if sec.source not in ("template", "calc"):
+                    continue
+                amount = [x for x in sec.sentences if head and x.text == head]
+                if sec.source == "template" and amount:
+                    fixed.append(
+                        sec.model_copy(
+                            update={
+                                "source": "calc",
+                                "sentences": amount,
+                                "caution": None,
+                                "tip": None,
+                            }
+                        )
+                    )
+                    sec = sec.model_copy(
+                        update={"sentences": [x for x in sec.sentences if x.text != head]}
+                    )
+                    if not (sec.sentences or sec.caution or sec.tip):
+                        continue
+                fixed.append(sec)
             return orchestrator.merge(
                 [replace(free, sections=fixed), *technical], kb, asked=task.text
             )

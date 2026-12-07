@@ -450,9 +450,89 @@ def test_mixed_price_keeps_the_technical_subtask(text, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("text", "method"),
+    [
+        (
+            "강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요.",
+            "강마루와 강화마루의 시공 방식 차이",
+        ),
+        (
+            "강마루와 강화마루와 장판의 시공 방식 차이와 금액을 알려 주세요.",
+            "강마루와 강화마루와 장판의 시공 방식 차이",
+        ),
+    ],
+)
+def test_calculation_parts_keeps_comparison_materials_together(text, method):
+    from test_v3_floor_price import _task
+
+    from app.agent.v3.specialists.floor import agent as floor_agent
+
+    pieces = floor_agent.calculation_parts(_task(text))
+    assert len(pieces) == 2 and pieces[0] == method
+    assert pieces[1].startswith("금액을 알려 주세요")
+
+
+@pytest.mark.parametrize("with_area", [False, True])
+def test_mixed_comparison_runs_technical_loop_with_original_price_notices(with_area, monkeypatch):
+    from test_v3_floor_price import FACTS as FLOOR_FACTS
+    from test_v3_floor_price import _task
+
+    from app.agent.v3 import trade_agent
+    from app.agent.v3.answer import Part
+    from app.agent.v3.specialists.floor import agent as floor_agent
+    from app.agent.v3.specialists.floor import price
+
+    question = "강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요."
+    method = "강마루와 강화마루의 시공 방식 차이"
+    answer = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
+    task = _task(question, facts=FLOOR_FACTS if with_area else None)
+    free = trade_agent.run(task, KB)
+    got = price.answer(task, {})
+    notes = agent_loop.notices(floor_agent.without(free, got.head))
+    card = KB.cards.by_id["floor.material.kang-vs-ganghwa"]
+    seen = []
+
+    async def technical(sub, kb, base):
+        seen.append(sub.text)
+        assert all(note in agent_loop.notices(base) for note in notes)
+        assert not got.head or got.head not in agent_loop.notices(base)
+        sec = Section(
+            sentences=[Sentence(text=answer, cites=[card.tag])],
+            source="llm",
+            route="trade",
+            trade="floor",
+            sources=[source.model_dump() for source in card.sources],
+        )
+        return SimpleNamespace(
+            part=Part(
+                route="trade",
+                trade="floor",
+                sections=[sec, templates.section(notes, trade="floor")],
+                used_cards=[card.tag],
+            )
+        )
+
+    monkeypatch.setattr(floor_agent, "loop", technical)
+    part = asyncio.run(floor_agent.run_llm(task, KB, free))
+    assert seen == [method] and part is not None and part.calc == free.calc
+    body = next(s for s in part.sections if s.source == "llm")
+    assert body.sentences == [Sentence(text=answer, cites=[card.tag])]
+    assert {s["ref"] for s in body.sources} == {s.ref for s in card.sources}
+    assert card.tag in part.used_cards
+    said = " ".join(x.text for s in part.sections for x in s.sentences)
+    assert all(said.count(note) == 1 for note in notes)
+    assert agent_loop.notices(part) == notes
+    if got.head:
+        assert said.count(got.head) == 1
+        calc_texts = [x.text for s in part.sections if s.source == "calc" for x in s.sentences]
+        assert calc_texts == [got.head]
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "강마루와 장판 가격 알려주세요",
+        "강마루와 강화마루와 장판 가격 알려주세요",
         "강마루 가격과 시공 기간 알려주세요",
         "강마루 가격 알고 싶어요",
         "강마루 가격은 4,609,000원인가요?",
