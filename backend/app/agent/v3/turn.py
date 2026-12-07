@@ -301,7 +301,9 @@ def _with_service(part: Part, services: tuple[str, ...], kb: KB, facts, question
     return merged
 
 
-async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tuple[Part, list[str]]:
+async def _llm(
+    part: Part, kb: KB, question: str, *, multi: bool = False, skip_rewrite: bool = False
+) -> tuple[Part, list[str]]:
     """카드 · 조각 묶음만 다시 쓴다. 점수 높은 카드 · 정해 둔 글 · 계산 묶음은 그대로(카드 먼저)."""
     used: list[str] = []
     calc = " ".join(f"{c.label} {c.qty or ''}{c.unit} {c.amount or ''} {c.note}" for c in part.calc)
@@ -322,6 +324,9 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
         if sec.route == "trade" and sec.trade in interpreted:
             if sec.trade not in failed or sec.source not in ("card", "extract"):
                 out.append(sec)
+            continue
+        if skip_rewrite:
+            out.append(sec)
             continue
         tag = next((c for x in sec.sentences for c in x.cites if c.startswith("card:")), None)
         if sec.source == "card" and tag and part.scores.get(tag, 0) >= T_HIGH:
@@ -1041,6 +1046,7 @@ async def _run_turn(
     names: list[str] = []
     looped: list[str] = []
     failed_parts = 0
+    partial_timeout = False
     if social:
         part = _social(social, g.route, facts, brief, memo)
     elif g.route == "out_of_scope" or (
@@ -1062,6 +1068,7 @@ async def _run_turn(
         if ctx.mode == "llm":
             done = await dispatch.run(task, kb, tasks, until=until)
             part, names, failed_parts, looped = done.part, done.names, done.failed, done.looped
+            partial_timeout = done.timed_out
         else:
             part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
         part = with_whole_total(part, masked, facts)
@@ -1088,7 +1095,10 @@ async def _run_turn(
             prompts = [agent_loop.VERSION, agent_verify.VERSION]
             leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
     elif ctx.mode == "llm" and not social and g.route in ("guide", "trade", "multi"):
-        part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
+        # 부분 타임아웃 뒤 남은 시간은 검증된 답을 반환하는 데 쓴다.
+        part, routes = await _llm(
+            part, kb, masked, multi=g.route == "multi", skip_rewrite=partial_timeout
+        )
         for (code, _), result in kb.interpretations.items():
             if result is None:
                 line = f"{FAILED_TEXT}."
