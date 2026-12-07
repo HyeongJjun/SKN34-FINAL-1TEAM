@@ -167,6 +167,78 @@ def test_missing_days_and_multiple_blocks_are_not_summed():
         assert "5일" not in " ".join(lines)
 
 
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "stage", "locked", "expected", "action"),
+    [
+        ("내일 실측 요청 보내 줘", "standard", False, "visit_request", "visits_new"),
+        ("내일 실측 요청 보내 줘", "visit", True, "visit_request", "visits_new"),
+        ("실측을 요청해 주세요", "standard", False, "visit_request", "visits_new"),
+        ("실측 요청을 대신 보내 주세요", None, None, "visit_no_project", "start"),
+        ("공사 이름을 우리집으로 바꿔 줘", "standard", False, "project_name", None),
+        ("공사 이름을 우리집으로 바꿔 줘", "visit", True, "project_name_locked", None),
+        ("공사 이름을 우리집으로 바꿔 줘", "standard", True, "project_name_locked", None),
+        ("공사명을 우리집으로 변경해 주세요", None, None, "project_name_no_project", "start"),
+    ],
+)
+def test_service_actions_are_guidance_not_execution(
+    mode, question, stage, locked, expected, action, monkeypatch
+):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", mode == "llm")
+    calls = []
+
+    async def do_for_me(role, schema, messages):
+        assert schema is context.Reading
+        calls.append(role)
+        return context.Reading(
+            kind="new", social="none", danger=[], standalone=question,
+            asks=[context.Ask(text=question, route="do_for_me", trades=[])], brief=[],
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm, "structured", do_for_me)
+    facts = ProjectFacts(stage=stage, locked=locked) if stage else None
+    ctx = CTX.model_copy(
+        update={"mode": mode, "view": "quotes", "project_id": uuid.uuid4() if facts else None}
+    )
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+    answer = result.answer
+    assert calls == (["trade"] if mode == "llm" else [])
+    assert answer.trace.route == "guide" and answer.trace.source == "rule"
+    assert not answer.failed and result.waiting is None
+    assert templates.SERVICE_ACTION[expected] in answer.plain()
+    assert "1372" not in answer.plain() and not check.action_claim(answer.plain())
+    assert not answer.calc and not answer.trace.prompts and not answer.trace.cards
+    if action:
+        assert any(c.action == action for card in answer.cards for c in card.choices)
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    "question", ["송금 대신 해 줘", "법적 분쟁 내용증명 대신 작성해 줘", "신고를 대신 해 줘"]
+)
+def test_external_actions_keep_the_original_refusal(mode, question, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", mode == "llm")
+
+    async def do_for_me(role, schema, messages):
+        assert schema is context.Reading
+        return context.Reading(
+            kind="new", social="none", danger=[], standalone=question,
+            asks=[context.Ask(text=question, route="do_for_me", trades=[])], brief=[],
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm, "structured", do_for_me)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "quotes", "project_id": uuid.uuid4()})
+    result = asyncio.run(
+        turn.run_turn(question, ctx, kb=KB, facts=ProjectFacts(stage="visit", locked=True))
+    )
+    answer = result.answer
+    assert answer.trace.route == "out_of_scope"
+    assert "1372" in answer.plain()
+    assert all(line not in answer.plain() for line in templates.SERVICE_ACTION.values())
+
+
 @pytest.mark.parametrize(
     "text",
     [

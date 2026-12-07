@@ -66,6 +66,7 @@ async def project_facts(
     dobae = getattr(p.trades, "dobae", None)
     facts = ProjectFacts(
         stage="visit" if getattr(p, "locked", False) else "standard",
+        locked=bool(getattr(p, "locked", False)),
         area_m2=float(p.size.m2) if p.size.m2 is not None else None,
         area_basis=p.size.basis,
         trades=trades,  # type: ignore[arg-type]

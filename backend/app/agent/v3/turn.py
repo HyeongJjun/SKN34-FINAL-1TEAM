@@ -73,6 +73,22 @@ OFF_ALIAS = {
 # 관문이 되묻기로 정해도 범위 밖 답으로 받을 갈래(결제 · 이사 · 배우기는 공사 질문과 겹쳐 뺌)
 PLAIN_OFF = ("food", "news", "play", "money", "goods")
 DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
+# 앱에서 직접 제출할 수 있는 두 가지 업무의 대상 · 요청 동작. 초안이나 일반 일정 질문은 제외한다.
+SERVICE_ACTIONS = (
+    (
+        "visit_request",
+        re.compile(r"실측(?:을)?\s*(?:요청|신청)(?:을|를)?\s*(?:대신\s*)?(?:보내|전송해|해)"),
+    ),
+    (
+        "project_name",
+        re.compile(
+            r"(?:공사|프로젝트)\s*(?:이름|명칭|명)(?:을|를)?[^.?!\n]{0,32}(?:바꿔|변경해|수정해|고쳐)"
+        ),
+    ),
+)
+SERVICE_REQUEST_END = re.compile(
+    r"\s*(?:줘(?:요)?|주세요|주실래요|주실\s*수\s*있나요|줄래|주라)[\s.!?]*$"
+)
 REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
 WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
 MOLDING_CHOICE_LAST = re.compile(
@@ -185,7 +201,24 @@ def _social(
     메모 줄은 기억하냐고 물으면 모두, 인사 · 사정 말하기에는 새로 적은 줄만 보인다. 예산 줄이면 시장견적서 합계 상자도 붙인다.
     """
     part = Part(route=route)
-    lines = [templates.SOCIAL[kind]]
+    nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
+    if kind == "visit_request":
+        key = kind if facts else "visit_no_project"
+        lines = [templates.SERVICE_ACTION[key]]
+        if facts:
+            nxt = templates.NEXT["vendors"]
+    elif kind == "project_name":
+        if facts is None:
+            key = "project_name_no_project"
+        elif facts.locked is True or (
+            facts.locked is None and facts.stage in ("visit", "after_visit", "construction", "done")
+        ):
+            key = "project_name_locked"
+        else:
+            key = kind
+        lines = [templates.SERVICE_ACTION[key]]
+    else:
+        lines = [templates.SOCIAL[kind]]
     shown: list[str] = []
     if kind == "recall" and brief:
         shown = list(brief)
@@ -201,9 +234,20 @@ def _social(
     if kind == "note" and shown:
         lines.append(templates.NOTE_AFTER)
     part.add(templates.section(lines, route=route), "\n".join([*lines, templates.ALLOWED]))
-    nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
     part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
     return part
+
+
+def _service_action(text: str) -> str:
+    """앱의 명시적 제출 요청만 안내로 받는다. 일반 범위 밖 · 복합 질문은 기존 길을 쓴다."""
+    if policy.out_of_scope(text) or {"safety", "legal_case"}.intersection(policy.policy_of(text)):
+        return ""
+    if len(gate_mod.parts_of(text)) != 1:
+        return ""
+    for kind, rx in SERVICE_ACTIONS:
+        if any(SERVICE_REQUEST_END.fullmatch(text[m.end() :]) for m in rx.finditer(text)):
+            return kind
+    return ""
 
 
 async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tuple[Part, list[str]]:
@@ -559,9 +603,10 @@ async def _run_turn(
 
     # 구조 확인 문의도 기존 문맥 위험 판정을 먼저 받는다.
     load_wall = button is None and hazard.load_wall_precheck(customer)
+    service = _service_action(customer) if button is None else ""
     period_task = (
         period_only(masked, ctx, facts)
-        if button is None and not waiting and not load_wall
+        if button is None and not waiting and not load_wall and not service
         else None
     )
     if (
@@ -619,6 +664,12 @@ async def _run_turn(
                 else ()
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
+    if service and not (read is not None and read.danger):
+        # 문맥 해석의 do_for_me와 무료 관문 모두 앱의 안내로 정정한다. 쓰기 도구는 없다.
+        social, masked, waiting = service, customer, None
+        g = GateResult(
+            route="guide", policy=policy.policy_of(customer), confidence=None, source="rule"
+        )
     search_diagnostics.record_decision(
         "gate",
         {
