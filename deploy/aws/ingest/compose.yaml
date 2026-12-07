@@ -9,6 +9,12 @@ x-job: &job
   restart: "no"
   volumes:
     - type: bind
+      source: ${INGEST_CSV_SOURCE:?}
+      target: /run/ingest/csv-source
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
       source: ${INGEST_CLI_SOURCE:?}
       target: /app/app/data_ingest.py
       read_only: true

@@ -558,10 +558,10 @@ def check_staging_job(directory, *, write=False):
     paths = sorted(root.glob("*.csv"))
     if (
         not isinstance(manifest, dict)
-        or len(manifest) != 11
+        or not manifest
         or {p.name: digest_file(p) for p in paths} != manifest
     ):
-        raise ValueError("준비한 RAG CSV 11개의 목록·해시와 달라요")
+        raise ValueError("준비한 RAG CSV 목록·해시와 달라요")
     for path in paths:
         if inspect_csv(path).kind != "knowledge":
             raise ValueError("전용 작업은 RAG CSV만 허용해요")
@@ -570,10 +570,10 @@ def check_staging_job(directory, *, write=False):
 
 async def run(args):
     if args.command == "check-job":
-        target = check_staging_job(
-            Path(os.environ.get("DATA_INGEST_JOB_DIRECTORY", "/data/processed")), write=args.execute
-        )
-        print(json.dumps({"target_database": target, "csv_count": 11}, ensure_ascii=False))
+        root = Path(os.environ.get("DATA_INGEST_JOB_DIRECTORY", "/data/processed"))
+        target = check_staging_job(root, write=args.execute)
+        count = len(list(root.glob("*.csv")))
+        print(json.dumps({"target_database": target, "csv_count": count}, ensure_ascii=False))
         return
     if args.activate and (
         args.command != "verify" or not (args.require_embeddings or args.keyword_only)

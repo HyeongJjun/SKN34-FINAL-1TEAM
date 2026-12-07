@@ -4,13 +4,14 @@ set -Eeuo pipefail
 umask 077
 
 if [[ "${1:-}" == "--help" ]]; then
-  echo "사용법: bash prepare.sh [기존_CSV_폴더] [새_작업_폴더]"
+  echo "사용법: bash prepare.sh [기존_CSV_폴더] [새_작업_폴더] [--add-csv 파일명 ...]"
   echo "CSV 경로 생략 시 실행 중인 API의 /data/processed bind mount를 찾는다."
   exit 0
 fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-python3 - "$SCRIPT_DIR" "${1:-}" "${2:-/opt/mitjip-ingest}" "${MITJIP_ROOT:-/opt/mitjip}" <<'PY'
+python3 - "$SCRIPT_DIR" "${MITJIP_ROOT:-/opt/mitjip}" "$@" <<'PY'
+import argparse
 import hashlib
 import json
 import shutil
@@ -19,8 +20,14 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-script, supplied_csv, destination, runtime = sys.argv[1:]
-script, destination, runtime = Path(script), Path(destination).resolve(), Path(runtime).resolve()
+script, runtime, *arguments = sys.argv[1:]
+parser = argparse.ArgumentParser(description="기본 RAG 자료와 지정한 추가 CSV로 작업 폴더 준비")
+parser.add_argument("csv_directory", nargs="?", default="")
+parser.add_argument("destination", nargs="?", default="/opt/mitjip-ingest")
+parser.add_argument("--add-csv", action="append", default=[], metavar="파일명")
+args = parser.parse_args(arguments)
+supplied_csv = args.csv_directory
+script, destination, runtime = Path(script), Path(args.destination).resolve(), Path(runtime).resolve()
 
 def docker(*arguments):
     return subprocess.check_output(["docker", *arguments], text=True, stderr=subprocess.DEVNULL).strip()
@@ -48,9 +55,14 @@ try:
             raise ValueError("기존 RAG CSV 호스트 폴더를 첫 번째 인자로 지정해 주세요")
         supplied_csv = mounts[0]["Source"]
     source = Path(supplied_csv).resolve(strict=True)
-    paths = sorted(source.glob("*.csv"))
-    if len(paths) != 11 or any(not p.name.endswith("_rag.csv") for p in paths):
-        raise ValueError("기존 CSV 폴더에는 RAG CSV 11개만 있어야 해요. 원본을 변경하지 마세요")
+    defaults = (script / "default-csv.txt").read_text(encoding="utf-8").splitlines()
+    names = sorted(set(defaults) | set(args.add_csv))
+    if not names or any(
+        not name or Path(name).name != name or not name.endswith(".csv") or "\\" in name
+        for name in names
+    ):
+        raise ValueError("추가 CSV는 기존 폴더 안의 파일명으로만 지정해 주세요")
+    paths = [source / name for name in names]
     manifest = {}
     for path in paths:
         with path.open("rb") as stream:
@@ -66,6 +78,7 @@ try:
         "INGEST_API_IMAGE": container["Image"],
         "INGEST_RUNTIME_ENV": str(runtime / ".env.runtime"),
         "INGEST_CLI_SOURCE": str(script.parents[2] / "backend/app/data_ingest.py"),
+        "INGEST_CSV_SOURCE": str(source),
         "INGEST_DB_HOST": url.hostname,
         "INGEST_DB_PORT": str(url.port or 5432),
         "INGEST_DB_NAME": url.path.lstrip("/"),
@@ -74,7 +87,12 @@ try:
         raise ValueError("작업 경로·DB 식별자에 지원하지 않는 문자가 있어요")
     destination.mkdir(mode=0o700, parents=True)
     (destination / "data").mkdir()
-    (destination / "data/processed").symlink_to(source, target_is_directory=True)
+    selected = destination / "data/processed"
+    selected.mkdir(mode=0o755)
+    selected.chmod(0o755)  # umask 077이어도 컨테이너의 app 사용자가 목록을 읽게 한다.
+    for path in paths:
+        # 원본은 복사하지 않고 컨테이너의 고정 마운트 경로에서 읽는다.
+        (selected / path.name).symlink_to(Path("/run/ingest/csv-source") / path.name)
     shutil.copyfile(script / "compose.yaml", destination / "compose.yaml")
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     # 이미지의 app 사용자(uid 10001)도 공개 파일명·해시 목록을 읽을 수 있어야 한다.
@@ -90,6 +108,6 @@ try:
     print("DB 연결·적재·이미지 빌드·서비스 변경 없음. 다음: 작업 폴더에서 docker compose run --rm --no-deps preview")
 except (OSError, ValueError, KeyError, IndexError, subprocess.CalledProcessError):
     # inspect 결과와 예외 원문에는 DB 비밀번호 등 비밀값이 포함될 수 있다.
-    print("준비 실패: 실행 중인 staging API, CSV 11개, 새 작업 폴더와 경로 권한을 확인해 주세요.", file=sys.stderr)
+    print("준비 실패: staging API, 기본·추가 CSV 파일명, 새 작업 폴더와 경로 권한을 확인해 주세요.", file=sys.stderr)
     sys.exit(1)
 PY

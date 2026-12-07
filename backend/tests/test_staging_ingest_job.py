@@ -1,6 +1,8 @@
 """작업 컨테이너의 경계 검증. DB·Docker·OpenAI 연결은 하지 않는다."""
 
 import asyncio
+import csv
+import io
 import json
 import os
 import shutil
@@ -8,7 +10,7 @@ import subprocess
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -41,8 +43,9 @@ def job(tmp_path, monkeypatch):
     source = next(
         (ingest.Path(__file__).resolve().parents[2] / "data/processed").glob("04*_rag.csv")
     )
-    for index in range(11):
-        (directory / f"{index:02}_rag.csv").write_bytes(source.read_bytes())
+    defaults = Path(__file__).resolve().parents[2] / "deploy/aws/ingest/default-csv.txt"
+    for name in defaults.read_text().splitlines():
+        (directory / name).write_bytes(source.read_bytes())
     manifest = tmp_path / "manifest.json"
     manifest.write_text(
         json.dumps({p.name: ingest.digest_file(p) for p in directory.glob("*.csv")})
@@ -181,7 +184,7 @@ def test_job_routes_to_existing_operations_with_readonly_plan(job, monkeypatch, 
 
 
 @pytest.fixture
-def prepared_job(job, tmp_path, monkeypatch):
+def prepared_job(job, tmp_path, monkeypatch, request):
     root = tmp_path / "runtime"
     root.mkdir()
     (root / ".env.release").write_text("API_IMAGE=unused\n")
@@ -222,8 +225,23 @@ def prepared_job(job, tmp_path, monkeypatch):
     )
     target = tmp_path / "work"
     script = Path(__file__).resolve().parents[2] / "deploy/aws/ingest/prepare.sh"
+    extra_names = [f"extra_{index}.csv" for index in range(getattr(request, "param", 0))]
+    original = next(job.glob("*.csv")).read_bytes()
+    for name in [*extra_names, "unselected.csv"]:
+        (job / name).write_bytes(original)
+    for index, name in enumerate(extra_names):
+        rows = list(csv.DictReader(io.StringIO(original.decode("utf-8-sig"))))
+        rows[0]["content"] += f" 추가 본문 {index}"
+        with (job / name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+    additions = [arg for name in extra_names for arg in ("--add-csv", name)]
     result = subprocess.run(
-        ["bash", str(script), "", str(target)], check=False, capture_output=True, text=True
+        ["bash", str(script), "", str(target), *additions],
+        check=False,
+        capture_output=True,
+        text=True,
     )
     return target, result, root
 
@@ -233,7 +251,14 @@ def test_prepare_reuses_csv_and_keeps_runtime_unchanged(prepared_job, job):
     assert result.returncode == 0, result.stderr
     assert "secret" not in result.stdout + result.stderr + (target / ".env").read_text()
     assert "INGEST_EXECUTE" not in (target / ".env").read_text()
-    assert (target / "data/processed").resolve() == job.resolve()
+    selected = target / "data/processed"
+    assert selected.is_dir() and not selected.is_symlink()
+    assert selected.stat().st_mode & 0o555 == 0o555
+    assert {p.name for p in selected.glob("*.csv")} == set(
+        json.loads((target / "manifest.json").read_text())
+    )
+    assert all(p.readlink() == Path("/run/ingest/csv-source") / p.name for p in selected.iterdir())
+    assert str(job) in (target / ".env").read_text()
     assert (target / "manifest.json").stat().st_mode & 0o444 == 0o444
     assert len(json.loads((target / "manifest.json").read_text())) == 11
     assert (root / "compose.deploy.yaml").read_text() == "original deployment"
@@ -269,6 +294,91 @@ def test_generated_compose_is_isolated_and_requires_opt_in(prepared_job, monkeyp
     assert 'exec "$$@"' in api["entrypoint"][2]
     assert all(mount["read_only"] for mount in api["volumes"])
     assert not api.get("depends_on") and not api.get("ports")
+    assert any(m["target"] == "/run/ingest/csv-source" for m in api["volumes"])
+
+
+@pytest.mark.parametrize("prepared_job", [0, 1, 3], indirect=True)
+def test_prepare_and_preview_selected_files_and_cost(prepared_job, job, monkeypatch, capsys):
+    target, result, _ = prepared_job
+    assert result.returncode == 0, result.stderr
+    manifest = json.loads((target / "manifest.json").read_text())
+    defaults = Path(__file__).resolve().parents[2] / "deploy/aws/ingest/default-csv.txt"
+    assert set(defaults.read_text().splitlines()) <= manifest.keys()
+    assert "unselected.csv" not in manifest
+    assert set(manifest) == {p.name for p in (target / "data/processed").iterdir()}
+    # 호스트 테스트에서는 컨테이너의 원본 bind mount를 같은 파일로 연결해 모의한다.
+    selected = target / "data/processed"
+    for path in selected.iterdir():
+        path.unlink()
+        path.symlink_to(job / path.name)
+    monkeypatch.setenv("DATA_INGEST_JOB_DIRECTORY", str(selected))
+    monkeypatch.setenv("DATA_INGEST_JOB_MANIFEST", str(target / "manifest.json"))
+    monkeypatch.setenv("DATA_INGEST_ALLOW_WRITE", "1")
+    asyncio.run(ingest.run(ingest.parser().parse_args(["check-job", "--execute"])))
+    assert json.loads(capsys.readouterr().out)["csv_count"] == len(manifest)
+    session = AsyncMock()
+    session.scalar.side_effect = lambda sql: (
+        "mitjip" if str(sql) == "SELECT current_database()" else None
+    )
+    session.scalars.return_value = Mock(all=Mock(return_value=[]))
+
+    @asynccontextmanager
+    async def readonly_session():
+        yield session
+
+    monkeypatch.setattr(ingest, "SessionLocal", readonly_session)
+    monkeypatch.setattr(ingest.rag, "token_counter", lambda: lambda _: 10)
+    asyncio.run(
+        ingest.run(ingest.parser().parse_args(["plan", "--directory", str(selected), "--json"]))
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert {f["file"] for f in report["files"]} == set(manifest)
+    unique_content = {
+        row["content_hash"]
+        for path in selected.glob("*.csv")
+        for row in ingest.records(path, "knowledge")
+    }
+    assert report["embedding_unique_inputs"] == len(unique_content)
+    assert report["estimated_input_tokens"] == 10 * len(unique_content)
+    expected = (
+        ingest.rag.PRICES[report["embedding_model"]] * report["estimated_input_tokens"] / 1_000_000
+    )
+    assert report["estimated_usd"] == str(expected)
+    assert str(session.execute.call_args_list[0].args[0]) == "SET TRANSACTION READ ONLY"
+
+
+@pytest.mark.parametrize("prepared_job", [1, 3], indirect=True)
+@pytest.mark.parametrize("change", ["edit", "missing", "extra", "rename", "source_missing"])
+def test_additional_csv_changes_block_before_execution(prepared_job, job, monkeypatch, change):
+    target, result, _ = prepared_job
+    assert result.returncode == 0, result.stderr
+    selected = target / "data/processed"
+    for path in selected.iterdir():
+        path.unlink()
+        path.symlink_to(job / path.name)
+    if change == "edit":
+        (job / "extra_0.csv").write_text("changed")
+    elif change == "missing":
+        (selected / "extra_0.csv").unlink()
+    elif change == "source_missing":
+        (job / "extra_0.csv").unlink()
+    elif change == "rename":
+        (selected / "extra_0.csv").rename(selected / "renamed.csv")
+    else:
+        (selected / "added_later.csv").write_bytes(next(job.glob("*.csv")).read_bytes())
+    monkeypatch.setenv("DATA_INGEST_JOB_DIRECTORY", str(selected))
+    monkeypatch.setenv("DATA_INGEST_JOB_MANIFEST", str(target / "manifest.json"))
+    monkeypatch.setenv("DATA_INGEST_ALLOW_WRITE", "1")
+    monkeypatch.setattr(sys, "argv", ["data_ingest", "check-job", "--execute"])
+    assert ingest.main() == 1
+
+
+def test_job_rejects_empty_manifest_and_directory(job, monkeypatch):
+    for path in job.iterdir():
+        path.unlink()
+    Path(os.environ["DATA_INGEST_JOB_MANIFEST"]).write_text("{}")
+    with pytest.raises(ValueError, match="목록·해시"):
+        asyncio.run(ingest.run(ingest.parser().parse_args(["check-job"])))
 
 
 def test_document_preserves_original_ingest_command():

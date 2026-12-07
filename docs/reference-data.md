@@ -96,7 +96,7 @@
 
 아래는 `backend/`에서 공유 가능한 가이드북 한 파일을 처리하는 예다. 로컬 CLI는 `APP_ENV=local` 또는 `test`에서만 실행하며, PostgreSQL에 마이그레이션을 적용하고 터미널의 `DATABASE_URL`을 먼저 설정한다. 이 CLI는 루트 `.env`를 자동으로 읽지 않는다. 시공일지는 `--directory ../data/local --dataset sigong_ilji_rag`를 사용하며 CSV를 저장소에 복사하지 않는다.
 
-EC2 staging에서 기존 RAG CSV 11개를 처리할 때만 [전용 일회성 작업](../deploy/aws/ingest/README.md)을 사용한다. 전용 컨테이너의 대상 DB·CSV 해시 검사와 명시적 실행 허용이 필요하며, 일반 staging CLI와 production은 계속 차단한다.
+EC2 staging의 [전용 일회성 작업](../deploy/aws/ingest/README.md)은 기존 RAG CSV 11개를 기본으로 유지하고 `--add-csv 파일명`을 반복해 새 RAG 자료를 추가할 수 있다. 전용 컨테이너의 대상 DB·준비한 전체 CSV 목록·해시 검사와 명시적 실행 허용이 필요하며, 일반 staging CLI와 production은 계속 차단한다.
 
 ```bash
 # 계획 확인: DB 변경 및 유료 API 호출 없음
