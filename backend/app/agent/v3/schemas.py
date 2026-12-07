@@ -137,6 +137,14 @@ class VendorRangeFact(BaseModel):
     end: date
 
 
+class BookedVisitFact(BaseModel):
+    """고객 공사의 확정 실측 날짜(저장된 값 그대로)."""
+
+    vendor: str
+    trade: TradeCode
+    day: date
+
+
 class VisitDraftFacts(BaseModel):
     """실측 일정 초안 재료. 기간 · 추천일은 계산 엔진이 만든다(dev-04)."""
 
@@ -178,6 +186,7 @@ class ProjectFacts(BaseModel):
     standard: StandardFacts | None = None
     plan: PlanFacts | None = None
     visit_draft: VisitDraftFacts | None = None
+    booked_visits: list[BookedVisitFact] = []
     estimates: list[EstimateFacts] = []
     floor: list[FloorQuoteFact] = []  # 바닥 참고 금액(면적을 알 때)
     brief: dict[str, str] = {}  # 지금까지 모은 조건(도배 · 목공 브리프 칸)

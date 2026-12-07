@@ -7,6 +7,7 @@ import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import date
 
 import asyncpg
 import pytest
@@ -343,6 +344,81 @@ def test_someone_elses_project_is_404_and_writes_no_chat(api):
     assert ask(api, context={"screen": "standard", "project_id": pid}).status_code == 404
     assert query("select count(*) as n from chats")[0]["n"] == before
     assert api.get(f"/ai/threads?project_id={pid}").status_code == 404
+
+
+def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
+    from app.agent.v3 import context
+    from app.agent.v3.schemas import GateResult
+    from app.chat import service
+    from app.config import settings
+    from tests.test_visit_request import home, listed, send
+
+    a = listed(api, "first353@mitjip.test", "품격목공")
+    b = listed(api, "second353@mitjip.test", "결도배")
+    c = listed(api, "third353@mitjip.test", "취소업체")
+    customer, p = home(api)
+    pid = p["id"]
+    assert send(api, pid, [a, b, c]).status_code == 201
+    # 테스트 DB에 수락된 날짜와 취소 뒤 남은 과거 날짜를 구별해 둔다.
+    for vendor_id, status, day in (
+        (a, "booked", date(2026, 12, 9)),
+        (b, "booked", date(2026, 12, 15)),
+        (c, "cancelled", date(2026, 12, 18)),
+    ):
+        query(
+            "update visits set status = $1, booked_day = $2, booked_half = 'am'"
+            " where project_id = $3 and vendor_id = $4",
+            status,
+            day,
+            uuid.UUID(pid),
+            uuid.UUID(str(vendor_id)),
+        )
+
+    async def read(text, history, **kwargs):
+        return context.Read(text, GateResult(route="schedule", source="context"))
+
+    monkeypatch.setattr(service, "mode", lambda: "llm")
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(context, "read", read)
+    use(api, customer)
+
+    def lookup(project_id, text, screen="visits", ids=()):
+        return done(ask(api, text=text, context={
+            "screen": screen, "project_id": project_id, "ids": list(ids)
+        }))["answer"]  # fmt: skip
+
+    def answer_words(answer):
+        return "\n".join(
+            [answer["lead"], *(t for sec in answer["sections"] for t in sec["sentences"])]
+        )
+
+    for screen in ("visits", "quotes"):
+        answer = lookup(pid, "품격목공 실측은 언제로 잡혔어요?", screen)
+        said = answer_words(answer)
+        assert "품격목공" in said and "12.9(수)" in said
+        assert "12.15(화)" not in said and "12.18(금)" not in said
+        assert not any(c["ref"].startswith("visit_draft.") for c in answer["calc"])
+    assert "12.15(화)" in answer_words(lookup(pid, "결도배 실측 날짜가 언제예요?"))
+    assert "12.18(금)" not in answer_words(lookup(pid, "취소업체 실측은 언제로 잡혔어요?"))
+    assert "어느 업체" in answer_words(lookup(pid, "실측은 언제로 잡혔어요?"))
+
+    # 같은 고객의 다른 공사에 기존 실측 id를 넘겨도 확정 날짜가 섞이지 않는다.
+    visit_id = str(
+        query(
+            "select id from visits where project_id = $1 and vendor_id = $2",
+            uuid.UUID(pid),
+            uuid.UUID(str(a)),
+        )[0]["id"]
+    )
+    other_pid = _project(api)
+    said = answer_words(lookup(other_pid, "품격목공 실측은 언제로 잡혔어요?", ids=[visit_id]))
+    assert "확정된 실측 날짜가 없어요" in said and "12.9(수)" not in said
+    use(api, signup(api, "other353@mitjip.test"))
+    before = query("select count(*) n from chats")[0]["n"]
+    assert ask(api, text="품격목공 실측은 언제로 잡혔어요?", context={
+        "screen": "visits", "project_id": pid, "ids": [visit_id]
+    }).status_code == 404  # fmt: skip
+    assert query("select count(*) n from chats")[0]["n"] == before
 
 
 @pytest.mark.parametrize(

@@ -3,8 +3,9 @@
 - 에이전트(app.agent)는 기능 service를 import하지 않는다. 여기(chat)가 읽어서 넘긴다.
 - 숫자 · 날짜는 계산 엔진이 이미 만든 값만 옮긴다(시장견적서 · 공정표 · 실측 초안). 여기서 계산하지 않는다.
 - 남의 프로젝트는 기능 service가 404로 막는다(project.service.get_for). 동 · 호 · 연락처는 옮기지 않는다.
-- 부르는 함수는 B1a 계약(docs/v3/contract.md 5장)만: project.get_for · quote.standard_for(+ market_of) · schedule.plan_for ·
+- 기능 service 호출은 B1a 계약(docs/v3/contract.md 5장)을 따른다: project.get_for · quote.standard_for(+ market_of) · schedule.plan_for ·
   schedule.overview_for · visit.vendors_for · visit.draft_for · visit.pick_view(날짜 고르기 화면, context.ids의 실측 id).
+  확정 실측은 소유권을 확인한 공사의 저장 날짜만 읽는다.
   1단계 함수가 아직 없거나 그 칸이 비면 그 사실을 비운다
   (답은 '계산 없음' 정해 둔 글로). 업체끼리 줄 차이는 계산 엔진 함수가 생기기 전까지 넘기지 않는다(여기서 빼기 계산 안 함).
 """
@@ -15,9 +16,11 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.v3.schemas import (
+    BookedVisitFact,
     EstimateFacts,
     FloorQuoteFact,
     PlanBlockFact,
@@ -77,6 +80,7 @@ async def project_facts(
     facts.standard = await _standard(s, user, project_id)
     facts.floor = floor_facts(p.size.m2, p.size.basis)
     facts.plan = await _plan(s, user, project_id, today)
+    facts.booked_visits = await _booked_visits(s, p.id)
     facts.visit_draft = await _visit_draft(s, user, project_id, today)
     picked = await _visit_pick(s, user, project_id, ids)
     if picked is not None:
@@ -261,6 +265,30 @@ async def _plan(
     ]
     kind = "final" if p.kind == "final" else "expected"
     return PlanFacts(kind=kind, start=p.start, end=p.end, work_days=p.work_days, blocks=blocks)
+
+
+async def _booked_visits(s: AsyncSession, project_id: uuid.UUID) -> list[BookedVisitFact]:
+    """project.get_for로 소유권 확인한 뒤 확정 상태의 날짜만 읽는다.
+
+    견적·연락처를 조회하거나 실측 초안을 다시 계산하지 않는다.
+    """
+    from app.visit.models import Visit
+
+    q = (
+        select(Visit.vendor_name, Visit.trade, Visit.booked_day)
+        .where(
+            Visit.project_id == project_id,
+            Visit.status == "booked",
+            Visit.vendor_id.is_not(None),
+            Visit.booked_day.is_not(None),
+        )
+        .order_by(Visit.booked_day, Visit.vendor_name, Visit.trade)
+    )
+    return [
+        BookedVisitFact(vendor=vendor, trade=trade, day=day)
+        for vendor, trade, day in (await s.execute(q)).all()
+        if vendor and trade in TRADES and day is not None
+    ]
 
 
 async def _visit_draft(

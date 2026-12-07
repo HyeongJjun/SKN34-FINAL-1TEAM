@@ -1,6 +1,6 @@
 """일정: 예상 · 확정 공정표 읽어 주기 + 실측 일정 AI 초안 카드(L22, 여섯 번째 에이전트 없음).
 
-- 날짜 · 기간 · 추천일은 계산 엔진 결과(ProjectFacts.plan · visit_draft)만 옮긴다. AI는 날짜를 만들지 않는다.
+- 날짜 · 기간 · 추천일은 저장된 확정 실측과 계산 엔진 결과만 옮긴다. AI는 날짜를 만들지 않는다.
 - 초안 카드: 희망 기간 · 보낼 업체 · [고른 곳에 요청 보내기]. 보내기 · 날짜 확정은 고객이 누른다(AI는 안 함).
 - 업체가 기간을 답한 뒤: 추천 반나절 + 쓴 산식(계산 엔진 basis) + [달력에서 고르기].
 """
@@ -30,6 +30,55 @@ VISIT_Q = re.compile(r"실측|방문\s*(?:날|일정)|희망\s*기간|반나절|
 CHANGE_Q = re.compile(r"연기|미루|미뤄|바꾸|바꿔|변경|늦춰|당겨|당길")
 VISIT_VIEWS = ("visit_request", "visits", "pick")
 PLAN_CHANGE = "날짜 바꾸기는 공정표 화면에서 해요. 업체가 연기를 요청하면 승인할지 직접 골라요."
+BOOKED_Q = re.compile(r"잡(?:혔|혀|힌)|정해(?:졌|져|진)|확정|예약|수락")
+VISIT_DATE_Q = re.compile(r"언제|날짜|일정|며칠|몇\s*일|무슨\s*날")
+DRAFT_Q = re.compile(
+    r"초안|희망\s*기간|추천|가능|언제.*좋|요청\s*보내|취소|방법|절차|잡(?:아|을|으)|"
+    r"(?:예약|확정)\s*(?:해|하|할)|정해\s*줘"
+)
+GENERIC_VISIT_DATE = re.compile(
+    r"(?:우리\s*집\s*)?(?:실측|방문)\s*(?:일정|날짜|예약)?(?:은|는|이|가|을|를)?"
+    r"\s*(?:언제(?:로)?|며칠|몇\s*일|무슨\s*날)?\s*"
+    r"(?:잡(?:혔|혀)\w*|정해(?:졌|져)\w*|확정\w*|예약\w*|"
+    r"예요|인가요|이에요|알려\s*(?:줘|주세요)|와요|오나요|오세요)?[\s?!.]*"
+)
+
+
+def _booked(task: Task) -> list[str] | None:
+    """확정일을 물으면 초안보다 먼저 읽는다. 업체 이름이 모호하면 날짜를 고르지 않는다."""
+    if CHANGE_Q.search(task.text) or DRAFT_Q.search(task.text):
+        return None
+    confirmed = BOOKED_Q.search(task.text)
+    if not confirmed and not VISIT_DATE_Q.search(task.text):
+        return None
+    rows = task.facts.booked_visits if task.facts else []
+    if not rows:
+        if confirmed and task.facts is not None:
+            return ["이 공사에 확정된 실측 날짜가 없어요. 실측 화면에서 요청 상태를 확인해 주세요."]
+        return None
+
+    text = " ".join(task.text.split())
+    # 업체 이름 일부나 다른 업체 이름에 들어 있는 문자열을 확정 업체로 보지 않는다.
+    matches = [
+        row
+        for row in rows
+        if re.search(
+            r"(?<!\w)"
+            + re.escape(" ".join(row.vendor.split()))
+            + r"(?=$|[?!.·,]|(?:은|는|이|가|을|를|의|도|만|와|과|이랑|랑|하고|에서|에게)(?=$|\W)"
+            r"|\s+(?:실측|방문|예약|일정|날짜|언제))",
+            text,
+            re.IGNORECASE,
+        )
+    ]
+    if not matches and len(rows) == 1 and GENERIC_VISIT_DATE.fullmatch(text):
+        matches = rows
+    if len(matches) != 1:
+        return [
+            "어느 업체와 공정의 실측 날짜를 확인할까요? 실측 화면에서 확정 상태를 확인해 주세요."
+        ]
+    row = matches[0]
+    return [f"{row.vendor} ({BY_CODE[row.trade].ko}) 실측 확정 날짜는 {templates.md(row.day)}예요."]
 
 # 공종 사이 순서만 묻는 완결된 단문. 공법·기간·가격 등 별도 요청은 기존 담당에게 보낸다.
 _WOOD_FIRST = re.compile(
@@ -244,13 +293,17 @@ def run(task: Task, kb: KB) -> Part:
     visit = bool(VISIT_Q.search(task.text)) or task.ctx.view in VISIT_VIEWS
     if period_only(task.text, task.ctx, task.facts) is not None:
         visit = False
-    lines = _draft(part, task) if visit else _plan(part, task)
+    booked = _booked(task) if visit else None
+    lines = booked if booked is not None else (_draft(part, task) if visit else _plan(part, task))
     filled = " ".join(c.note for c in part.calc) + " " + " ".join(lines)
     part.add(
         templates.section(lines, route="schedule"),
         "\n".join([*lines, filled, templates.ALLOWED]),
         calc_text=filled,
     )
+    if booked is not None:
+        part.vendor_request = ()
+        return part
     # 순서 · 준비 질문이면 공통 카드를 덧붙인다(숫자 없음). 모름 문장은 붙이지 않는다
     if not visit and DATE_ONLY.search(task.text) and not AFTER.search(task.text):
         return part

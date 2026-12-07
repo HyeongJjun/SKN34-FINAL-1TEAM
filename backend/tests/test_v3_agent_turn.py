@@ -14,6 +14,7 @@ from app.agent.v3 import check, llm_mode, orchestrator, quote_explain, templates
 from app.agent.v3 import gate as gate_mod
 from app.agent.v3.schemas import (
     AgentAnswer,
+    BookedVisitFact,
     Button,
     PlanBlockFact,
     PlanFacts,
@@ -159,6 +160,82 @@ def test_visit_draft_after_vendor_range_recommends_calc_day():
     assert "12.15(화)" in words(a)
     assert any(c.kind == "open_calendar" for c in a.cards)
     assert "floor" not in a.trace.trades  # '마루와벽'은 업체 이름이라 바닥 공종이 아니다
+
+
+@pytest.mark.parametrize("view", ["visits", "quotes"])
+def test_booked_visit_date_precedes_draft_in_context_route(monkeypatch, view):
+    from app.agent.v3 import context
+    from app.agent.v3.schemas import GateResult
+
+    async def read(text, history, **kwargs):
+        return context.Read(
+            text, GateResult(route="schedule", trades=["mokgong"], source="context")
+        )
+
+    monkeypatch.setattr(llm.settings, "agent_context", True)
+    monkeypatch.setattr(context, "read", read)
+    facts = FACTS.model_copy(
+        update={
+            "trades": ["dobae", "mokgong"],
+            "booked_visits": [
+                BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
+            ],
+        }
+    )
+    a = turn("품격목공 실측은 언제로 잡혔어요?", facts=facts, view=view, mode="llm").answer
+    assert a.trace.route == "schedule"
+    assert "품격목공" in words(a) and "12.9(수)" in words(a)
+    assert not any(c.ref.startswith("visit_draft.") for c in a.calc)
+    assert not any(c.kind == "visit_draft" for c in a.cards)
+
+
+def test_booked_visit_lookup_selects_exact_vendor_without_guessing():
+    one = BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
+    two = BookedVisitFact(vendor="결도배", trade="dobae", day=date(2026, 12, 15))
+    button = Button(route="schedule")
+    facts = FACTS.model_copy(update={"booked_visits": [one, two]})
+    a = turn("결도배의 실측 날짜가 언제예요?", facts=facts, view="visits", button=button).answer
+    assert "12.15(화)" in words(a) and "12.9(수)" not in words(a)
+    for q in (
+        "실측은 언제로 잡혔어요?",
+        "새품격목공 실측은 언제예요?",
+        "품격목공 인테리어 실측 날짜는?",
+        "모르는 업체 실측 날짜는?",
+        "품격목공이랑 결도배 실측 날짜는?",
+    ):
+        a = turn(q, facts=facts, view="visits", button=button).answer
+        assert "어느 업체" in words(a)
+        assert "12.9(수)" not in words(a) and "12.15(화)" not in words(a)
+        assert not any(c.ref.startswith("visit_draft.") for c in a.calc)
+    one_only = facts.model_copy(update={"booked_visits": [one]})
+    a = turn("실측은 언제로 잡혔어요?", facts=one_only, view="visits", button=button).answer
+    assert "품격목공" in words(a) and "12.9(수)" in words(a)
+    a = turn("다른목공 실측은 언제예요?", facts=one_only, view="visits", button=button).answer
+    assert "어느 업체" in words(a) and "12.9(수)" not in words(a)
+    same_vendor = two.model_copy(update={"vendor": one.vendor})
+    ambiguous = facts.model_copy(update={"booked_visits": [one, same_vendor]})
+    a = turn("품격목공 실측은 언제예요?", facts=ambiguous, view="visits", button=button).answer
+    assert "어느 업체" in words(a)
+    assert "12.9(수)" not in words(a) and "12.15(화)" not in words(a)
+
+
+def test_booking_lookup_does_not_confuse_draft_or_new_request():
+    button = Button(route="schedule")
+    a = turn("실측은 언제로 잡혔어요?", facts=FACTS, view="visits", button=button).answer
+    assert "확정된 실측 날짜가 없어요" in words(a)
+    assert not any(c.kind == "visit_draft" for c in a.cards)
+    facts = FACTS.model_copy(
+        update={
+            "booked_visits": [
+                BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
+            ]
+        }
+    )
+    a = turn(
+        "실측 일정 요청 초안 만들어 줘", facts=facts, view="visit_request", button=button
+    ).answer
+    assert any(c.ref == "visit_draft.window" for c in a.calc)
+    assert any(c.kind == "visit_draft" for c in a.cards)
 
 
 def test_orchestrator_orders_trades_and_adds_order_sentence():
