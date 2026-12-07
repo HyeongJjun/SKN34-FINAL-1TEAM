@@ -540,6 +540,9 @@ def check_staging_job(directory, *, write=False):
     if write and os.environ.get("DATA_INGEST_ALLOW_WRITE") != "1":
         raise ValueError("일회성 적재 실행 허용이 필요해요 (INGEST_EXECUTE=1)")
     url = make_url(settings.database_url)
+    # 쿼리 옵션이 URL의 승인 대상 DB·호스트를 덮어쓰지 못하게 한다.
+    if url.drivername != "postgresql+asyncpg" or set(url.query) - {"ssl"}:
+        raise ValueError("전용 적재 작업은 DB URL 쿼리 옵션으로 ssl만 허용해요")
     target = {"host": url.host, "port": str(url.port or 5432), "database": url.database}
     expected = {
         "host": os.environ.get("DATA_INGEST_EXPECTED_DB_HOST"),
@@ -568,10 +571,19 @@ def check_staging_job(directory, *, write=False):
     return target
 
 
+async def check_connected_database(session, target):
+    await session.execute(text("SET TRANSACTION READ ONLY"))
+    if await session.scalar(text("SELECT current_database()")) != target["database"]:
+        raise ValueError("접속한 DB 이름이 작업 대상과 달라요")
+
+
 async def run(args):
     if args.command == "check-job":
         root = Path(os.environ.get("DATA_INGEST_JOB_DIRECTORY", "/data/processed"))
         target = check_staging_job(root, write=args.execute)
+        # 컨테이너가 전달받은 마이그레이션 명령을 실행하기 전에 실제 연결도 확인한다.
+        async with SessionLocal() as session:
+            await check_connected_database(session, target)
         count = len(list(root.glob("*.csv")))
         print(json.dumps({"target_database": target, "csv_count": count}, ensure_ascii=False))
         return
@@ -601,12 +613,10 @@ async def run(args):
     datasets = discover(args.directory, args.dataset)
     count_tokens = rag.token_counter()
     async with SessionLocal() as session:
-        await session.execute(text("SET TRANSACTION READ ONLY"))
-        if (
-            job_target
-            and await session.scalar(text("SELECT current_database()")) != job_target["database"]
-        ):
-            raise ValueError("접속한 DB 이름이 작업 대상과 달라요")
+        if job_target:
+            await check_connected_database(session, job_target)
+        else:
+            await session.execute(text("SET TRANSACTION READ ONLY"))
         report = await plan(
             session,
             datasets,

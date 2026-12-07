@@ -1,5 +1,6 @@
-"""작업 컨테이너의 경계 검증. DB·Docker·OpenAI 연결은 하지 않는다."""
+"""작업 컨테이너의 경계 검증. DB 연결은 모의하며 OpenAI는 호출하지 않는다."""
 
+import ast
 import asyncio
 import csv
 import io
@@ -13,6 +14,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import data_ingest as ingest
 
@@ -37,7 +39,20 @@ def _clean(monkeypatch):
 
 
 @pytest.fixture
-def job(tmp_path, monkeypatch):
+def readonly_db(monkeypatch):
+    session = AsyncMock()
+    session.scalar.return_value = "mitjip"
+
+    @asynccontextmanager
+    async def session_context():
+        yield session
+
+    monkeypatch.setattr(ingest, "SessionLocal", session_context)
+    return session
+
+
+@pytest.fixture
+def job(tmp_path, monkeypatch, readonly_db):
     directory = tmp_path / "processed"
     directory.mkdir()
     source = next(
@@ -66,11 +81,14 @@ def job(tmp_path, monkeypatch):
     return directory
 
 
-def test_job_check_is_offline_and_does_not_print_credentials(job, capsys):
+def test_job_check_uses_readonly_connection_and_hides_credentials(job, readonly_db, capsys):
     asyncio.run(ingest.run(ingest.parser().parse_args(["check-job"])))
     output = capsys.readouterr().out
     assert "rds" in output and "mitjip" in output and "11" in output
     assert "secret" not in output and "postgresql+asyncpg" not in output
+    assert str(readonly_db.execute.call_args.args[0]) == "SET TRANSACTION READ ONLY"
+    assert str(readonly_db.scalar.call_args.args[0]) == "SELECT current_database()"
+    readonly_db.commit.assert_not_awaited()
 
 
 @pytest.mark.parametrize("environment", ["staging", "production"])
@@ -140,9 +158,101 @@ def test_job_rejects_unapproved_directory(job, tmp_path):
         asyncio.run(ingest.run(ingest.parser().parse_args(["plan", "--directory", str(tmp_path)])))
 
 
-def test_job_explicit_write_permission_passes_offline_check(job, monkeypatch):
+def test_job_explicit_write_permission_passes_readonly_check(job, monkeypatch, readonly_db):
     monkeypatch.setenv("DATA_INGEST_ALLOW_WRITE", "1")
     asyncio.run(ingest.run(ingest.parser().parse_args(["check-job", "--execute"])))
+    readonly_db.scalar.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "option", ["database=other", "host=other", "port=5434", "user=other", "unknown=1"]
+)
+def test_job_rejects_url_query_overrides_before_connecting(job, monkeypatch, readonly_db, option):
+    monkeypatch.setattr(ingest.settings, "database_url", f"{ingest.settings.database_url}?{option}")
+    with pytest.raises(ValueError, match="ssl만 허용"):
+        asyncio.run(ingest.run(ingest.parser().parse_args(["check-job"])))
+    readonly_db.execute.assert_not_awaited()
+
+
+def test_job_preserves_ssl_option(job, monkeypatch, readonly_db):
+    url = f"{ingest.settings.database_url}?ssl=require"
+    monkeypatch.setattr(ingest.settings, "database_url", url)
+    asyncio.run(ingest.run(ingest.parser().parse_args(["check-job"])))
+    assert ingest.settings.database_url == url
+    readonly_db.scalar.assert_awaited_once()
+
+
+@pytest.mark.parametrize("failure", ["mismatch", "connection"])
+def test_job_check_fails_closed_without_exposing_connection_errors(
+    job, monkeypatch, readonly_db, capsys, failure
+):
+    if failure == "mismatch":
+        readonly_db.scalar.return_value = "other"
+    else:
+        readonly_db.execute.side_effect = SQLAlchemyError("secret connection details")
+    monkeypatch.setattr(sys, "argv", ["data_ingest", "check-job"])
+    assert ingest.main() == 1
+    assert "secret" not in capsys.readouterr().err
+    readonly_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("result", ["mitjip", "other", "connection-error"])
+def test_entrypoint_checks_actual_database_before_running_followup_commands(
+    job, monkeypatch, tmp_path, result
+):
+    compose = Path(__file__).resolve().parents[2] / "deploy/aws/ingest/compose.yaml"
+    entrypoint_line = next(
+        line for line in compose.read_text().splitlines() if "check-job --execute" in line
+    )
+    entrypoint = ast.literal_eval(entrypoint_line.split("entrypoint:", 1)[1].strip())
+    entrypoint = [part.replace("$$", "$") for part in entrypoint]
+    # 실제 CLI를 실행하되 SQL 연결 경계만 모의한다. entrypoint 셸은 원문 그대로 쓴다.
+    runner = tmp_path / "python"
+    runner.write_text(
+        f"#!{sys.executable}\n"
+        "import asyncio, os, sys\n"
+        "from contextlib import asynccontextmanager\n"
+        "from unittest.mock import AsyncMock\n"
+        "from sqlalchemy.exc import SQLAlchemyError\n"
+        "from app import data_ingest as ingest\n"
+        "session = AsyncMock()\n"
+        f"session.scalar.return_value = {result!r}\n"
+        "if session.scalar.return_value == 'connection-error':\n"
+        "    session.execute.side_effect = SQLAlchemyError('private details')\n"
+        "@asynccontextmanager\n"
+        "async def connection():\n"
+        "    yield session\n"
+        "ingest.SessionLocal = connection\n"
+        "sys.argv = [sys.argv[2], *sys.argv[3:]]\n"
+        "raise SystemExit(ingest.main())\n"
+    )
+    runner.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("PYTHONPATH", str(Path(ingest.__file__).resolve().parents[1]))
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.setenv("DATABASE_URL", ingest.settings.database_url)
+    monkeypatch.setenv("DATA_INGEST_ALLOW_WRITE", "1")
+    marker = tmp_path / "steps"
+    completed = subprocess.run(
+        [
+            *entrypoint,
+            "sh",
+            "-ec",
+            'for step in migration load embed verify; do echo "$step" >> "$1"; done',
+            "followup",
+            str(marker),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result == "mitjip":
+        assert completed.returncode == 0, completed.stderr
+        assert marker.read_text().splitlines() == ["migration", "load", "embed", "verify"]
+    else:
+        assert completed.returncode != 0
+        assert not marker.exists()
+        assert "private details" not in completed.stderr
 
 
 @pytest.mark.parametrize(

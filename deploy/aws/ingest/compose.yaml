@@ -51,7 +51,7 @@ services:
     environment:
       <<: *environment
       DATA_INGEST_ALLOW_WRITE: ${INGEST_EXECUTE:-0}
-    # 사용자가 전달한 alembic 명령보다 먼저 환경·DB·CSV·허용 여부를 검사한다.
+    # alembic 명령보다 먼저 환경·URL 옵션·실제 접속 DB·CSV·허용 여부를 검사한다.
     entrypoint: ["sh", "-ec", 'python -m app.data_ingest check-job --execute >/dev/null && exec "$$@"', "ingest"]
 
   preview:
