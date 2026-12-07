@@ -909,6 +909,7 @@ async def _run_turn(
     if button is None and not fast_period and not (read is not None and read.danger):
         services, remaining = _service_parts(customer)
     mixed_service = bool(services and remaining)
+    visit_question = remaining if mixed_service else customer
     if mixed_service:
         masked = remaining
         period_task = period_only(masked, ctx, facts) if not waiting and not load_wall else None
@@ -980,9 +981,9 @@ async def _run_turn(
         and not waiting
         and facts is not None
         and facts.visit_requests
-        and rule_visit_targets(customer, facts.visit_requests) is not None
+        and rule_visit_targets(visit_question, facts.visit_requests) is not None
     ):
-        g = GateResult(route="schedule", policy=policy.policy_of(customer), source="rule")
+        g = GateResult(route="schedule", policy=policy.policy_of(visit_question), source="rule")
         social = ""
     if (
         button is None
@@ -1162,7 +1163,7 @@ async def _run_turn(
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
                 slot=slot, value=value, asked=asked, brief=brief,
-                visit_question=customer, visit_target=read.visit_target if read is not None else None)  # fmt: skip
+                visit_question=visit_question, visit_target=read.visit_target if read is not None else None)  # fmt: skip
     if ctx.mode == "free" and task.route == "trade" and task.trades == ["dobae"]:
         from app.agent.v3.specialists.dobae.question import read_conditions
 

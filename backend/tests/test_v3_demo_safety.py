@@ -20,7 +20,9 @@ from app.agent.v3.schemas import (
     Section,
     Sentence,
     TurnContext,
+    VisitDraftFacts,
     VisitRequestFact,
+    VisitTarget,
 )
 from app.agent.v3.specialists import Specialist
 from app.agent.v3.specialists.mokgong import agent as wood
@@ -439,6 +441,75 @@ def test_visit_cancel_keeps_other_requests_and_does_not_guess_target(mode, monke
     result = asyncio.run(turn.run_turn("실측 요청을 취소해 줘", guest, kb=KB))
     assert "실측 요청을 보낸 공사를 열어 주세요" in result.answer.plain()
     assert "1372" not in result.answer.plain()
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("question", "date_answer"),
+    [
+        (
+            "한빛도배 실측 날짜가 언제예요? 알뜰도배 실측 요청을 취소해 줘",
+            "한빛도배 (도배) 실측 확정 날짜는 12.15(화)예요.",
+        ),
+        (
+            "알뜰도배 실측 요청을 취소해 주고 한빛도배 실측 날짜 알려 주세요",
+            "한빛도배 (도배) 실측 확정 날짜는 12.15(화)예요.",
+        ),
+        (
+            "한빛도배 실측은 언제예요? 알뜰도배 실측 요청을 취소해 줘",
+            "한빛도배 (도배) 실측 확정 날짜는 12.15(화)예요.",
+        ),
+        (
+            "한빛도배와 알뜰도배 실측 날짜가 언제예요? 알뜰도배 실측 요청을 취소해 줘",
+            "어느 업체와 공정의 실측 날짜를 확인할까요?",
+        ),
+    ],
+)
+def test_visit_cancel_keeps_independent_date_lookup(mode, question, date_answer, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+
+    async def read(text, history, **kwargs):
+        if "취소" in text:
+            return context.Read(text, turn.GateResult(route="multi", source="context"))
+        # 문맥 해석에서 복수 업체를 하나로 줄여도 남은 조회 원문으로 검증해야 한다.
+        return context.Read(
+            "한빛도배 실측 날짜가 언제예요?",
+            turn.GateResult(route="schedule", source="context"),
+            visit_target=VisitTarget(kind="named", vendor="한빛도배", trade="dobae"),
+        )
+
+    monkeypatch.setattr(context, "read", read)
+    facts = ProjectFacts(
+        stage="visit",
+        trades=["dobae"],
+        visit_requests=[
+            VisitRequestFact(
+                vendor_id=uuid.uuid4(), vendor="알뜰도배", trade="dobae", status="requested"
+            ),
+            VisitRequestFact(
+                vendor_id=uuid.uuid4(), vendor="한빛도배", trade="dobae", status="booked",
+                day=date(2026, 12, 15),
+            ),
+        ],
+        visit_draft=VisitDraftFacts(
+            wish_start=date(2026, 12, 9), wish_end=date(2026, 12, 23),
+            vendors=["알뜰도배", "한빛도배"],
+        ),
+    )  # fmt: skip
+    before = facts.model_dump()
+    ctx = CTX.model_copy(update={"mode": mode, "view": "quotes", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=facts))
+    answer = result.answer
+    assert answer.trace.route == "multi"
+    assert date_answer in answer.plain()
+    assert "알뜰도배 업체 카드의 요청 취소" in answer.plain()
+    if "어느 업체" in date_answer:
+        assert "12.15(화)" not in answer.plain()
+    assert not answer.calc and not any(
+        c.kind in ("visit_draft", "open_calendar") for c in answer.cards
+    )
+    assert not answer.failed and result.waiting is None
+    assert facts.model_dump() == before
 
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
