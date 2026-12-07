@@ -30,6 +30,10 @@ GENERAL_PRICE = (
 # 서비스 흐름을 묻는 말. 못 찾았으면 관리사무소 · 1372 대신 지금 할 일을 알린다
 FLOW = re.compile(r"실측|일정|날짜|공정표|견적|업체")
 BUDGET = re.compile(r"예산")
+VISIT_PREP = re.compile(
+    r"실측\s*(?:날(?:에는|에|은)?|때(?:는|에)?|전(?:에는|에|은)?)\s*"
+    r"(?:뭘|무엇을|뭐를|뭐)\s*준비(?:해요|하나요|해야\s*(?:해요|하나요))[?？.]?"
+)
 
 
 def run(task: Task, kb: KB) -> Part:
@@ -37,6 +41,20 @@ def run(task: Task, kb: KB) -> Part:
     f = task.facts
     flags = set(task.policy)
     lines: list[str] = []
+    prep: list[str] = []
+    if f and VISIT_PREP.fullmatch(task.text.strip()):
+        # 화면의 실측 전날 안내를 진행 중인 공정에 맞춰 보여 준다.
+        active = {
+            v.trade
+            for v in f.visit_requests
+            if v.status in ("requested", "offered", "picked", "proposed", "booked")
+        }
+        prep = [
+            templates.VISIT_PREP[trade]
+            for trade in f.trades
+            if trade in templates.VISIT_PREP and (not active or trade in active)
+        ]
+        lines += prep
     # 예산을 물으면 메모의 예산 줄을 먼저 보이고 시장견적서와 견준다
     head = f"{context.NOTE_KO['budget']}:"
     budget = [x for x in task.brief if x.startswith(head)] if BUDGET.search(task.text) else []
@@ -80,7 +98,9 @@ def run(task: Task, kb: KB) -> Part:
         part.calc += [plan_box(b) for b in sorted(f.plan.blocks, key=lambda b: b.start)[:8]]
     if lines:
         part.add(templates.section(lines, route="guide"), "\n".join([*lines, templates.ALLOWED]))
-    if order:
+    if prep:
+        how = "prep"  # 화면 안내로 답했다. 관련 없는 지식 검색 결과를 붙이지 않는다.
+    elif order:
         how = "plan"  # 공종 하나의 작업 순서 카드는 붙이지 않는다
     elif (
         when

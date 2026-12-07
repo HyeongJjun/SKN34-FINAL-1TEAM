@@ -346,6 +346,56 @@ def test_someone_elses_project_is_404_and_writes_no_chat(api):
     assert api.get(f"/ai/threads?project_id={pid}").status_code == 404
 
 
+def test_project_visit_prep_suggestion_is_streamed_before_and_after_booking(api, monkeypatch):
+    from app.agent.v3 import context
+    from app.agent.v3.schemas import GateResult
+    from app.chat import service
+    from app.config import settings
+    from tests.test_visit_request import home, listed, send
+
+    vendor = listed(api, "prep380@mitjip.test", "알뜰도배")
+    customer, project = home(api)
+    pid = project["id"]
+    assert send(api, pid, [vendor]).status_code == 201
+    use(api, customer)
+
+    async def read(text, history, **kwargs):
+        return context.Read(text, GateResult(route="guide", source="context"))
+
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(context, "read", read)
+    for status in ("requested", "booked"):
+        if status == "booked":
+            query(
+                "update visits set status = 'booked', booked_day = $1, booked_half = 'am'"
+                " where project_id = $2",
+                date(2026, 12, 9),
+                uuid.UUID(pid),
+            )
+        for mode in ("free", "llm"):
+            monkeypatch.setattr(service, "mode", lambda mode=mode: mode)
+            response = ask(api, text="실측 날에는 뭘 준비해요?", context={
+                "screen": "quotes", "project_id": pid, "ids": [],
+            })  # fmt: skip
+            result = done(response)
+            answer = result["answer"]
+            said = "\n".join(d["text"] for e, d in events(response.text) if e == "token")
+            assert result["route"] == "guide" and not answer["unknown"]
+            assert "가구 앞 벽이 보이게 비워 두고" in said
+            assert "벽지 철거 · 폐기물이 견적에 들어가는지 물어보세요" in said
+            assert "알뜰도배" not in said and "확정" not in said and "12.9" not in said
+            assert said == "\n".join(
+                [*([answer["lead"]] if answer["lead"] else []),
+                 *(t for sec in answer["sections"] for t in sec["sentences"])]
+            )  # fmt: skip
+            assert (
+                query("select status from visits where project_id = $1", uuid.UUID(pid))[0][
+                    "status"
+                ]
+                == status
+            )
+
+
 def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
     from app.agent.v3 import context
     from app.agent.v3.schemas import GateResult, VisitTarget
