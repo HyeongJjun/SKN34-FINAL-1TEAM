@@ -853,7 +853,7 @@ async def cancel(
                 to_status="cancelled",
                 by_id=user.id,
                 code="cancelled",
-                at=now,
+                at=await repo.next_event_at(s, v.id, now),
             )
         )
         tid = await thread_service.find(s, v.project_id, v.vendor_id) if v.vendor_id else None

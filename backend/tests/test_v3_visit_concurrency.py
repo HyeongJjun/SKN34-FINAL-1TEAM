@@ -4,7 +4,11 @@
 
 import asyncio
 import uuid
+from datetime import datetime, timedelta
 
+import pytest
+
+from app.calc import deadline
 from app.shared.clock import now_utc, today_seoul
 from app.shared.errors import AppError
 from app.visit import flow
@@ -140,6 +144,90 @@ def test_vendor_answer_vs_customer_cancel(api, monkeypatch):
         [(None, "requested"), ("requested", "cancelled")],
         [(None, "requested"), ("requested", "offered"), ("offered", "cancelled")],
     )
+
+
+@pytest.mark.parametrize(
+    ("first", "tied"), [("answer", False), ("answer", True), ("cancel", False)]
+)
+def test_visit_event_order_follows_locked_transition(api, monkeypatch, first, tied):
+    quiet(monkeypatch)
+    f = requested(api)
+    pid, vid = uuid.UUID(f["pid"]), uuid.UUID(f["visit"])
+    requested_at = query("select at from visit_events where visit_id = $1", vid)[0]["at"]
+    early = requested_at + timedelta(seconds=1)
+    late = early if tied else early + timedelta(seconds=1)
+    answer_at, cancel_at = (late, early) if first == "answer" else (early, late)
+    window = WindowIn(start=day(5), end=day(12), excluded=[], instant=True)
+
+    async def both():
+        # 먼저 기록한 시각과 실제 잠금 순서를 반대로 고정한다.
+        locked, waiting = asyncio.Event(), asyncio.Event()
+        real_lock = visit_service.project_service.lock
+
+        async def ordered_lock(s, project_id):
+            if asyncio.current_task().get_name() == first:
+                await real_lock(s, project_id)
+                locked.set()
+                await waiting.wait()
+            else:
+                await locked.wait()
+                waiting.set()
+                await real_lock(s, project_id)
+
+        monkeypatch.setattr(visit_service.project_service, "lock", ordered_lock)
+        answer_task = asyncio.create_task(
+            with_user(
+                uuid.UUID(f["vendor"]),
+                lambda s, u: flow.answer_window(s, u, vid, window, answer_at),
+            ),
+            name="answer",
+        )
+        cancel_task = asyncio.create_task(
+            with_user(
+                user_id_for_cancel,
+                lambda s, u: visit_service.cancel(
+                    s, u, pid, vid, today_seoul(), CancelIn(code="changed"), cancel_at
+                ),
+            ),
+            name="cancel",
+        )
+        return await asyncio.wait_for(
+            asyncio.gather(answer_task, cancel_task, return_exceptions=True), timeout=20
+        )
+
+    user_id_for_cancel = user_id("home@mitjip.test")
+    results = run(both())
+    expected_path = [(None, "requested")]
+    expected_times = [requested_at]
+    codes = ["asked"]
+    if first == "answer":
+        assert _errors(results) == []
+        expected_path.extend([("requested", "offered"), ("offered", "cancelled")])
+        expected_times.extend([answer_at, answer_at + timedelta(microseconds=1)])
+        codes.extend(["answered", "cancelled"])
+        (saved_window,) = query(
+            "select answered_at, pick_due_at from visit_windows where visit_id = $1", vid
+        )
+        assert saved_window["answered_at"] == answer_at
+        assert saved_window["pick_due_at"] == deadline.pick_due(answer_at)
+    else:
+        assert _errors(results) == [(409, "stale")]
+        expected_path.append(("requested", "cancelled"))
+        expected_times.append(cancel_at)
+        codes.append("cancelled")
+        assert not query("select visit_id from visit_windows where visit_id = $1", vid)
+
+    assert status(f["visit"]) == "cancelled"
+    events = query(
+        "select from_status, to_status, at from visit_events where visit_id = $1 order by at", vid
+    )
+    assert [(e["from_status"], e["to_status"]) for e in events] == expected_path
+    assert [e["at"] for e in events] == expected_times
+    assert results[1].closed_at == expected_times[-1]
+    log = api.get(f"/projects/{pid}/log")
+    assert log.status_code == 200
+    assert [item["code"] for item in log.json()] == codes
+    assert [datetime.fromisoformat(item["at"]) for item in log.json()] == expected_times
 
 
 def test_v2_cancel_vs_answer_only_one_moves_requested(api, monkeypatch):
