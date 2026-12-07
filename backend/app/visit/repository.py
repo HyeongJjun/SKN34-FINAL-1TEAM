@@ -149,6 +149,12 @@ async def last_events(s: AsyncSession, visit_ids: list[uuid.UUID]) -> dict[uuid.
     return {vid: at for vid, at in (await s.execute(q.group_by(VisitEvent.visit_id))).all()}
 
 
+async def next_event_at(s: AsyncSession, visit_id: uuid.UUID, now: datetime) -> datetime:
+    """요청 잠금 안에서 이전 기록보다 뒤의 시각을 정한다. 기한 계산의 now는 그대로 둔다."""
+    last = (await last_events(s, [visit_id])).get(visit_id)
+    return last + timedelta(microseconds=1) if last is not None and now <= last else now
+
+
 async def of_vendor(
     s: AsyncSession,
     vendor_id: uuid.UUID,
