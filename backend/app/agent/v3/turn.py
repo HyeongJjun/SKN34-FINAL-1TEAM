@@ -343,6 +343,23 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
 
 
+def _one_molding_request(asks: tuple[context.Ask, ...], customer: str) -> bool:
+    """문맥이 나눈 실제 물음 수를 보되, 같은 몰딩 물음의 중복 공종 배정은 하나로 본다."""
+    if any(a.route != "trade" or set(a.trades) - {"mokgong", "dobae"} for a in asks):
+        return False
+    questions = {" ".join(a.text.split()) for a in asks}
+    if len(questions) <= 1:
+        return True
+    original = " ".join(customer.split())
+    for question in questions:
+        if question == original or _molding_wallpaper_choice(question):
+            continue
+        target = molding_wallpaper_match(question)
+        if not (target and target.group("subject") and not target.group("wallpaper")):
+            return False
+    return True
+
+
 def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
     """문맥 해석이 나눈 물음을 그대로 조각으로(다시 나누지 않는다). 공종이 여럿인 물음은 공종마다 같은 글로.
 
@@ -764,12 +781,15 @@ async def _run_turn(
         and g.route in ("guide", "trade", "multi")
         and set(g.trades) <= {"dobae", "mokgong"}
     ):
-        explicit = _molding_wallpaper_choice(customer)
+        # 이미 처리하던 직접 물음은 그대로 유지한다. 새로 풀어 쓴 조건은 문맥의
+        # 물음 분배를 확인한 후에만 사용한다.
+        explicit = bool(molding_wallpaper_match(customer) and _molding_wallpaper_choice(customer))
         followup = (
             read is not None
             and masked != customer
             and molding_wallpaper_match(customer)
             and _molding_wallpaper_choice(masked)
+            and _one_molding_request(read.asks, customer)
         )
         choice = MOLDING_CHOICE_LAST.search(customer)
         previous_rule = (

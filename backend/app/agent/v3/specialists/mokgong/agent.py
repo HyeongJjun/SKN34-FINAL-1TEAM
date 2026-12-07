@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.agent.v3 import templates
-from app.agent.v3.answer import KB, Part, Task, use_card
+from app.agent.v3.answer import KB, Part, Task, card_allowed, use_card
 from app.agent.v3.schemas import Section, Sentence
 from app.knowledge import bm25
 
@@ -41,9 +41,20 @@ def molding_wallpaper_match(text: str) -> re.Match[str] | None:
 def molding_wallpaper_choice(text: str) -> bool:
     """도배는 조건이고 몰딩 교체·유지만 묻는 한 물음인지 확인한다."""
     match = molding_wallpaper_match(text)
-    return bool(
-        match and match.group("wallpaper") and (match.group("condition") or match.group("subject"))
-    )
+    if match and match.group("wallpaper") and (match.group("condition") or match.group("subject")):
+        return True
+    # 문맥에서 복원한 물음은 배경 조건의 어미가 달라질 수 있다.
+    # 마지막 명시적 대상과 기존 교체 판단 물음만 확인하고, 독립 물음은 합치지 않는다.
+    from app.agent.v3.gate import parts_of
+
+    normalized = " ".join(text.split())
+    background, subject, tail = normalized.rpartition("몰딩")
+    if not subject or "도배만" not in background.replace(" ", ""):
+        return False
+    if len(parts_of(normalized)) != 1:
+        return False
+    target = molding_wallpaper_match(subject + tail)
+    return bool(target and target.group("subject") and not target.group("wallpaper"))
 
 
 _APPROVED_CACHE_SHA256 = "eee168b70680cc4d4c2e41f6cb32efd332160fde14518d49b2c02922238e9972"
@@ -386,6 +397,30 @@ def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
             if _common_answer_approved(Part(used_cards=[card.tag]), kb, task.text):
                 use_card(part, kb, card, route="trade", trade="mokgong", facts=task.facts)
                 if part.sections:
+                    refs = ["K913", "K178"]
+                    if set(refs) <= set(card.cites()):
+                        # 비탈거 마감과 교체 시 접점 보수 근거로 조건부 선택을 안내한다.
+                        # 실제 현장 상태나 교체 필요성을 확정하지 않는다.
+                        n = len(part.sections)
+                        part.add(
+                            Section(
+                                title="[목공]",
+                                route="trade",
+                                trade="mokgong",
+                                source="template",
+                                sentences=[
+                                    Sentence(
+                                        text="몰딩 상태가 좋고 새 벽지 마감에 지장이 없다면 꼭 교체할 필요는 없어요.",
+                                        cites=refs,
+                                    )
+                                ],
+                                sources=[s for s in part.sections[0].sources if s["ref"] in refs],
+                            ),
+                            card_allowed(kb, card),
+                        )
+                        if len(part.sections) > n:
+                            part.sections.insert(0, part.sections.pop())
+                            part.vendor_request = ()  # 결론과 문장별 근거를 함께 보존한다.
                     if "my_house" in task.policy:
                         part.add(
                             templates.section([templates.MY_HOUSE], route="trade", trade="mokgong"),

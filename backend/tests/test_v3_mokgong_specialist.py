@@ -306,6 +306,7 @@ def test_public_part_keeps_no_evidence_as_abstention() -> None:
 
 MOLDING_CHOICE = "몰딩 상태가 좋으면 도배할 때 꼭 교체해야 하나요?"
 MOLDING_CHOICE_EXPLICIT = "몰딩 상태가 좋은데 도배만 다시 하면 몰딩도 교체해야 하나요?"
+MOLDING_CHOICE_REWRITTEN = "몰딩 상태가 좋고 도배만 다시 하려는데 몰딩도 꼭 교체해야 하나요?"
 
 
 @pytest.mark.parametrize("gap", ["", " ", " \t\n\u3000" * 25000])
@@ -319,13 +320,33 @@ def test_molding_wallpaper_choice_whitespace_and_followup(gap):
     assert not agent.molding_wallpaper_match(followup + gap + "별도 질문")
 
 
+def test_molding_choice_uses_explicit_target_in_resolved_question():
+    assert agent.molding_wallpaper_choice(MOLDING_CHOICE_REWRITTEN)
+    assert not agent.molding_wallpaper_choice(MOLDING_CHOICE_REWRITTEN + " 도배 방법도 알려주세요.")
+    assert not agent.molding_wallpaper_choice(
+        "몰딩 상태가 좋고 도배만 다시 하려는데 문틀도 꼭 교체해야 하나요?"
+    )
+
+
+def test_resolved_molding_request_does_not_merge_distinct_dobae_ask():
+    molding = context.Ask(text=MOLDING_CHOICE_REWRITTEN, route="trade", trades=["mokgong"])
+    wallpaper = context.Ask(text="도배 시공 방법도 알려주세요.", route="trade", trades=["dobae"])
+    assert turn._one_molding_request((molding,), "그럼 꼭 교체해야 하나요?")
+    assert not turn._one_molding_request((molding, wallpaper), "그럼 꼭 교체해야 하나요?")
+
+
 @pytest.mark.parametrize("has_project", [False, True])
-def test_molding_choice_uses_existing_reviewed_card_before_wood_request(monkeypatch, has_project):
+@pytest.mark.parametrize(
+    "question", [MOLDING_CHOICE, MOLDING_CHOICE_EXPLICIT, MOLDING_CHOICE_REWRITTEN]
+)
+def test_molding_choice_uses_existing_reviewed_card_before_wood_request(
+    monkeypatch, has_project, question
+):
     kb = repo_kb()
     monkeypatch.setattr(settings, "llm_live", True)
     facts = ProjectFacts(trades=["mokgong", "dobae"]) if has_project else None
     task = Task(
-        text=MOLDING_CHOICE_EXPLICIT,
+        text=question,
         route="trade",
         trades=["mokgong"],
         policy=[],
@@ -343,6 +364,10 @@ def test_molding_choice_uses_existing_reviewed_card_before_wood_request(monkeypa
     assert result is part
     assert part.used_cards == [card.tag]
     assert {"K913", "K178", "K136"} <= set(part.used_chunks)
+    first = part.sections[0].sentences[0]
+    assert "지장이 없다면" in first.text and "꼭 교체할 필요는 없어요" in first.text
+    assert set(first.cites) == {"K913", "K178"}
+    assert set(first.cites) <= {s["ref"] for s in part.sections[0].sources}
     assert any(
         "몰딩을 떼지 않고" in sentence.text and "K913" in sentence.cites
         for section in part.sections
@@ -475,24 +500,81 @@ def test_molding_wallpaper_choice_with_no_context_read(monkeypatch, molding_turn
 
 
 @pytest.mark.parametrize("gap", [" ", " " * 700])
-def test_molding_wallpaper_choice_followup(monkeypatch, molding_turn, gap):
+@pytest.mark.parametrize("rewritten", [MOLDING_CHOICE, MOLDING_CHOICE_REWRITTEN])
+def test_molding_wallpaper_choice_followup(monkeypatch, molding_turn, gap, rewritten):
     seen, _, _ = molding_turn
     history = [Turn(role="user", text="몰딩 상태가 좋고 도배만 다시 하려고 해요.")]
 
     async def read(text, past, **kwargs):
         assert past == history
         return context.Read(
-            MOLDING_CHOICE,
+            rewritten,
             GateResult(route="multi", trades=["mokgong", "dobae"], source="context"),
-            asks=(context.Ask(text=MOLDING_CHOICE, route="trade", trades=["mokgong", "dobae"]),),
+            asks=(context.Ask(text=rewritten, route="trade", trades=["mokgong", "dobae"]),),
         )
 
     monkeypatch.setattr(context, "read", read)
     answer = asyncio.run(
         run_turn(f"그럼{gap}꼭 교체해야 하나요?", _context(), kb=repo_kb(), history=history)
     ).answer
-    assert seen == [("mokgong", MOLDING_CHOICE)]
+    assert seen == [("mokgong", rewritten)]
     assert answer.trace.route == "trade" and not answer.failed
+
+
+@pytest.mark.parametrize("has_project", [False, True])
+@pytest.mark.parametrize("duplicate_asks", [False, True])
+def test_resolved_molding_followup_returns_grounded_direct_answer(
+    monkeypatch, has_project, duplicate_asks
+):
+    history = [Turn(role="user", text="몰딩 상태가 좋고 도배만 다시 하려고 해요.")]
+    facts = ProjectFacts(trades=["mokgong", "dobae"]) if has_project else None
+
+    async def read(text, past, **kwargs):
+        assert past == history
+        assert kwargs["has_project"] == has_project
+        codes = ["mokgong", "dobae"]
+        asks = (
+            tuple(
+                context.Ask(text=MOLDING_CHOICE_REWRITTEN, route="trade", trades=[code])
+                for code in codes
+            )
+            if duplicate_asks
+            else (
+                context.Ask(
+                    text="도배만 할 경우 몰딩 교체가 필요한지", route="trade", trades=codes
+                ),
+            )
+        )
+        return context.Read(
+            MOLDING_CHOICE_REWRITTEN,
+            GateResult(route="multi", trades=codes, source="context"),
+            asks=asks,
+        )
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("검토 카드를 사용하면 하위 상담은 필요 없어요")
+
+    monkeypatch.setattr(settings, "agent_context", True)
+    monkeypatch.setattr(settings, "llm_live", True)
+    monkeypatch.setattr(context, "read", read)
+    monkeypatch.setattr(agent, "_request_for_task", unexpected)
+    answer = asyncio.run(
+        run_turn(
+            "그럼 꼭 교체해야 하나요?",
+            _context(),
+            kb=repo_kb(),
+            facts=facts,
+            history=history,
+        )
+    ).answer
+    assert answer.trace.route == "trade"
+    assert answer.trace.trades == ["mokgong"]
+    assert not answer.failed and not answer.unknown
+    assert answer.trace.failed_parts == 0
+    first = answer.sections[0].sentences[0]
+    assert "꼭 교체할 필요는 없어요" in first.text
+    assert {"K913", "K178"} <= set(first.cites)
+    assert "승인된 근거를 확인하지 못해" not in answer.plain()
 
 
 def test_molding_and_independent_wallpaper_question_keep_both_parts(monkeypatch, molding_turn):
