@@ -348,7 +348,7 @@ def test_someone_elses_project_is_404_and_writes_no_chat(api):
 
 def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
     from app.agent.v3 import context
-    from app.agent.v3.schemas import GateResult
+    from app.agent.v3.schemas import GateResult, VisitTarget
     from app.chat import service
     from app.config import settings
     from tests.test_visit_request import home, listed, send
@@ -374,8 +374,18 @@ def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
             uuid.UUID(str(vendor_id)),
         )
 
+    seen_candidates = []
+
     async def read(text, history, **kwargs):
-        return context.Read(text, GateResult(route="schedule", source="context"))
+        seen_candidates.append(kwargs["visit_candidates"])
+        target = (
+            VisitTarget(kind="named", vendor="결도배")
+            if text == "결도배 업체 실측은 언제예요?"
+            else None
+        )
+        return context.Read(
+            text, GateResult(route="schedule", source="context"), visit_target=target
+        )
 
     monkeypatch.setattr(service, "mode", lambda: "llm")
     monkeypatch.setattr(settings, "agent_context", True)
@@ -399,6 +409,8 @@ def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
         assert "12.15(화)" not in said and "12.18(금)" not in said
         assert not any(c["ref"].startswith("visit_draft.") for c in answer["calc"])
     assert "12.15(화)" in answer_words(lookup(pid, "결도배 실측 날짜가 언제예요?"))
+    assert "12.15(화)" in answer_words(lookup(pid, "결도배 업체 실측은 언제예요?"))
+    assert {name for name, _ in seen_candidates[-1]} == {"품격목공", "결도배", "새봄도배"}
     assert "12.18(금)" not in answer_words(lookup(pid, "새봄도배 실측은 언제로 잡혔어요?"))
     assert "어느 업체" in answer_words(lookup(pid, "실측은 언제로 잡혔어요?"))
     said = answer_words(lookup(pid, "품격목공은 아니고 새봄도배 실측은 언제로 잡혔어요?"))
@@ -415,6 +427,7 @@ def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
     other_pid = _project(api)
     said = answer_words(lookup(other_pid, "품격목공 실측은 언제로 잡혔어요?", ids=[visit_id]))
     assert "확정된 실측 날짜가 없어요" in said and "12.9(수)" not in said
+    assert not seen_candidates[-1]
     use(api, signup(api, "other353@mitjip.test"))
     before = query("select count(*) n from chats")[0]["n"]
     assert ask(api, text="품격목공 실측은 언제로 잡혔어요?", context={

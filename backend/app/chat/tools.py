@@ -20,7 +20,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.v3.schemas import (
-    BookedVisitFact,
     EstimateFacts,
     FloorQuoteFact,
     PlanBlockFact,
@@ -32,6 +31,7 @@ from app.agent.v3.schemas import (
     VendorRangeFact,
     VisitDraftFacts,
     VisitRecommendFact,
+    VisitRequestFact,
 )
 from app.agent.v3.templates import md
 from app.auth.models import User
@@ -80,7 +80,7 @@ async def project_facts(
     facts.standard = await _standard(s, user, project_id)
     facts.floor = floor_facts(p.size.m2, p.size.basis)
     facts.plan = await _plan(s, user, project_id, today)
-    facts.booked_visits = await _booked_visits(s, p.id)
+    facts.visit_requests = await _visit_requests(s, p.id)
     facts.visit_draft = await _visit_draft(s, user, project_id, today)
     picked = await _visit_pick(s, user, project_id, ids)
     if picked is not None:
@@ -267,27 +267,28 @@ async def _plan(
     return PlanFacts(kind=kind, start=p.start, end=p.end, work_days=p.work_days, blocks=blocks)
 
 
-async def _booked_visits(s: AsyncSession, project_id: uuid.UUID) -> list[BookedVisitFact]:
-    """project.get_for로 소유권 확인한 뒤 확정 상태의 날짜만 읽는다.
+async def _visit_requests(s: AsyncSession, project_id: uuid.UUID) -> list[VisitRequestFact]:
+    """project.get_for로 소유권 확인한 뒤 모든 실측 요청의 대상과 상태를 읽는다.
 
     견적·연락처를 조회하거나 실측 초안을 다시 계산하지 않는다.
     """
     from app.visit.models import Visit
 
     q = (
-        select(Visit.vendor_name, Visit.trade, Visit.booked_day)
-        .where(
-            Visit.project_id == project_id,
-            Visit.status == "booked",
-            Visit.vendor_id.is_not(None),
-            Visit.booked_day.is_not(None),
-        )
+        select(Visit.vendor_id, Visit.vendor_name, Visit.trade, Visit.status, Visit.booked_day)
+        .where(Visit.project_id == project_id)
         .order_by(Visit.booked_day, Visit.vendor_name, Visit.trade)
     )
     return [
-        BookedVisitFact(vendor=vendor, trade=trade, day=day)
-        for vendor, trade, day in (await s.execute(q)).all()
-        if vendor and trade in TRADES and day is not None
+        VisitRequestFact(
+            vendor_id=vendor_id,
+            vendor=vendor,
+            trade=trade,
+            status=status,
+            day=day if status == "booked" and vendor_id is not None else None,
+        )
+        for vendor_id, vendor, trade, status, day in (await s.execute(q)).all()
+        if vendor and trade in TRADES
     ]
 
 

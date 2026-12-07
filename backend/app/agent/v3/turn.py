@@ -626,7 +626,7 @@ async def _run_turn(
     ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
-    from app.agent.v3.schedule_agent import period_only, wood_order, wood_order_only
+    from app.agent.v3.schedule_agent import period_only, rule_visit_targets, wood_order, wood_order_only
 
     order_task = wood_order_only(masked, ctx, facts) if button is None and not waiting else None
     if order_task is not None and not hazard.notices(customer):
@@ -660,10 +660,13 @@ async def _run_turn(
     )
     read = None  # 문맥 해석. 못 하면 관문이 정한다
     use_context = settings.agent_context and ctx.mode == "llm" and button is None and masked
+    visit_candidates = (
+        tuple(dict.fromkeys((v.vendor, v.trade) for v in facts.visit_requests)) if facts else ()
+    )
     if use_context and not fast_period:
         read = await context.read(
             customer, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
-            memo=memo,
+            memo=memo, visit_candidates=visit_candidates,
         )  # fmt: skip
     original_brief = read.brief if read is not None else memo
     services, remaining = (), customer
@@ -706,7 +709,7 @@ async def _run_turn(
     if use_context and mixed_service:
         read = await context.read(
             masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
-            memo=original_brief,
+            memo=original_brief, visit_candidates=visit_candidates,
         )  # fmt: skip
     brief = read.brief if read is not None else original_brief
     social = read.social if read is not None else ""
@@ -746,6 +749,16 @@ async def _run_turn(
         g = GateResult(
             route="guide", policy=policy.policy_of(customer), confidence=None, source="rule"
         )
+    if (
+        read is None
+        and button is None
+        and not waiting
+        and facts is not None
+        and facts.visit_requests
+        and rule_visit_targets(customer, facts.visit_requests) is not None
+    ):
+        g = GateResult(route="schedule", policy=policy.policy_of(customer), source="rule")
+        social = ""
     search_diagnostics.record_decision(
         "gate",
         {
@@ -885,7 +898,8 @@ async def _run_turn(
         if waiting.get("trade"):
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
-                slot=slot, value=value, asked=asked, brief=brief)  # fmt: skip
+                slot=slot, value=value, asked=asked, brief=brief,
+                visit_question=customer, visit_target=read.visit_target if read is not None else None)  # fmt: skip
     if ctx.mode == "free" and task.route == "trade" and task.trades == ["dobae"]:
         from app.agent.v3.specialists.dobae.question import read_conditions
 
@@ -918,6 +932,12 @@ async def _run_turn(
         tasks = _ask_tasks(read.asks, task, own=read.own)
     else:
         tasks = orchestrator.split(task) if g.route == "multi" else [task]
+    tasks = [
+        replace(t, visit_question=task.visit_question, visit_target=task.visit_target)
+        if t.route == "schedule"
+        else t
+        for t in tasks
+    ]
     if g.route == "multi" and excluded_trades:
         tasks = [
             subtask

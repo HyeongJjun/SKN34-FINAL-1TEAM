@@ -14,7 +14,6 @@ from app.agent.v3 import check, llm_mode, orchestrator, quote_explain, templates
 from app.agent.v3 import gate as gate_mod
 from app.agent.v3.schemas import (
     AgentAnswer,
-    BookedVisitFact,
     Button,
     PlanBlockFact,
     PlanFacts,
@@ -28,6 +27,8 @@ from app.agent.v3.schemas import (
     VendorRangeFact,
     VisitDraftFacts,
     VisitRecommendFact,
+    VisitRequestFact,
+    VisitTarget,
 )
 from app.agent.v3.turn import run_turn
 
@@ -50,9 +51,17 @@ FACTS = ProjectFacts(
 )  # fmt: skip
 
 
-def turn(text, *, facts=None, view=None, waiting=None, button=None, mode="free"):
+def booked_visit(*, vendor, trade, day):
+    return VisitRequestFact(
+        vendor_id=uuid.uuid4(), vendor=vendor, trade=trade, status="booked", day=day
+    )
+
+
+def turn(text, *, facts=None, view=None, waiting=None, button=None, mode="free", history=None):
     ctx = CTX.model_copy(update={"view": view, "mode": mode})
-    return asyncio.run(run_turn(text, ctx, kb=KB, facts=facts, waiting=waiting, button=button))
+    return asyncio.run(
+        run_turn(text, ctx, kb=KB, facts=facts, waiting=waiting, button=button, history=history)
+    )
 
 
 def words(ans: AgentAnswer) -> str:
@@ -177,8 +186,8 @@ def test_booked_visit_date_precedes_draft_in_context_route(monkeypatch, view):
     facts = FACTS.model_copy(
         update={
             "trades": ["dobae", "mokgong"],
-            "booked_visits": [
-                BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
+            "visit_requests": [
+                booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
             ],
         }
     )
@@ -190,10 +199,10 @@ def test_booked_visit_date_precedes_draft_in_context_route(monkeypatch, view):
 
 
 def test_booked_visit_lookup_selects_exact_vendor_without_guessing():
-    one = BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
-    two = BookedVisitFact(vendor="결도배", trade="dobae", day=date(2026, 12, 15))
+    one = booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
+    two = booked_visit(vendor="결도배", trade="dobae", day=date(2026, 12, 15))
     button = Button(route="schedule")
-    facts = FACTS.model_copy(update={"booked_visits": [one, two]})
+    facts = FACTS.model_copy(update={"visit_requests": [one, two]})
     a = turn("결도배의 실측 날짜가 언제예요?", facts=facts, view="visits", button=button).answer
     assert "12.15(화)" in words(a) and "12.9(수)" not in words(a)
     for q in (
@@ -207,13 +216,13 @@ def test_booked_visit_lookup_selects_exact_vendor_without_guessing():
         assert "어느 업체" in words(a)
         assert "12.9(수)" not in words(a) and "12.15(화)" not in words(a)
         assert not any(c.ref.startswith("visit_draft.") for c in a.calc)
-    one_only = facts.model_copy(update={"booked_visits": [one]})
+    one_only = facts.model_copy(update={"visit_requests": [one]})
     a = turn("실측은 언제로 잡혔어요?", facts=one_only, view="visits", button=button).answer
     assert "품격목공" in words(a) and "12.9(수)" in words(a)
     a = turn("다른목공 실측은 언제예요?", facts=one_only, view="visits", button=button).answer
     assert "어느 업체" in words(a) and "12.9(수)" not in words(a)
     same_vendor = two.model_copy(update={"vendor": one.vendor})
-    ambiguous = facts.model_copy(update={"booked_visits": [one, same_vendor]})
+    ambiguous = facts.model_copy(update={"visit_requests": [one, same_vendor]})
     a = turn("품격목공 실측은 언제예요?", facts=ambiguous, view="visits", button=button).answer
     assert "어느 업체" in words(a)
     assert "12.9(수)" not in words(a) and "12.15(화)" not in words(a)
@@ -233,10 +242,10 @@ def test_booked_visit_lookup_selects_exact_vendor_without_guessing():
 )
 @pytest.mark.parametrize("target_booked", [False, True])
 def test_booked_visit_lookup_requires_one_complete_date_question(question, target_booked):
-    rows = [BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13))]
+    rows = [booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13))]
     if target_booked:
-        rows.append(BookedVisitFact(vendor="새봄도배", trade="dobae", day=date(2026, 12, 15)))
-    facts = FACTS.model_copy(update={"booked_visits": rows})
+        rows.append(booked_visit(vendor="새봄도배", trade="dobae", day=date(2026, 12, 15)))
+    facts = FACTS.model_copy(update={"visit_requests": rows})
     answer = turn(
         question,
         facts=facts,
@@ -257,9 +266,9 @@ def test_booked_visit_lookup_requires_one_complete_date_question(question, targe
     ],
 )
 def test_booked_visit_lookup_accepts_one_named_date_question(question):
-    facts = FACTS.model_copy(update={"booked_visits": [
-        BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13)),
-        BookedVisitFact(vendor="새봄도배", trade="dobae", day=date(2026, 12, 15)),
+    facts = FACTS.model_copy(update={"visit_requests": [
+        booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13)),
+        booked_visit(vendor="새봄도배", trade="dobae", day=date(2026, 12, 15)),
     ]})  # fmt: skip
     answer = turn(
         question,
@@ -271,6 +280,71 @@ def test_booked_visit_lookup_accepts_one_named_date_question(question):
     assert "12.15(화)" not in words(answer)
 
 
+@pytest.mark.parametrize("button", [None, Button(route="schedule")])
+def test_generic_lookup_counts_unbooked_requests_and_same_name_identities(button):
+    one = booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13))
+    pending = VisitRequestFact(
+        vendor_id=uuid.uuid4(), vendor="결도배", trade="dobae", status="requested"
+    )
+    facts = FACTS.model_copy(update={"visit_requests": [one, pending]})
+    answer = turn("실측은 언제로 잡혔어요?", facts=facts, view="visits", button=button).answer
+    assert "어느 업체" in words(answer) and "12.13(일)" not in words(answer)
+    answer = turn("결도배 실측은 언제예요?", facts=facts, view="visits", button=button).answer
+    assert "확정된 실측 날짜가 없어요" in words(answer) and "12.13(일)" not in words(answer)
+    facts = facts.model_copy(update={"visit_requests": [one, pending.model_copy(update={"vendor": one.vendor, "trade": one.trade})]})  # fmt: skip
+    answer = turn("품격목공 실측은 언제예요?", facts=facts, view="visits", button=button).answer
+    assert "어느 업체" in words(answer) and "12.13(일)" not in words(answer)
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "vendor", "target_kind", "expected"),
+    [
+        ("결도배 업체 실측은 언제예요?", "new", "결도배", "named", "12.15(화)"),
+        ("거기 실측은 언제예요?", "followup", "결도배", "named", "12.15(화)"),
+        ("결도배 실측은 언제예요?", "correction", "결도배", "named", "어느 업체"),
+        ("품격목공은 아니고 결도배 실측은 언제예요?", "new", "결도배", "named", "어느 업체"),
+        ("품격목공과 결도배 실측은 언제예요?", "new", None, "ambiguous", "어느 업체"),
+        ("새봄도배 실측은 언제예요?", "new", "새봄도배", "named", "확정된 실측 날짜가 없어요"),
+        ("다른결도배 실측은 언제예요?", "new", "결도배", "named", "어느 업체"),
+        ("다른 업체 실측은 언제예요?", "new", "모르는 업체", "named", "어느 업체"),
+    ],
+)
+def test_context_visit_target_is_checked_against_project_rows(
+    question, kind, vendor, target_kind, expected, monkeypatch
+):
+    from app.agent.schemas import Turn
+    from app.agent.v3 import context
+
+    facts = FACTS.model_copy(update={"visit_requests": [
+        booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13)),
+        booked_visit(vendor="결도배", trade="dobae", day=date(2026, 12, 15)),
+        VisitRequestFact(vendor_id=uuid.uuid4(), vendor="새봄도배", trade="dobae", status="cancelled", day=date(2026, 12, 18)),
+    ]})  # fmt: skip
+    calls = []
+
+    async def structured(role, schema, messages):
+        assert schema is context.Reading
+        calls.append(messages)
+        return context.Reading(
+            kind=kind, social="none", danger=[], standalone="결도배 업체 실측은 언제예요?",
+            asks=[context.Ask(text=question, route="schedule", trades=[])], brief=[],
+            visit_target=VisitTarget(kind=target_kind, vendor=vendor),
+        )  # fmt: skip
+
+    monkeypatch.setattr(llm.settings, "agent_context", True)
+    monkeypatch.setattr(llm, "structured", structured)
+    history = [Turn(role="user", text="결도배 업체를 골랐어요.")] if kind == "followup" else None
+    answer = turn(question, facts=facts, view="quotes", mode="llm", history=history).answer
+    said = words(answer)
+    assert expected in said and len(calls) == 1
+    data = "".join(t for t, _ in calls[0][1][1])
+    assert all(name in data for name in ("품격목공", "결도배", "새봄도배"))
+    assert "12.13(일)" not in said and "12.18(금)" not in said
+    if expected != "12.15(화)":
+        assert "12.15(화)" not in said
+    assert not answer.calc and not any(c.kind == "visit_draft" for c in answer.cards)
+
+
 def test_booking_lookup_does_not_confuse_draft_or_new_request():
     button = Button(route="schedule")
     a = turn("실측은 언제로 잡혔어요?", facts=FACTS, view="visits", button=button).answer
@@ -278,8 +352,8 @@ def test_booking_lookup_does_not_confuse_draft_or_new_request():
     assert not any(c.kind == "visit_draft" for c in a.cards)
     facts = FACTS.model_copy(
         update={
-            "booked_visits": [
-                BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
+            "visit_requests": [
+                booked_visit(vendor="품격목공", trade="mokgong", day=date(2026, 12, 9))
             ]
         }
     )
