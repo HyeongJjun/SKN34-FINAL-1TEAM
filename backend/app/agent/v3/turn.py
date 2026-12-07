@@ -525,7 +525,25 @@ async def _run_turn(
     ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
-    from app.agent.v3.schedule_agent import period_only
+    from app.agent.v3.schedule_agent import period_only, wood_order, wood_order_only
+
+    order_task = wood_order_only(masked, ctx, facts) if button is None and not waiting else None
+    if order_task is not None and not hazard.notices(customer):
+        part = wood_order(order_task, kb)
+        ans = check.final(
+            AgentAnswer(
+                sections=part.sections,
+                cards=part.cards,
+                unknown=part.unknown,
+                trace=Trace(
+                    route="schedule",
+                    trades=order_task.trades,
+                    mode=ctx.mode,
+                    chunks=part.used_chunks,
+                ),
+            )
+        )
+        return TurnResult(ans, None, None, None, "rule", memo)
 
     period_task = period_only(masked, ctx, facts) if button is None and not waiting else None
     if (
