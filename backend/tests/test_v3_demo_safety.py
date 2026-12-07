@@ -167,6 +167,25 @@ def test_missing_days_and_multiple_blocks_are_not_summed():
         assert "5일" not in " ".join(lines)
 
 
+@pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [
+        (" 줘", True),
+        ("주세요", True),
+        (" 주실래요?", True),
+        ("주실수있나요", True),
+        ("\t주실  수\u3000있나요 ? .! ", True),
+        (" " * 1000 + "주라" + " " * 1000, True),
+        (" " * 1000, False),
+        (" " * 1000 + "주세요 뒤에 다른 요청", False),
+        ("주 세요", False),
+        ("주실 수 있나요 그리고", False),
+    ],
+)
+def test_service_request_suffix_without_backtracking(suffix, expected):
+    assert turn._service_request_end(suffix) is expected
+
+
 @pytest.mark.parametrize("mode", ["free", "llm"])
 @pytest.mark.parametrize(
     ("question", "stage", "locked", "expected", "action"),

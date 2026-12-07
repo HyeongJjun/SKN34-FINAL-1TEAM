@@ -86,9 +86,7 @@ SERVICE_ACTIONS = (
         ),
     ),
 )
-SERVICE_REQUEST_END = re.compile(
-    r"\s*(?:줘(?:요)?|주세요|주실래요|주실\s*수\s*있나요|줄래|주라)[\s.!?]*$"
-)
+SERVICE_REQUEST_ENDINGS = frozenset({"줘", "줘요", "주세요", "주실래요", "줄래", "주라"})
 REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
 WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
 MOLDING_CHOICE_LAST = re.compile(
@@ -238,6 +236,19 @@ def _social(
     return part
 
 
+def _service_request_end(text: str) -> bool:
+    """요청 어미는 정규식 없이 공백·문장부호와 고정 문구만 확인한다."""
+    end = len(text)
+    while end and (text[end - 1].isspace() or text[end - 1] in ".!?"):
+        end -= 1
+    suffix = text[:end].lstrip()
+    return suffix in SERVICE_REQUEST_ENDINGS or (
+        suffix.startswith("주실")
+        and suffix.endswith("있나요")
+        and suffix[2:-3].strip() == "수"
+    )
+
+
 def _service_action(text: str) -> str:
     """앱의 명시적 제출 요청만 안내로 받는다. 일반 범위 밖 · 복합 질문은 기존 길을 쓴다."""
     if policy.out_of_scope(text) or {"safety", "legal_case"}.intersection(policy.policy_of(text)):
@@ -245,7 +256,9 @@ def _service_action(text: str) -> str:
     if len(gate_mod.parts_of(text)) != 1:
         return ""
     for kind, rx in SERVICE_ACTIONS:
-        if any(SERVICE_REQUEST_END.fullmatch(text[m.end() :]) for m in rx.finditer(text)):
+        # 허용 어미에는 업무 대상 낱말이 없으므로 마지막 요청 동작 뒤만 확인하면 된다.
+        matches = list(rx.finditer(text))
+        if matches and _service_request_end(text[matches[-1].end() :]):
             return kind
     return ""
 
