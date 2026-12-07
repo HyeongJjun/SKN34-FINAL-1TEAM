@@ -219,6 +219,58 @@ def test_booked_visit_lookup_selects_exact_vendor_without_guessing():
     assert "12.9(수)" not in words(a) and "12.15(화)" not in words(a)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "품격목공은 아니고 새봄도배 실측은 언제로 잡혔어요?",
+        "품격목공과 새봄도배 실측 날짜는 언제예요?",
+        "품격목공은 아니고 실측은 언제로 잡혔어요?",
+        "품격목공 실측 날짜는 언제예요? 새봄도배도 알려 주세요.",
+        "품격목공 실측은 언제로 잡혔어요? 연락처도 알려 주세요.",
+        "품격목공 실측은 언제로 잡혔어요그리고 연락처도요?",
+        "품격목공 실측은 언제로 잡혔어요그리고요?",
+    ],
+)
+@pytest.mark.parametrize("target_booked", [False, True])
+def test_booked_visit_lookup_requires_one_complete_date_question(question, target_booked):
+    rows = [BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13))]
+    if target_booked:
+        rows.append(BookedVisitFact(vendor="새봄도배", trade="dobae", day=date(2026, 12, 15)))
+    facts = FACTS.model_copy(update={"booked_visits": rows})
+    answer = turn(
+        question,
+        facts=facts,
+        view="visits",
+        button=Button(route="schedule"),
+    ).answer
+    assert "어느 업체" in words(answer)
+    assert "12.13(일)" not in words(answer) and "12.15(화)" not in words(answer)
+    assert not any(c.ref.startswith("visit_draft.") for c in answer.calc)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "품격목공 실측은 언제로 잡혔어요?",
+        "품격목공의 실측 날짜가 언제예요?",
+        "품격목공은 실측 일정 알려 주세요.",
+    ],
+)
+def test_booked_visit_lookup_accepts_one_named_date_question(question):
+    facts = FACTS.model_copy(update={"booked_visits": [
+        BookedVisitFact(vendor="품격목공", trade="mokgong", day=date(2026, 12, 13)),
+        BookedVisitFact(vendor="새봄도배", trade="dobae", day=date(2026, 12, 15)),
+    ]})  # fmt: skip
+    answer = turn(
+        question,
+        facts=facts,
+        view="visits",
+        button=Button(route="schedule"),
+    ).answer
+    assert "품격목공" in words(answer) and "12.13(일)" in words(answer)
+    assert "12.15(화)" not in words(answer)
+
+
 def test_booking_lookup_does_not_confuse_draft_or_new_request():
     button = Button(route="schedule")
     a = turn("실측은 언제로 잡혔어요?", facts=FACTS, view="visits", button=button).answer

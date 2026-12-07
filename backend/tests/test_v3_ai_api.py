@@ -355,7 +355,7 @@ def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
 
     a = listed(api, "first353@mitjip.test", "품격목공")
     b = listed(api, "second353@mitjip.test", "결도배")
-    c = listed(api, "third353@mitjip.test", "취소업체")
+    c = listed(api, "third353@mitjip.test", "새봄도배")
     customer, p = home(api)
     pid = p["id"]
     assert send(api, pid, [a, b, c]).status_code == 201
@@ -399,8 +399,10 @@ def test_booked_visit_dates_read_only_own_confirmed_rows(api, monkeypatch):
         assert "12.15(화)" not in said and "12.18(금)" not in said
         assert not any(c["ref"].startswith("visit_draft.") for c in answer["calc"])
     assert "12.15(화)" in answer_words(lookup(pid, "결도배 실측 날짜가 언제예요?"))
-    assert "12.18(금)" not in answer_words(lookup(pid, "취소업체 실측은 언제로 잡혔어요?"))
+    assert "12.18(금)" not in answer_words(lookup(pid, "새봄도배 실측은 언제로 잡혔어요?"))
     assert "어느 업체" in answer_words(lookup(pid, "실측은 언제로 잡혔어요?"))
+    said = answer_words(lookup(pid, "품격목공은 아니고 새봄도배 실측은 언제로 잡혔어요?"))
+    assert "어느 업체" in said and "12.9(수)" not in said
 
     # 같은 고객의 다른 공사에 기존 실측 id를 넘겨도 확정 날짜가 섞이지 않는다.
     visit_id = str(

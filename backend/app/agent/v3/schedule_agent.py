@@ -39,7 +39,9 @@ DRAFT_Q = re.compile(
 GENERIC_VISIT_DATE = re.compile(
     r"(?:우리\s*집\s*)?(?:실측|방문)\s*(?:일정|날짜|예약)?(?:은|는|이|가|을|를)?"
     r"\s*(?:언제(?:로)?|며칠|몇\s*일|무슨\s*날)?\s*"
-    r"(?:잡(?:혔|혀)\w*|정해(?:졌|져)\w*|확정\w*|예약\w*|"
+    r"(?:(?:잡혔|정해졌|확정됐|확정되었|예약됐|예약되었)(?:어|어요|니|나요|죠|지|습니까)|"
+    r"(?:잡혀|정해져|확정돼|예약돼)(?:요|\s*있(?:어요|나요|죠|습니까))|"
+    r"(?:확정|예약)(?:이에요|인가요)?|"
     r"예요|인가요|이에요|알려\s*(?:줘|주세요)|와요|오나요|오세요)?[\s?!.]*"
 )
 
@@ -59,10 +61,9 @@ def _booked(task: Task) -> list[str] | None:
 
     text = " ".join(task.text.split())
     # 업체 이름 일부나 다른 업체 이름에 들어 있는 문자열을 확정 업체로 보지 않는다.
-    matches = [
-        row
-        for row in rows
-        if re.search(
+    matches = []
+    for row in rows:
+        name = re.search(
             r"(?<!\w)"
             + re.escape(" ".join(row.vendor.split()))
             + r"(?=$|[?!.·,]|(?:은|는|이|가|을|를|의|도|만|와|과|이랑|랑|하고|에서|에게)(?=$|\W)"
@@ -70,7 +71,13 @@ def _booked(task: Task) -> list[str] | None:
             text,
             re.IGNORECASE,
         )
-    ]
+        if name is None:
+            continue
+        # 정확히 일치한 이름과 붙어 있는 조사만 걷어 내고 나머지 전체가 단일 날짜 물음인지 본다.
+        tail = re.sub(r"^(?:은|는|이|가|을|를|의|만)(?=$|\W)", "", text[name.end() :], count=1)
+        rest = (text[: name.start()] + tail).strip()
+        if GENERIC_VISIT_DATE.fullmatch(rest):
+            matches.append(row)
     if not matches and len(rows) == 1 and GENERIC_VISIT_DATE.fullmatch(text):
         matches = rows
     if len(matches) != 1:
