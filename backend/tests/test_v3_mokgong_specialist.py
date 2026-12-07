@@ -454,6 +454,7 @@ def molding_turn(monkeypatch):
         (MOLDING_CHOICE, "multi", ["mokgong", "dobae"], True),
         (MOLDING_CHOICE_EXPLICIT, "multi", ["mokgong", "dobae"], True),
         (MOLDING_CHOICE_EXPLICIT, "trade", ["dobae"], False),
+        (MOLDING_CHOICE_REWRITTEN, "multi", ["mokgong", "dobae"], True),
     ],
 )
 def test_molding_wallpaper_choice_only_dispatches_wood(
@@ -484,7 +485,8 @@ def test_molding_wallpaper_choice_only_dispatches_wood(
     assert not answer.failed
 
 
-def test_molding_wallpaper_choice_with_no_context_read(monkeypatch, molding_turn):
+@pytest.mark.parametrize("question", [MOLDING_CHOICE, MOLDING_CHOICE_REWRITTEN])
+def test_molding_wallpaper_choice_with_no_context_read(monkeypatch, molding_turn, question):
     seen, _, _ = molding_turn
 
     async def read(*args, **kwargs):
@@ -494,8 +496,8 @@ def test_molding_wallpaper_choice_with_no_context_read(monkeypatch, molding_turn
     monkeypatch.setattr(
         gate, "gate", lambda *args, **kwargs: GateResult(route="guide", source="rule")
     )
-    answer = asyncio.run(run_turn(MOLDING_CHOICE, _context(), kb=repo_kb())).answer
-    assert seen == [("mokgong", MOLDING_CHOICE)]
+    answer = asyncio.run(run_turn(question, _context(), kb=repo_kb())).answer
+    assert seen == [("mokgong", question)]
     assert answer.trace.route == "trade" and not answer.failed
 
 

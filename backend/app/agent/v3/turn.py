@@ -781,9 +781,10 @@ async def _run_turn(
         and g.route in ("guide", "trade", "multi")
         and set(g.trades) <= {"dobae", "mokgong"}
     ):
-        # 이미 처리하던 직접 물음은 그대로 유지한다. 새로 풀어 쓴 조건은 문맥의
-        # 물음 분배를 확인한 후에만 사용한다.
-        explicit = bool(molding_wallpaper_match(customer) and _molding_wallpaper_choice(customer))
+        # 직접 물음과 풀어 쓴 물음에 같은 대상 판단을 적용한다.
+        explicit = _molding_wallpaper_choice(customer) and (
+            read is None or _one_molding_request(read.asks, customer)
+        )
         followup = (
             read is not None
             and masked != customer
