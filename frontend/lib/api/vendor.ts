@@ -28,6 +28,8 @@ export type VendorJobLog = S["LogItemOut"][];
 export type VendorReviews = S["VendorReviewsOut"];
 export type InboxTab = "todo" | "waiting" | "sched" | "jobs" | "done" | "all";
 export type InboxSort = "due" | "new";
+export type PriceSetupTrade = "dobae" | "mokgong" | "floor" | "tile";
+export type SetupDone = { prices: { trade: PriceSetupTrade; done: boolean }[]; profile: boolean; links: boolean };
 /** GET /regions (시 · 도 → 시 · 군 · 구) */
 export type Region = { id: string; name: string; full: string; groups: { label: string; prefix: string; items: string[] }[] };
 
@@ -137,10 +139,21 @@ export async function getVisitSummary(mockVariant?: string | null) {
   return serverGet<VendorInboxSummary>("/vendor/visits/summary");
 }
 /** 처음 할 일(V02)을 마쳤는지: 단가 = v3 확인 묶음 있음 · 업체 정보 = 한 번이라도 저장 · 링크 = 1개 이상 */
-export async function getSetupDone(mockVariant?: string | null): Promise<{ prices: boolean; profile: boolean; links: boolean }> {
-  if (MOCK && mockVariant === "first") return { prices: false, profile: false, links: false };
-  const [p, prof, links] = await Promise.all([getMyPricesV3("dobae").catch(() => null), getMyProfile().catch(() => null), getReviewLinks().catch(() => [])]);
-  return { prices: !!p && !p.needs_setup && !!p.confirmed_at, profile: !!prof?.updated_at, links: links.length > 0 };
+export async function getSetupDone(mockVariant?: string | null): Promise<SetupDone> {
+  if (MOCK && mockVariant === "first") return { prices: [{ trade: "dobae", done: false }], profile: false, links: false };
+  const [prof, links] = await Promise.all([getMyProfile().catch(() => null), getReviewLinks().catch(() => [])]);
+  const trades = (prof?.trades ?? []).filter((trade): trade is PriceSetupTrade =>
+    trade === "dobae" || trade === "mokgong" || trade === "floor" || trade === "tile",
+  );
+  const prices = await Promise.all(trades.map(async (trade) => {
+    if (trade === "dobae" || trade === "mokgong") {
+      const p = await getMyPricesV3(trade).catch(() => null);
+      return { trade, done: !!p && !p.needs_setup && !!p.confirmed_at };
+    }
+    const p = await getMyPriceSet(trade).catch(() => null);
+    return { trade, done: !!p?.confirmed };
+  }));
+  return { prices, profile: !!prof?.updated_at, links: links.length > 0 };
 }
 /** 실측 요청 하나(내 요청이 아니면 null → 404) */
 export async function getVendorVisit(vid: string) {
