@@ -148,6 +148,41 @@ def test_quote_line_after_visit_uses_9pan_text_and_calc_box():
     assert box and box[0].amount == 299635 and box[0].in_total is False
 
 
+@pytest.mark.parametrize("status", ["requested", "booked"])
+@pytest.mark.parametrize(
+    ("trade", "expected"),
+    [
+        ("dobae", "가구 앞 벽이 보이게 비워 두고"),
+        ("mokgong", "문과 벽 아래가 보이게 짐을 떼어 두고"),
+        ("floor", "바닥이 보이게 짐을 한쪽으로 옮겨 두고"),
+        ("tile", "현관 · 베란다 바닥과 주방 벽이 보이게 짐을 옮겨 두고"),
+    ],
+)
+def test_visit_prep_suggestion_uses_only_active_trade(status, trade, expected):
+    facts = FACTS.model_copy(update={
+        "stage": "visit",
+        "trades": ["dobae", "mokgong", "floor", "tile"],
+        "visit_requests": [
+            VisitRequestFact(
+                vendor_id=uuid.uuid4(), vendor="실측업체", trade=trade,
+                status=status, day=date(2026, 12, 9) if status == "booked" else None,
+            ),
+            VisitRequestFact(
+                vendor_id=uuid.uuid4(), vendor="취소업체",
+                trade="tile" if trade != "tile" else "dobae", status="cancelled",
+            ),
+        ],
+    })  # fmt: skip
+    a = turn("실측 날에는 뭘 준비해요?", facts=facts, view="quotes").answer
+    said = words(a)
+    assert a.trace.route == "guide" and not a.unknown and not a.calc
+    assert expected in said and "철거 · 폐기물이 견적에 들어가는지" in said
+    assert said.count("실측 전날:") == 1
+    assert "실측업체" not in said and "취소업체" not in said
+    assert "확정" not in said and "12.9" not in said
+    assert any(c.kind == "next_step" for c in a.cards)
+
+
 def test_visit_draft_card_before_vendor_answer():
     a = turn("실측 일정 요청 초안 만들어 줘", facts=FACTS, view="visit_request").answer
     assert a.trace.route == "schedule"
