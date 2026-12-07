@@ -20,6 +20,7 @@ from app.agent.v3.schemas import (
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
+    Sentence,
     StandardFacts,
     StandardLineFact,
     TradeTotalFact,
@@ -399,7 +400,7 @@ _KQ = quote_service.floor_quotes(Decimal("84.9"), "exclusive")[0][2]
 KANG_EST = market_facts(replace(_KQ, trades=[replace(_KQ.trades[0], name="마루")]))
 OWN = FACTS.model_copy(update={"trades": ["dobae", "floor"], "standard": KANG_EST})
 OWN_REFS = [*(f"standard.lines.{ln.key}" for ln in KANG_EST.lines), "standard.trades.floor"]
-OWN_HEAD = f"우리 집 시장견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
+OWN_HEAD = f"우리 집(전용 84.9㎡) 기준 우리 집 시장견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
 
 
 def _first(a):
@@ -448,7 +449,10 @@ def test_deco_tile_in_the_estimate_shows_its_lines_instead_of_asking_a_vendor():
     st2 = st.model_copy(update={"trades": [total]})
     a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st2}))
     assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0", "standard.trades.floor"]
-    assert _first(a) == "우리 집 시장견적서의 마루 합계는 77원이에요(부가세 포함)."
+    assert (
+        _first(a)
+        == "우리 집(전용 84.9㎡) 기준 우리 집 시장견적서의 마루 합계는 77원이에요(부가세 포함)."
+    )
     assert price.ESTIMATE_LINES.format(name="데코타일") in _words(a)
     # 견적서에 없는 강마루는 참고 금액이에요
     kang = _ask("강마루 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
@@ -484,9 +488,9 @@ def test_llm_answer_from_the_estimate_lines_does_not_add_market_boxes(tool, said
     t = _task("우리 집 강마루 얼마예요?", facts=OWN)
     part = asyncio.run(floor_agent.run_llm(t, repo_kb(), trade_agent.run(t, repo_kb())))
     assert [c.ref for c in part.calc] == OWN_REFS
-    # 에이전트가 마루 합계를 말하지 않았으면 첫 줄로 붙여요(말했으면 되풀이하지 않아요)
-    head = [] if price.won(KANG_EST.total).removesuffix("원").strip() in said else [OWN_HEAD]
-    assert [x.text for x in part.sections[0].sentences] == [*head, said]
+    # 금액 문장은 계산 답으로 고정하고 생성문은 사용하지 않는다.
+    assert part.sections[0].sentences[0].text == OWN_HEAD
+    assert all(s.source != "llm" for s in part.sections)
 
 
 class Script:
@@ -522,28 +526,16 @@ def test_llm_answer_still_asks_the_kind_first(monkeypatch):
     assert not a.calc and a.ask is not None and a.ask.slot == "floor.kind"
 
 
-def test_kind_is_still_asked_when_a_handed_trade_shows_its_total(monkeypatch):
-    from app.agent.v3 import agent_desk as desk_mod
-    from app.agent.v3.schemas import CalcBox
-
-    real = desk_mod.handoff
-
-    def handed(args, task, kb, st):
-        out = real(args, task, kb, st)
-        st.handoff.calc = [CalcBox(label="표준견적서 합계", ref="standard.total", amount=1)]
-        return out
-
-    monkeypatch.setitem(desk_mod.RUN, "handoff", (handed, {"trade"}))
+def test_price_question_asks_kind_without_handoff_or_another_trade_total(monkeypatch):
     monkeypatch.setattr(llm, "structured", _down)
-    call = {
-        "text": "",
-        "tool_calls": [{"id": "c0", "name": "handoff", "arguments": {"trade": "dobae"}}],
-    }
-    say = _say("금액은 실측 뒤 견적서에서 확인해 보세요.")
-    monkeypatch.setattr(llm, "chat_tools", Script(call, say))
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("가격 질문은 생성 · 공종 넘기기 없이 계산 경로로 답한다")
+
+    monkeypatch.setattr(llm, "chat_tools", forbidden)
     a = _ask("바닥 비용 얼마나 들어요?", mode="llm")
     assert a.ask is not None and a.ask.slot == "floor.kind"
-    assert [c.ref for c in a.calc] == ["standard.total"]
+    assert not a.calc
 
 
 def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
@@ -571,6 +563,150 @@ def test_price_notices_said_again_by_the_llm_are_echoes():
     assert not agent_loop.echoes("말씀하신 25평이 아니라 이 공사에 넣은 면적 기준이에요.", notes)
 
 
+@pytest.mark.parametrize("verified", [True, False])
+def test_grounded_floor_method_survives_overlapping_price_notices(verified):
+    kb = repo_kb()
+    task = _task("강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요.", facts=None)
+    free = trade_agent.run(task, kb)
+    notes = agent_loop.notices(free)
+    text = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
+    card = kb.cards.by_id["floor.material.kang-vs-ganghwa"]
+    st = agent_desk.State(desk.FLOOR, cards={card.tag: card})
+    judged = {text: "supported"} if verified else None
+    part, dropped = agent_loop.build(
+        task, kb, free, st, [Sentence(text=text, cites=[card.tag])], "", [], judged=judged
+    )
+    assert part is not None and not dropped
+    body, tail = part.sections
+    assert body.sentences == [Sentence(text=text, cites=[card.tag])]
+    assert {s["ref"] for s in body.sources} == {s.ref for s in card.sources}
+    assert part.used_cards == [card.tag]
+    assert (
+        [s.text for s in tail.sentences]
+        == notes
+        == [
+            price.NO_AREA,
+            price.NO_PRICE.format(names="강화마루"),
+        ]
+    )
+
+
+PRICE_CHECK_PARAPHRASES = [
+    "실제로 낼 금액은 실측 뒤 업체가 보내는 실측 견적서로 정해요.",
+    "실제 공사 금액은 실측 후 업체 견적서로 정해져요.",
+    "실제 금액은 현장 실측 뒤 업체 견적서로 정해져요.",
+    "실제 금액은 실측 후 업체 견적서에서 확인해요.",
+    "실제 공사 금액은 현장 실측 후 업체가 보내는 실측 견적서에서 확인해요.",
+]
+
+
+@pytest.mark.parametrize("duplicate", PRICE_CHECK_PARAPHRASES)
+def test_cited_price_check_echo_requires_the_notice_and_no_new_content(duplicate):
+    assert agent_loop.echoes(duplicate, [price.CHECK], cited=True)
+    assert not agent_loop.echoes(duplicate, [price.NO_AREA], cited=True)
+    assert not agent_loop.echoes(
+        duplicate + " 강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요.",
+        [price.CHECK],
+        cited=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "실제 금액은 실측 뒤 업체 견적서로 정해지지 않아요.",
+        "실제 금액은 실측 전에 업체 견적서로 정해져요.",
+        "실제 금액은 실측 뒤 다른 업체 견적서로 정해져요.",
+        "실제 금액은 실측 뒤 업체 견적서로 정해져요. 부가세는 별도예요.",
+        "실제 공사 금액은 실측 후 업체 견적서에서 철거 추가비까지 확인해요.",
+        "실제 금액은 실측 뒤 업체 견적서로 정해져요. 참고 금액은 460만 원이에요.",
+        "실제 금액은 실측 뒤 업체 견적서로 정해져요. LX 가이드도 확인해요.",
+        "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요.",
+    ],
+)
+def test_cited_price_check_does_not_remove_new_information(text):
+    assert not agent_loop.echoes(text, [price.CHECK], cited=True)
+
+
+@pytest.mark.parametrize(
+    ("verified", "duplicate"),
+    [(True, text) for text in PRICE_CHECK_PARAPHRASES]
+    + [(False, PRICE_CHECK_PARAPHRASES[0]), (False, PRICE_CHECK_PARAPHRASES[3])],
+)
+def test_cited_price_check_echo_is_removed_without_losing_method_or_calculation(
+    verified, duplicate
+):
+    kb = repo_kb()
+    task = _task("강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요.")
+    free = trade_agent.run(task, kb)
+    got = price.answer(task, {})
+    passed = floor_agent.without(free, got.head)
+    notes = agent_loop.notices(passed)
+    assert price.CHECK in notes
+    method = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
+    method_card = kb.cards.by_id["floor.material.kang-vs-ganghwa"]
+    price_card = kb.cards.by_id["floor.price.quote-check"]
+    st = agent_desk.State(
+        desk.FLOOR, cards={c.tag: c for c in (method_card, price_card)}, calc_refs=got.refs
+    )
+    # 폴백에서도 인용이 남는 문장인지 확인하여 중복 판정까지 검증한다.
+    if not verified:
+        assert agent_loop.grounded(duplicate, [price_card.tag], kb, task.search_text, st.cards)
+    sents = [Sentence(text=method, cites=[method_card.tag]),
+             Sentence(text=duplicate, cites=[price_card.tag])]  # fmt: skip
+    judged = {method: "supported", duplicate: "supported"} if verified else None
+    part, dropped = agent_loop.build(task, kb, passed, st, sents, "", [], judged=judged)
+    assert part is not None and dropped == ["고지를 되풀이한 문장"]
+    body, tail = part.sections
+    assert body.sentences == [sents[0]]
+    assert {s["ref"] for s in body.sources} == {s.ref for s in method_card.sources}
+    assert part.used_cards == [method_card.tag]
+    assert [s.text for s in tail.sentences] == notes
+    assert _words(part).count(price.CHECK) == 1 and duplicate not in _words(part)
+    assert part.calc == free.calc and part.calc[-1].amount == FLOOR[0].total
+
+
+@pytest.mark.parametrize("facts", [None, FACTS])
+def test_mixed_floor_method_and_price_keep_sources_and_notices_once(monkeypatch, facts):
+    q = "강마루와 강화마루의 시공 방식 차이와 금액을 알려 주세요."
+    text = "강마루는 바닥에 붙이고 강화마루는 끼워 맞춰요."
+    kb = repo_kb()
+    card = kb.cards.by_id["floor.material.kang-vs-ganghwa"]
+    task = _task(q, facts=facts)
+    free = trade_agent.run(task, kb)
+    got = price.answer(task, {})
+    notes = agent_loop.notices(floor_agent.without(free, got.head))
+    duplicate = notes[-1]
+
+    async def judge(question, sentences, evidence, notes, other=None):
+        assert card.tag in evidence
+        return {t: "supported" if t == text else "no_claim" for t in sentences}
+
+    monkeypatch.setattr(agent_loop.agent_verify, "judge", judge)
+    call = {"text": "", "tool_calls": [{"id": "c0", "name": "search_knowledge",
+            "arguments": {"query": "강마루와 강화마루 시공 방식 차이"}}]}  # fmt: skip
+    say = {"text": json.dumps({"sentences": [
+        {"text": text, "cites": [card.tag]}, {"text": duplicate, "cites": []},
+    ]}, ensure_ascii=False), "tool_calls": []}  # fmt: skip
+    monkeypatch.setattr(llm, "chat_tools", Script(call, say))
+    a = asyncio.run(floor_agent.run_llm(task, kb, free))
+    assert a is not None
+    body = next(s for s in a.sections if s.source == "llm")
+    assert any(s.text == text and s.cites == [card.tag] for s in body.sentences)
+    assert {s["ref"] for s in body.sources} == {s.ref for s in card.sources}
+    assert card.tag in a.used_cards
+    assert "고지를 되풀이한 문장" in a.dropped
+    assert all(_words(a).count(note) == 1 for note in notes)
+    assert [
+        s.text for sec in a.sections if sec.source == "template" for s in sec.sentences
+    ] == notes
+    assert duplicate not in [s.text for s in body.sentences]
+    if facts:
+        assert got.head in _words(a) and [c.ref for c in a.calc] == got.refs
+    else:
+        assert not a.calc
+
+
 def test_notices_the_llm_left_out_are_added(monkeypatch):
     monkeypatch.setattr(llm, "structured", _down)
     script = Script(_say("금액은 실측 뒤 업체 견적서에서 확인해 보세요."))
@@ -580,7 +716,7 @@ def test_notices_the_llm_left_out_are_added(monkeypatch):
     monkeypatch.setattr(
         llm, "chat_tools", Script(_say("업체에 폐기물 처리비가 견적에 들었는지 확인해 보세요."))
     )
-    words = _words(_ask("장판 철거 비용 얼마예요?", mode="llm"))
+    words = _ask("장판 철거 비용 얼마예요?", mode="llm").plain()
     assert "기존 바닥 걷어내기 금액은 집을 본 뒤 업체가 알려 줘요" in words
 
 
@@ -598,7 +734,7 @@ PLAN = PlanFacts(
 @pytest.mark.parametrize("q", ["강마루 얼마예요?", "바닥 공사는 며칠 걸려요?"])
 def test_tool_passes_the_floor_block_of_the_plan(q):
     body, _ = _tool(q, facts=FACTS.model_copy(update={"plan": PLAN}))
-    assert body["plan"] == [{"start": "2026-12-07", "end": "2026-12-09"}]
+    assert body["plan"] == [{"start": "2026-12-07", "end": "2026-12-09", "days": None}]
     body, _ = _tool(q)
     assert body["plan"] == agent_desk.NO_CALC
 
@@ -673,7 +809,7 @@ def test_amount_line_is_added_only_when_the_llm_did_not_say_it(said, count, monk
     free = trade_agent.run(t, repo_kb())
     before = [x.text for s in free.sections for x in s.sentences]
     part = asyncio.run(floor_agent.run_llm(t, repo_kb(), free))
-    assert len(part.sections[0].sentences) == count
+    assert [x.text for s in part.sections for x in s.sentences] == before
     first = part.sections[0].sentences[0].text
     assert total in first or WON in first
     # 루프에 넘긴 것은 사본이라, 실패하면 쓰는 규칙 답은 그대로예요
