@@ -119,6 +119,66 @@ def test_user_guidance_and_real_memo_are_preserved(text):
     assert out.sections[0].sentences[0].text == text
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "승인된 근거를 확인하지 못해 답변을 확정하지 못했습니다.",
+        "현재 정보로는 답변을 확정할 수 없어요.",
+    ],
+)
+def test_answer_uncertainty_is_not_an_action_claim(text):
+    assert not check.action_claim(text)
+    out = check.final(AgentAnswer(unknown=[text]))
+    assert out.unknown == [text] and not out.sections and not out.failed
+    out = check.final(AgentAnswer(sections=[templates.section([text])]))
+    assert [s.text for s in out.sections[0].sentences] == [text]
+    assert not out.failed
+
+
+@pytest.mark.parametrize(
+    "promise",
+    [
+        "공사 정보를 변경해 드릴게요.",
+        "업체에 실측 요청을 보냈어요.",
+        "제가 업체에 실측 요청을 보냈습니다.",
+        "요청을 취소하지 않을게요.",
+        "공사 정보를 그대로 유지해 드릴게요.",
+        "공사 정보를 확정하지 못했습니다.",
+        "답변을 확정했습니다.",
+    ],
+)
+def test_answer_uncertainty_does_not_exempt_action_claims(promise):
+    notice = "승인된 근거를 확인하지 못해 답변을 확정하지 못했습니다."
+    assert check.action_claim(promise)
+    assert check.action_claim(f"{notice} {promise}")
+    assert check.action_claim(f"{promise} {notice}")
+    out = check.final(AgentAnswer(sections=[templates.section([promise])]))
+    assert out.sections[0].sentences[0].text == check.ACTION_LIMIT
+    out = check.final(AgentAnswer(sections=[templates.section([notice, promise])]))
+    assert [s.text for sec in out.sections for s in sec.sentences] == [notice]
+    assert "AI가 한 일처럼 말함" in out.trace.dropped
+    out = check.final(AgentAnswer(unknown=[notice, promise]))
+    assert out.unknown == [notice]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "고객이 사진을 보냈어요.",
+        "업체가 견적서를 보냈습니다.",
+        "고객이 업체에 실측 요청을 보냈어요.",
+    ],
+)
+def test_reported_sending_is_preserved_but_ai_sending_is_blocked(text):
+    promise = "업체에 실측 요청을 보냈어요."
+    assert not check.action_claim(text)
+    assert check.action_claim(promise)
+    assert check.action_claim(f"{text} {promise}")
+    out = check.final(AgentAnswer(sections=[templates.section([text, promise])]))
+    assert [s.text for sec in out.sections for s in sec.sentences] == [text]
+    assert "AI가 한 일처럼 말함" in out.trace.dropped
+
+
 def test_actions_in_caution_and_tip_are_removed():
     sec = templates.section(["공정표 화면을 확인해 주세요."])
     sec.caution = Sentence(text="공사 정보를 유지할게요.")

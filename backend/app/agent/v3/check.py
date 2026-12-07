@@ -33,6 +33,13 @@ AI_ACTS = re.compile(
     r"(?:을|를)?\s*(?:안\s*)?(?:하지\s*않|하지\s*못|하지|하|해|했|되|됐|된|할|드릴|드렸)?"
     r"[^.?!\n]{0,16}(?:드릴게|드렸|둘게|뒀|놨|두었|놓았|할게|하겠|하겠습니다|해줄게|해드릴|해드렸|해놨|했어요|했습니다|됐어요|되었습니다|않을게|않겠|않았어요|못했어요|않았습니다|할\s*거예요|할\s*예정|해\s*드릴\s*예정|게요|겠습니다)"
     r"|그대로\s*(?:두|둘|놔|놓)[^.?!\n]{0,8}(?:게요|겠습니다|뒀어요|놨어요)"
+    r"|(?:^|[.!?\n])\s*(?:(?:제가|저는|AI가|AI는|재재가|재재는)\s+)?"
+    r"(?:업체|시공사)(?:에게|에)\s+(?:실측\s+)?요청을\s+보냈(?:어요|습니다)"
+)
+# 답변의 근거 부족으로 판단을 못 했다는 안내는 실제 업무의 확정과 다르다.
+ANSWER_UNCERTAINTY = re.compile(
+    r"(?<!\w)답변을\s+확정(?:하지\s*못했(?:습니다|어요)|할\s*수\s*없(?:습니다|어요))"
+    r"(?=[.!?\s]|$)"
 )
 ACTION_LIMIT = "이 대화로 공사 정보가 변경되거나 요청이 취소되지는 않아요. 실제 변경 · 취소는 해당 화면에서 직접 해 주세요."
 
@@ -50,7 +57,11 @@ def action_claim(text: str) -> bool:
         r"(?:보내|전달|요청|말해)[^.?!]{0,12}(?:세요|보세요)[.!]?$", text
     ):
         text = re.sub(r"['\"‘“][^'\"’”]{1,500}['\"’”]", "", text)
-    return bool(AI_ACTS.search(text))
+    uncertainty = [m.span() for m in ANSWER_UNCERTAINTY.finditer(text)]
+    return any(
+        not any(start <= m.start() and m.end() <= end for start, end in uncertainty)
+        for m in AI_ACTS.finditer(text)
+    )
 
 
 def mask(text: str) -> str:
