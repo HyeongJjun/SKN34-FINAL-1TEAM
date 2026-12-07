@@ -154,7 +154,7 @@ export function ProjectBoard({ open, facts, onHome, std, onStd, vendors, onVendo
       <div className={s.foot}>
         <button type="button" onClick={onStd}><small>시장견적서</small><b className="mj-num">{std != null ? won(std) : "—"}</b></button>
         {/* 12/4 멘토 피드백 4: 확정 전에는 날짜 범위 대신 'N일'(서버 예상 공정표의 공사일 수 그대로) */}
-        <button type="button" onClick={onPlan}><small>{period?.final ? "공사" : "예상 공사 기간"}</small><b className="mj-num">{period ? (period.final ? `${dateShort(period.start)}~${dateShort(period.end)}` : `${period.days}일`) : "—"}</b></button>
+        <button type="button" onClick={onPlan}><small>{period?.final ? "전체 일정" : "예상 공사 기간"}</small><b className="mj-num">{period ? (period.final ? `${dateShort(period.start)}~${dateShort(period.end)}` : `${period.days}일`) : "—"}</b></button>
       </div>
       <button type="button" className={s.home} onClick={onHome}><small>우리 집</small><span>{facts.join(" · ")}</span><i aria-hidden="true">›</i></button>
       <div className={s.links}>

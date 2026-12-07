@@ -66,6 +66,7 @@ _MATERIAL_EVIDENCE = (
     ),
 )
 _EXACT_COST = re.compile(r"견적|평당|단가|얼마|금액|총액|(?:우리|이)\s*집|\d")
+_PAIR_CARD_ID = "dobae.material.silk-vs-hapji"
 
 
 def _comparison_card(
@@ -569,14 +570,26 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
     conditions = conditions_for(kb, question)
     if use_model and conditions.price_requested is False:
         task = replace(task, policy=[flag for flag in task.policy if flag != "price"])
+        comparison = conditions.comparison
+        pair = (
+            kb.cards.by_id.get(_PAIR_CARD_ID)
+            if comparison
+            and {m.removesuffix("벽지").strip() for m in comparison.materials} == {"합지", "실크"}
+            else None
+        )
         kb = replace(
             kb,
             cards=build(
                 [
-                    card
+                    card.model_copy(update={"calc": [], "actions": [], "ask": None})
+                    if card is pair
+                    else card
                     for card in kb.cards.cards
-                    if "price" not in card.policy
-                    and not any(box.ref.startswith("standard.") for box in card.calc)
+                    if card is pair
+                    or (
+                        "price" not in card.policy
+                        and not any(box.ref.startswith("standard.") for box in card.calc)
+                    )
                 ],
                 kb.cards.version,
             ),
@@ -729,6 +742,38 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
                 )
     if (
         use_model
+        and conditions.price_requested is False
+        and not task.policy
+        and not task.slot
+        and material_comparison
+        and not material_comparison.criteria
+        and not material_comparison.needs_confirmation
+        and {m.removesuffix("벽지").strip() for m in material_comparison.materials}
+        == {"합지", "실크"}
+        and all(item in material_comparison.quote for item in conditions.answer_items)
+        and not conditions.generation_failed
+        and not (
+            coordinating
+            or tile
+            or conditions.observations
+            or conditions.requested_work
+            or conditions.inspection_location
+            or conditions.furniture
+            or conditions.existing_wallpaper_kept
+            or conditions.one_wall is not None
+            or any(c.site_check or c.work_stage for c in conditions.search_conditions)
+        )
+        and (card := kb.cards.by_id.get(_PAIR_CARD_ID))
+        and not (card.policy or card.calc or card.actions or card.ask)
+        and _supported_card(kb, card, question, "dobae", ("trade",))
+    ):
+        # 전반적인 자재 비교는 두 요구를 담은 검토 카드 하나로 답한다.
+        part = Part(route="trade", trade="dobae")
+        use_card(part, kb, card, route="trade", trade="dobae", facts=None)
+        if part.sections and not part.dropped:
+            return part
+    if (
+        use_model
         and not task.policy
         and not task.slot
         and conditions.evidence_reviewed
@@ -790,7 +835,7 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
             else not _EXACT_COST.search(question)
         )
         if not task.slot and known_pair and blocked == {"brand_reco"}:
-            base_card = kb.cards.by_id.get("dobae.material.silk-vs-hapji")
+            base_card = kb.cards.by_id.get(_PAIR_CARD_ID)
             if base_card is None:
                 return run_common(task, replace(kb, cards=CardSet([], kb.cards.version)))
             card = base_card.model_copy(
@@ -833,9 +878,17 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
             and comparison
             and (not blocked or relative_price)
         ):
-            base_card = kb.cards.by_id.get("dobae.material.silk-vs-hapji")
+            base_card = kb.cards.by_id.get(_PAIR_CARD_ID)
             card = _comparison_card(base_card, question, criteria, general) if base_card else None
             if card is not None:
+                if use_model and conditions.price_requested is False and not task.policy:
+                    # 비교 설명만 반환하고 표준견적 다음 단계는 붙이지 않는다.
+                    part = Part(route="trade", trade="dobae")
+                    if _supported_card(kb, card, question, "dobae", ("trade",)):
+                        use_card(part, kb, card, route="trade", trade="dobae", facts=None)
+                        if part.sections and not part.dropped:
+                            return part
+                    return run_common(task, replace(kb, cards=CardSet([], kb.cards.version)))
                 if relative_price and card.ask is None:
                     task = replace(task, policy=[flag for flag in task.policy if flag != "price"])
                 return run_common(task, replace(kb, cards=build([card], kb.cards.version)))

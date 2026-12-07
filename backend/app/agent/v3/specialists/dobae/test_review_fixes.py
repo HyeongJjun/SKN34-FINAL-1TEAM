@@ -140,6 +140,106 @@ def test_review_nonprice_skipped_generation_does_not_use_price_card():
     assert "card:dobae.price.quote-items@1" not in part.used_cards
 
 
+@pytest.mark.parametrize(
+    ("question", "items"),
+    [
+        ("실크 벽지와 합지 벽지는 뭐가 다른가요?", ["뭐가 다른가요?"]),
+        (
+            "합지와 실크 벽지는 어떤 차이가 있고 언제 고르나요?",
+            ["어떤 차이가 있고", "언제 고르나요?"],
+        ),
+    ],
+)
+@pytest.mark.parametrize("generation", ["empty", "partial", "skipped"])
+def test_silk_hapji_nonprice_comparison_keeps_reviewed_evidence(
+    monkeypatch, question, items, generation
+):
+    monkeypatch.setattr(settings, "agent_context", False)
+    calls = []
+
+    async def structured(role, schema, messages):
+        calls.append(schema.__name__)
+        if schema.__name__ == "AnswerOutput":
+            assert generation != "skipped"
+            points = []
+            if generation == "partial":
+                points.append(
+                    {
+                        "item": items[-1],
+                        "explanation": "비용을 줄이려는 경우에는 합지를 고려할 수 있습니다.",
+                        "evidence": [
+                            {
+                                "ref": "K736",
+                                "quote": "값이 싸고 시공이 빨라 비용을 줄이려는 집에서 많이 써요.",
+                            }
+                        ],
+                        "support": "direct",
+                        "applicability": "general",
+                    }
+                )
+            return schema.model_validate({"answer_points": points})
+        return schema.model_validate(
+            {
+                "facts": [],
+                "intent": {"scope": "construction", "quote": question, "price_requested": False},
+                "request": {
+                    "question": question,
+                    "quote": question,
+                    "card_indices": [],
+                    "purpose": "compare",
+                    "answer_items": items if generation != "skipped" else [],
+                },
+                "comparison": {"materials": ["합지", "실크"], "criteria": [], "quote": question},
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    kb = repo_kb()
+    answer = asyncio.run(turn.run_turn(question, CTX, kb=kb, facts=FACTS)).answer
+    approved = kb.cards.by_id["dobae.material.silk-vs-hapji"]
+    assert calls == ["QuestionOutput"] + (["AnswerOutput"] if generation != "skipped" else [])
+    assert len(answer.sections) == 1
+    section = answer.sections[0]
+    assert section.source == "card"
+    assert [s.text for s in section.sentences] == [s.text for s in approved.answer]
+    assert section.caution.text == approved.caution.text
+    assert {source["ref"] for source in section.sources} == {"K736", "K737", "K742"}
+    assert "자료 기준:" not in answer.plain()
+    assert "합지는 종이 두 겹" in answer.plain()
+    assert "실크는 종이에 PVC 코팅" in answer.plain()
+    assert "비용을 아끼려는 집" in answer.plain()
+    assert "오래 쓰는 점" in answer.plain()
+    assert "답할 근거는 자료에서 확인하지 못했어요" not in answer.plain()
+    assert answer.trace.cards == ["card:dobae.material.silk-vs-hapji@1"]
+    assert {"K736", "K737", "K742"} <= set(answer.trace.chunks)
+    assert not answer.calc and not answer.cards and not answer.ask
+
+
+def test_silk_hapji_price_comparison_keeps_standard_total(monkeypatch):
+    question = "우리 집 실크와 합지 벽지 도배 견적은 얼마예요?"
+    monkeypatch.setattr(settings, "agent_context", False)
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "intent": {"scope": "construction", "quote": question, "price_requested": True},
+                "request": {"question": question, "quote": question, "card_indices": []},
+                "comparison": {
+                    "materials": ["실크", "합지"],
+                    "criteria": ["price"],
+                    "price_scope": "exact",
+                    "quote": question,
+                },
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    answer = asyncio.run(turn.run_turn(question, CTX, kb=repo_kb(), facts=FACTS)).answer
+    assert any(box.ref == "standard.total" and box.amount == 1_100_000 for box in answer.calc)
+    assert "price" in answer.trace.policy
+
+
 def test_review_multi_keeps_other_answer_and_uses_verified_card(monkeypatch):
     text = "문틀 교체는 목공에서 어떻게 하고, 도배할 때 기존 벽지는 어떻게 처리해요?"
     item = "기존 벽지는 어떻게 처리해요"

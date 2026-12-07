@@ -182,14 +182,18 @@ def test_ordinary_question_still_gets_the_desk_answer():
 
 
 LOAD_WALL_REPRO = "거실 벽이 내력벽인지 모르겠는데 바로 철거해도 되나요?"
+LOAD_WALL_UNCONFIRMED = "내력벽인지 확인하지 못했는데 바로 철거해도 되나요?"
 
 
 @pytest.mark.parametrize(
     "said",
     [
         LOAD_WALL_REPRO,
+        LOAD_WALL_UNCONFIRMED,
         "내력벽인지 아직 확인 못 했는데 벽을 허물어도 돼요?",
         "구조벽인지 확인하지 않고 절단해도 될까요?",
+        "구조벽 여부를 아직 확인하지는 못했는데 절단해도 되나요?",
+        "내력벽인지 확인되지 못한 상태인데 벽을 허물어도 되나요?",
         "내력벽인지 어떻게 확인하고 철거하나요?",
         "하중을 받는 벽인지 알 수 없는데 잘라도 되나요?",
     ],
@@ -205,6 +209,8 @@ def test_load_wall_precheck_is_preventive_not_emergency(said):
         "거실 철거는 어떤 순서로 진행해요?",
         "내력벽이 뭔가요?",
         "내력벽인지 모르겠는데 벽지부터 뜯어도 되나요?",
+        "내력벽인지 확인하지 못했는데 벽지부터 뜯어도 되나요?",
+        "철거 비용을 확인하지 못했는데 공사를 시작해도 되나요?",
         "비내력벽인 걸 확인했는데 철거비는 얼마인지 모르겠어요.",
     ],
 )
@@ -213,15 +219,18 @@ def test_load_wall_precheck_does_not_capture_ordinary_questions(said):
 
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
-def test_unchecked_load_wall_gets_fixed_precheck_without_emergency(no_llm, monkeypatch, mode):
+@pytest.mark.parametrize("question", [LOAD_WALL_REPRO, LOAD_WALL_UNCONFIRMED])
+def test_unchecked_load_wall_gets_fixed_precheck_without_emergency(
+    no_llm, monkeypatch, mode, question
+):
     seen = []
 
     async def read(text, history, **kwargs):
         seen.append(text)
 
     monkeypatch.setattr(context, "read", read)
-    ans = _run(LOAD_WALL_REPRO, mode)
-    assert seen == ([LOAD_WALL_REPRO] if mode == "llm" else [])
+    ans = _run(question, mode)
+    assert seen == ([question] if mode == "llm" else [])
     assert [x.text for s in ans.sections for x in s.sentences] == list(hazard.LOAD_WALL_NOTICE)
     assert "확인하기 전에는" in ans.plain() and "철거하거나 절단하지 마세요" in ans.plain()
     assert "119" not in ans.plain() and templates.SAFETY_AFTER not in ans.plain()
@@ -250,10 +259,11 @@ def test_load_wall_precheck_keeps_original_when_context_rewrites_question(no_llm
         (" 천장이 심하게 처지고 기둥이 흔들려요.", "collapse", FALL),
     ],
 )
+@pytest.mark.parametrize("wall_question", [LOAD_WALL_REPRO, LOAD_WALL_UNCONFIRMED])
 def test_context_detected_emergency_precedes_load_wall_precheck(
-    no_llm, monkeypatch, said, danger, want
+    no_llm, monkeypatch, said, danger, want, wall_question
 ):
-    question = LOAD_WALL_REPRO + said
+    question = wall_question + said
     assert hazard.load_wall_precheck(question)
     assert not hazard.notices(question)
     seen = []
@@ -283,9 +293,17 @@ def test_context_resolved_load_wall_gets_same_precheck(no_llm, monkeypatch):
 
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
-def test_actual_collapse_still_takes_emergency_priority(no_llm, mode):
-    ans = _run(LOAD_WALL_REPRO + " 지금 벽이 무너지고 있어요.", mode)
-    _only(ans, FALL)
+@pytest.mark.parametrize(
+    ("wall_question", "emergency", "want"),
+    [
+        (LOAD_WALL_REPRO, " 지금 벽이 무너지고 있어요.", FALL),
+        (LOAD_WALL_UNCONFIRMED, " 지금 벽이 무너지고 있어요.", FALL),
+        (LOAD_WALL_UNCONFIRMED, " 지금 콘센트에서 불꽃이 튀어요.", ELEC),
+    ],
+)
+def test_actual_emergency_still_takes_priority(no_llm, mode, wall_question, emergency, want):
+    ans = _run(wall_question + emergency, mode)
+    _only(ans, want)
     assert no_llm == []
 
 
