@@ -686,7 +686,10 @@ async def answer_window(
         pick_due_at=deadline.pick_due(now),
     )
     s.add(w)
-    s.add(_event(v, "requested", "offered", vendor, "answered", now, data.start, None, data.end))
+    event_at = await repo.next_event_at(s, v.id, now)
+    s.add(
+        _event(v, "requested", "offered", vendor, "answered", event_at, data.start, None, data.end)
+    )
     await jobs_service.cancel(s, now=now, kind="visit_reply_due", ref_id=v.id)
     await jobs_service.add(s, kind="visit_pick_due", ref_id=v.id, run_at=w.pick_due_at)
     h = await _home(s, v)
