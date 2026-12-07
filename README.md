@@ -60,11 +60,11 @@ https://github.com/user-attachments/assets/fe22dfd9-1884-4d4a-a8b0-b2e3c20210df
 
 | 이름 | 담당 | GitHub |
 | :---: | --- | :---: |
-| 이성민 | 인프라 · MVP 흐름 UI/UX | [![GitHub](https://img.shields.io/badge/lsm15111-181717?style=flat-square&logo=github)](https://github.com/lsm15111) |
-| 이현준 | 백엔드 · 데이터 수집 | [![GitHub](https://img.shields.io/badge/gksrkd2-181717?style=flat-square&logo=github)](https://github.com/gksrkd2) |
-| 임형준 | 산출물 · LLM · 에이전트 | [![GitHub](https://img.shields.io/badge/HyeongJjun-181717?style=flat-square&logo=github)](https://github.com/HyeongJjun) |
-| 전진환 | ML · DL · 데이터 수집 | [![GitHub](https://img.shields.io/badge/dfs32dfs-181717?style=flat-square&logo=github)](https://github.com/dfs32dfs) |
-| 채정석 | 기획 · 데이터 수집 · 프론트엔드 | [![GitHub](https://img.shields.io/badge/qnfdhk--rgb-181717?style=flat-square&logo=github)](https://github.com/qnfdhk-rgb) |
+| 이성민 | 에이전트 개발 · 백엔드 | [![GitHub](https://img.shields.io/badge/lsm15111-181717?style=flat-square&logo=github)](https://github.com/lsm15111) |
+| 이현준 | LLM · 백엔드 | [![GitHub](https://img.shields.io/badge/gksrkd2-181717?style=flat-square&logo=github)](https://github.com/gksrkd2) |
+| 임형준 | 에이전트 개발 · 백엔드 · 산출물 | [![GitHub](https://img.shields.io/badge/HyeongJjun-181717?style=flat-square&logo=github)](https://github.com/HyeongJjun) |
+| 전진환 | 에이전트 개발 · DevOps | [![GitHub](https://img.shields.io/badge/dfs32dfs-181717?style=flat-square&logo=github)](https://github.com/dfs32dfs) |
+| 채정석 | 기획 · 프론트엔드 | [![GitHub](https://img.shields.io/badge/qnfdhk--rgb-181717?style=flat-square&logo=github)](https://github.com/qnfdhk-rgb) |
 
 <br>
 

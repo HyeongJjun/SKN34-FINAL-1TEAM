@@ -21,7 +21,7 @@ from app.agent.schemas import Turn
 from app.agent.v3 import check, policy
 from app.agent.v3.gate import NEED_PROJECT, parts_of
 from app.agent.v3.llm_mode import _data as data_text
-from app.agent.v3.schemas import TEXT_MAX, GateResult, PolicyFlag, Route, View
+from app.agent.v3.schemas import TEXT_MAX, GateResult, PolicyFlag, Route, View, VisitTarget
 from app.agent.v3.trades import BY_CODE, TRADE_CODES
 from app.knowledge import bm25
 
@@ -73,6 +73,7 @@ class Reading(BaseModel):
     standalone: str
     asks: list[Ask]
     brief: list[Note]
+    visit_target: VisitTarget | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,8 @@ class Read:
     brief: tuple[str, ...] = ()  # 고객 사정 메모(고객 말로 확인한 줄만)
     own: bool = False  # asks가 고객 말 그대로인지(새 질문)
     danger: tuple[str, ...] = ()  # 지금 겪는 위험. 있으면 안전 글만 답한다
+    visit_target: VisitTarget | None = None
+    request_asks: tuple[Ask, ...] | None = None  # 원문 마디로 바꾸기 전의 물음 단위(분배 판단 전용)
 
 
 @cache
@@ -198,6 +201,7 @@ async def read(
     view: View | None = None,
     has_project: bool = False,
     memo: tuple[str, ...] = (),
+    visit_candidates: tuple[tuple[str, str], ...] = (),
 ) -> Read | None:
     """text는 가린 뒤의 고객 글, history는 지난 줄(오래된 것부터), memo는 앞 턴까지의 고객 사정.
 
@@ -210,6 +214,9 @@ async def read(
         "고객 사정 메모": _memo_in(memo),
         "앱이 되물은 것": {"물음": slot.question, "보기": list(slot.options)} if slot else None,
         "보던 화면": view,
+        "이 공사의 실측 요청 업체": [
+            {"업체명": data_text(name), "공종": trade} for name, trade in visit_candidates
+        ],
         "이번 말": data_text(text),
     }
     user = _pieces(data, same)
@@ -236,19 +243,49 @@ async def read(
         return Read(option_of(waiting, text), g, brief=brief)
     got = _routed(out, has_project, flags)
     if got is None:
+        if out.visit_target is not None and has_project:
+            g = GateResult(route="schedule", policy=flags, confidence=None, source="context")
+            return Read(text, g, brief=brief, visit_target=VisitTarget(kind="ambiguous"))
         return None
     said = text if out.kind == "new" else check.mask(out.standalone).strip()[:TEXT_MAX]
     known = " ".join([text, *(t.text for t in history)])
     if not said or _made_up(said, known):
         said = text
     own = out.kind == "new"
+    request_asks = tuple(got[2])
     if own:  # 새 질문은 고객 말로(풀어 쓴 글은 담당 검색과 어긋남)
         asks = tuple(_own_words(got[2], text))
     else:
         asks = tuple(a.model_copy(update={"text": _ask_text(a.text, said, known)}) for a in got[2])
     flags = list(dict.fromkeys([*flags, *policy.policy_of(said)]))
     g = GateResult(route=got[0], trades=got[1], policy=flags, confidence=None, source="context")
-    return Read(said, g, asks=asks, brief=brief, own=own and bool(asks))
+    target = out.visit_target
+    if target is not None:
+        if (
+            out.kind not in ("new", "followup")
+            or len(out.asks) != 1
+            or out.asks[0].route != "schedule"
+        ):
+            target = VisitTarget(kind="ambiguous")
+        elif target.kind == "named":
+            from app.agent.v3.schedule_agent import vendor_mention
+
+            # 이전 대화나 이번 말에 실제로 등장한 업체만 후속 질문에서 참조한다.
+            if (
+                not target.vendor
+                or not any(target.vendor == name for name, _ in visit_candidates)
+                or not vendor_mention(text if own else known, target.vendor)
+            ):
+                target = VisitTarget(kind="ambiguous")
+    return Read(
+        said,
+        g,
+        asks=asks,
+        brief=brief,
+        own=own and bool(asks),
+        visit_target=target,
+        request_asks=request_asks,
+    )
 
 
 def _squash(x: str) -> str:

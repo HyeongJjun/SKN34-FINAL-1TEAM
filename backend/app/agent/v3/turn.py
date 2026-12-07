@@ -43,6 +43,12 @@ from app.agent.v3.schemas import (
     UiCard,
 )
 from app.agent.v3.specialists import registered
+from app.agent.v3.specialists.mokgong.agent import (
+    molding_wallpaper_choice as _molding_wallpaper_choice,
+)
+from app.agent.v3.specialists.mokgong.agent import (
+    molding_wallpaper_match,
+)
 from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
 from app.knowledge import search_diagnostics
@@ -73,6 +79,22 @@ OFF_ALIAS = {
 # 관문이 되묻기로 정해도 범위 밖 답으로 받을 갈래(결제 · 이사 · 배우기는 공사 질문과 겹쳐 뺌)
 PLAIN_OFF = ("food", "news", "play", "money", "goods")
 DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
+# 앱에서 직접 제출할 수 있는 두 가지 업무의 대상 · 요청 동작. 초안이나 일반 일정 질문은 제외한다.
+SERVICE_ACTIONS = (
+    (
+        "visit_request",
+        re.compile(r"실측(?:을)?\s*(?:요청|신청)(?:을|를)?\s*(?:대신\s*)?(?:보내|전송해|해)"),
+    ),
+    (
+        "project_name",
+        re.compile(
+            r"(?:공사|프로젝트)\s*(?:이름|명칭|명)(?:을|를)?[^.?!\n]{0,32}(?:바꿔|변경해|수정해|고쳐)"
+        ),
+    ),
+)
+SERVICE_REQUEST_ENDINGS = frozenset({"줘", "줘요", "주세요", "주실래요", "줄래", "주라"})
+# 요청을 잇는 어미는 앞 요청을 독립된 요청 문장으로 복원할 수 있다.
+REQUEST_JOIN = re.compile(r"주(?:시)?고[\s,]+")
 REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
 WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
 MOLDING_CHOICE_LAST = re.compile(
@@ -185,7 +207,24 @@ def _social(
     메모 줄은 기억하냐고 물으면 모두, 인사 · 사정 말하기에는 새로 적은 줄만 보인다. 예산 줄이면 시장견적서 합계 상자도 붙인다.
     """
     part = Part(route=route)
-    lines = [templates.SOCIAL[kind]]
+    nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
+    if kind == "visit_request":
+        key = kind if facts else "visit_no_project"
+        lines = [templates.SERVICE_ACTION[key]]
+        if facts:
+            nxt = templates.NEXT["vendors"]
+    elif kind == "project_name":
+        if facts is None:
+            key = "project_name_no_project"
+        elif facts.locked is True or (
+            facts.locked is None and facts.stage in ("visit", "after_visit", "construction", "done")
+        ):
+            key = "project_name_locked"
+        else:
+            key = kind
+        lines = [templates.SERVICE_ACTION[key]]
+    else:
+        lines = [templates.SOCIAL[kind]]
     shown: list[str] = []
     if kind == "recall" and brief:
         shown = list(brief)
@@ -201,9 +240,65 @@ def _social(
     if kind == "note" and shown:
         lines.append(templates.NOTE_AFTER)
     part.add(templates.section(lines, route=route), "\n".join([*lines, templates.ALLOWED]))
-    nxt = templates.NEXT.get(facts.stage, []) if facts else templates.NO_PROJECT_NEXT
     part.cards.append(UiCard(kind="next_step", choices=list(nxt)))
     return part
+
+
+def _service_request_end(text: str) -> bool:
+    """요청 어미는 정규식 없이 공백·문장부호와 고정 문구만 확인한다."""
+    end = len(text)
+    while end and (text[end - 1].isspace() or text[end - 1] in ".!?"):
+        end -= 1
+    suffix = text[:end].lstrip()
+    return suffix in SERVICE_REQUEST_ENDINGS or (
+        suffix.startswith("주실") and suffix.endswith("있나요") and suffix[2:-3].strip() == "수"
+    )
+
+
+def _service_action(text: str) -> str:
+    """앱의 명시적 제출 요청만 안내로 받는다. 일반 범위 밖 · 복합 질문은 기존 길을 쓴다."""
+    if policy.out_of_scope(text) or {"safety", "legal_case"}.intersection(policy.policy_of(text)):
+        return ""
+    if len(gate_mod.parts_of(text)) != 1:
+        return ""
+    for kind, rx in SERVICE_ACTIONS:
+        # 허용 어미에는 업무 대상 낱말이 없으므로 마지막 요청 동작 뒤만 확인하면 된다.
+        matches = list(rx.finditer(text))
+        if matches and _service_request_end(text[matches[-1].end() :]):
+            return kind
+    return ""
+
+
+def _service_parts(text: str) -> tuple[tuple[str, ...], str]:
+    """서비스 요청 조각과 남은 상담을 분리한다. 다른 물음을 서비스 요청으로 덮지 않는다."""
+    if policy.out_of_scope(text) or {"safety", "legal_case"}.intersection(policy.policy_of(text)):
+        return (), text
+    if hazard.notices(text):
+        return (), text
+    parts = []
+    # 마침표로 끝난 한글 문장도 나눈다. 소수점 등은 기존처럼 보존한다.
+    for piece in re.split(gate_mod.BREAK.pattern + r"|(?<=[가-힣])\.(?=\s|$)", text):
+        start = 0
+        for join in REQUEST_JOIN.finditer(piece):
+            parts.append(piece[start : join.start()] + "주세요")
+            start = join.end()
+        parts.append(piece[start:])
+    parts = [p.strip(" ,.") for p in parts if p.strip(" ,.")]
+    actions = [(i, kind) for i, p in enumerate(parts) if (kind := _service_action(p))]
+    if not actions:
+        return (), text
+    indices = {i for i, _ in actions}
+    services = tuple(dict.fromkeys(kind for _, kind in actions))
+    return services, "\n".join(p for i, p in enumerate(parts) if i not in indices)
+
+
+def _with_service(part: Part, services: tuple[str, ...], kb: KB, facts, question: str) -> Part:
+    """상담 담당의 결과에 쓰기 권한 없는 화면 안내를 기존 방식으로 합친다."""
+    merged = orchestrator.merge(
+        [part, *(_social(service, "guide", facts) for service in services)], kb, asked=question
+    )
+    merged.trade, merged.vendor_request = part.trade, part.vendor_request
+    return merged
 
 
 async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tuple[Part, list[str]]:
@@ -246,6 +341,14 @@ async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tup
 
 
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
+
+
+def _one_molding_request(asks: tuple[context.Ask, ...]) -> bool:
+    """원문 복원 전 물음 단위로 확인한다. 같은 물음의 중복 공종 배정만 합친다."""
+    if any(a.route != "trade" or set(a.trades) - {"mokgong", "dobae"} for a in asks):
+        return False
+    questions = {" ".join(a.text.split()) for a in asks}
+    return len(questions) <= 1
 
 
 def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) -> list[Task]:
@@ -464,6 +567,18 @@ def _safety(warn: list[str], g: GateResult, ctx: TurnContext, brief: tuple[str, 
     return TurnResult(check.final(ans), None, g.label, g.confidence, g.source, brief)
 
 
+def _load_wall_precheck(ctx: TurnContext, brief: tuple[str, ...]) -> TurnResult:
+    """긴급 대피가 아닌 철거 전 확인 안내. 구조·허가 판정을 하지 않는다."""
+    ans = AgentAnswer(
+        sections=[templates.section(list(hazard.LOAD_WALL_NOTICE), route="guide")],
+        trace=Trace(
+            route="guide", trades=["demolition"], policy=["safety"],
+            mode=ctx.mode, parts=["structure_check"],
+        ),
+    )  # fmt: skip
+    return TurnResult(check.final(ans), None, None, None, "rule", brief)
+
+
 async def run_turn(
     text: str,
     ctx: TurnContext,
@@ -525,50 +640,101 @@ async def _run_turn(
     ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
-    from app.agent.v3.schedule_agent import period_only
+    from app.agent.v3.schedule_agent import (
+        period_only,
+        rule_visit_targets,
+        wood_order,
+        wood_order_only,
+    )
 
-    period_task = period_only(masked, ctx, facts) if button is None and not waiting else None
-    if (
+    order_task = wood_order_only(masked, ctx, facts) if button is None and not waiting else None
+    if order_task is not None and not hazard.notices(customer):
+        part = wood_order(order_task, kb)
+        ans = check.final(
+            AgentAnswer(
+                sections=part.sections,
+                cards=part.cards,
+                unknown=part.unknown,
+                trace=Trace(
+                    route="schedule",
+                    trades=order_task.trades,
+                    mode=ctx.mode,
+                    chunks=part.used_chunks,
+                ),
+            )
+        )
+        return TurnResult(ans, None, None, None, "rule", memo)
+
+    # 순수 기간 질문만 기존 빠른 길을 쓴다. 서비스가 섞인 원문은 먼저 문맥 위험을 판정한다.
+    load_wall = button is None and hazard.load_wall_precheck(customer)
+    period_task = (
+        period_only(customer, ctx, facts)
+        if button is None and not waiting and not load_wall
+        else None
+    )
+    fast_period = (
         period_task is not None
-        and (period_task.trades or re.search(r"전체", masked))
+        and (period_task.trades or re.search(r"전체", customer))
         and not hazard.notices(customer)
-    ):
+    )
+    read = None  # 문맥 해석. 못 하면 관문이 정한다
+    use_context = settings.agent_context and ctx.mode == "llm" and button is None and masked
+    visit_candidates = (
+        tuple(dict.fromkeys((v.vendor, v.trade) for v in facts.visit_requests)) if facts else ()
+    )
+    if use_context and not fast_period:
+        read = await context.read(
+            customer, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
+            memo=memo, visit_candidates=visit_candidates,
+        )  # fmt: skip
+    original_brief = read.brief if read is not None else memo
+    services, remaining = (), customer
+    if button is None and not fast_period and not (read is not None and read.danger):
+        services, remaining = _service_parts(customer)
+    mixed_service = bool(services and remaining)
+    if mixed_service:
+        masked = remaining
+        period_task = period_only(masked, ctx, facts) if not waiting and not load_wall else None
+        fast_period = (
+            period_task is not None
+            and (period_task.trades or re.search(r"전체", masked))
+            and not hazard.notices(customer)
+        )
+    if fast_period:
         part = orchestrator.AGENTS["schedule"](period_task, kb)
+        if mixed_service:
+            part = _with_service(part, services, kb, facts, customer)
         ans = check.final(
             AgentAnswer(
                 sections=part.sections,
                 calc=part.calc,
                 cards=part.cards,
                 trace=Trace(
-                    route="schedule", trades=period_task.trades, policy=["period"], mode=ctx.mode
+                    route=part.route,
+                    trades=period_task.trades,
+                    policy=["period"],
+                    mode=ctx.mode,
+                    parts=[
+                        f"schedule:{period_task.trades[0] if period_task.trades else '-'}",
+                        *("guide:-" for _ in services),
+                    ]
+                    if mixed_service
+                    else [],
                 ),
             )
         )
-        return TurnResult(ans, None, None, None, "rule", memo)
-    read = None  # 문맥 해석. 못 하면 관문이 정한다
-    if settings.agent_context and ctx.mode == "llm" and button is None and masked:
+        return TurnResult(ans, None, None, None, "rule", original_brief)
+    # 기간 외 상담은 서비스 조각을 빼고 기존 문맥 해석 경로로 보낸다.
+    if use_context and mixed_service:
         read = await context.read(
             masked, history or [], waiting=waiting, view=ctx.view, has_project=has_project,
-            memo=memo,
+            memo=original_brief, visit_candidates=visit_candidates,
         )  # fmt: skip
-    brief = read.brief if read is not None else memo
+    brief = read.brief if read is not None else original_brief
     social = read.social if read is not None else ""
     if read is not None:
         masked, g = read.text, read.gate
         waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
-        choice = MOLDING_CHOICE_LAST.search(customer)
-        if (
-            waiting is None
-            and g.route in ("trade", "multi")
-            and "dobae" in g.trades
-            and set(g.trades) <= {"dobae", "mokgong"}
-            and re.search(r"도배\s*만", customer)
-            and len(read.asks) <= 1
-            and choice
-            and "도배" not in choice.group()
-        ):
-            # 끝 물음이 몰딩 교체 여부인데 도배만 배정한 문맥 해석을 바로잡는다.
-            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     else:
         g = gate_mod.gate(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
@@ -583,6 +749,58 @@ async def _run_turn(
                 else ()
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
+    if services and not mixed_service and not (read is not None and read.danger):
+        # 문맥 해석의 do_for_me와 무료 관문 모두 앱의 안내로 정정한다. 쓰기 도구는 없다.
+        social, masked, waiting = services[0], customer, None
+        g = GateResult(
+            route="guide", policy=policy.policy_of(customer), confidence=None, source="rule"
+        )
+    if (
+        read is None
+        and button is None
+        and not waiting
+        and facts is not None
+        and facts.visit_requests
+        and rule_visit_targets(customer, facts.visit_requests) is not None
+    ):
+        g = GateResult(route="schedule", policy=policy.policy_of(customer), source="rule")
+        social = ""
+    if (
+        button is None
+        and waiting is None
+        and not social
+        and g.route in ("guide", "trade", "multi")
+        and set(g.trades) <= {"dobae", "mokgong"}
+    ):
+        # 원문 복원으로 서로 다른 물음이 같은 마디에 놓여도 독립 요청은 보존한다.
+        one_request = read is None or _one_molding_request(
+            read.request_asks if read.request_asks is not None else read.asks
+        )
+        explicit = one_request and _molding_wallpaper_choice(customer)
+        followup = (
+            read is not None
+            and masked != customer
+            and molding_wallpaper_match(customer)
+            and _molding_wallpaper_choice(masked)
+            and one_request
+        )
+        choice = MOLDING_CHOICE_LAST.search(customer)
+        previous_rule = (
+            read is not None
+            and g.route in ("trade", "multi")
+            and "dobae" in g.trades
+            and re.search(r"도배\s*만", customer)
+            and len(gate_mod.parts_of(customer)) == 1
+            and one_request
+            and len(read.asks) <= 1
+            and choice
+            and "도배" not in choice.group()
+        )
+        if explicit or followup or previous_rule:
+            # 별도 도배 물음이 없는 교체 판단은 목공에 원문 조건까지 전달한다.
+            if explicit:
+                masked = customer
+            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     search_diagnostics.record_decision(
         "gate",
         {
@@ -599,6 +817,9 @@ async def _run_turn(
     warn = hazard.texts(read.danger) if read is not None else hazard.notices(customer)
     if warn:
         return _safety(warn, g, ctx, brief)
+    # 위험이 없을 때만 원문과 문맥으로 확인한 구조 문의에 예방 안내를 적용한다.
+    if load_wall or hazard.load_wall_precheck(masked):
+        return _load_wall_precheck(ctx, brief)
     ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
     if (
         period_task is not None
@@ -719,7 +940,8 @@ async def _run_turn(
         if waiting.get("trade"):
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
-                slot=slot, value=value, asked=asked, brief=brief)  # fmt: skip
+                slot=slot, value=value, asked=asked, brief=brief,
+                visit_question=customer, visit_target=read.visit_target if read is not None else None)  # fmt: skip
     if ctx.mode == "free" and task.route == "trade" and task.trades == ["dobae"]:
         from app.agent.v3.specialists.dobae.question import read_conditions
 
@@ -752,6 +974,12 @@ async def _run_turn(
         tasks = _ask_tasks(read.asks, task, own=read.own)
     else:
         tasks = orchestrator.split(task) if g.route == "multi" else [task]
+    tasks = [
+        replace(t, visit_question=task.visit_question, visit_target=task.visit_target)
+        if t.route == "schedule"
+        else t
+        for t in tasks
+    ]
     if g.route == "multi" and excluded_trades:
         tasks = [
             subtask
@@ -881,6 +1109,14 @@ async def _run_turn(
             templates.section([followup_guidance], route="trade", trade=g.trades[0]),
             followup_guidance,
         )
+    extra_services = services if mixed_service else services[1:]
+    if extra_services:
+        part = _with_service(part, extra_services, kb, facts, customer)
+        names = [
+            *(names or [f"{g.route}:{g.trades[0] if g.trades else '-'}"]),
+            *("guide:-" for _ in extra_services),
+        ]
+        g = g.model_copy(update={"route": "multi"})
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],

@@ -3,8 +3,9 @@
 - 에이전트(app.agent)는 기능 service를 import하지 않는다. 여기(chat)가 읽어서 넘긴다.
 - 숫자 · 날짜는 계산 엔진이 이미 만든 값만 옮긴다(시장견적서 · 공정표 · 실측 초안). 여기서 계산하지 않는다.
 - 남의 프로젝트는 기능 service가 404로 막는다(project.service.get_for). 동 · 호 · 연락처는 옮기지 않는다.
-- 부르는 함수는 B1a 계약(docs/v3/contract.md 5장)만: project.get_for · quote.standard_for(+ market_of) · schedule.plan_for ·
+- 기능 service 호출은 B1a 계약(docs/v3/contract.md 5장)을 따른다: project.get_for · quote.standard_for(+ market_of) · schedule.plan_for ·
   schedule.overview_for · visit.vendors_for · visit.draft_for · visit.pick_view(날짜 고르기 화면, context.ids의 실측 id).
+  확정 실측은 소유권을 확인한 공사의 저장 날짜만 읽는다.
   1단계 함수가 아직 없거나 그 칸이 비면 그 사실을 비운다
   (답은 '계산 없음' 정해 둔 글로). 업체끼리 줄 차이는 계산 엔진 함수가 생기기 전까지 넘기지 않는다(여기서 빼기 계산 안 함).
 """
@@ -15,6 +16,7 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.v3.schemas import (
@@ -29,6 +31,7 @@ from app.agent.v3.schemas import (
     VendorRangeFact,
     VisitDraftFacts,
     VisitRecommendFact,
+    VisitRequestFact,
 )
 from app.agent.v3.templates import md
 from app.auth.models import User
@@ -66,6 +69,7 @@ async def project_facts(
     dobae = getattr(p.trades, "dobae", None)
     facts = ProjectFacts(
         stage="visit" if getattr(p, "locked", False) else "standard",
+        locked=bool(getattr(p, "locked", False)),
         area_m2=float(p.size.m2) if p.size.m2 is not None else None,
         area_basis=p.size.basis,
         trades=trades,  # type: ignore[arg-type]
@@ -76,6 +80,7 @@ async def project_facts(
     facts.standard = await _standard(s, user, project_id)
     facts.floor = floor_facts(p.size.m2, p.size.basis)
     facts.plan = await _plan(s, user, project_id, today)
+    facts.visit_requests = await _visit_requests(s, p.id)
     facts.visit_draft = await _visit_draft(s, user, project_id, today)
     picked = await _visit_pick(s, user, project_id, ids)
     if picked is not None:
@@ -260,6 +265,31 @@ async def _plan(
     ]
     kind = "final" if p.kind == "final" else "expected"
     return PlanFacts(kind=kind, start=p.start, end=p.end, work_days=p.work_days, blocks=blocks)
+
+
+async def _visit_requests(s: AsyncSession, project_id: uuid.UUID) -> list[VisitRequestFact]:
+    """project.get_for로 소유권 확인한 뒤 모든 실측 요청의 대상과 상태를 읽는다.
+
+    견적·연락처를 조회하거나 실측 초안을 다시 계산하지 않는다.
+    """
+    from app.visit.models import Visit
+
+    q = (
+        select(Visit.vendor_id, Visit.vendor_name, Visit.trade, Visit.status, Visit.booked_day)
+        .where(Visit.project_id == project_id)
+        .order_by(Visit.booked_day, Visit.vendor_name, Visit.trade)
+    )
+    return [
+        VisitRequestFact(
+            vendor_id=vendor_id,
+            vendor=vendor,
+            trade=trade,
+            status=status,
+            day=day if status == "booked" and vendor_id is not None else None,
+        )
+        for vendor_id, vendor, trade, status, day in (await s.execute(q)).all()
+        if vendor and trade in TRADES
+    ]
 
 
 async def _visit_draft(

@@ -57,7 +57,7 @@ function qs(p: { tab?: string; sort?: string; sel?: string; from?: string; view?
 }
 
 /** 빈 작업함에서 미리 해 둘 일(시안 '기다리는 동안 해 두면 좋아요'). 마친 일은 빼요 */
-export type InboxSetup = { prices: boolean; profile: boolean };
+export type InboxSetup = { prices: { trade: "dobae" | "mokgong" | "floor" | "tile"; done: boolean }[]; profile: boolean };
 
 export function Inbox({ tab, sort, summary, page, selRow, sel, now, schedule, setup, from = null, view = "month", pager }: {
   tab: InboxTab;
@@ -213,7 +213,7 @@ function Prep({ setup, sched }: { setup: InboxSetup | null; sched: number }) {
   const items: { href: string; icon: IconName; t: string; d: string }[] = [];
   if (sched > 0) items.push({ href: qs({ tab: "sched" }), icon: "clock", t: `잡힌 실측 ${sched}건 보기`, d: "다가오는 실측 날을 미리 확인해요" });
   items.push({ href: "/vendor/open-days", icon: "calendar", t: "영업일 열어 두기", d: "고객은 열어 둔 요일 · 날에만 실측을 고를 수 있어요" });
-  if (setup && !setup.prices) items.push({ href: "/vendor/prices/dobae", icon: "doc", t: "도배 단가 확인하기", d: "확인한 단가로만 고객에게 가견적이 보여요" });
+  for (const price of setup?.prices ?? []) if (!price.done) items.push({ href: `/vendor/prices/${price.trade}`, icon: "doc", t: `${{ dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" }[price.trade]} 단가 확인하기`, d: "확인한 단가로만 고객에게 가견적이 보여요" });
   if (setup && !setup.profile) items.push({ href: "/vendor/profile?tab=basic", icon: "store", t: "업체 정보 · 시공 사례 채우기", d: "고객이 업체를 고를 때 봐요" });
   return (
     <section className={s.prep} aria-labelledby="prep-t">
