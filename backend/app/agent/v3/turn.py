@@ -87,6 +87,8 @@ SERVICE_ACTIONS = (
     ),
 )
 SERVICE_REQUEST_ENDINGS = frozenset({"줘", "줘요", "주세요", "주실래요", "줄래", "주라"})
+# 요청을 잇는 어미는 앞 요청을 독립된 요청 문장으로 복원할 수 있다.
+REQUEST_JOIN = re.compile(r"주(?:시)?고[\s,]+")
 REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
 WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
 MOLDING_CHOICE_LAST = re.compile(
@@ -259,6 +261,34 @@ def _service_action(text: str) -> str:
         if matches and _service_request_end(text[matches[-1].end() :]):
             return kind
     return ""
+
+
+def _service_parts(text: str) -> tuple[str, str]:
+    """서비스 요청 조각과 남은 상담을 분리한다. 다른 물음을 서비스 요청으로 덮지 않는다."""
+    if policy.out_of_scope(text) or {"safety", "legal_case"}.intersection(policy.policy_of(text)):
+        return "", text
+    if hazard.notices(text):
+        return "", text
+    parts = []
+    for piece in gate_mod.BREAK.split(text):
+        start = 0
+        for join in REQUEST_JOIN.finditer(piece):
+            parts.append(piece[start : join.start()] + "주세요")
+            start = join.end()
+        parts.append(piece[start:])
+    parts = [p.strip(" ,.") for p in parts if p.strip(" ,.")]
+    actions = [(i, kind) for i, p in enumerate(parts) if (kind := _service_action(p))]
+    if len(actions) != 1:
+        return "", text
+    index, service = actions[0]
+    return service, "\n".join(p for i, p in enumerate(parts) if i != index)
+
+
+def _with_service(part: Part, service: str, kb: KB, facts, question: str) -> Part:
+    """상담 담당의 결과에 쓰기 권한 없는 화면 안내를 기존 방식으로 합친다."""
+    merged = orchestrator.merge([part, _social(service, "guide", facts)], kb, asked=question)
+    merged.trade, merged.vendor_request = part.trade, part.vendor_request
+    return merged
 
 
 async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tuple[Part, list[str]]:
@@ -614,10 +644,13 @@ async def _run_turn(
 
     # 구조 확인 문의도 기존 문맥 위험 판정을 먼저 받는다.
     load_wall = button is None and hazard.load_wall_precheck(customer)
-    service = _service_action(customer) if button is None else ""
+    service, remaining = _service_parts(customer) if button is None else ("", customer)
+    mixed_service = bool(service and remaining)
+    if mixed_service:
+        masked = remaining
     period_task = (
         period_only(masked, ctx, facts)
-        if button is None and not waiting and not load_wall and not service
+        if button is None and not waiting and not load_wall and (not service or mixed_service)
         else None
     )
     if (
@@ -626,13 +659,24 @@ async def _run_turn(
         and not hazard.notices(customer)
     ):
         part = orchestrator.AGENTS["schedule"](period_task, kb)
+        if mixed_service:
+            part = _with_service(part, service, kb, facts, customer)
         ans = check.final(
             AgentAnswer(
                 sections=part.sections,
                 calc=part.calc,
                 cards=part.cards,
                 trace=Trace(
-                    route="schedule", trades=period_task.trades, policy=["period"], mode=ctx.mode
+                    route=part.route,
+                    trades=period_task.trades,
+                    policy=["period"],
+                    mode=ctx.mode,
+                    parts=[
+                        f"schedule:{period_task.trades[0] if period_task.trades else '-'}",
+                        "guide:-",
+                    ]
+                    if mixed_service
+                    else [],
                 ),
             )
         )
@@ -675,7 +719,7 @@ async def _run_turn(
                 else ()
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
-    if service and not (read is not None and read.danger):
+    if service and not mixed_service and not (read is not None and read.danger):
         # 문맥 해석의 do_for_me와 무료 관문 모두 앱의 안내로 정정한다. 쓰기 도구는 없다.
         social, masked, waiting = service, customer, None
         g = GateResult(
@@ -982,6 +1026,10 @@ async def _run_turn(
             templates.section([followup_guidance], route="trade", trade=g.trades[0]),
             followup_guidance,
         )
+    if mixed_service:
+        part = _with_service(part, service, kb, facts, customer)
+        names = [*(names or [f"{g.route}:{g.trades[0] if g.trades else '-'}"]), "guide:-"]
+        g = g.model_copy(update={"route": "multi"})
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],

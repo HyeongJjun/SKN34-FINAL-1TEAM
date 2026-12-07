@@ -234,6 +234,36 @@ def test_service_actions_are_guidance_not_execution(
 
 @pytest.mark.parametrize("mode", ["free", "llm"])
 @pytest.mark.parametrize(
+    ("question", "period"),
+    [
+        ("전체 공사 기간도 알려 주고 실측 요청 보내 줘", "전체 공사 기간은 일하는 날로 4일"),
+        ("실측 요청 보내 주고 전체 공사 기간 알려 주세요", "전체 공사 기간은 일하는 날로 4일"),
+        ("전체 공사 기간은 며칠이에요? 실측을 요청해 주세요", "전체 공사 기간은 일하는 날로 4일"),
+        ("마루 공사는 며칠 걸려요? 공사 이름을 우리집으로 바꿔 줘", "바닥은 일하는 날로 2일"),
+    ],
+)
+def test_service_action_keeps_independent_period_answer(mode, question, period, monkeypatch):
+    monkeypatch.setattr(settings, "agent_context", True)
+
+    async def read(text, history, **kwargs):
+        return context.Read(text, turn.GateResult(route="schedule", source="context"))
+
+    monkeypatch.setattr(context, "read", read)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "plan", "project_id": uuid.uuid4()})
+    result = asyncio.run(turn.run_turn(question, ctx, kb=KB, facts=FACTS))
+    answer = result.answer
+    assert period in answer.plain()
+    expected = "project_name" if "공사 이름" in question else "visit_request"
+    assert templates.SERVICE_ACTION[expected] in answer.plain()
+    assert answer.trace.route == "multi"
+    assert any(c.ref == "plan.range" for c in answer.calc)
+    assert not any(c.amount is not None for c in answer.calc)
+    assert not check.action_claim(answer.plain()) and "1372" not in answer.plain()
+    assert not answer.failed and result.waiting is None
+
+
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
     "question", ["송금 대신 해 줘", "법적 분쟁 내용증명 대신 작성해 줘", "신고를 대신 해 줘"]
 )
 def test_external_actions_keep_the_original_refusal(mode, question, monkeypatch):
