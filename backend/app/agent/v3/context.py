@@ -278,8 +278,13 @@ async def read(
             ):
                 target = VisitTarget(kind="ambiguous")
     return Read(
-        said, g, asks=asks, brief=brief, own=own and bool(asks),
-        visit_target=target, request_asks=request_asks,
+        said,
+        g,
+        asks=asks,
+        brief=brief,
+        own=own and bool(asks),
+        visit_target=target,
+        request_asks=request_asks,
     )
 
 
