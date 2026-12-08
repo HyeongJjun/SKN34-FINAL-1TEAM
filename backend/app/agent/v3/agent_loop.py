@@ -42,7 +42,7 @@ from app.agent.v3.trades import BY_CODE
 from app.knowledge import bm25
 
 log = logging.getLogger(__name__)
-VERSION = "trade_agent_v6"
+VERSION = "trade_agent_v7"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_TOOL_ROUNDS = 4
 MAX_CALLS = 6
@@ -52,10 +52,10 @@ MAX_SECONDS = 45  # 한 턴 전체(잰 값은 평균 10초 · 최대 19초). 넘
 UNTIL: ContextVar[float | None] = ContextVar("agent_loop_until", default=None)
 MAX_SENTENCES = 5
 SAME = 0.8  # 앞 문장과 이만큼 겹치면 같은 말로 봐요
-# 에이전트 문장의 두 글자 묶음 중 고지 글에 있는 몫. 이 이상이면 고지를 되풀이한 문장으로 보고 빼요(새 숫자가 있으면 남겨요).
-# 되풀이 문장은 0.42 이상, 새 내용 문장은 0.32 이하였어요. 잘못 봐도 고지는 코드 글 그대로 남아요
+# 근거 없는 고지 문장의 두 글자 묶음 중 고지 글에 있는 몫(새 숫자가 있으면 남겨요).
 ECHO = 0.4
 DIGITS = re.compile(r"\d[\d,.]*")
+PRICE_CHECK_NOTICE = "실제 금액은 실측 뒤 업체 견적서로 정해져요."
 FIX = '답 꼴이 틀렸어요. {"sentences": [{"text": "...", "cites": ["K123"]}]} JSON 하나로만 다시 써 주세요.'
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 # 문장의 두 글자 묶음 중 근거 글에 있는 몫. 카드 문장으로 재면 사람이 쓴 문장의 99.2%가 넘고 엉뚱한 글은 0.8%만 넘어요
@@ -132,8 +132,22 @@ def notices(free: Part) -> list[str]:
     return [x.text for sec in free.sections if sec.source == "template" for x in sec.sentences]
 
 
-def echoes(x: str, notes: list[str]) -> bool:
-    """에이전트 문장 x가 고지를 되풀이할 뿐인지(새 숫자가 없고 낱말 대부분이 고지에 있음)."""
+def _price_check_key(text: str) -> str:
+    """금액 · 실측 시점 · 견적 주체 · 결정/확인 표현만 정규화한다. 다른 정보는 남긴다."""
+    text = " ".join(text.split()).removesuffix(".")
+    text = re.sub(r"^실제(?:로 낼| 공사) 금액은 ", "실제 금액은 ", text)
+    text = re.sub(r"\b(?:현장 )?실측 (?:뒤|후)\b", "실측 뒤", text)
+    text = re.sub(r"\b업체(?:가 보내는)? (?:실측 )?견적서(?=로 |에서 )", "업체 견적서", text)
+    return re.sub(r"(?:로 정해(?:져)?요|에서 확인해요)$", "로 정해져요", text)
+
+
+def echoes(x: str, notes: list[str], *, cited: bool = False) -> bool:
+    """근거가 확인된 문장은 동일 고지나 가격 확정 고지의 재표현만 빼요."""
+    if cited:
+        return x in notes or (
+            PRICE_CHECK_NOTICE in notes
+            and _price_check_key(x) == _price_check_key(PRICE_CHECK_NOTICE)
+        )
     text = " ".join(notes)
     g = set(bm25.grams(x))
     if not g or not set(DIGITS.findall(x)) <= set(DIGITS.findall(text)):
@@ -211,6 +225,10 @@ def ground(
     removed: list[str] = []  # 빠진 문장(평가 기록용, 답 · 로그에는 남기지 않음)
     asked = scope(question) if scope else None
     for x in sec.sentences:
+        if check.action_claim(x.text):
+            dropped.append("AI가 한 일처럼 말함")
+            removed.append(x.text)
+            continue
         fixed = scope(x.text, True) if scope else None
         if fixed and fixed == asked:
             if all(o.text != fixed for o in out):
@@ -341,10 +359,19 @@ def build(
         if removed is not None:
             removed += gone
     if kept is None:
+        if any(check.action_claim(x.text) for x in sents):
+            part = Part(route="trade", trade=code)
+            part.sections = [templates.section([check.ACTION_LIMIT], route="trade", trade=code)]
+            part.dropped = dropped
+            return part, dropped
         return None, dropped
     # 고지를 되풀이한 문장은 빼요(고지는 코드 글 그대로 붙여요). 첫 문장이 그랬으면 고지가 답이라 앞에 둬요.
     # 근거와 안 맞는 문장이 아니라서 다시 쓰게 하지 않아요(removed에 넣지 않음)
-    echo = [i for i, x in enumerate(kept.sentences) if notes and echoes(x.text, notes)]
+    echo = [
+        i
+        for i, x in enumerate(kept.sentences)
+        if notes and echoes(x.text, notes, cited=bool(x.cites))
+    ]
     notes_first = 0 in echo
     if echo:
         kept.sentences = [x for i, x in enumerate(kept.sentences) if i not in echo]

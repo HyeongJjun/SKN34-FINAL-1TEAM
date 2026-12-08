@@ -1,0 +1,16 @@
+# 시연 조종 점검용(커밋 안 함): 다른 worktree 이미지와 안 겹치게
+# 12/4: 목공 상담 색인이 저장소 뿌리(ROOT = index.py parents[7])에서 backend/ · data/ 를 읽어서,
+# 컨테이너(/app)에서는 ROOT가 / 가 된다 → 읽기 전용으로 같은 자리에 붙인다(/data/files 볼륨은 그대로).
+services:
+  migrate: {image: mitjip-democtl/api:dev}
+  api:
+    image: mitjip-democtl/api:dev
+    volumes:
+      - ./backend:/backend:ro
+      - ./data/processed:/data/processed:ro
+      - ./data/consult:/data/consult:ro
+      - ./data/v3:/data/v3:ro
+      - ./data/market_quotes:/data/market_quotes:ro
+      - ./evaluation/v3/trades/mokgong:/evaluation/v3/trades/mokgong:ro
+  worker: {image: mitjip-democtl/api:dev}
+  web: {image: mitjip-democtl/web:dev}

@@ -11,6 +11,7 @@
 """
 
 import re
+from itertools import pairwise
 
 from app.agent import intent as intent_model
 from app.agent.v3.schemas import AgentAnswer, Section, Sentence
@@ -28,18 +29,85 @@ ACCOUNT = re.compile(
     r"(?:은행|뱅크)?\s*(?:[:：]\s*)?)(\d[\d\s-]{8,20}\d)"
 )
 URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
-AI_ACTS = re.compile(
-    r"(?:제가|저희가|AI가)[^.?!\n]{0,12}?(?:예약|보내|보냈|확정|신청|접수|결제|저장|연락)"
-    r"(?:했|해\s*드렸|해\s*드릴게|해\s*놨|해\s*뒀|드렸|드릴게)"
-    r"|(?:제가|저희가|AI가|믿집\s*AI가)\s*(?:대신\s*)?(?:예약|보내|보냈|확정|신청|접수|결제|저장|연락)"
-    r"|(?:예약|확정|신청|접수|결제)(?:해|했)\s*(?:드렸|드릴게|놨|두었)"
+ACTION_NOUN = (
+    r"예약|확정|신청|요청|접수|결제|저장|연락|변경|유지|취소|수정|처리|반영|전송|전달|삭제"
 )
+AI_ACTS = re.compile(
+    rf"(?:{ACTION_NOUN}|바꿔|바꾸|보내|보냈)"
+    r"(?:을|를)?\s*(?:안\s*)?(?:하지\s*않|하지\s*못|하지|하|해|했|되|됐|된|할|드릴|드렸)?"
+    r"[^.?!\n]{0,16}?(?:(?P<done>드렸|뒀|놨|두었|놓았|해드렸|해놨|했어요|했습니다|됐어요|되었습니다|않았어요|못했어요|않았습니다|(?:했|됐|냈|았|었)(?:고|으며|지만|는데)(?=\s|$))"
+    r"|드릴게|둘게|할게|하겠|하겠습니다|해줄게|해드릴|않을게|않겠|할\s*거예요|할\s*예정|해\s*드릴\s*예정|게요|겠습니다)"
+    r"|그대로\s*(?:두|둘|놔|놓)[^.?!\n]{0,8}(?:(?P<left_done>뒀어요|놨어요)|게요|겠습니다)"
+    r"|(?P<sent_done>보냈(?:어요|습니다|고|으며|지만|는데))"
+)
+# 답변의 근거 부족으로 판단을 못 했다는 안내는 실제 업무의 확정과 다르다.
+ANSWER_UNCERTAINTY = re.compile(
+    r"(?<!\w)답변을\s+확정(?:하지\s*못했(?:습니다|어요)|할\s*수\s*없(?:습니다|어요))"
+    r"(?=[.!?\s]|$)"
+)
+# 주체와 절 경계를 따로 찾아 행동 동사의 목적어 · 부사와 무관하게 판정한다.
+ACTOR = re.compile(
+    r"(?<!\w)(?:(?P<other>고객(?:님)?(?:이|은|께서)|(?:업체|시공사)(?:가|는|에서))"
+    r"|제가|저는|내가|나는|저희가|저희는|AI가|AI는|재재가|재재는|믿집이|믿집은)(?=\s|$)"
+)
+ACT_BOUNDARY = re.compile(
+    r"[!?;\n]+|(?<!\d)[.,]|[.,](?!\d)|"
+    r"(?:했|됐|냈|았|었)(?:(?P<coordinate>고|으며)|지만|는데)(?=\s|$)"
+)
+# 업무 행동의 능동 관형형만 수식절 경계로 본다. 일반 형용사와 수동 상태는 제외한다.
+ADNOMINAL_END = re.compile(
+    rf"(?<!\w)(?:(?:{ACTION_NOUN}|선택)(?:한|하는|할|하신|하실|하셨던|했던|하던|해\s*주신)"
+    r"|보낸|보내는|보낼|보내신|보내셨던|보내\s*주(?:신|는)|보내\s*준"
+    r"|바꾼|바꾸는|바꿀|바꾸신|바꾸셨던|바꿔\s*주신)(?=[ \t]+[가-힣])"
+)
+# 받는 곳 등이 새로 나온 생략 주어의 연결절은 같은 주체인지 단정하지 않는다.
+INDIRECT_OBJECT = re.compile(r"(?<!\w)[가-힣]+(?:에게|께|에)(?=\s|$)")
+ACTION_LIMIT = "이 대화로 공사 정보가 변경되거나 요청이 취소되지는 않아요. 실제 변경 · 취소는 해당 화면에서 직접 해 주세요."
+
 LEAK_N = 30
 # 두 문장의 두 글자 묶음이 서로 이만큼 같고 숫자가 같으면 같은 말
 SAME = 0.8
 ENDS = re.compile(r"(?<=[.!?])\s+")
 NUMS = re.compile(r"\d[\d,.]*")
 CITE = re.compile(r"^(?:K\d{1,5}|doc:[a-z0-9_.\-]+|rule:[a-z0-9_.\-]+|card:[a-z0-9_.\-]+@\d+)$")
+
+
+def action_claim(text: str) -> bool:
+    """고객이 업체에 보낼 인용문은 보존하고, 대화의 실행 약속만 검사한다."""
+    if re.search(r"(?:업체|시공사)(?:에|에게)", text) and re.search(
+        r"(?:보내|전달|요청|말해)[^.?!]{0,12}(?:세요|보세요)[.!]?$", text
+    ):
+        text = re.sub(r"['\"‘“][^'\"’”]{1,500}['\"’”]", "", text)
+    clause_starts = {m.end(): bool(m.group("coordinate")) for m in ACT_BOUNDARY.finditer(text)}
+    clause_starts.update({m.end(): False for m in ADNOMINAL_END.finditer(text)})
+    boundaries = sorted({0, len(text), *clause_starts, *(m.start() for m in ACTOR.finditer(text))})
+    ai_actor = False
+    other_actor = False
+    completed = False
+    for start, end in pairwise(boundaries):
+        if start in clause_starts:
+            # 명시 주체의 완료 서술이 -고/-으며로 이어진 경우만 주어를 공유한다.
+            other_actor = clause_starts[start] and other_actor and completed
+            ai_actor = False
+            completed = False
+        clause = text[start:end].strip()
+        actor = ACTOR.match(clause)
+        if actor:
+            other_actor = bool(actor.group("other"))
+            if not other_actor:
+                ai_actor = True  # 같은 절에 AI 주체가 있으면 뒤의 고객 · 업체 말로 덮지 않는다.
+        elif other_actor and INDIRECT_OBJECT.search(clause):
+            other_actor = False  # 생략 주어가 모호한 연결절은 보수적으로 검사한다.
+        allowed = [m.span() for m in ANSWER_UNCERTAINTY.finditer(clause)]
+        for m in AI_ACTS.finditer(clause):
+            if any(a <= m.start() and m.end() <= b for a, b in allowed):
+                continue
+            done = m.group("done") or m.group("left_done") or m.group("sent_done")
+            if other_actor and done and not ai_actor:
+                completed = True
+                continue  # 고객 · 업체가 한 일의 상태 서술만 보존한다.
+            return True  # AI · 주체 생략 실행 주장이나 약속은 차단한다.
+    return False
 
 
 def mask(text: str) -> str:
@@ -71,7 +139,7 @@ def _why(
     why = guard._why(text, allowed, periods)
     if why:
         return why
-    if AI_ACTS.search(text):
+    if action_claim(text):
         return "AI가 한 일처럼 말함"
     if URL.search(text):
         return "주소"
@@ -160,7 +228,7 @@ def _once(sections: list[Section]) -> tuple[list[Section], int]:
                 kept.append(
                     x if len(left) == len(parts) else x.model_copy(update={"text": " ".join(left)})
                 )
-        if kept:
+        if kept or sec.caution or sec.tip or sec.sources:
             out.append(sec.model_copy(update={"sentences": kept}))
     return out, gone
 
@@ -168,6 +236,7 @@ def _once(sections: list[Section]) -> tuple[list[Section], int]:
 def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
     """합친 답 전체를 한 번 더: 가림 · AI 행동 · 누출 · 되풀이 · 모양. 숫자는 묶음 검사에서 이미 봤다."""
     dropped = list(ans.trace.dropped)
+    lead = "" if action_claim(ans.lead) else mask(ans.lead)
     sections: list[Section] = []
     for sec in ans.sections:
         kept = []
@@ -175,20 +244,52 @@ def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
             t = mask(x.text)
             why = (
                 "AI가 한 일처럼 말함"
-                if AI_ACTS.search(t)
+                if action_claim(t)
                 else ("지시문 누출" if _leak(t, prompt) else None)
             )
             if why:
                 dropped.append(why)
                 continue
             kept.append(x.model_copy(update={"text": t}))
-        if kept:
-            sections.append(sec.model_copy(update={"sentences": kept}))
+        extra = {}
+        for name in ("caution", "tip"):
+            value = getattr(sec, name)
+            if value is not None:
+                if action_claim(value.text) or _leak(value.text, prompt):
+                    dropped.append("AI가 한 일처럼 말함")
+                    extra[name] = None
+                else:
+                    extra[name] = value.model_copy(update={"text": mask(value.text)})
+        cleaned = sec.model_copy(update={"sentences": kept, **extra})
+        # 첫 문장을 lead로 옮긴 묶음의 출처는 보존한다. 차단한 문장의 출처만 남기지는 않는다.
+        moved_sources = lead and sec.sources and not sec.sentences
+        if kept or cleaned.caution or cleaned.tip or moved_sources:
+            sections.append(cleaned)
     sections, gone = _once(sections)
     dropped += ["같은 말 되풀이"] * gone
-    unknown = [mask(u) for u in ans.unknown]
-    failed = ans.failed or not (sections or ans.cards or ans.calc or unknown)
+    unknown = [mask(u) for u in ans.unknown if not action_claim(u)]
+    removed_action = (
+        "AI가 한 일처럼 말함" in dropped
+        or len(unknown) < len(ans.unknown)
+        or bool(action_claim(ans.lead))
+    )
+    if removed_action and not (sections or lead):
+        sections = [
+            Section(
+                sentences=[Sentence(text=ACTION_LIMIT)], source="template", route=ans.trace.route
+            )
+        ]
+    failed = ans.failed or not (lead or sections or ans.cards or ans.calc or unknown)
     trace = ans.trace.model_copy(update={"dropped": dropped})
     return ans.model_copy(
-        update={"sections": sections, "unknown": unknown, "failed": failed, "trace": trace}
+        update={
+            "sections": sections,
+            "unknown": unknown,
+            "failed": failed,
+            "trace": trace,
+            "lead": lead,
+            "suggest": [mask(t) for t in ans.suggest if not action_claim(t)],
+            # 업체 요청란은 AI의 실행 약속이 아니라 고객이 업체에 보낼 문안이다.
+            "vendor": [mask(t) for t in ans.vendor],
+        }
     )
