@@ -1,0 +1,67 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<title>방 개수 고르기(목공 · 도배) · 계산 엔진 점검 (2026-11-29)</title>
+<style>
+:root{--line:#e3e6eb;--text:#1b1f24;--mute:#5b6470;--red:#b42318;--green:#067647;--blue:#1b66d8}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--text);font:13.5px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif}
+main{padding:0 4px}h1{font-size:20px;margin:0 0 2px}.lead{color:var(--mute);margin:0 0 6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.meta span{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--mute)}
+.case{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px;break-inside:avoid;page-break-inside:avoid}
+.case+.case{break-before:page;page-break-before:always}
+h2{font-size:16px;margin:0 0 6px;display:flex;gap:8px;align-items:center}.no{display:inline-grid;place-items:center;min-width:26px;height:22px;border-radius:11px;background:var(--text);color:#fff;font-size:12px}
+.file{margin:0 0 8px;color:var(--mute);font:11.5px/1.5 ui-monospace,Consolas,monospace}
+.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0;display:flex;flex-direction:column;gap:4px}figcaption{font-size:12.5px;font-weight:700}.b{color:var(--red)}.a{color:var(--green)}
+figure img{width:100%;border:1px solid var(--line);border-radius:8px;display:block;max-height:330px;object-fit:cover;object-position:top}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.box{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.box h3{font-size:12.5px;margin:0 0 4px}
+ul{margin:0;padding-left:18px}li{margin:1px 0}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}th{background:#f3f5f8}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}.fix{background:#e7f6ec;color:var(--green)}.part{background:#fff3dc;color:#8a5100}.open{background:#fdecea;color:var(--red)}
+.note{color:var(--mute);font-size:12px;margin:6px 0 0}
+@page{size:A4 landscape;margin:8mm}
+</style></head><body><main>
+<h1>방 개수 고르기(목공 · 도배) · 계산 엔진 점검</h1>
+<p class="lead">왼쪽 = dev 지금, 오른쪽 = 고친 코드(3200). 숫자는 같은 집 정보로 dev API와 고친 API를 직접 불러 비교</p>
+<div class="meta"><span>기준 dev fd09a305</span><span>브랜치 fix-ui-audit-1129 (커밋 안 함)</span><span>웹 1280</span><span>집: 노원구 · 공급 84.9㎡ · 실크 · 짐 없음</span></div>
+
+<section class="case"><h2><span class="no">1</span>표준견적서 받기 2단계: 방 개수 고르기</h2>
+<p class="file">components/start/RoomPick.tsx(새) · StepForm.tsx · lib/guest/info.ts · store.ts · GuestStandard.tsx · workTab.ts</p>
+<div class="pair"><figure><figcaption class="b">전 · 도배 부분(공간 칩 8개)</figcaption><img src="shots/10-room-before.jpg"></figure>
+<figure><figcaption class="a">후 · 목공 탭(목공 범위 → 방 개수)</figcaption><img src="shots/11-room-mokgong-after.jpg"></figure>
+<figure><figcaption class="a">후 · 도배 탭(같은 고르기)</figcaption><img src="shots/11-room-dobae-after.jpg"></figure></div>
+<div class="two"><div class="box"><h3 class="b">전</h3><ul><li>도배만 공간 칩 8개(안방 · 작은방 1 · 작은방 2를 하나씩)</li><li>목공은 '할 곳'만, 범위 · 방 없음 → 늘 집 전체</li><li>고른 결과를 모아 보는 곳 없음</li></ul></div>
+<div class="box"><h3 class="a">후</h3><ul><li>목공 · 도배 탭 모두 '전체 | 부분' → 부분이면 방 개수(안 함 · 1 · 2 · 3개) + 그 밖의 곳 칩(거실 · 주방 · 복도 · 현관 · 드레스룸)</li><li>방은 안방부터 차례로, 맨 아래 '고른 곳' 한 줄</li><li>목공 공간은 도배 공간과 따로 저장(목공 2개 방, 도배 1개 방처럼 달라도 됨)</li><li>방문을 고르고 방을 안 고르면 '방문을 바꿀 방을 골라 주세요'</li></ul></div></div></section>
+
+<section class="case"><h2><span class="no">2</span>서버 · 계산: 목공 부분 공사와 방문 개수</h2>
+<p class="file">calc/mokgong.py(share) · calc/space_share.py(ROOM_KINDS · rooms_in) · calc/common.py(FORMULA_VERSION 2026.11.3) · project/schemas.py · project/service.py · quote/service.py · quote/schemas.py · guest/service.py</p>
+<table><tr><th>같은 집, 목공 고른 것</th><th>dev 지금</th><th>고친 뒤</th></tr>
+<tr><td>전체 목공(문 + 몰딩)</td><td>문 <b>1개</b> · 몰딩 61.6m · 목공 1,179,740원</td><td>문 5개(방 4 + 욕실 1) · 몰딩 61.6m · 목공 2,789,884원</td></tr>
+<tr><td>문만</td><td>문 <b>1개</b> · 목공 402,536원</td><td>문 5개 · 목공 2,012,680원</td></tr>
+<tr><td>부분 목공(안방 · 작은방 1 · 거실)</td><td>보낼 수 없음(422, 칸 없음)</td><td>문 2개 · 몰딩 35.1m(공간 몫 57%) · 목공 1,247,819원</td></tr></table>
+<div class="two"><div class="box"><h3 class="b">dev에서 틀린 것</h3><ul><li>v3로 만든 공사 · 손님 계산은 목공 공간을 저장 · 전달하지 않음 → 방문이 '고른 방 수 0 → 최소 1개'로 늘 1개</li><li>같은 집인데 화면의 시장 단가 표준견적서는 문 5개(방 + 욕실) → 두 금액이 크게 어긋남</li></ul></div>
+<div class="box"><h3 class="a">고친 것</h3><ul><li>입력 칸 mokgong_scope · mokgong_spaces 추가, 목공 × 공간 연결 저장(DB 표는 이미 있음, migration 없음)</li><li>전체 목공: 방문 = 평형으로 어림한 방 + 욕실(시장 단가와 같은 규칙)</li><li>부분 목공: 방문 = 고른 방 수, 몰딩 · 걸레받이 · 평탄화 × 고른 공간 몫(도배 부분 공사와 같은 공간 몫 표)</li><li>목공이 부분이면 시장 단가 표준견적서 대신 공공 기준(손님 · 가입 뒤 같은 규칙)</li><li>FORMULA_VERSION 올림 → 저장된 표준견적서를 새로 계산</li></ul></div></div>
+<p class="note">전체 목공 금액이 커지는 것은 방문 1개 → 5개 때문. 화면에 먼저 보이는 시장 단가 표준견적서는 원래 5개라 그 숫자와 맞춰진 것.</p></section>
+
+<section class="case"><h2><span class="no">3</span>계산 엔진 점검 결과(dev 기준)</h2>
+<table><tr><th style="width:4%">#</th><th style="width:30%">문제</th><th>입력 → 결과</th><th style="width:22%">위치</th><th style="width:9%">이번</th></tr>
+<tr><td>0</td><td>v3 공사 · 손님 계산 방문이 늘 1개</td><td>목공 '문' 골라도 1개(위 2번 표)</td><td>quote/service.calc_trades · guest/service</td><td><span class="tag fix">고침</span></td></tr>
+<tr><td>1</td><td>시장 단가 목공이 고른 방 수를 모름(늘 방 + 욕실)</td><td>전용 84.9㎡ · 문만 · 방 2개: 공공 2개 805,072원 vs 시장 5개 4,752,000원. 업체 가견적 '표준견적서보다 %'가 약 −80%로 보임</td><td>quote/service.market_calc · refprice/market_basis.py:66 · visit._basis</td><td><span class="tag part">일부</span></td></tr>
+<tr><td>2</td><td>v2 가견적 카드 · 실측 비교 %가 바꾼 벽지 등급을 무시</td><td>합지 가견적 400만 원: −31.4%로 보임(맞는 값 −12.0%)</td><td>visit/service.py:225-232 _basis</td><td><span class="tag open">남음</span></td></tr>
+<tr><td>3</td><td>시장 단가 품을 1 단위로 올림(규칙은 0.5)</td><td>공급 30.8평: 6.41품 → 7품(규칙 6.5품), 인건비 · 식대 0.5품만큼 더 붙음</td><td>calc/market_quote.py:255 · 266 · 281</td><td><span class="tag open">남음</span></td></tr>
+<tr><td>4</td><td>v3 가견적 %가 기준과 수량 모델이 달라 한쪽으로 치우침</td><td>같은 단가 업체도 −10.8%(84.9㎡ 실크) · −8.9%(59.9㎡ 합지): 벽지 평 92.4 vs 103, 경비 8.32% · 만 원 절사, 짐 있는 집 미반영</td><td>vendor estimate_v3 ↔ market_quote</td><td><span class="tag open">남음</span></td></tr>
+<tr><td>5</td><td>v2 부가세 확인 화면 문 수가 전용을 공급처럼 셈</td><td>전용 84.9㎡ → 4개(공급 환산이면 5개)</td><td>calc/v2_check.py:114</td><td><span class="tag open">남음</span></td></tr>
+<tr><td>6</td><td>부자재 줄 수량 × 단가 ≠ 금액</td><td>30.8평 × 6,700 = 206,360원인데 206,484원(124원)</td><td>calc/market_band.py:203</td><td><span class="tag open">남음</span></td></tr>
+<tr><td>7</td><td>차이 칸을 더해도 끝 금액이 안 나옴</td><td>도배 −7원 ~ 짐 있는 집 −927원</td><td>calc/market_band.py:391 · 399</td><td><span class="tag open">남음</span></td></tr></table>
+<p class="note">1번 '일부': 부분 목공은 이제 공공 기준을 써서 표준견적서 숫자는 맞음. 업체 가견적 % 기준(basis_total · visit._basis)은 아직 방 + 욕실 그대로.</p>
+<p class="note">의심(증명 못 함): 방문 어림 규칙 3가지(v2 3개 · market_band 4개 · market_quote 3~6개, 26평이면 3 · 4 · 5개) · 평탄화가 시장 단가에선 '보드 보수'로 범위가 다름 · v2 미리 보기에 부분 공사 몫 없음 · % 반올림 두 방식 · 공정표 건조 칸 겹침 가장자리.</p>
+<p class="note">문제없음: 금액 int · won() 한 곳, 부가세 한 번, 합계는 포함 · 따로 계산만, 평 ↔ ㎡ 같은 계수, 도배 부분 공사 몫 모든 줄 적용, 품 0.5 올림(공공 계산), 날짜 서울 기준 · 공휴일 데이터.</p></section>
+
+<section class="case"><h2><span class="no">4</span>확인한 것</h2>
+<table><tr><th style="width:30%">검사</th><th>결과</th></tr>
+<tr><td>backend ruff check · format</td><td>통과</td></tr>
+<tr><td>pytest 계산 · 표준견적서 · 손님 계산 · 공사 만들기(29개 파일)</td><td>새 테스트 포함 통과. test_v3_refprice_market 1개는 컨테이너에 /data 파일이 없어 실패(환경, 이번 변경과 무관)</td></tr>
+<tr><td>새 테스트</td><td>calc 공간 몫(몰딩 · 걸레받이 · 평탄화 줄고 문은 그대로) · 몫 범위 · 손님 전체 문 5개 / 부분 문 2개 · 부분 목공 422 다섯 가지 · 공사 만들기 → 저장 · 표준견적서 · 손님 금액 같음 · 고치기로 전체 되돌림</td></tr>
+<tr><td>frontend typecheck · lint · test:unit</td><td>통과(단위 71개, 목공 공간 오류 → 목공 탭 한 줄 추가)</td></tr>
+<tr><td>gen:api</td><td>schema.d.ts 다시 만듦</td></tr>
+<tr><td>화면</td><td>3200 웹 1280에서 목공 2개 방 + 거실 · 도배 1개 방 + 주방으로 공사 만들어 저장 · 금액 확인(시험 고객 계정에 공사 1건 생김)</td></tr></table></section>
+</main></body></html>

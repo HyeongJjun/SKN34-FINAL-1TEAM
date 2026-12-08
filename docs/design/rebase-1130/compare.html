@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>rebase 충돌 전후 비교 (11/30)</title>
+<style>
+@page { size: A4 landscape; margin: 12mm; }
+body { font-family: "Pretendard", "Malgun Gothic", sans-serif; color: #1a1d24; margin: 0; font-size: 12.5px; line-height: 1.55; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 6px; }
+.sub { color: #5b6270; margin: 0 0 12px; }
+section { page-break-after: always; }
+section:last-child { page-break-after: auto; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.col h3 { font-size: 13px; margin: 0 0 6px; padding: 4px 10px; border-radius: 6px; display: inline-block; }
+.before h3 { background: #fdecec; color: #b42318; }
+.after h3 { background: #e7f0ff; color: #1959d1; }
+img { width: 100%; border: 1px solid #d8dce3; border-radius: 6px; display: block; }
+.stack img + img { margin-top: 8px; }
+ul { margin: 6px 0 0; padding-left: 18px; }
+.pick { margin-top: 10px; padding: 8px 12px; border-left: 4px solid #1959d1; background: #f4f7fc; }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+td, th { border: 1px solid #d8dce3; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f4f5f7; }
+</style></head>
+<body>
+
+<section>
+  <h1>rebase 충돌 전후 비교 — fix-guard-hangul-numbers → dev 8d673164</h1>
+  <p class="sub">전 = 커밋 안 한 내 변경을 dev에 얹은 모양(충돌에서 내 쪽 선택) · 후 = dev 그대로. 같은 고객 계정 · 같은 질문 · 1280px 너비, 시연 DB 복사본(cmp1130)에서 찍음</p>
+  <h2>1. AI 답 모양 (AiAnswer.tsx · ai.module.css)</h2>
+  <div class="row">
+    <div class="col before"><h3>전 · 내 변경</h3><img src="shots/1-before.png"></div>
+    <div class="col after"><h3>후 · dev</h3><img src="shots/1-after.png"></div>
+  </div>
+  <ul>
+    <li>전: 칸이 둘 이상인 답은 결론 줄을 안 올려서 굵은 결론이 없음. 칸 제목이 '[목공]' 대괄호 그대로</li>
+    <li>후: 두 칸 답도 첫 문장을 굵은 결론으로 올림. 칸 제목은 대괄호 없는 파란 이름표</li>
+    <li>'주의' · '팁' 굵게, 간격 토큰 같은 나머지 내 변경은 dev에 이미 똑같이 들어 있음</li>
+  </ul>
+  <p class="pick"><b>정함: dev 쪽.</b> 내 변경에만 있는 것은 두 칸 답에서 결론을 빼는 것뿐이라, 지키면 오히려 뒤로 감</p>
+</section>
+
+<section>
+  <h2>2. 기본 정보 고치기 (/projects/{id}/info 새 화면 + 링크 5곳)</h2>
+  <div class="row">
+    <div class="col before"><h3>전 · 내 변경: 따로 된 화면 /projects/{id}/info</h3><img src="shots/2-before.jpg"></div>
+    <div class="col after stack"><h3>후 · dev: 재재 화면 위 '기본 정보 고치기' 창</h3><img src="shots/2-after-a.jpg"><img src="shots/2-after-b.jpg"></div>
+  </div>
+  <ul>
+    <li>전: 옛 입력 화면(InfoForm). 공사 종류에 '목공 준비 중'이 남아 목공을 못 고름. 재재 화면을 떠나 다른 화면으로 감</li>
+    <li>후: 보던 재재 화면 위 창에서 우리 집 → 원하는 공사 → 표준견적서 3단계. 목공 · 도배 · 바닥을 고르고 '저장하고 돌아가기'</li>
+    <li>11/26에 이 일을 시작한 이유(공사 화면 안에서 기본 정보 열기)는 dev의 이 창(#222)으로 이미 해결됨</li>
+  </ul>
+  <table>
+    <tr><th>내 변경 파일</th><th>dev에서는</th></tr>
+    <tr><td>standard/page.tsx · stepLinks · ProjectFlow 링크</td><td>표준견적서 · 단계 링크가 재재 화면 창 · 보드 칸으로 바뀌어 고칠 줄이 없어짐</td></tr>
+    <tr><td>start/page.tsx (InfoEdit로 바꾸기)</td><td>dev는 새 단계 화면(StepForm)으로 고침. 내 쪽을 고르면 옛 InfoForm으로 되돌아감</td></tr>
+    <tr><td>StandardDoc.tsx · Summary.tsx (충돌 없이 얹힘)</td><td>dev에서 가져다 쓰는 곳이 없는 파일이라 바꿔도 화면 변화 없음</td></tr>
+    <tr><td>InfoEdit.tsx · info/page.tsx (추적 안 함)</td><td>dev 어디에서도 링크하지 않음</td></tr>
+  </table>
+  <p class="pick"><b>정함: 내 변경은 버리고 dev 쪽.</b> 평가 README 변경(14줄)만 남김. 원본은 백업 ref에 그대로 있어서 필요하면 다시 꺼낼 수 있음</p>
+</section>
+
+</body></html>

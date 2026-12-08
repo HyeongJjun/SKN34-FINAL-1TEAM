@@ -1,0 +1,43 @@
+<!doctype html><html lang='ko'><head><meta charset='utf-8'><style>
+@page { size: A3 landscape; margin: 9mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, 'Malgun Gothic', sans-serif; color: #111827; font-size: 12.5px; line-height: 1.45; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #9ca3af; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #e5e7eb; white-space: nowrap; font-weight: 700; }
+.meta th { width: 90px; } .meta td { width: auto; }
+.title { font-size: 20px; font-weight: 800; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.shot { border: 1px solid #9ca3af; }
+.shot h3 { margin: 0; padding: 4px 10px; font-size: 14px; border-bottom: 1px solid #9ca3af; }
+.shot.b h3 { background: #f3f4f6; } .shot.a h3 { background: #1d4ed8; color: #fff; }
+.frame { position: relative; }
+.frame img { width: 100%; display: block; }
+.rect { position: absolute; border: 2.5px solid #dc2626; border-radius: 4px; }
+.shot.a .rect { border-color: #dc2626; }
+.badge { position: absolute; transform: translate(-55%, -55%); width: 22px; height: 22px; border-radius: 50%;
+  background: #dc2626; color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px #fff; }
+.shot.b .badge { background: #4b5563; } .shot.b .rect { border-color: #4b5563; border-style: dashed; }
+.desc td.no { width: 36px; text-align: center; font-weight: 800; }
+.desc td.n { width: 36px; text-align: center; }
+.desc .bn { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; color: #fff; text-align: center; font-weight: 800; font-size: 12px; line-height: 20px; }
+.bn.b { background: #4b5563; } .bn.a { background: #dc2626; }
+h2 { font-size: 16px; margin: 12px 0 6px; }
+.note { color: #4b5563; font-size: 12px; margin: 6px 0 0; }
+.phones { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.phones figure { margin: 0; width: 230px; }
+.phones img { width: 100%; border: 1px solid #9ca3af; display: block; }
+.phones figcaption { font-size: 12px; margin-top: 4px; }
+.tag { display: inline-block; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 700; margin-right: 4px; }
+.tag.b { background: #e5e7eb; color: #374151; } .tag.a { background: #1d4ed8; color: #fff; }
+ul { margin: 4px 0; padding-left: 18px; } li { margin: 2px 0; }
+</style></head><body><section class="page">
+<table class="meta">
+<tr><td colspan="6" class="title">01. 내 공사 — 카드 전체 누르기 · 업체 수 · 채팅하러 가기</td></tr>
+<tr><th>화면 ID</th><td>D1203-01</td><th>화면명</th><td>고객 · 내 공사 목록</td><th>작성일</th><td>2026-12-03</td></tr>
+<tr><th>근거</th><td colspan="3">11/30 멘토 피드백 #6 · #8 · #9 · #10</td><th>해상도</th><td>웹 1440×900 · 폰 360</td></tr>
+<tr><th>비교 기준</th><td colspan="5">전 = 3800 스택(worktree ui1201) · 후 = 3900 스택(worktree mentor1203, 브랜치 feat-mentor-all-1203)</td></tr>
+</table><div class="shots"><div class="shot b"><h3>전 · 링크 두 개, 업체 수 없음</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/before-w-my.png"><div class="rect" style="left:81.667%;top:10.222%;width:9.861%;height:3.111%"></div><div class="badge" style="left:81.667%;top:10.222%">1</div><div class="rect" style="left:9.444%;top:41.333%;width:6.389%;height:3.111%"></div><div class="badge" style="left:9.444%;top:41.333%">2</div><div class="rect" style="left:39.306%;top:41.333%;width:6.389%;height:3.111%"></div><div class="badge" style="left:39.306%;top:41.333%">2</div><div class="rect" style="left:9.444%;top:22.889%;width:16.389%;height:2.444%"></div><div class="badge" style="left:9.444%;top:22.889%">3</div><div class="rect" style="left:9.444%;top:18.889%;width:8.750%;height:3.111%"></div><div class="badge" style="left:9.444%;top:18.889%">4</div></div></div><div class="shot a"><h3>후 · 카드 전체 링크, 단추 하나</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/after-w-my.png"><div class="rect" style="left:81.667%;top:9.556%;width:9.861%;height:3.111%"></div><div class="badge" style="left:81.667%;top:9.556%">1</div><div class="rect" style="left:9.444%;top:42.000%;width:7.917%;height:5.333%"></div><div class="badge" style="left:9.444%;top:42.000%">2</div><div class="rect" style="left:39.306%;top:42.000%;width:7.917%;height:5.333%"></div><div class="badge" style="left:39.306%;top:42.000%">2</div><div class="rect" style="left:9.444%;top:34.889%;width:9.167%;height:2.444%"></div><div class="badge" style="left:9.444%;top:34.889%">3</div><div class="rect" style="left:8.333%;top:14.222%;width:28.750%;height:34.667%"></div><div class="badge" style="left:8.333%;top:14.222%">4</div><div class="rect" style="left:38.194%;top:14.222%;width:28.750%;height:34.667%"></div><div class="badge" style="left:38.194%;top:14.222%">4</div></div></div></div><p class="note">※ 아파트 이름은 실측 요청 때 적은 값이라 실측 전인 이 공사에는 안 보임(API에 apt_name 추가).</p><h2>변경 내용</h2><table class='desc'><tr><th>전</th><th>후</th><th>영역</th><th>전 (Before)</th><th>후 (After)</th><th>근거 · 까닭</th></tr><tr><td class='n'><span class="bn b">1</span></td><td class='n'><span class="bn a">1</span></td><td>목록 머리 오른쪽</td><td>&#x27;시장견적서 새로 받기&#x27; 링크</td><td>삭제. 새 공사는 위 메뉴 &#x27;인테리어 시작&#x27;으로만</td><td>#9 할 일 단추를 &#x27;채팅하러 가기&#x27; 하나로</td></tr><tr><td class='n'><span class="bn b">2</span></td><td class='n'><span class="bn a">2</span></td><td>카드 아래 단추</td><td>&#x27;업체 고르기&#x27; 글 링크(단계마다 문구 다름)</td><td>&#x27;채팅하러 가기&#x27; 파란 단추 하나로 고정</td><td>#9 업체 고르기 · 단계 이동은 재재 채팅에서</td></tr><tr><td class='n'><span class="bn b">3</span></td><td class='n'><span class="bn a">3</span></td><td>카드 요약 줄</td><td>면적 · 실크 · 마지막 소식만, 업체 정보 없음</td><td>&#x27;업체 n곳 담음 · 견적서 n곳 · 확정 n곳&#x27; 줄(없으면 &#x27;아직 담은 업체가 없어요&#x27;). 마우스 올리면 업체별 상태. 실측 요청 뒤 맨 앞에 아파트 이름</td><td>#10 지역 대신 아파트명, 확인한 업체 수</td></tr><tr><td class='n'><span class="bn b">4</span></td><td class='n'><span class="bn a">4</span></td><td>카드 전체</td><td>제목 줄만 링크, 마우스 올려도 변화 없음</td><td>카드 전체가 재재 화면 링크 · 마우스 올리면 파란 테두리 · 같은 줄 카드 높이 같게</td><td>#6 · #8 카드 크기 같게, 카드 전체를 누를 수 있게</td></tr></table></section><section class="page"><h2>폰 360</h2><div class="phones"><figure><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/before-m-my.png"><figcaption><span class="tag b">전</span>내 공사</figcaption></figure><figure><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/after-m-my.png"><figcaption><span class="tag a">후</span>내 공사</figcaption></figure></div><p class='note'>폰에서도 카드 전체 누르기 · 단추 하나 · 업체 수 줄 같음. 가로 스크롤 없음, 단추 40px 이상.</p></section></body></html>

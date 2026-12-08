@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>믿집 흐름 고민 A/B/C 정리 (12/1)</title>
+<style>
+:root{
+  --blue50:#ebf2fe;--blue100:#cfe1fe;--blue600:#1b66d8;--blue700:#1856b4;
+  --g50:#f8f9fb;--g100:#f1f3f6;--g200:#e3e6eb;--g300:#ced3da;--g400:#acb3be;--g500:#7f8a99;--g600:#616c7b;--g700:#495563;--g900:#1b222c;
+  --ok:#038046;--okw:#ecf9f3;--warn:#984c00;--warnw:#fff4ea;--danger:#db212d;--dangerw:#fff0f1;
+  --font:"Pretendard Variable","Pretendard",-apple-system,system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);color:var(--g900);background:var(--g100);font-size:16px;line-height:1.55}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:20px;margin:48px 0 6px;padding-top:12px;border-top:1px solid var(--g200)}
+h3{font-size:18px;margin:0 0 4px}
+.sub{color:var(--g600);font-size:14px}
+ul{margin:6px 0;padding-left:20px}
+li{margin:2px 0}
+code{font-size:.9em;background:var(--g100);padding:0 4px;border-radius:4px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:16px}
+.box{background:#fff;border:1px solid var(--g200);border-radius:20px;padding:16px 18px}
+.box h3{font-size:16px}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:6px;background:var(--g100);color:var(--g700);margin-right:4px}
+.tag.fb{background:var(--blue50);color:var(--blue700)}
+.tag.mt{background:var(--warnw);color:var(--warn)}
+.tag.now{background:var(--okw);color:var(--ok)}
+.tag.flow{background:var(--dangerw);color:var(--danger)}
+.topic{background:#fff;border:1px solid var(--g200);border-radius:20px;padding:20px;margin-top:16px}
+.topic .why{color:var(--g700);font-size:14px;margin:4px 0 14px}
+.opt{border:1px solid var(--g200);border-radius:16px;padding:16px;background:var(--g50);display:grid;grid-template-columns:230px minmax(0,1fr) 236px;gap:18px;margin-top:12px;align-items:start}
+@media (max-width:1100px){.opt{grid-template-columns:1fr}.opt .ph{margin:0 auto}}
+.opt.pick{border:2px solid var(--blue600);background:#fff}
+.opt .h{display:flex;align-items:center;gap:8px;font-weight:700;flex-wrap:wrap}
+.letter{width:26px;height:26px;border-radius:50%;background:var(--g900);color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+.opt.pick .letter{background:var(--blue600)}
+.pickmark{white-space:nowrap;font-size:12px;color:var(--blue700);background:var(--blue50);padding:2px 8px;border-radius:6px}
+.pc{font-size:13.5px;color:var(--g700);margin-top:8px}
+.pc b{color:var(--g900)}
+.ref{font-size:13px;color:var(--g600);border-top:1px dashed var(--g300);padding-top:8px;margin-top:8px}
+.cap{font-size:12px;color:var(--g600);margin:0 0 4px}
+.rec{margin-top:14px;background:var(--blue50);border-radius:12px;padding:10px 14px;font-size:14.5px}
+.rec b{color:var(--blue700)}
+.note{font-size:13px;color:var(--g600);margin-top:6px}
+table.sum{border-collapse:collapse;width:100%;font-size:14px}
+table.sum td,table.sum th{border-bottom:1px solid var(--g100);padding:6px 4px;text-align:left}
+table.sum th{color:var(--g600);font-weight:500}
+
+/* ── 재재 화면 그대로 (웹) ── */
+.web{border:1px solid var(--g300);border-radius:10px;overflow:hidden;background:#fff;font-size:11px;line-height:1.45;height:360px;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(27,34,44,.06);position:relative}
+.wchrome{height:16px;background:var(--g100);display:flex;gap:4px;align-items:center;padding:0 8px;flex:none}
+.wchrome i{width:6px;height:6px;border-radius:50%;background:var(--g300)}
+.wnav{height:32px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--g200);flex:none}
+.wnav .logo{font-weight:800;font-size:13px;margin-right:6px}
+.wnav a{color:var(--g700);height:32px;display:flex;align-items:center;gap:3px}
+.wnav a.on{color:var(--blue600);font-weight:700;box-shadow:inset 0 -2px 0 var(--blue600)}
+.wnav .r{margin-left:auto;display:flex;gap:12px;align-items:center;color:var(--g700)}
+.nb{background:var(--danger);color:#fff;border-radius:999px;font-size:8.5px;padding:0 4px;font-weight:700}
+.wband{background:var(--g100);padding:3px 14px;font-size:9.5px;font-weight:700;flex:none}
+.whead{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--g200);flex:none}
+.whead .tt{font-weight:800}
+.whead .fl{color:var(--blue600);font-size:9.5px}
+.whead .todo{margin-left:auto;background:var(--blue50);border-radius:8px;padding:3px 8px;font-size:9.5px;color:var(--blue700);line-height:1.3}
+.whead .todo b{display:block;color:var(--blue700)}
+.wbody{flex:1;display:flex;min-height:0}
+.wmain{flex:1;padding:10px 14px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;overflow:hidden;min-width:0}
+.wmain.top{justify-content:flex-start}
+.wmain.center{justify-content:center;align-items:center;text-align:center}
+.wside{width:38%;border-left:1px solid var(--g200);background:var(--g50);padding:9px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.wside .st{font-weight:800;font-size:11.5px}
+.winput{display:flex;gap:6px;padding:7px 14px;border-top:1px solid var(--g100);flex:none}
+.inp{flex:1;border:1px solid var(--g300);border-radius:8px;padding:5px 8px;color:var(--g500)}
+.send{background:var(--g200);color:var(--g500);border-radius:8px;padding:5px 10px;font-weight:700}
+.overlay{position:absolute;right:0;top:48px;bottom:0;width:42%;background:#fff;border-left:1px solid var(--g200);box-shadow:-10px 0 24px rgba(27,34,44,.12);padding:10px;display:flex;flex-direction:column;gap:6px}
+.scrim{position:absolute;inset:48px 0 0 0;background:rgba(27,34,44,.25)}
+.modal{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);width:58%;background:#fff;border-radius:14px;padding:12px;box-shadow:0 12px 32px rgba(27,34,44,.2);display:flex;flex-direction:column;gap:7px}
+
+/* ── 재재 화면 그대로 (폰) ── */
+.ph{width:236px;height:470px;border:1px solid var(--g300);border-radius:26px;overflow:hidden;background:#fff;display:flex;flex-direction:column;font-size:10.5px;line-height:1.45;box-shadow:0 6px 18px rgba(27,34,44,.06);position:relative}
+.phead{height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;font-weight:800;font-size:13px;border-bottom:1px solid var(--g200);flex:none;margin-top:8px}
+.phead .ic{margin-left:auto;font-size:11px;font-weight:600;color:var(--blue700)}
+.pbar{background:var(--g50);border-bottom:1px solid var(--g200);display:flex;align-items:center;padding:6px 12px;font-weight:700;flex:none;gap:6px}
+.pbar .r{margin-left:auto;font-weight:500}
+.pbar .s{font-weight:500;color:var(--g600);font-size:9.5px}
+.pmain{flex:1;padding:9px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;overflow:hidden;min-height:0}
+.pmain.top{justify-content:flex-start}
+.pmain.center{justify-content:center;align-items:center;text-align:center}
+.pin{display:flex;gap:5px;padding:7px 10px;border-top:1px solid var(--g100);flex:none}
+.ptab{display:flex;justify-content:space-around;border-top:1px solid var(--g200);padding:5px 0 8px;font-size:9px;color:var(--g600);flex:none}
+.ptab span{display:flex;flex-direction:column;align-items:center;gap:1px}
+.ptab span.on{color:var(--g900);font-weight:800}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 24px rgba(27,34,44,.16);padding:8px 10px 12px;display:flex;flex-direction:column;gap:6px}
+.sheet:before{content:"";width:34px;height:4px;border-radius:4px;background:var(--g300);align-self:center}
+.pscrim{position:absolute;inset:0;background:rgba(27,34,44,.25)}
+
+/* ── 대화 부품 ── */
+.m{display:flex;gap:6px;align-items:flex-start;text-align:left}
+.m .mb{flex:1;min-width:0}
+.jj{width:24px;height:22px;flex:none}
+.jj.big{width:54px;height:49px}
+.hl{background:var(--blue50);border-left:3px solid var(--blue600);border-radius:10px;padding:7px 9px}
+.pill{display:inline-block;border:1px solid var(--blue600);color:var(--blue700);background:#fff;border-radius:999px;padding:3px 10px;font-weight:700;margin-top:5px;margin-right:3px;white-space:nowrap}
+.pill.f{background:var(--blue600);color:#fff}
+.pill.g{border-color:var(--g300);color:var(--g700)}
+.dc{background:var(--g100);border-radius:6px;padding:1px 5px;color:var(--g600);font-size:.9em}
+.me{align-self:flex-end;background:var(--g100);border-radius:12px;padding:6px 9px;max-width:75%}
+.tg{display:inline-block;background:var(--blue50);color:var(--blue700);border-radius:5px;padding:0 5px;font-size:.88em;font-weight:700;margin-bottom:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{border:1px solid var(--g300);border-radius:999px;padding:3px 9px;background:#fff;white-space:nowrap}
+.chip.on{border-color:var(--blue600);background:var(--blue50);color:var(--blue700);font-weight:700}
+.chip.x{color:var(--g400);text-decoration:line-through;background:var(--g50)}
+.btn{display:block;text-align:center;background:var(--blue600);color:#fff;border-radius:8px;padding:6px;font-weight:700}
+.btn.o{background:#fff;color:var(--blue700);border:1px solid var(--blue600)}
+.card{border:1px solid var(--g200);border-radius:10px;padding:7px 8px;background:#fff}
+.card .t{font-weight:800}
+.mu{color:var(--g600);font-size:.92em}
+.row{display:flex;align-items:center;gap:5px}
+.row .r{margin-left:auto}
+.bd{font-size:.85em;padding:0 5px;border-radius:5px;background:var(--g100);color:var(--g700);font-weight:700;white-space:nowrap}
+.bd.ok{background:var(--okw);color:var(--ok)}
+.bd.w{background:var(--warnw);color:var(--warn)}
+.bd.b{background:var(--blue50);color:var(--blue700)}
+.bar{height:5px;border-radius:5px;background:var(--g200);overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:var(--blue600)}
+.seg{display:flex;gap:2px;margin:3px 0}
+.seg span{flex:1;height:4px;border-radius:3px;background:var(--g200)}
+.seg span.d{background:var(--blue100)}
+.seg span.on{background:var(--blue600)}
+.open{color:var(--blue700);text-align:right;font-size:.92em}
+.warnbox{background:var(--warnw);color:var(--warn);border-radius:8px;padding:6px 8px}
+.field{border:1px solid var(--g300);border-radius:8px;padding:5px 8px;background:#fff;text-align:left}
+.field.done{background:var(--g50);color:var(--g600)}
+.field.cur{border:2px solid var(--blue600)}
+.lb{font-size:.85em;color:var(--g600)}
+.blur{filter:blur(2.5px);opacity:.55}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--danger);display:inline-block}
+.li{display:flex;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--g100);text-align:left}
+.li.on{background:var(--blue50);border-radius:8px}
+.av{width:22px;height:22px;border-radius:50%;background:var(--g200);display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--g700);flex:none}
+.ring{width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--blue600) 0 45%,var(--g200) 45% 100%);display:grid;place-items:center;flex:none}
+.ring i{width:25px;height:25px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-size:9px;font-weight:800}
+table.t{border-collapse:collapse;width:100%}
+table.t td,table.t th{border-bottom:1px solid var(--g100);padding:3px 2px;text-align:left}
+table.t th{color:var(--g600);font-weight:500}
+.money{font-size:20px;font-weight:800}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.col{display:flex;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="jj" viewBox="-10 0 110 100">
+    <rect x="29" y="82" width="10" height="10" fill="#5F5A57" stroke="#3B2F25" stroke-width="2.5"/>
+    <rect x="58" y="82" width="10" height="10" fill="#5F5A57" stroke="#3B2F25" stroke-width="2.5"/>
+    <rect x="22" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="#3B2F25" stroke-width="2.5"/>
+    <rect x="54" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="#3B2F25" stroke-width="2.5"/>
+    <rect x="18" y="27" width="68" height="59" rx="19" fill="#5F5A57" stroke="#3B2F25" stroke-width="3"/>
+    <rect x="62" y="19" width="17" height="9" rx="3" fill="#4A4543" stroke="#3B2F25" stroke-width="2.5" transform="rotate(14 70 23)"/>
+    <rect x="14" y="26" width="61" height="53" rx="19" fill="#F6B830" stroke="#3B2F25" stroke-width="3"/>
+    <path d="M30 31 Q56 27 66 42 Q71 55 67 70" fill="none" stroke="#C98A12" stroke-width="1.6" stroke-linecap="round"/>
+    <g transform="rotate(-12 34 22)">
+      <path d="M13 27 A22 20 0 0 1 57 27 Z" fill="#FBF1DD" stroke="#3B2F25" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="7" y="25" width="56" height="7" rx="3.5" fill="#FBF1DD" stroke="#3B2F25" stroke-width="3"/>
+    </g>
+    <ellipse cx="36" cy="54" rx="2.7" ry="3.8" fill="#3B2F25"/>
+    <ellipse cx="56" cy="54" rx="2.7" ry="3.8" fill="#3B2F25"/>
+    <path d="M40 64 Q46 70 52 64" fill="none" stroke="#3B2F25" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="15" cy="68" r="6" fill="#F6B830" stroke="#3B2F25" stroke-width="2.5"/>
+    <circle cx="74" cy="68" r="6" fill="#F6B830" stroke="#3B2F25" stroke-width="2.5"/>
+  </symbol>
+</svg>
+
+<div class="wrap">
+
+<h1>흐름 고민 A/B/C 정리</h1>
+<div class="sub">2026-12-01 · 근거: 11/12 · 11/20 · 11/30 멘토링, 12/1 멘토 피드백 정리(<code>mentor-feedback-1201.md</code>), 11/25 회의, 11/29 UI 점검, 지금 작업 중인 시안(ui1201 · 3800) · 발표 12/8까지 1주<br>
+예시 화면은 지금 재재 화면(ui1201, c12 계정) 모양 그대로 그린 그림: 웹 = 위 메뉴 · 공사 이름 띠 · 전체 진행 줄 · 대화 + 오른쪽 공정별 진행 칸, 폰 = ‹ 재재와 진행하기 · 공정별 진행 보기 띠 · 아래 입력 칸 · 아래 탭. 실제 화면 캡처 아님, 숫자는 예시</div>
+
+<h2>0. 한눈에</h2>
+<div class="grid4">
+  <div class="box">
+    <h3><span class="tag fb">피드백</span>들어온 것</h3>
+    <ul>
+      <li>AI 채팅이 옆 칸이라 보조처럼 보임 → 비서를 주 화면으로 (11/20)</li>
+      <li>"좋아졌다"는 증명 아님 → 평가 기준 · LLM 판정 (11/20)</li>
+      <li>공정 탭 없애고 채팅 하나 (11/30)</li>
+      <li>내 공사 카드 크기 · 진행 표시 · 아파트명 · 버튼 정리 (11/30)</li>
+      <li>선택지 1~4 번호 말고 다른 방식 (11/30)</li>
+      <li>지금은 한쪽만 말하는 단방향 채팅 느낌 (11/30)</li>
+      <li>옛 화면에서 보드로 옮기며 빠진 기능(바로 확정 · visited 단추 등) 리뷰 지적 반복 (11/29)</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h3><span class="tag mt">멘토 고민</span>정해야 할 것</h3>
+    <ul>
+      <li>플랜을 아이콘으로 열지, 늘 보이게 둘지</li>
+      <li>비서 채팅 · 업체 채팅 나누는 방법</li>
+      <li>공정 16개까지 늘어날 때 구조(탭 늘리기 X)</li>
+      <li>공정 사이 일정 조율이 백엔드 핵심</li>
+      <li>실측 완료 기준 = 실측 견적서 보냄 + 고객 확인</li>
+      <li>업체 확정 뒤 업체 채팅 흐름 · 새 업체 더 알아보기</li>
+      <li>시연: 업체 행동을 조종하는 시뮬레이션 화면</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h3><span class="tag now">지금 해결 중</span>내 작업 · 세션</h3>
+    <ul>
+      <li>ui1201 시안(3800): 탭 없앰 · 대화 하나 · 도배 빼기 · 재재 먼저 말하기(실측 제안 · 확정 · 날짜 제안)</li>
+      <li><code>calc.progress.check_days</code>: 겹침 · 순서 · 공휴일 점검</li>
+      <li>세션: 업체 선정 · 일정 흐름(진행 중), AI 비서 가이드 흐름 설계, 마루 · 장판 + 시장 단가, 강남구 목업 업체, 채팅 탭 통합</li>
+      <li>남은 것: 본인인증식 한 칸씩 입력</li>
+      <li>PR: #278(바닥) 리뷰 중 → 뒤에 #270 충돌 풀기</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h3><span class="tag flow">플로우</span>걸리는 곳</h3>
+    <ul>
+      <li>visit 상태 13개 → 화면 · AI가 쓸 묶음 값 없음</li>
+      <li>최종견적서 테이블 없음 (공사 완료 기준 없음)</li>
+      <li>공사 일정 잡기가 실측 일정 잡기와 다른 흐름</li>
+      <li>업체가 안 온 경우 · 꽉 찬 칸에서 새 업체</li>
+      <li>비로그인 표준견적서 → 가입 이어짐</li>
+      <li>모의 모드 보드 5~7칸 단추가 실제 API를 부름</li>
+    </ul>
+  </div>
+</div>
+
+<div id="topics"></div>
+
+<h2>13. 정리 — 오늘 팀에서 고르면 되는 것</h2>
+<div class="topic">
+  <table class="sum">
+    <tr><th>#</th><th>고를 것</th><th>추천</th><th>안 고르면 막히는 일</th></tr>
+    <tr><td>12</td><td>상태 묶음</td><td>A 7단계</td><td>플랜 · 카드 · 재재 첫 말 · 시연 조종 화면</td></tr>
+    <tr><td>1</td><td>플랜 자리</td><td>C 웹 옆 칸 + 폰 띠 (지금 ui1201 모양)</td><td>성민 화면 뼈대</td></tr>
+    <tr><td>2</td><td>업체 채팅</td><td>A 채팅 목록 + C 플랜 입구</td><td>견적서 받기(8) · 업체방 생성 시점</td></tr>
+    <tr><td>8</td><td>실측 견적서</td><td>A로 보내고 B 카드로 보임</td><td>진환 실측 완료 기준 변경 · 최종견적서</td></tr>
+    <tr><td>3</td><td>입력 방식</td><td>A 한 칸씩</td><td>칸 정의표(현준)</td></tr>
+    <tr><td>9 · 10</td><td>날짜 점검 · 새 업체</td><td>B · B</td><td>형준 AI 반응 · 점검 도구</td></tr>
+  </table>
+  <div class="note">발표 전 제외: 문자 링크(8-C), 자동 재요청(10-C), 마루 계산 · 단가. 업체방 생성 시점(실측 요청 때 vs 업체 확정 뒤)은 11/25 회의와 11/30 멘토 말이 달라 팀 확인 필요.</div>
+</div>
+
+</div>
+
+<script>
+/* ── 부품 ── */
+const JJ = (c = "jj") => `<svg class="${c}"><use href="#jj"/></svg>`;
+const M = (t) => `<div class="m">${JJ()}<div class="mb">${t}</div></div>`;
+const EV = (d, t) => M(`<span class="dc">${d} ·</span> ${t}`);
+const HL = (t, ...b) => M(`<div class="hl">${t}${b.length ? "<br>" + b.map((x, i) => `<span class="pill${i ? " g" : ""}">${x}</span>`).join("") : ""}</div>`);
+const ME = (t) => `<div class="me">${t}</div>`;
+const CH = (arr, on = [0]) => `<div class="chips">${arr.map((x, i) => `<span class="chip${on.includes(i) ? " on" : ""}">${x}</span>`).join("")}</div>`;
+const TG = (t) => `<span class="tg">${t}</span>`;
+const SEG = (n, done, cur) => `<div class="seg">${Array.from({ length: n }, (_, i) => `<span class="${i < done ? "d" : i === done && cur ? "on" : ""}"></span>`).join("")}</div>`;
+const TC = (no, name, frac, pct, line, sub, ok) => `<div class="card"><div class="row"><b>${no}. ${name}</b><span class="r bd ${ok ? "ok" : "b"}">${frac}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div>${line}</div>${sub ? `<div class="mu">${sub}</div>` : ""}<div class="open">열기 ›</div></div>`;
+const PLAN = TC(1, "목공", "8/8", 100, "완료 · 공사가 끝났어요", "공사 11.26(목) ~ 11.27(금)", 1) + TC(2, "도배", "3/8", 38, "실측 · 업체 2곳이 날짜를 냈어요", "실측 날짜 고르기 전");
+const MONEY = `<div class="card"><b>공종별 금액</b><table class="t" style="margin-top:3px"><tr><th>공종</th><th>표준견적서</th><th>최종</th></tr><tr><td>목공</td><td>194만 원</td><td>162만 원</td></tr><tr><td>도배</td><td>595만 원</td><td>–</td></tr></table></div>`;
+const BASECHAT = EV("11.27(금)", "목공 공사가 끝났어요") + HL("11.27(금) · 목공 공사가 끝났어요. 이제 도배 차례예요", "도배 보기");
+
+const NAV = {
+  cust: (on) => `<span class="logo">믿집</span>${["인테리어 받기", "내 공사", "채팅", "백과"].map((x) => `<a class="${x === on ? "on" : ""}">${x}${x === "채팅" ? ' <span class="nb">2</span>' : ""}</a>`).join("")}<span class="r"><span>🔔 알림 <span class="nb">9</span></span><span>서전체 님 ▾</span></span>`,
+  guest: (on) => `<span class="logo">믿집</span>${["인테리어 받기", "백과"].map((x) => `<a class="${x === on ? "on" : ""}">${x}</a>`).join("")}<span class="r"><span class="pill" style="margin:0">로그인</span></span>`,
+  vendor: (on) => `<span class="logo">믿집 업체</span>${["오늘", "일감", "일정", "채팅", "단가"].map((x) => `<a class="${x === on ? "on" : ""}">${x}</a>`).join("")}<span class="r"><span>한빛도배 ▾</span></span>`,
+};
+const HEAD = (todo = "날짜 고르기", extra = "") => `<div class="wband">노원구 아파트</div><div class="whead"><span class="tt">전체 진행</span><span class="fl">목공 → 도배</span><span><b>목공</b> 8/8 완료 · <b>도배</b> 3/8 실측</span>${extra}${todo ? `<span class="todo">지금 할 일<b>${todo} ›</b></span>` : ""}</div>`;
+
+function WEB(o) {
+  const nav = (NAV[o.who || "cust"])(o.nav ?? "내 공사");
+  const head = o.head === false ? "" : o.headHtml ?? HEAD(o.todo, o.headExtra);
+  const side = o.side ? `<div class="wside">${o.side}</div>` : "";
+  const inp = o.input === false ? "" : `<div class="winput"><span class="inp">${o.ph || "궁금한 걸 물어보세요"}</span><span class="send">보내기</span></div>`;
+  return `<div><div class="cap">웹 (1366)</div><div class="web"><div class="wchrome"><i></i><i></i><i></i></div><div class="wnav">${nav}</div>${head}<div class="wbody"><div class="wmain ${o.align || ""}">${o.main}</div>${side}</div>${inp}${o.over || ""}</div></div>`;
+}
+function PH(o) {
+  const head = o.headHtml ?? `<div class="phead">‹ ${o.title || "재재와 진행하기"}${o.icon ? `<span class="ic">${o.icon}</span>` : ""}</div>`;
+  const bar = o.bar === false ? "" : `<div class="pbar">${o.barHtml || '공정별 진행 <span class="s">목공 8/8 · 도배 3/8</span><span class="r">보기</span>'}</div>`;
+  const inp = o.input === false ? "" : `<div class="pin"><span class="inp">${o.ph || "궁금한 걸 물어보세요"}</span><span class="send">보내기</span></div>`;
+  const tab = o.tab ? `<div class="ptab">${["🏠|인테리어", "📄|내 공사", "💬|채팅", "🔔|알림", "👤|내 정보"].map((x) => { const [i, n] = x.split("|"); return `<span class="${n === o.tab ? "on" : ""}">${i}<span>${n}</span></span>`; }).join("")}</div>` : "";
+  return `<div><div class="cap">폰 (375)</div><div class="ph">${head}${bar}<div class="pmain ${o.align || ""}">${o.main}</div>${inp}${tab}${o.over || ""}</div></div>`;
+}
+
+/* ── 주제 ── */
+const T = [];
+
+T.push({ n: 1, title: "화면 뼈대 — 비서 채팅 하나 + 플랜을 어디에", why: '<span class="tag mt">멘토 고민</span><span class="tag fb">11/30</span> 비서가 공사 전체(플랜)를 들고 있고 사용자가 그걸 알아야 함. 아이콘으로 열기 vs 늘 보이기',
+  rec: '<b>추천 C</b> — 지금 ui1201 재재 화면 모양 그대로. 멘토 지적("옆 칸이 결과 탭일 뿐, 히스토리 없음")은 옆 칸을 <b>공정별 진행 + 최근 결정</b>으로 두어서 해결, 폰은 B 띠(지금 모양).',
+  opts: [
+    { L: "A", name: "플랜은 아이콘을 눌러 열기", pc: "<b>좋음</b> 대화가 가장 넓음<br><b>아쉬움</b> 눌러야 보여서 \"비서가 전체를 안다\"는 느낌이 약함",
+      ref: "참고: 카카오톡 채팅방 서랍, 토스 송금 상세 시트",
+      web: WEB({ todo: "", headExtra: '<span class="todo">📋 플랜</span>', main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b> — 업체 2곳이 날짜를 냈어요", "날짜 고르기"),
+        over: `<div class="overlay"><div class="row"><b>공사 플랜</b><span class="r mu">닫기 ✕</span></div>${PLAN}</div>` }),
+      ph: PH({ bar: false, icon: "📋 플랜", main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>공사 플랜</b>${PLAN}</div>` }) },
+    { L: "B", name: "대화 위 고정 띠만", pc: "<b>좋음</b> 늘 보이고 자리 적게 씀, 띠를 누르면 전체<br><b>아쉬움</b> 웹에서 오른쪽이 비어 넓은 화면을 못 씀",
+      ref: "참고: 배달앱 주문 상태 띠, 지도 앱 길안내 위 띠",
+      web: WEB({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b> — 업체 2곳이 날짜를 냈어요", "날짜 고르기") + ME("도배는 언제 해요?") }),
+      ph: PH({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b>", "날짜 고르기") }) },
+    { L: "C", name: "웹은 오른쪽 공정별 진행 칸, 폰은 띠", pick: "추천 · 지금 모양", pc: "<b>좋음</b> 지금 재재 화면을 그대로 살림, 옆 칸에 공정별 상태 · 금액<br><b>아쉬움</b> 옆 칸이 \"결과 탭\"으로 되돌아가지 않게 공정별 상태만 두기",
+      ref: "참고: ChatGPT Canvas · Claude 아티팩트(대화 + 옆 결과물), Notion AI 옆 칸",
+      web: WEB({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b>", "날짜 고르기") + ME("도배는 언제 해요?") + M(TG("도배") + "<br>목공이 11.27에 끝나서 <b>11.28 이후</b>면 돼요."),
+        side: '<div class="st">공정별 진행</div>' + PLAN + MONEY }),
+      ph: PH({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b>", "날짜 고르기") + ME("도배는 언제 해요?") }) },
+  ] });
+
+T.push({ n: 2, title: "비서 채팅과 업체 채팅 나누기", why: '<span class="tag mt">멘토 고민</span> 업체마다 독립된 공간, 실측 견적서 · 최종견적서 올리기 · 확인도 거기서. 비서는 전체 흐름 · 점검',
+  rec: '<b>추천 A + C 입구</b> — 위 메뉴 \'채팅\'은 A 목록(재재 맨 위 고정), 재재 화면 오른쪽 공정 카드에서도 같은 업체방으로. 업체방 생성 시점(실측 요청 때 vs 업체 확정 뒤)은 팀 확인.',
+  opts: [
+    { L: "A", name: "채팅 목록: 재재 고정 + 업체방", pick: "추천", pc: "<b>좋음</b> 누구나 아는 모양, 업체가 늘어도 줄만 늘어남, 업체방에 파일 · 견적 버전<br><b>아쉬움</b> 재재가 업체방 일을 알려면 서버 알림(notify)을 받아야 함",
+      ref: "참고: 숨고(고수별 채팅방 + 견적서 카드), 당근 채팅 목록",
+      web: WEB({ nav: "채팅", head: false, ph: "한빛도배에게 메시지", main: `<div class="row" style="align-items:stretch;gap:10px;height:100%"><div class="col" style="width:40%;border-right:1px solid var(--g200);padding-right:8px">
+        <div class="li">${JJ()}<div><b>재재 · 노원구 아파트</b> <span class="bd b">고정</span><div class="mu">도배 실측 날짜를 골라 주세요</div></div><span class="dot" style="margin-left:auto"></span></div>
+        <div class="li on"><span class="av">한</span><div><b>한빛도배</b> <span class="mu">도배</span><div class="mu">📎 실측 견적서.pdf</div></div><span class="dot" style="margin-left:auto"></span></div>
+        <div class="li"><span class="av">새</span><div><b>새벽도배</b> <span class="mu">도배</span><div class="mu">답 기다리는 중 · 24시간</div></div></div>
+        <div class="li"><span class="av">나</span><div><b>나무결목공</b> <span class="mu">목공</span><div class="mu">공사 끝 · 감사합니다</div></div></div></div>
+        <div class="col" style="flex:1;justify-content:flex-end"><div class="mu">한빛도배 · 도배</div><div class="me" style="align-self:flex-start;background:#fff;border:1px solid var(--g200)">실측 견적서 보내드려요</div><div class="card"><b>📄 실측 견적서 v1</b><div class="mu">128만 원 · 부가세 별도 · 2일</div><span class="pill f">확인했어요</span><span class="pill">자세히</span></div></div></div>` }),
+      ph: PH({ title: "채팅", bar: false, input: false, tab: "채팅", align: "top", main: `<div class="li">${JJ()}<div><b>재재 · 노원구 아파트</b> <span class="bd b">고정</span><div class="mu">도배 실측 날짜를 골라 주세요</div></div><span class="dot" style="margin-left:auto"></span></div>
+        <div class="li"><span class="av">한</span><div><b>한빛도배</b> <span class="mu">도배</span><div class="mu">📎 실측 견적서.pdf</div></div><span class="dot" style="margin-left:auto"></span></div>
+        <div class="li"><span class="av">새</span><div><b>새벽도배</b> <span class="mu">도배</span><div class="mu">답 기다리는 중 · 24시간</div></div></div>
+        <div class="li"><span class="av">나</span><div><b>나무결목공</b> <span class="mu">목공</span><div class="mu">공사 끝 · 감사합니다</div></div></div>` }) },
+    { L: "B", name: "재재 대화 안에 업체 스레드", pc: "<b>좋음</b> 재재가 늘 가운데라 흐름이 안 끊김<br><b>아쉬움</b> 업체 · 공정이 늘면 대화가 길어짐, 업체 글이 비서 지시문에 섞일 위험(AGENTS 4장)",
+      ref: "참고: Slack 스레드",
+      web: WEB({ main: M("한빛도배가 실측 견적서를 보냈어요.") + M('<div class="card"><b>💬 한빛도배와 대화 3</b><div class="mu">"벽지 2롤 더 필요해요" · 견적서.pdf</div><span class="pill">스레드 열기</span></div>') + M("표준견적서보다 <b>12만 원</b> 높아요. 차이를 볼까요?") + CH(["차이 보기", "괜찮아요"]), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: M("한빛도배가 실측 견적서를 보냈어요.") + M('<div class="card"><b>💬 한빛도배와 대화 3</b><div class="mu">견적서.pdf</div><span class="pill">스레드 열기</span></div>') + M("표준견적서보다 <b>12만 원</b> 높아요.") }) },
+    { L: "C", name: "공정 카드의 업체에서 업체방 열기", pc: "<b>좋음</b> 공정 · 업체 맥락이 붙어 있음, 목록 화면 따로 안 만듦<br><b>아쉬움</b> 새 메시지를 모아 볼 곳이 따로 필요 → A와 같이 씀",
+      ref: "참고: 오늘의집 시공 상담 내역(업체 카드 → 상담)",
+      web: WEB({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b>", "날짜 고르기"),
+        side: '<div class="st">공정별 진행</div>' + TC(1, "목공", "8/8", 100, "완료", "", 1) + `<div class="card"><div class="row"><b>2. 도배</b><span class="r bd b">3/8</span></div><div class="bar"><i style="width:38%"></i></div><div class="row">한빛도배 <span class="bd ok">견적 옴</span><span class="r pill" style="margin:0">대화</span></div><div class="row" style="margin-top:3px">새벽도배 <span class="bd w">답 기다림</span><span class="r pill g" style="margin:0">대화</span></div><div class="mu" style="margin-top:3px">+ 업체 더 담기 (1칸 남음)</div></div>` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>2. 도배 · 업체</b><div class="card"><div class="row"><b>한빛도배</b><span class="bd ok">견적 옴</span><span class="r pill" style="margin:0">대화</span></div></div><div class="card"><div class="row"><b>새벽도배</b><span class="bd w">답 기다림</span><span class="r pill g" style="margin:0">대화</span></div></div><div class="card mu" style="border-style:dashed;text-align:center">+ 업체 더 담기 (1칸 남음)</div></div>` }) },
+  ] });
+
+const FORM_DONE = `<div class="field done"><span class="lb">원하는 공사</span><br>도배 · 목공 ✓</div><div class="field done"><span class="lb">집</span><br>노원구 아파트 · 공급 84㎡ ✓</div>`;
+T.push({ n: 3, title: "원하는 공사 여러 개 고르기 → 입력", why: '<span class="tag fb">11/30</span><span class="tag now">남은 일</span> 고른 공정의 칸만 하나씩. 폰 본인인증처럼 한 칸 끝나면 다음 칸이 위로 쌓임',
+  rec: '<b>추천 A</b> — 칸 정의표(공정 → 받을 칸)를 한 파일에 두고 A로 그리기. "잘 몰라요" 칩을 A에도 넣어 C의 장점을 가져옴. 끝난 칸을 누르면 다시 열림.',
+  opts: [
+    { L: "A", name: "한 칸씩 위로 쌓기 (본인인증식)", pick: "추천", pc: "<b>좋음</b> 한 번에 하나만 생각, 고른 공정 칸만 나옴, 멘토가 직접 말한 방식<br><b>아쉬움</b> 앞 칸 고치기 동선 필요(끝난 칸 눌러 다시 열기)",
+      ref: "참고: 토스 · 은행 앱 본인인증(이름 → 생년월일 → 통신사가 위로 쌓임)",
+      web: WEB({ nav: "인테리어 받기", head: false, input: false, align: "top", main: `<div class="col" style="width:62%;margin:0 auto"><b style="font-size:14px">도배할 곳을 골라 주세요</b><div class="field cur"><span class="lb">도배할 곳 (방)</span>${CH(["방 1", "방 2", "방 3", "거실", "주방", "잘 몰라요"], [2, 3])}</div>${FORM_DONE}<span class="btn">다음</span></div>` }),
+      ph: PH({ title: "인테리어 받기", bar: false, input: false, align: "top", main: `<b style="font-size:13px">도배할 곳을 골라 주세요</b><div class="field cur"><span class="lb">도배할 곳 (방)</span>${CH(["방 1", "방 2", "방 3", "거실", "잘 몰라요"], [2, 3])}</div>${FORM_DONE}<span class="btn" style="margin-top:auto">다음</span>` }) },
+    { L: "B", name: "한 화면 접기 칸", pc: "<b>좋음</b> 전체가 보이고 고치기 쉬움, 지금 입력 부품에서 바꿀 것 적음<br><b>아쉬움</b> 칸이 많아 보여 처음 고객이 부담",
+      ref: "참고: 쿠팡 주문서(배송지 · 결제 접기 칸)",
+      web: WEB({ nav: "인테리어 받기", head: false, input: false, align: "top", main: `<div class="col" style="width:62%;margin:0 auto">${CH(["✓ 도배", "✓ 목공", "마루", "장판", "타일"], [0, 1])}<div class="card"><div class="row"><b>도배</b><span class="r bd ok">입력 끝</span></div></div><div class="card"><div class="row"><b>목공</b><span class="r">▾</span></div><div class="mu">방문 몇 개 · 몰딩 · 걸레받이</div>${CH(["방문 1", "방문 2", "방문 3"], [2])}</div><span class="btn">표준견적서 받기</span></div>` }),
+      ph: PH({ title: "인테리어 받기", bar: false, input: false, align: "top", main: `${CH(["✓ 도배", "✓ 목공", "마루", "장판"], [0, 1])}<div class="card"><div class="row"><b>도배</b><span class="r bd ok">입력 끝</span></div></div><div class="card"><div class="row"><b>목공</b><span class="r">▾</span></div><div class="mu">방문 · 몰딩 · 걸레받이</div>${CH(["방문 1", "방문 2", "방문 3"], [2])}</div><span class="btn" style="margin-top:auto">표준견적서 받기</span>` }) },
+    { L: "C", name: "재재가 하나씩 묻기", pc: "<b>좋음</b> \"비서가 주인공\" 느낌이 가장 강함<br><b>아쉬움</b> 느림, 직접 입력하는 폼도 같이 두기로 한 결정(11/21)과 부딪힘, LLM 없이도 돌아야 함",
+      ref: "참고: 보험 · 대출 앱 대화형 가입",
+      web: WEB({ nav: "인테리어 받기", head: false, main: M("목공은 어디를 손볼까요?") + CH(["방문", "몰딩", "걸레받이", "잘 몰라요"]) + ME("방문 3개요") + M("좋아요. 도배는 <b>방 3개 + 거실</b>로 할까요?") + CH(["네", "방만 할게요"]) }),
+      ph: PH({ title: "인테리어 받기", bar: false, main: M("목공은 어디를 손볼까요?") + CH(["방문", "몰딩", "잘 몰라요"]) + ME("방문 3개요") + M("도배는 <b>방 3개 + 거실</b>로 할까요?") + CH(["네", "방만"]) }) },
+  ] });
+
+T.push({ n: 4, title: "재재 화면 첫 진입 — 무엇부터 보이나", why: '<span class="tag fb">12/1 #5</span> 내 공사 탭에 포커스된 채 시작되는 문제, 단방향 느낌',
+  rec: '<b>추천 B</b> (처음 들어올 때 · 상태가 바뀐 뒤) + A의 추천 질문 칩을 답 아래에 계속 붙이기(11/19 아이디어).',
+  opts: [
+    { L: "A", name: "빈 대화 + 추천 질문", pc: "<b>좋음</b> 익숙함, 만들기 쉬움<br><b>아쉬움</b> 처음 고객은 뭘 물을지 모름 → 다시 단방향",
+      ref: "참고: ChatGPT · Claude 첫 화면 추천 질문",
+      web: WEB({ align: "center", main: JJ("jj big") + '<b style="font-size:14px">무엇을 도와드릴까요?</b>' + CH(["도배 업체 고르는 법", "공사 순서가 왜 이래요?", "표준견적서가 뭐예요?"], []), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ align: "center", main: JJ("jj big") + '<b style="font-size:13px">무엇을 도와드릴까요?</b>' + CH(["도배 업체 고르는 법", "공사 순서가 왜 이래요?", "표준견적서가 뭐예요?"], []) }) },
+    { L: "B", name: "재재가 먼저 말하기 + 지금 할 일 하나", pick: "추천 · ui1201", pc: "<b>좋음</b> 주고받기가 바로 시작, 지금 ui1201의 \"재재 먼저 말하기\"와 같음<br><b>아쉬움</b> 상태별 첫 말을 다 정해야 함(12번 묶음 값이 있으면 쉬움)",
+      ref: "참고: 토스 · 듀오링고 \"오늘 할 일\" 하나만",
+      web: WEB({ main: M("서전체 님, 목공이 끝났어요. 이제 <b>도배 차례</b>예요.") + HL("지금 할 일: <b>마루와벽 · 한빛도배가 실측 날짜를 냈어요</b> — 12.03(목) 오전 · 12.04(금) 오후", "날짜 고르기") + CH(["왜 도배가 다음이에요?", "업체 비교해 줘"], []), side: '<div class="st">공정별 진행</div>' + PLAN + MONEY }),
+      ph: PH({ main: M("서전체 님, 목공이 끝났어요. 이제 <b>도배 차례</b>예요.") + HL("지금 할 일: <b>업체 2곳이 실측 날짜를 냈어요</b>", "날짜 고르기") + CH(["왜 도배가 다음이에요?"], []) }) },
+    { L: "C", name: "요약 카드 먼저, 대화는 아래", pc: "<b>좋음</b> 한눈에 상태<br><b>아쉬움</b> 다시 대시보드처럼 보여 \"비서 주 화면\" 방향과 멀어짐",
+      ref: "참고: 배달앱 주문 상세",
+      web: WEB({ align: "top", main: `<div class="card"><div class="row"><b>노원구 아파트 · 목공 → 도배</b><span class="r bd b">3/8</span></div>${SEG(8, 3, 1)}<div class="mu">표준견적서 789만 원 · 최종 162만 원(목공)</div></div>` + `<div style="flex:1"></div>` + M("다음은 도배 실측 날짜 고르기예요."), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ align: "top", main: `<div class="card"><b>노원구 아파트</b>${SEG(8, 3, 1)}<div class="mu">목공 → 도배 · 789만 원</div></div><div style="flex:1"></div>` + M("다음은 도배 실측 날짜 고르기예요.") }) },
+  ] });
+
+const LISTCARD = (name, sub, body, h = 150) => `<div class="card" style="height:${h}px;display:flex;flex-direction:column;gap:2px"><div class="row"><b style="font-size:1.1em">${name}</b><span class="r">›</span></div><div class="mu">${sub}</div>${body}</div>`;
+const BODY_A1 = `<div><b>목공</b> <span class="mu">끝</span>${SEG(8, 8)}</div><div><b>도배</b> <span class="mu">실측 잡는 중 · 업체 2/3</span>${SEG(8, 2, 1)}</div><div style="margin-top:auto"><b>도배 실측 날짜를 골라 주세요</b></div>`;
+const BODY_A2 = `<div><b>마루</b> <span class="mu">업체 찾기 · 0/3</span>${SEG(8, 0, 1)}</div><div><b>목공</b> <span class="mu">업체 찾기 · 1/3</span>${SEG(8, 0, 1)}</div><div style="margin-top:auto"><b>업체를 골라 실측을 요청하세요</b></div>`;
+T.push({ n: 5, title: "내 공사 목록 카드 — 같은 크기 안에 진행 보이기", why: '<span class="tag fb">11/30</span> 카드 크기 통일, 자세한 건 호버, 지역 대신 아파트명, 확인한 업체 수, \'업체 고르기\' · \'표준견적서 새로 받기\' 빼고 \'채팅하러 가기\' 버튼',
+  rec: '<b>추천 A</b> — 지금 막대 모양을 살리고 높이 고정 + 맨 아래 "다음 할 일" 한 줄 + \'채팅하러 가기\'. 정렬은 공사 시작 예정일. 막대 칸은 12번 묶음 값 위치로만(새 계산 없음).',
+  opts: [
+    { L: "A", name: "공정마다 한 줄 막대 (지금 모양 정리)", pick: "추천", pc: "<b>좋음</b> 공정 2~3개까지 같은 높이, 공정별 상태 바로 보임<br><b>아쉬움</b> 공정 4개 이상이면 \"외 2개\"로 줄임",
+      ref: "참고: 택배 배송 단계 막대, 깃허브 프로젝트 진행 막대",
+      web: WEB({ head: false, input: false, align: "top", main: `<div class="row"><b style="font-size:13px">내 공사</b><span class="r mu">공사 시작 빠른 순</span></div><div class="grid2">${LISTCARD("노원 롯데캐슬 84㎡", "도배 · 목공 · 업체 3곳 확인", BODY_A1)}${LISTCARD("노원 래미안 59㎡", "마루 · 목공 · 업체 1곳 확인", BODY_A2)}</div><div class="grid2"><span class="btn o">채팅하러 가기</span><span class="btn o">채팅하러 가기</span></div>` }),
+      ph: PH({ title: "내 공사", bar: false, input: false, tab: "내 공사", align: "top", headHtml: '<div class="phead">내 공사</div>', main: `<div class="mu">2건 · 공사 시작 빠른 순</div>${LISTCARD("노원 롯데캐슬 84㎡", "도배 · 목공 · 업체 3곳 확인", BODY_A1, 140)}<span class="btn o">채팅하러 가기</span>${LISTCARD("노원 래미안 59㎡", "마루 · 목공", BODY_A2, 140)}` }) },
+    { L: "B", name: "전체 단계 한 줄 + 다음 할 일", pc: "<b>좋음</b> 가장 단순, 공정 수와 상관없음<br><b>아쉬움</b> 공정마다 단계가 다를 때 가장 늦은 공정 기준이라 정보가 숨음",
+      ref: "참고: 배달앱 주문 상태 점",
+      web: WEB({ head: false, input: false, align: "top", main: `<b style="font-size:13px">내 공사</b><div class="grid2">${LISTCARD("노원 롯데캐슬 84㎡", "도배 · 목공 · 업체 3곳 확인", `${SEG(7, 2, 1)}<b style="color:var(--blue700)">실측 잡는 중</b><div style="margin-top:auto">다음: 도배 실측 날짜 고르기</div>`)}${LISTCARD("노원 래미안 59㎡", "마루 · 목공", `${SEG(7, 0, 1)}<b style="color:var(--blue700)">업체 찾기</b><div style="margin-top:auto">다음: 업체 고르기</div>`)}</div>` }),
+      ph: PH({ bar: false, input: false, tab: "내 공사", align: "top", headHtml: '<div class="phead">내 공사</div>', main: `${LISTCARD("노원 롯데캐슬 84㎡", "도배 · 목공 · 업체 3곳 확인", `${SEG(7, 2, 1)}<b style="color:var(--blue700)">실측 잡는 중</b><div style="margin-top:auto">다음: 도배 실측 날짜 고르기</div>`, 120)}${LISTCARD("노원 래미안 59㎡", "마루 · 목공", `${SEG(7, 0, 1)}<b style="color:var(--blue700)">업체 찾기</b>`, 120)}` }) },
+    { L: "C", name: "원형 진행률 + 공정 칩", pc: "<b>좋음</b> 눈에 띔<br><b>아쉬움</b> %는 뜻이 모호(무엇의 45%?), 숫자를 만들려면 calc 규칙이 하나 더 필요",
+      ref: "참고: 운동 앱 링",
+      web: WEB({ head: false, input: false, align: "top", main: `<b style="font-size:13px">내 공사</b><div class="grid2">${LISTCARD("노원 롯데캐슬 84㎡", "공사 시작 12.08", `<div class="row" style="margin-top:6px"><div class="ring"><i>45%</i></div>${CH(["목공 ✓", "도배 ⋯"], [])}</div><div class="mu" style="margin-top:auto">업체 3곳 확인</div>`)}${LISTCARD("노원 래미안 59㎡", "공사 시작 미정", `<div class="row" style="margin-top:6px"><div class="ring" style="background:conic-gradient(var(--blue600) 0 10%,var(--g200) 10% 100%)"><i>10%</i></div>${CH(["마루", "목공"], [])}</div>`)}</div>` }),
+      ph: PH({ bar: false, input: false, tab: "내 공사", align: "top", headHtml: '<div class="phead">내 공사</div>', main: `${LISTCARD("노원 롯데캐슬 84㎡", "공사 시작 12.08", `<div class="row" style="margin-top:6px"><div class="ring"><i>45%</i></div>${CH(["목공 ✓", "도배 ⋯"], [])}</div>`, 110)}${LISTCARD("노원 래미안 59㎡", "공사 시작 미정", `<div class="row" style="margin-top:6px"><div class="ring" style="background:conic-gradient(var(--blue600) 0 10%,var(--g200) 10% 100%)"><i>10%</i></div></div>`, 110)}` }) },
+  ] });
+
+T.push({ n: 6, title: "선택지 1~4 번호 대신", why: '<span class="tag fb">11/30</span> "번호 말고 이걸로" — 가리킨 것이 확인 필요였음. 확정 · 미정이 생기면 대화에 점 표시',
+  rec: '<b>추천</b> 하나 고르기 = A 칩, 여러 개 · 기준 = B 체크리스트, 날짜처럼 큰 것 = C (웹 가운데 창 · 폰 아래 시트). 지난 카드는 접어 두고 눌러서 다시 열기.',
+  opts: [
+    { L: "A", name: "답 아래 칩 (하나 고르기)", pick: "추천", pc: "<b>좋음</b> 누르면 내 말로 남아 히스토리가 됨, 칩에 쉬운 말 설명<br><b>아쉬움</b> 여러 개 고르기엔 안 맞음",
+      ref: "참고: 카카오 챗봇 바로가기 버튼, ChatGPT 후속 질문",
+      web: WEB({ main: M(TG("도배") + "<br>벽지는 어떤 걸로 할까요?") + CH(["합지 (싸고 무난)", "실크 (닦기 쉬움)", "잘 몰라요"], [0]) + ME("합지") + M("좋아요. 합지로 표준견적서를 다시 맞출게요."), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: M("벽지는 어떤 걸로 할까요?") + CH(["합지 (싸고 무난)", "실크 (닦기 쉬움)", "잘 몰라요"], [0]) + ME("합지") }) },
+    { L: "B", name: "체크리스트 카드 (여러 개)", pick: "같이", pc: "<b>좋음</b> 멘토가 말한 \"업체 고를 때 체크리스트\"와 같음, 미정 개수로 점 표시<br><b>아쉬움</b> 카드 종류가 하나 늘어남",
+      ref: "참고: 숨고 요청서 체크 항목",
+      web: WEB({ main: HL("<b>도배 업체 고를 때 볼 것</b><br>☑ 실측 날짜가 목공 끝난 뒤인가<br>☑ 표준견적서와 차이를 설명하는가<br>☐ 리뷰 3개 이상", "이 기준으로 업체 보기") + `<div class="row mu"><span class="dot"></span> 미정 1개</div>`, side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: HL("<b>도배 업체 고를 때 볼 것</b><br>☑ 목공 끝난 뒤 실측<br>☑ 표준견적서와 차이 설명<br>☐ 리뷰 3개 이상", "이 기준으로 보기") + `<div class="row mu"><span class="dot"></span> 미정 1개</div>` }) },
+    { L: "C", name: "날짜는 웹 가운데 창 · 폰 아래 시트", pc: "<b>좋음</b> 날짜 · 업체처럼 고를 게 많을 때 좋음<br><b>아쉬움</b> 대화가 잠깐 가려짐",
+      ref: "참고: 숙소 앱 날짜 고르기 시트",
+      web: WEB({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b>", "날짜 고르기"), side: '<div class="st">공정별 진행</div>' + PLAN,
+        over: `<div class="scrim"></div><div class="modal"><b>한빛도배 · 실측 날짜</b>${CH(["12.03(목) 오전", "12.03(목) 오후", "12.04(금) 오전"], [1])}<div class="mu">고르면 업체에 바로 확정돼요</div><span class="btn">이 날로 정하기</span></div>` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>한빛도배 · 실측 날짜</b>${CH(["12.03 오전", "12.03 오후", "12.04 오전"], [1])}<span class="btn">이 날로 정하기</span></div>` }) },
+  ] });
+
+const SLOTS = `<div class="row"><span class="card" style="flex:1;padding:4px">한빛 ✓</span><span class="card" style="flex:1;padding:4px">새벽 ✓</span><span class="card mu" style="flex:1;padding:4px;border-style:dashed">빈칸</span></div>`;
+const CAND = `<div class="card"><div class="row"><b>하늘도배</b><span class="bd b">바로 확정</span></div><div class="mu">가견적 128만 원 · 2.1km · 리뷰 14</div></div><div class="card"><b>초록벽지</b><div class="mu">가견적 135만 원 · 3.4km</div></div>`;
+T.push({ n: 7, title: "업체 고르기 — 공정별 3칸", why: '<span class="tag fb">11/30</span><span class="tag now">세션 진행 중</span> 오른쪽 칸에서 도배 · 목공 · 마루, 공정마다 동시에 3곳. 고르는 것 자체엔 재재가 말하지 않고, 실측 요청 뒤에 말함',
+  rec: '<b>추천 A</b> 담기 · 요청 단계, 실측 견적서가 다 오면 C 비교표로 확정. 담은 업체는 상태와 상관없이 칸에 남겨 뺄 수 있게(11/29 "state ok 아니면 사라짐" 같이 해결).',
+  opts: [
+    { L: "A", name: "공정별 칸 3개 + 아래 후보", pick: "추천", pc: "<b>좋음</b> 백엔드 SLOTS=3 그대로, 빈칸이 \"더 담을 수 있음\"을 보여 줌<br><b>아쉬움</b> 공정 바꾸기는 위 칩으로",
+      ref: "참고: 집닥 · 숨고 \"여러 업체 견적 비교\" 담기",
+      web: WEB({ todo: "업체 담기", main: BASECHAT + M("도배 업체를 담아 주세요. 3곳까지 한 번에 실측을 요청할 수 있어요."), side: `<div class="row"><span class="st">업체 고르기 · 도배</span><span class="r mu">2/3</span></div>${SLOTS}${CAND}<span class="btn">2곳에 실측 요청</span>` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><div class="row"><b>업체 고르기 · 도배</b><span class="r mu">2/3</span></div>${SLOTS}${CAND}<span class="btn">2곳에 실측 요청</span></div>` }) },
+    { L: "B", name: "공정 칩 + 한 목록", pc: "<b>좋음</b> 공정이 많아도 칩만 늘어남<br><b>아쉬움</b> 담은 3곳이 안 보여 \"몇 곳 담았지?\" 헷갈림",
+      ref: "참고: 쇼핑 앱 카테고리 칩",
+      web: WEB({ todo: "업체 담기", main: BASECHAT, side: `<span class="st">업체 고르기</span>${CH(["도배 2/3", "목공 1/3", "마루 0/3"])}${CAND}` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>업체 고르기</b>${CH(["도배 2/3", "목공 1/3", "마루 0/3"])}${CAND}</div>` }) },
+    { L: "C", name: "담은 업체 비교표", pc: "<b>좋음</b> 실측 견적서가 온 뒤 확정할 때 좋음<br><b>아쉬움</b> 고르기 전에는 정보가 적음",
+      ref: "참고: 다나와 · 보험 비교표",
+      web: WEB({ todo: "업체 확정", main: BASECHAT + M("도배 실측 견적서 3곳이 다 왔어요. 오른쪽에서 비교해 보세요."), side: `<span class="st">도배 비교</span><div class="card"><table class="t"><tr><th></th><th>한빛</th><th>새벽</th><th>하늘</th></tr><tr><td>실측 견적</td><td>128</td><td>131</td><td>135</td></tr><tr><td>표준 대비</td><td>+12</td><td>+15</td><td>+19</td></tr><tr><td>공사 기간</td><td>2일</td><td>2일</td><td>3일</td></tr><tr><td>리뷰</td><td>14</td><td>6</td><td>21</td></tr></table><div class="mu">단위 만 원 · 부가세 포함</div></div><span class="btn">한빛도배로 확정</span>` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>도배 비교</b><table class="t"><tr><th></th><th>한빛</th><th>새벽</th><th>하늘</th></tr><tr><td>견적</td><td>128</td><td>131</td><td>135</td></tr><tr><td>기간</td><td>2일</td><td>2일</td><td>3일</td></tr></table><div class="mu">만 원 · 부가세 포함</div><span class="btn">한빛도배로 확정</span></div>` }) },
+  ] });
+
+T.push({ n: 8, title: "실측 완료 기준 · 실측 견적서 받기", why: '<span class="tag mt">멘토</span><span class="tag flow">플로우</span> 실측 완료 = 업체가 견적서 보냄 + 고객 확인. 지금은 visited(실측 받음)와 quoted(견적서 옴)가 나뉘어 있음',
+  rec: '<b>추천: 업체는 A로 보내고, 고객에겐 B 카드로 보임</b> — visited는 화면에서 숨기고 quoted + 고객 \'확인했어요\' = 실측 완료. 업체가 안 온 경우만 고객 쪽 "업체가 안 왔어요" 단추 남기기.',
+  opts: [
+    { L: "A", name: "업체 화면에서 파일 + 칸 4개", pick: "추천", pc: "<b>좋음</b> AGENTS 1장 규칙 그대로, 지금 구조 재사용, 합계 · 부가세는 calc<br><b>아쉬움</b> 업체가 업체 화면을 따로 열어야 함",
+      ref: "참고: 숨고 고수 견적 보내기(금액 + 메시지 + 파일)",
+      web: WEB({ who: "vendor", nav: "일감", head: false, input: false, align: "top", main: `<div class="col" style="width:66%;margin:0 auto"><b style="font-size:13px">노원구 아파트 · 도배 실측 견적서 보내기</b><div class="field">📎 견적서_노원구아파트.pdf</div><div class="field"><span class="lb">낼 금액</span><br>1,280,000원</div><div class="grid2"><div class="field"><span class="lb">부가세</span><br>별도</div><div class="field"><span class="lb">공사 기간</span><br>2일</div></div><div class="field"><span class="lb">유효기간</span><br>12.20(일)까지</div><span class="btn">고객에게 보내기</span></div>` }),
+      ph: PH({ title: "실측 견적서 보내기", bar: false, input: false, align: "top", main: `<div class="mu">업체 화면 · 노원구 아파트 · 도배</div><div class="field">📎 견적서.pdf</div><div class="field"><span class="lb">낼 금액</span><br>1,280,000원</div><div class="grid2"><div class="field"><span class="lb">부가세</span><br>별도</div><div class="field"><span class="lb">기간</span><br>2일</div></div><div class="field"><span class="lb">유효기간</span><br>12.20까지</div><span class="btn" style="margin-top:auto">고객에게 보내기</span>` }) },
+    { L: "B", name: "업체방에 견적서 카드 → 고객 확인", pc: "<b>좋음</b> 멘토가 말한 \"업체 채팅 = 올리고 확인하는 공간\"과 같음, '확인했어요'가 곧 실측 완료<br><b>아쉬움</b> 업체방이 먼저 있어야 함(2번에 걸림)",
+      ref: "참고: 카톡 파일 카드, 크몽 견적서 카드",
+      web: WEB({ nav: "채팅", head: false, ph: "한빛도배에게 메시지", main: `<div class="mu">한빛도배 · 도배</div><div class="me" style="align-self:flex-start;background:#fff;border:1px solid var(--g200)">실측 견적서 보내드려요</div><div class="card" style="width:60%"><b>📄 실측 견적서 v1</b><div class="mu">128만 원 · 부가세 별도 · 2일 · 12.20까지</div><span class="pill f">확인했어요</span><span class="pill">자세히</span></div>` + M("표준견적서보다 <b>12만 원</b> 높아요. 벽지 2롤이 더 들어갔어요.") }),
+      ph: PH({ title: "한빛도배", bar: false, ph: "메시지", main: `<div class="me" style="align-self:flex-start;background:#fff;border:1px solid var(--g200)">실측 견적서 보내드려요</div><div class="card"><b>📄 실측 견적서 v1</b><div class="mu">128만 원 · 부가세 별도 · 2일</div><span class="pill f">확인했어요</span><span class="pill">자세히</span></div>` }) },
+    { L: "C", name: "문자 링크로 로그인 없이 올리기", pc: "<b>좋음</b> 업체 부담 가장 적음<br><b>아쉬움</b> 바깥 문자 발송 없음(아직), 새 보안 검토 필요 → 발표 전엔 무리",
+      ref: "참고: 택배 사진 링크, 전자서명 링크",
+      web: WEB({ who: "guest", nav: "", head: false, input: false, align: "top", main: `<div class="col" style="width:58%;margin:0 auto"><div class="warnbox">이 링크는 48시간 동안만 열려요</div><b>노원구 아파트 · 도배 실측 견적서</b><div class="field">📎 사진 찍어 올리기</div><div class="field"><span class="lb">낼 금액</span><br>원</div><span class="btn">보내기</span></div>` }),
+      ph: PH({ title: "믿집 · 견적서 올리기", bar: false, input: false, align: "top", main: `<div class="warnbox">링크는 48시간 동안만 열려요</div><div class="field">📎 사진 찍어 올리기</div><div class="field"><span class="lb">낼 금액</span><br>원</div><span class="btn" style="margin-top:auto">보내기</span>` }) },
+  ] });
+
+const WARN = '<div class="warnbox">12.03(목) 오후는 목공 마무리 점검과 겹쳐요. 목공이 끝난 뒤인 <b>12.04(금)</b>이 좋아요.</div>';
+T.push({ n: 9, title: "공정 사이 날짜 점검 — 재재가 언제 끼어드나", why: '<span class="tag mt">멘토</span><span class="tag now">calc.progress.check_days</span> 12일 도배 · 목공 실측이 둘 다 오후 → 재재가 알려 줌. 점검은 calc · schedule.service, 재재는 말만',
+  rec: '<b>추천 B + A</b> — 같은 반나절 겹침 · 순서 어김은 수락 화면 경고(B), 그 뒤 생긴 변경은 재재 알림(A). 같은 업체 일정 겹침만 지금처럼 409로 막기.',
+  opts: [
+    { L: "A", name: "정해진 뒤 재재가 알림", pc: "<b>좋음</b> 만들기 쉬움, 비서다움<br><b>아쉬움</b> 이미 수락한 뒤라 되돌리기 번거로움",
+      ref: "참고: 구글 캘린더 \"일정 겹침\" 알림",
+      web: WEB({ main: BASECHAT + HL("⚠ <b>12.03(목) 오후</b>에 도배 실측과 목공 점검이 겹쳐요. 한빛도배에 다른 시간을 물어볼까요?", "다른 시간 물어보기", "괜찮아요"), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: BASECHAT + HL("⚠ <b>12.03 오후</b>에 도배 실측과 목공 점검이 겹쳐요.", "다른 시간 물어보기", "괜찮아요") }) },
+    { L: "B", name: "고객이 수락할 때 경고 + 다른 날 제안", pick: "추천", pc: "<b>좋음</b> 결정하는 순간에 알려 줌, 막지는 않음(사람이 고름)<br><b>아쉬움</b> 수락 창마다 점검 결과를 불러와야 함",
+      ref: "참고: 항공권 \"환승 시간이 짧아요\" 경고",
+      web: WEB({ main: BASECHAT + HL("지금 할 일: <b>도배 실측 날짜를 골라 주세요</b>", "날짜 고르기"), side: '<div class="st">공정별 진행</div>' + PLAN,
+        over: `<div class="scrim"></div><div class="modal"><b>한빛도배 · 실측 날짜</b>${CH(["12.03(목) 오후", "12.04(금) 오전"], [1])}${WARN}<span class="btn">12.04(금) 오전으로 정하기</span></div>` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>한빛도배 · 실측 날짜</b>${CH(["12.03 오후", "12.04 오전"], [1])}${WARN}<span class="btn">12.04 오전으로 정하기</span></div>` }) },
+    { L: "C", name: "업체가 날짜를 낼 때부터 막기", pc: "<b>좋음</b> 겹침이 아예 안 생김(409 규칙과 같은 결)<br><b>아쉬움</b> 고객의 다른 업체 일정을 업체가 간접적으로 알게 됨, 너무 막으면 날짜가 없음",
+      ref: "참고: 병원 예약 마감 칸",
+      web: WEB({ who: "vendor", nav: "일정", head: false, input: false, align: "top", main: `<div class="col" style="width:62%;margin:0 auto"><b style="font-size:13px">노원구 아파트 · 실측 날짜 내기</b><div class="chips"><span class="chip x">12.03 오후</span><span class="chip on">12.04 오전</span><span class="chip">12.04 오후</span></div><div class="mu">고객의 다른 공사와 겹치는 반나절은 고를 수 없어요</div><span class="btn">날짜 보내기</span></div>` }),
+      ph: PH({ title: "실측 날짜 내기", bar: false, input: false, align: "top", main: `<div class="mu">업체 화면 · 노원구 아파트</div><div class="chips"><span class="chip x">12.03 오후</span><span class="chip on">12.04 오전</span><span class="chip">12.04 오후</span></div><div class="mu">겹치는 반나절은 고를 수 없어요</div><span class="btn" style="margin-top:auto">날짜 보내기</span>` }) },
+  ] });
+
+T.push({ n: 10, title: "새 업체 더 알아보기 (업체가 안 온 경우 포함)", why: '<span class="tag mt">멘토</span><span class="tag flow">플로우</span> 빈칸 · 꽉 참 · 확정 뒤 · 업체가 안 옴 네 경우',
+  rec: '<b>추천 B</b> — 시연 예외 흐름(업체가 안 옴 → 새 업체)을 B로 보여 주고, 실제 담기 · 빼기는 A 규칙 그대로.',
+  opts: [
+    { L: "A", name: "칸 규칙만 (빈칸이면 추가, 꽉 차면 하나 빼기)", pc: "<b>좋음</b> 백엔드 removed · 다시 고르기 이미 있음<br><b>아쉬움</b> 고객이 스스로 알아채야 함",
+      ref: "참고: 장바구니 \"한 개 빼고 담기\"",
+      web: WEB({ todo: "업체 바꾸기", main: BASECHAT, side: `<div class="row"><span class="st">업체 · 도배</span><span class="r mu">3/3</span></div><div class="card"><div class="row"><b>새벽도배</b><span class="r bd w">답 없음 24시간</span></div><span class="pill">빼고 다른 업체 담기</span></div><div class="card"><b>한빛도배</b> <span class="bd ok">날짜 냄</span></div><div class="card"><b>하늘도배</b> <span class="bd ok">날짜 냄</span></div>` }),
+      ph: PH({ main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><div class="row"><b>업체 · 도배</b><span class="r mu">3/3</span></div><div class="card"><div class="row"><b>새벽도배</b><span class="r bd w">답 없음</span></div><span class="pill">빼고 다른 업체 담기</span></div><div class="card"><b>한빛도배</b></div></div>` }) },
+    { L: "B", name: "재재가 제안 → 고르는 칸만 열어 줌", pick: "추천", pc: "<b>좋음</b> 기한 일(sweep_jobs)이 이미 있어 알릴 근거가 있음, 재재는 쓰기 권한 없음 규칙 지킴<br><b>아쉬움</b> 상황별 문구 정리 필요",
+      ref: "참고: 배달앱 \"가게가 주문을 못 받아요 → 다른 가게 보기\"",
+      web: WEB({ main: BASECHAT + HL("새벽도배가 하루 동안 답이 없어요. 가까운 다른 도배 업체 <b>2곳</b>을 볼까요? 담기는 직접 눌러 주세요.", "업체 보기", "조금 더 기다릴게요"), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: BASECHAT + HL("새벽도배가 하루 동안 답이 없어요. 다른 도배 업체 <b>2곳</b>을 볼까요?", "업체 보기", "더 기다릴게요") }) },
+    { L: "C", name: "다음 업체에 자동 요청", pc: "<b>좋음</b> 고객 손이 제일 덜 감<br><b>아쉬움</b> 사람이 누른 요청으로만 바뀐다는 규칙(AGENTS 3 · 4장)과 맞지 않음 → 안 함",
+      ref: "참고: 택시 앱 자동 다시 부르기",
+      web: WEB({ main: BASECHAT + M("새벽도배가 답이 없어서 <b>초록벽지</b>에 대신 요청할게요. 24시간 안에 말씀 없으면 그대로 보내요."), side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: BASECHAT + M("답이 없어서 <b>초록벽지</b>에 대신 요청할게요.") }) },
+  ] });
+
+const LINES = `<div>도배 · 실크 · 방 3 + 거실 <span class="r" style="float:right">1,820,000원</span></div><div>목공 · 방문 3 <span style="float:right">1,540,000원</span></div><div>철거 · 정리 <span style="float:right">760,000원</span></div>`;
+T.push({ n: 11, title: "로그인 전 표준견적서 → 가입", why: '<span class="tag fb">11/30 · 12/1 #3 · #11-2</span> \'업체 보기\' 없애고 "가입하고 재재와 이어 하기" 하나로',
+  rec: '<b>추천 A + C 말풍선</b> — 합계 + 흐린 줄 + 재재 한 줄 + 버튼 하나.',
+  opts: [
+    { L: "A", name: "합계는 보이고 줄은 흐리게", pick: "추천", pc: "<b>좋음</b> 가치를 먼저 보여 줌, 버튼 하나<br><b>아쉬움</b> 흐린 줄이 \"숨긴다\"는 인상 → \"가입하면 줄마다 설명\" 문구",
+      ref: "참고: 부동산 앱 시세 일부 공개, 뉴스 앱 미리보기",
+      web: WEB({ who: "guest", nav: "인테리어 받기", head: false, input: false, align: "top", main: `<div class="col" style="width:62%;margin:0 auto"><span class="mu">노원구 아파트 · 도배 · 목공 표준견적서 (부가세 포함)</span><span class="money">412만 원</span><div class="blur">${LINES}</div>${M("가입하면 줄마다 쉬운 말로 설명하고, 목공 → 도배 순서로 업체 찾기를 도와드릴게요.")}<span class="btn">가입하고 재재와 이어 하기</span></div>` }),
+      ph: PH({ title: "표준견적서", bar: false, input: false, align: "top", main: `<span class="mu">도배 · 목공 (부가세 포함)</span><span class="money">412만 원</span><div class="blur">${LINES}</div>${M("가입하면 줄마다 설명해 드릴게요.")}<span class="btn" style="margin-top:auto">가입하고 재재와 이어 하기</span>` }) },
+    { L: "B", name: "다 보여 주고 저장할 때 가입", pc: "<b>좋음</b> 믿음이 가장 큼<br><b>아쉬움</b> 다음 단계(재재)로 갈 이유가 약함",
+      ref: "참고: 계산기형 견적 사이트",
+      web: WEB({ who: "guest", nav: "인테리어 받기", head: false, input: false, align: "top", main: `<div class="col" style="width:62%;margin:0 auto"><span class="mu">표준견적서 (부가세 포함)</span><span class="money">412만 원</span>${LINES}<span class="btn o">이 견적 저장하기</span></div>` }),
+      ph: PH({ title: "표준견적서", bar: false, input: false, align: "top", main: `<span class="money">412만 원</span>${LINES}<span class="btn o" style="margin-top:auto">이 견적 저장하기</span>` }) },
+    { L: "C", name: "합계만 + 재재 미리보기", pc: "<b>좋음</b> \"재재와 이어 하기\"가 분명<br><b>아쉬움</b> 줄 내역을 못 봐 표준견적서 믿음이 약해짐",
+      ref: "참고: 상담 앱 첫 메시지 미리보기",
+      web: WEB({ who: "guest", nav: "인테리어 받기", head: false, input: false, align: "top", main: `<div class="col" style="width:62%;margin:0 auto"><span class="money">412만 원</span>${HL("가입하면 목공 → 도배 순서로 업체 찾기를 도와드릴게요.")}<span class="btn">가입하고 이어 하기</span></div>` }),
+      ph: PH({ title: "표준견적서", bar: false, input: false, align: "top", main: `<span class="money">412만 원</span>${HL("가입하면 목공 → 도배 순서로 도와드릴게요.")}<span class="btn" style="margin-top:auto">가입하고 이어 하기</span>` }) },
+  ] });
+
+const STEPCARD = (n, done, labels, now) => `<div class="card"><div class="row"><b>2. 도배</b><span class="r bd b">${done + 1}/${n}</span></div>${SEG(n, done, 1)}<div><b>${now}</b></div><div class="mu">${labels}</div></div>`;
+T.push({ n: 12, title: "공정 상태 묶음 (visit 13개 → 화면 · 재재가 쓸 값)", why: '<span class="tag flow">플로우 핵심</span> 플랜 · 카드 막대 · 재재 첫 말 · 날짜 점검이 다 이 값에 걸림. 백엔드 상태는 그대로 두고 묶은 값만 내려주기',
+  rec: '<b>추천 A</b> — 묶음표(13 → 7)를 서버 한 곳(service 공개 함수)에 두고 목록 API · 공정별 진행 칸 · 재재가 같이 씀. 이게 먼저 정해져야 1 · 4 · 5 · 9가 같은 말을 함.',
+  opts: [
+    { L: "A", name: "7단계", pick: "추천", pc: "<b>좋음</b> 12/1 정리안 그대로, 멘토 시연 흐름 5단계와 1:1<br><b>아쉬움</b> \"답 기다림 · 날짜 고르기\" 구분은 다음 할 일 글로",
+      ref: "업체 찾기 → 실측 잡는 중 → 실측 견적 받음 → 업체 확정 → 공사 날짜 잡는 중 → 공사 중 → 끝(최종견적서)",
+      web: WEB({ main: BASECHAT, side: '<div class="st">공정별 진행</div>' + TC(1, "목공", "7/7", 100, "끝 · 최종견적서 받음", "", 1) + STEPCARD(7, 1, "업체 찾기 → <b>실측 잡는 중</b> → 실측 견적 → 확정 → 날짜 → 공사 → 끝", "실측 잡는 중 · 업체 2곳 날짜 냄") }),
+      ph: PH({ barHtml: '공정별 진행 <span class="s">목공 끝 · 도배 실측 잡는 중</span><span class="r">보기</span>', main: BASECHAT, over: `<div class="pscrim"></div><div class="sheet"><b>공정별 진행</b>${STEPCARD(7, 1, "업체 찾기 → <b>실측</b> → 견적 → 확정 → 날짜 → 공사 → 끝", "실측 잡는 중")}</div>` }) },
+    { L: "B", name: "4단계", pc: "<b>좋음</b> 카드에 가장 깔끔<br><b>아쉬움</b> 업체 확정 순간이 안 보임, 재재 첫 말이 뭉뚱그려짐",
+      ref: "견적 → 실측 → 공사 → 끝",
+      web: WEB({ main: BASECHAT, side: '<div class="st">공정별 진행</div>' + TC(1, "목공", "4/4", 100, "끝", "", 1) + STEPCARD(4, 1, "견적 → <b>실측</b> → 공사 → 끝", "실측") }),
+      ph: PH({ barHtml: '공정별 진행 <span class="s">목공 끝 · 도배 실측</span><span class="r">보기</span>', main: BASECHAT }) },
+    { L: "C", name: "지금 8단계 띠 그대로", pc: "<b>좋음</b> 고칠 것 없음<br><b>아쉬움</b> 공정이 둘이면 실측 뒤 5단계가 따로 갈라져 \"한 화면\" 방향과 안 맞음",
+      ref: "집 → … → 완료 (공정 둘이면 실측 뒤 5단계 따로)",
+      web: WEB({ main: BASECHAT, side: '<div class="st">공정별 진행</div>' + PLAN }),
+      ph: PH({ main: BASECHAT }) },
+  ] });
+
+/* ── 그리기 ── */
+document.getElementById("topics").innerHTML = T.map((t) => `
+<h2>${t.n}. ${t.title}</h2>
+<div class="topic"><div class="why">${t.why}</div>
+${t.opts.map((o) => `<div class="opt${o.pick ? " pick" : ""}">
+  <div><div class="h"><span class="letter">${o.L}</span>${o.name}${o.pick ? `<span class="pickmark">${o.pick}</span>` : ""}</div><div class="pc">${o.pc}</div><div class="ref">${o.ref}</div></div>
+  ${o.web}${o.ph}
+</div>`).join("")}
+<div class="rec">${t.rec}</div></div>`).join("");
+</script>
+</body>
+</html>

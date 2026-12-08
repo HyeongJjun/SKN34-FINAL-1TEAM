@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>AI 채팅 흐름 할 일 정리 (12/1)</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1c1f24; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 2mm; }
+  .sub { color: #5b6270; font-size: 9.5pt; margin-bottom: 5mm; }
+  h2 { font-size: 13pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid #1c1f24; }
+  h2 small { font-weight: normal; color: #5b6270; font-size: 9.5pt; margin-left: 2mm; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9.5pt; }
+  th, td { border: 1px solid #c9ced6; padding: 1.6mm 2mm; vertical-align: top; text-align: left; }
+  th { background: #f1f3f6; font-weight: 600; white-space: nowrap; }
+  tr { break-inside: avoid; }
+  ul { margin: 1mm 0 2mm; padding-left: 5mm; }
+  li { margin: 0.6mm 0; }
+  .step { border: 1px solid #c9ced6; border-left: 5px solid #2f6fdb; border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 2.5mm 0; break-inside: avoid; }
+  .step h3 { font-size: 11pt; margin: 0 0 1mm; }
+  .step h3 .no { display: inline-block; min-width: 7mm; color: #2f6fdb; }
+  .meta { font-size: 9pt; color: #5b6270; margin-top: 1mm; }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 0 1.8mm; border-radius: 1mm; margin-right: 1mm; border: 1px solid; }
+  .ok { color: #1d7a3e; border-color: #1d7a3e; }
+  .part { color: #a86400; border-color: #a86400; }
+  .new { color: #b3261e; border-color: #b3261e; }
+  .done { color: #2f6fdb; border-color: #2f6fdb; }
+  .decide { border-left-color: #a86400; }
+  .note { background: #f7f8fa; border-radius: 2mm; padding: 2.5mm 3.5mm; font-size: 9.5pt; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f3f6; padding: 0 1mm; border-radius: 1mm; }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>AI 채팅 흐름 · 업체 선정 · 일정 — 할 일 순서</h1>
+<div class="sub">12/1 회의 메모 정리 · 기준 설계: <code>docs/design/secretary-screen-spec.html</code>(비서 화면설계 초안) · 다음 멘토링 12/4(금) 18:30 · 발표 12/8</div>
+
+<div class="note">
+<b>한 줄 흐름</b><br>
+공정 고름 → 공사 순서 안내 → 플랜(공정별 상태) → 공정 누르면 오른쪽 패널에서 업체 3곳까지 → 실측 요청 + AI 반응 → 업체 날짜 제안 + AI 겹침 점검 → 고객 수락 → 실측 견적서 도착 = 실측 완료 → 업체 확정 → 공사 날짜(실측과 같은 흐름) → 최종견적서 = 공사 완료<br>
+옆길: 실측 뒤 다른 업체 더 보기 · 업체 일정 변경 요청
+</div>
+
+<h2>0단계 · 먼저 정할 것 <small>12/1~2, 이게 정해져야 화면 · 재재가 나눠서 감</small></h2>
+
+<div class="step decide">
+<h3><span class="no">0-1</span>공정별 상태 값</h3>
+<ul>
+<li>안: S0 업체 고르기 → S1 실측 요청 → S2 실측 날짜 → S3 견적 받음(=실측 완료) → S4 업체 확정 → S5 공사 날짜 → S6 공사 중 → S7 끝남(최종견적서)</li>
+<li><code>visit</code> 상태 13개 → 위 8개로 묶는 표 하나. 백 상태는 그대로, 화면 · 재재는 묶은 값만 사용</li>
+<li>플랜 아이콘 · 재재 첫 말 · 다음 할 일 버튼이 모두 이 값 하나로 정해짐</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> 비서 설계 1절 · 12/1 피드백 결정 A</div>
+</div>
+
+<div class="step decide">
+<h3><span class="no">0-2</span>실측 완료 · 공사 완료 기준</h3>
+<ul>
+<li>실측 완료 = 업체가 실측 견적서를 보낸 때(<code>quoted</code>). <code>visited</code>(실측 받음) 단계는 화면에서 숨김</li>
+<li>남은 질문: 고객이 견적서를 "확인"해야 완료로 볼지(11/30 멘토 의견) · '실측 받았어요' 버튼을 남길지</li>
+<li>공사 완료 = 업체가 최종견적서를 보낸 때</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> 비서 설계 0절 · 7절 질문 2</div>
+</div>
+
+<div class="step decide">
+<h3><span class="no">0-3</span>업체가 실측 견적서를 보내는 방법</h3>
+<ul>
+<li>① 업체 화면에서 파일(PDF · 엑셀 · 사진) + 칸 4개(금액 · 부가세 방식 · 공사 기간 · 유효기간) — 지금 구조 그대로</li>
+<li>② 문자 링크로 로그인 없이 올리기 — 바깥 발송 없음 · 보안 검토 필요</li>
+<li>추천: 발표 전엔 ①만</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-08 · 12/1 피드백 결정 C</div>
+</div>
+
+<div class="step decide">
+<h3><span class="no">0-4</span>채팅 복원 때 히스토리에 다시 그릴 컴포넌트</h3>
+<ul>
+<li>다시 그림(지난 상태로 고정, 버튼 잠김): 공사 순서 카드 · 실측 요청 보냄 카드 · 날짜 점검 결과 · 견적 도착 카드</li>
+<li>지금 상태로 다시 불러옴(누를 수 있음): 아직 안 끝난 선택지(버튼 · 체크), 날짜 수락 대기 카드</li>
+<li>안 남김: 패널 열기 같은 일회성 버튼 → 글 한 줄로만</li>
+<li>메시지마다 <code>component</code> 종류 + 만든 때 상태를 저장해 두고, 복원할 때 지금 상태와 비교해 잠금 여부 결정</li>
+</ul>
+<div class="meta"><span class="tag new">설계에 없음</span> 회의에서 새로 나온 것 · 1단계 메시지 형식에 바로 반영</div>
+</div>
+
+<h2>1단계 · 화면 틀 <small>탭 없애고 전체 채팅 하나</small></h2>
+
+<div class="step">
+<h3><span class="no">1</span>공정 탭 없애고 재재 채팅 하나 + 플랜</h3>
+<ul>
+<li>공정별 탭 제거 → 채팅 하나에 세 공정(목공 · 도배 · 마루) 레인</li>
+<li>처음 들어올 때 패널 자동으로 안 열고, 탭 포커스 없이 재재 첫 말부터</li>
+<li>선택지는 1~4 번호 대신 버튼 · 체크로 고르기</li>
+<li>확정 · 미정이 생기면 채팅에 점 표시</li>
+</ul>
+<div class="meta"><span class="tag done">시안 있음</span> ui1201 worktree <code>ProjectFlow.tsx</code>(<code>SHOW_TRADE_TABS=false</code>) · <code>ProjectBand.tsx</code>(<code>SHOW_TABS=false</code>), 커밋 안 함</div>
+</div>
+
+<div class="step">
+<h3><span class="no">2</span>첫 진입: 고른 공정의 공사 순서 안내</h3>
+<ul>
+<li>예: "목공 → 도배 → 마루 순서예요. 먼지 나는 목공 먼저, 마루는 마지막"</li>
+<li>순서 · 날짜는 <code>calc</code> 공정표, 재재는 말로 옮기기만</li>
+<li>이어서 목공 업체 → 도배 업체 → 마루 업체 차례로 안내</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-04 · S0 · 할 일 #12</div>
+</div>
+
+<div class="step">
+<h3><span class="no">3</span>플랜 리스트 + 공정별 상태 표시</h3>
+<ul>
+<li>공정마다 한 줄: 아이콘 · 체크로 업체 확정 · 실측 완료 등 표시(0-1 상태 값)</li>
+<li>레인 크기는 늘 같게, 진행은 막대 + 상태 칩</li>
+<li>남은 질문: 아이콘으로 여는 뷰 vs 늘 보이는 뷰</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> 비서 설계 P00 보드 · 할 일 #14</div>
+</div>
+
+<h2>2단계 · 업체 고르기</h2>
+
+<div class="step">
+<h3><span class="no">4</span>공정 누르면 오른쪽 패널에 업체 목록</h3>
+<ul>
+<li>레인(또는 재재 말풍선 '목공 업체 보기') → 오른쪽 패널 P01</li>
+<li>공정별 동시 컨택 최대 3곳, 4번째는 담기 막고 이유 보이기(백은 이미 <code>SLOTS = 3</code>, 넘으면 409)</li>
+<li>업체 카드 자체가 버튼('업체 고르기' 버튼 없음)</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> P01 · UC-05 · action <code>open_vendors:{공정}</code> · 마루 업체 · 가견적 단가는 아직 없음</div>
+</div>
+
+<div class="step">
+<h3><span class="no">5</span>실측 요청 보내기 → 재재 반응</h3>
+<ul>
+<li>보내기는 패널 안 버튼(사람이 누름)만, 재재는 DB에 안 씀</li>
+<li>반응 내용: 보낸 업체 · 답 기한(24시간) · 다음에 기다릴 것</li>
+<li>예: "목공 2곳에 보냈어요. 24시간 안에 답이 와요. 날짜가 오면 도배 일정과 겹치는지 같이 볼게요"</li>
+<li>만드는 곳: 상태 바꾸는 service가 같은 트랜잭션에 "재재 할 말" 행, 문장은 템플릿 + calc 값</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-06 · S1 · 재재 먼저 말하기 이벤트 · 할 일 #15</div>
+</div>
+
+<h2>3단계 · 실측 일정 · 실측 완료</h2>
+
+<div class="step">
+<h3><span class="no">6</span>업체 날짜 제안 → 재재 점검 → 고객 수락</h3>
+<ul>
+<li>점검(<code>calc</code> 순수 함수, 오늘 날짜는 인자): 공정 순서 · 다른 공정 날짜와 겹침 · 공휴일 · 일요일 · 고객 희망 기간 밖 · 답 기한 지남</li>
+<li>결과 세 가지: 괜찮아요 / 확인 필요 / 겹쳐요</li>
+<li>재재는 충돌을 알려 주기만, 자동 조율 안 함. 수락은 고객이 누름</li>
+<li>버전 충돌 · 동시 수락 · 일정 겹침은 409(<code>schedule.service</code>)</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-07 · 비서 설계 4절 날짜 체크 · 할 일 #16</div>
+</div>
+
+<div class="step">
+<h3><span class="no">7</span>업체 일정 변경 요청 → 변경 컴포넌트</h3>
+<ul>
+<li>업체가 정한 날짜를 바꾸자고 하면 채팅에 변경 카드(전 날짜 → 새 날짜 + 점검 결과 + 수락 · 거절)</li>
+<li>6번 점검 함수 재사용, 승인은 사람이 누른 요청으로만</li>
+</ul>
+<div class="meta"><span class="tag part">일부</span> 설계엔 첫 날짜 제안만 있고 "변경 요청" 카드는 없음 → 새로 더함</div>
+</div>
+
+<div class="step">
+<h3><span class="no">8</span>실측 완료 = 실측 견적서 도착</h3>
+<ul>
+<li>업체가 견적서 올리면(0-3 방식) S2 → S3, 재재가 "견적서가 왔어요" + 표준견적서와 비교 카드</li>
+<li>표준견적서와 실측견적서 차이를 재재가 설명(금액은 calc 값 그대로)</li>
+<li>비교 뒤 공정당 1곳 확정(사람이 누름), 나머지는 정중히 닫힘 → S4</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-08 · UC-09 · action <code>open_compare</code> · 할 일 #13-2 · #17</div>
+</div>
+
+<h2>4단계 · 공사 일정 · 공사 완료</h2>
+
+<div class="step">
+<h3><span class="no">9</span>공사 일정 잡기 = 실측 일정과 같은 흐름</h3>
+<ul>
+<li>업체 날짜 제안 → 재재 점검(6번 함수) → 고객 수락. 같은 컴포넌트 재사용</li>
+<li>공정 순서(목공 끝 → 도배 → 마루) · 다른 공정 공사 날짜 겹침 점검이 핵심</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-10 · S5 · 할 일 #19</div>
+</div>
+
+<div class="step">
+<h3><span class="no">10</span>공사 완료 = 최종견적서</h3>
+<ul>
+<li>업체가 최종견적서 올림 → 고객 확인 → S7, 재재 "공사가 끝났어요" + 리뷰</li>
+<li>최종견적서 테이블 · 업로드 없음 → migration 하나 필요(최종 금액 · 부가세 방식 · 끝난 날 · 파일)</li>
+<li>추가 금액 · 하자는 밖에서, 믿집은 최종견적서만</li>
+</ul>
+<div class="meta"><span class="tag ok">설계에 있음</span> UC-11 · 백 새로 필요 · 할 일 #20</div>
+</div>
+
+<h2>5단계 · 새 업체 더 알아보기</h2>
+
+<div class="step">
+<h3><span class="no">11</span>다른 업체 추가 흐름(실측 뒤 포함)</h3>
+<ul>
+<li>경우: 업체 거절 · 24시간 무응답 · 실측 뒤 견적이 마음에 안 듦 · 업체가 안 옴</li>
+<li>빈칸 있으면 바로 추가 / 3곳 꽉 차면 한 곳 빼고 추가 / 확정 뒤면 '다시 고르기'로</li>
+<li>재재는 "다른 업체를 볼까요?" 제안 → 패널 열기만, 담기는 사람이 누름</li>
+<li>남은 질문: 3곳 한도를 답 기다리는 곳만 셀지, 거절 · 무응답이면 자리가 비는지</li>
+</ul>
+<div class="meta"><span class="tag part">일부</span> UC-12는 실측 전 경우 위주 → 실측 뒤 · 업체가 안 옴 경우 더함 · 할 일 #21</div>
+</div>
+
+<h2>6단계 · 마무리 점검</h2>
+<ul>
+<li>채팅 복원: 새로고침 · 다시 들어오기에서 0-4 규칙대로 컴포넌트가 잠김 / 살아 있음</li>
+<li>시연 조종 화면(업체 날짜 제안 · 견적서 보냄 · 안 옴 버튼)으로 도배 → 도배+목공 → 마루 한 바퀴</li>
+<li>폰 360px 가로 스크롤 없음 · 버튼 40px 이상 · 409 · 권한(남의 것 404 · 역할 403) 테스트</li>
+</ul>
+
+<h2 class="pb">기존 비서 설계(secretary-screen-spec)에 들어간 기능</h2>
+<div class="sub">12/1 같은 날 만든 「믿집 비서 화면설계 초안」 기준. 오늘 회의 메모와 맞춰 봄</div>
+
+<table>
+<tr><th>구분</th><th>들어간 기능</th></tr>
+<tr><td>범위</td><td>공정 목공 · 도배 · 마루 3개(장판은 마루 안 선택지) · 탭 없이 전체 화면 하나에 공정 레인 · 업체 공정별 동시 3곳 · 실측 완료 = 실측 견적서 · 공사 완료 = 최종견적서</td></tr>
+<tr><td>공정 상태</td><td>S0~S7 8단계 + 안 함 · 취소. 상태마다 넘어가는 때(누가) · 재재 첫 말 · 보드 버튼 · 이어 붙일 코드 표</td></tr>
+<tr><td>화면 5개</td><td>H01 홈(인테리어 받기로 통일) · H02 공사 고르기 + 집 정보(본인인증식 한 칸씩) · H03 손님 결과 · 가입 유도 · P00 전체 화면(재재 채팅 + 공정 보드) · P01 업체 고르기 패널</td></tr>
+<tr><td>유스케이스</td><td>UC-01~13: 인테리어 시작 → 공정별 입력 → 표준견적서 · 가입 → 첫 진입 → 업체 담기 → 실측 요청 → 실측 날짜 → 실측 견적서 → 업체 확정 → 공사 날짜 → 공사 끝 → 업체 더 알아보기 → 아무 때나 질문</td></tr>
+<tr><td>비서 버튼(action)</td><td><code>open_vendors</code> 업체 보기 · <code>visit_draft</code> 실측 요청 초안 · <code>open_dates</code> 날짜 보기 · <code>open_compare</code> 견적 비교 · 다른 업체 보기 · <code>open_plan</code> 전체 공정표. 모두 DB에 안 씀, 패널 열기 · 초안까지만</td></tr>
+<tr><td>재재 먼저 말하기</td><td>실측 요청 보냄 · 업체 수락/거절 · 24시간 무응답 · 업체 날짜 제안(실측 · 공사) · 실측 견적서 · 최종견적서 도착</td></tr>
+<tr><td>날짜 체크(calc)</td><td>공정 순서 · 다른 공정 겹침 · 공휴일 · 일요일 · 희망 기간 밖 · 유효기간 · 답 기한 → 괜찮아요 / 확인 필요 / 겹쳐요</td></tr>
+<tr><td>채팅 화면</td><td>GPT 방식 스크롤(질문 위로, 아래 답 공간) · 이름표 대신 시간 줄 · 자동 답변 출처 숨김 · 채팅 위 예시 문장 빼기 · '?' 도움말 깨짐 고치기</td></tr>
+<tr><td>수정 목록</td><td>12/1 화면 수정 19개(탭 없애기 · AI 채팅에 묻기 빼기 · 문구 · 입력 칸 · 마루 업체 등)</td></tr>
+</table>
+
+<h3 style="font-size:11pt;margin:4mm 0 1mm">회의 메모와 맞춰 본 결과</h3>
+<table>
+<tr><th>회의 메모</th><th>설계</th><th>비고</th></tr>
+<tr><td>탭 없애고 전체 채팅 하나</td><td><span class="tag ok">있음</span></td><td>ui1201 시안에 화면까지 반영(커밋 안 함)</td></tr>
+<tr><td>선택지 버튼 · 체크로 고르기</td><td><span class="tag part">일부</span></td><td>체크리스트는 패널에만, 채팅 선택지 버튼화 · 점 표시는 피드백 #13-1에만</td></tr>
+<tr><td>첫 진입 공사 순서 안내</td><td><span class="tag ok">있음</span></td><td>UC-04</td></tr>
+<tr><td>플랜 + 공정별 상태 아이콘</td><td><span class="tag ok">있음</span></td><td>S0~S7, 아이콘 vs 늘 보이기는 미정</td></tr>
+<tr><td>공정 클릭 → 오른쪽 패널 업체 · 3곳</td><td><span class="tag ok">있음</span></td><td>P01, 마루 업체 · 단가는 없음</td></tr>
+<tr><td>실측 요청 뒤 AI 반응</td><td><span class="tag ok">있음</span></td><td>먼저 말하기 이벤트</td></tr>
+<tr><td>일정 겹침 점검 · 자동 조율 안 함</td><td><span class="tag ok">있음</span></td><td>날짜 체크 + 수락은 고객</td></tr>
+<tr><td>업체 일정 변경 요청 컴포넌트</td><td><span class="tag new">없음</span></td><td>7번으로 새로 더함</td></tr>
+<tr><td>실측 완료 = 실측 견적서</td><td><span class="tag ok">있음</span></td><td>고객 확인까지 볼지는 미정</td></tr>
+<tr><td>업체 견적서 보내는 방법</td><td><span class="tag ok">있음</span></td><td>UC-08 ① 방식</td></tr>
+<tr><td>공사 일정 = 실측과 같은 흐름</td><td><span class="tag ok">있음</span></td><td>UC-10</td></tr>
+<tr><td>공사 완료 = 최종견적서</td><td><span class="tag ok">있음</span></td><td>백 테이블 새로 필요</td></tr>
+<tr><td>실측 뒤 다른 업체 더 찾기</td><td><span class="tag part">일부</span></td><td>UC-12에 "비교 뒤 마음에 안 듦" 있음, 업체가 안 옴 · 꽉 찼을 때는 더함</td></tr>
+<tr><td>채팅 복원 때 히스토리 컴포넌트 구분</td><td><span class="tag new">없음</span></td><td>0-4로 새로 더함</td></tr>
+</table>
+
+</body>
+</html>

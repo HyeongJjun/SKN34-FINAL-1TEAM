@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #212~#222 미리보기 · dev와 비교</title>
+<style>
+:root{--text:#1f2328;--sub:#5b6170;--line:#d5d9e0;--bg:#f1f3f5;--acc:#2563eb;--accbg:#e8f0fe;--ok:#1a7f37;--warn:#9a6700;--warnbg:#fff6e0}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text);background:var(--bg);line-height:1.6}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:24px;margin:0 0 4px}
+.lead{color:var(--sub);margin:0 0 18px;font-size:14px}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 22px}
+h2{font-size:18px;margin:0 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.iss{font-size:12px;font-weight:700;color:var(--acc);background:var(--accbg);border-radius:6px;padding:2px 8px}
+ul{margin:6px 0 14px;padding-left:20px;font-size:14px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.pair figure{margin:0;min-width:0}
+figcaption{font-size:13px;font-weight:700;margin:0 0 6px}
+.b figcaption{color:var(--sub)}.a figcaption{color:var(--ok)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.stack{display:grid;gap:8px}
+.note{font-size:13px;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:8px 12px;margin:10px 0 0}
+.box{border:1px dashed var(--line);border-radius:10px;padding:16px;font-size:14px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--sub);font-weight:700}
+td:first-child{white-space:nowrap;font-weight:700;color:var(--acc)}
+.st{font-size:12px;color:var(--sub);white-space:nowrap}
+@media (max-width:760px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>PR #212~#222 미리보기 · dev와 비교</h1>
+<p class="lead">왼쪽 '전'은 지금 dev 화면(11/25 시연 계정 v3-c03으로 찍은 것). 오른쪽 '후'는 로컬 3100(qa-1125-all = #212~#222를 모두 합친 브랜치)에서 11/26 새로 가입한 고객(노원구 · 도배 + 목공)으로 찍은 것. 계정이 달라 금액 · 업체 이름은 서로 달라요.</p>
+
+<section>
+  <h2>올라간 PR</h2>
+  <table>
+    <tr><th>PR</th><th>내용</th><th>상태</th></tr>
+    <tr><td>#212</td><td>인테리어 받기를 채팅 없는 단계 화면으로, 만든 뒤 재재로 잇기</td><td class="st">open</td></tr>
+    <tr><td>#213</td><td>업체 보기에 업체 찾기 칸</td><td class="st">open</td></tr>
+    <tr><td>#214</td><td>업체 영업일 등록 · 담은 업체 영업일에서 실측 날짜 고르기 (DB 0038 · 0039)</td><td class="st">open</td></tr>
+    <tr><td>#215</td><td>표준견적서 기준을 업체 견적서 시장 단가로 통일</td><td class="st">open</td></tr>
+    <tr><td>#216</td><td>테스트 피드백: 손님 표준견적서 왼쪽 재재 대화 · 공사 띠 '재재와 대화' · 폰 뒤로 · 가입 이름 검사</td><td class="st">open</td></tr>
+    <tr><td>#217</td><td>성민 v4 목업 업체 48곳 심기 (데이터, 화면 변화 없음)</td><td class="st">open</td></tr>
+    <tr><td>#218</td><td>원하는 공사에서 공정 고르기(목공 · 도배 · 바닥 준비 중), 목공 할 곳</td><td class="st">draft · #212 뒤</td></tr>
+    <tr><td>#219</td><td>재재 대화 안 단계 카드 · 입력을 오른쪽 보드로</td><td class="st">draft · #214 뒤</td></tr>
+    <tr><td>#220</td><td>재재 답 · 물은 말 → 보드 칸 · 업체 강조, 공정 탭 · 찾기</td><td class="st">draft · #219 뒤</td></tr>
+    <tr><td>#221</td><td>업체 보기 · 실측 요청 · 표준견적서를 재재 화면 보드 · 창으로</td><td class="st">draft · #220 뒤</td></tr>
+    <tr><td>#222</td><td>기본 정보 · 공정표 · 업체 채팅 · 공사 일정 · 리뷰 · 백과 · 결정 기록을 창으로</td><td class="st">draft · #221 · #218 · #215 뒤</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>1. 인테리어 받기 시작 화면 <span class="iss">#212</span><span class="iss">#218</span></h2>
+  <ul>
+    <li>왼쪽 재재 대화를 빼고 단계 카드(우리 집 → 원하는 공사 → 표준견적서)로</li>
+    <li>원하는 공사: 공정 칩을 공사 순서대로(목공 → 도배 → 바닥(마루) 준비 중), 목공을 고르면 목공 할 곳 칸</li>
+    <li>로그인 고객은 공사를 만든 뒤 재재 화면, 손님은 표준견적서로</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 왼쪽 재재 대화 + 오른쪽 칸</figcaption><img src="b1-start.jpg" alt="dev 시작 화면"></figure>
+    <figure class="a"><figcaption>후 · 2단계 '원하는 공사'의 공정 칩</figcaption><img src="a-start2.png" alt="원하는 공사 단계"></figure>
+  </div>
+</section>
+
+<section>
+  <h2>2. 손님 표준견적서 <span class="iss">#216</span><span class="iss">#215</span><span class="iss">#218</span></h2>
+  <ul>
+    <li>왼쪽에 재재 대화(GuestJaejae) · '가입하고 재재와 이어 하기', 오른쪽 견적서</li>
+    <li>위에 공사 순서 띠(1 목공 · 2 도배 · 3 바닥 준비 중), 금액은 시장 단가 기준 하나로</li>
+    <li>손님 금액은 도배만, 목공 줄은 가입 뒤 내 공사 표준견적서에 공정별로 나온다는 안내</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전</figcaption><div class="box">견적서만 보이고 재재 대화 · 공사 순서 띠가 없어요. 금액 기준은 #215 전 dev 그대로예요.</div></figure>
+    <figure class="a"><figcaption>후 · 왼쪽 재재, 오른쪽 견적서 + 공사 순서 띠</figcaption><img src="a-start3.png" alt="손님 표준견적서"></figure>
+  </div>
+</section>
+
+<section>
+  <h2>3. 재재 공사 화면 · 내 플랜 보드 <span class="iss">#219</span><span class="iss">#220</span></h2>
+  <ul>
+    <li>대화 안의 담기 · 반나절 · 확정 · 날짜 수락 · 추가 금액 · 공사 끝 단추를 오른쪽 '내 도배 플랜' 보드로. 대화에는 말 + '플랜에서 보기 · ○○ 칸' 단추, 보드에서 한 일은 대화에 한 줄(✓ 도배 우리집벽지 담았어요)</li>
+    <li>보드 업체 칸: 공정 탭(도배 n/3 · 목공 n/3) + 업체 찾기 + 담기, 3곳 다 담으면 막기</li>
+    <li>재재 답 · 물은 말에 나온 업체를 보드에서 강조, 낱말로 맞는 칸 열기</li>
+    <li>공사 띠에 '재재와 대화' 링크 (#216)</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 대화 말풍선 안에 업체 목록과 담기 단추</figcaption><img src="b3-project.jpg" alt="dev 재재 공사 화면"></figure>
+    <figure class="a"><figcaption>후 · 보드 업체 칸(도배 탭) · 목공 탭</figcaption><div class="stack"><img src="a-after_signup.png" alt="보드 도배 업체 칸"><img src="a-mok.png" alt="보드 목공 업체 칸"></div></figure>
+  </div>
+</section>
+
+<section>
+  <h2>4. 업체 보기 <span class="iss">#213</span><span class="iss">#221</span></h2>
+  <ul>
+    <li>따로 있던 /vendors 화면 대신 보드 업체 칸 + 업체 이름을 누르면 '업체 자세히' 창(가견적 · 별점 · 시공 지역 · 가견적 줄 · 리뷰 · 담기)</li>
+    <li>/vendors 주소로 들어오면 재재 화면으로 넘김</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 따로 있는 업체 보기 화면</figcaption><img src="b4-vendors.jpg" alt="dev 업체 보기"></figure>
+    <figure class="a"><figcaption>후 · 재재 화면 위 '업체 자세히' 창</figcaption><img src="a-vdetail.png" alt="업체 자세히 창"></figure>
+  </div>
+</section>
+
+<section>
+  <h2>5. 실측 일정 요청 <span class="iss">#214</span><span class="iss">#221</span></h2>
+  <ul>
+    <li>업체가 등록한 영업일에서 업체별 오전 · 오후를 바로 고름(희망 기간 보내고 업체 답 기다리던 방식 대신)</li>
+    <li>보드 실측 칸 안에서 고르고 '2곳에 실측 요청 보내기', 현장 정보(주차 · 엘리베이터 · 출입 방법) 같이</li>
+    <li>업체 메뉴 '영업일', 요청 기한 지나 끝난 실측 채팅은 읽기만</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 따로 있는 실측 요청 화면(담은 업체 없던 상태)</figcaption><img src="b5-visit.jpg" alt="dev 실측 요청"></figure>
+    <figure class="a"><figcaption>후 · 보드 실측 칸에서 반나절 고르기 · 보내기</figcaption><div class="stack"><img src="a-visit.png" alt="영업일 반나절 고르기"><img src="a-visit2.png" alt="실측 요청 보내기와 현장 정보"></div></figure>
+  </div>
+</section>
+
+<section>
+  <h2>6. 견적서 비교 · 공사 날짜 <span class="iss">#219</span><span class="iss">#222</span></h2>
+  <ul>
+    <li>실측 견적서 확정 · 공사 날짜 수락이 보드의 비교 · 일정 칸으로. 대화에는 알림과 '플랜에서 보기' 단추만</li>
+    <li>보드에서 실측 취소 · 다시 고르기 · 공사 날짜 바꾸기 · 서류 보기</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전</figcaption><div class="box">대화 말풍선 안에 '이 업체로 확정' · '이 날짜로 수락' 단추가 있었어요(위 3번 왼쪽과 같은 말풍선 방식).</div></figure>
+    <figure class="a"><figcaption>후 · 보드 비교 칸 · 일정 칸</figcaption><div class="stack"><img src="a-c_quoted.png" alt="보드 비교 칸"><img src="a-c_dates.png" alt="보드 일정 칸"></div></figure>
+  </div>
+</section>
+
+<section>
+  <h2>7. 다른 화면을 재재 위 창으로 <span class="iss">#222</span></h2>
+  <ul>
+    <li>기본 정보 고치기 · 표준견적서 · 예상 공정표 · 공정표 · 업체 채팅 · 공사 일정 · 리뷰 · 백과 용어 · 결정 기록을 화면 이동 없이 창으로</li>
+    <li>재재 답의 단추도 창 · 보드로 열기(AiActionContext)</li>
+    <li>재재 화면 표준견적서 · 비교 칸 금액을 시장 단가 하나로(#215 화면 쪽)</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전</figcaption><div class="box">각 기능이 /projects/{id}/… 따로 화면이라, 누르면 재재 대화를 떠나 다른 주소로 갔어요.</div></figure>
+    <figure class="a"><figcaption>후 · 공사 끝난 뒤 리뷰 쓰기 창</figcaption><img src="a-c_review.png" alt="리뷰 쓰기 창"></figure>
+  </div>
+  <p class="note">draft PR(#218~#222)은 앞 PR이 병합되면 dev로 rebase해서 풀어요. 지금 GitHub diff에는 앞 PR 커밋이 같이 보여요.</p>
+</section>
+</div>
+</body>
+</html>

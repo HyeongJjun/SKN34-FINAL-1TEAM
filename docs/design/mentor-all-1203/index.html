@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>멘토 피드백 반영 전후 (12/3)</title>
+<style>
+@page { size: A3 landscape; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, 'Malgun Gothic', sans-serif; color: #111827; font-size: 13px; line-height: 1.5; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 0 0 6px; }
+.sub { color: #4b5563; margin: 0 0 10px; }
+.page { page-break-after: always; padding: 2px; }
+.page:last-child { page-break-after: auto; }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ba3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.phones { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+figure { margin: 0; } img { width: 100%; border: 1px solid #d1d5db; border-radius: 6px; display: block; }
+figcaption { font-size: 12px; color: #374151; margin-top: 4px; }
+.tag { display: inline-block; border-radius: 6px; padding: 0 8px; font-size: 12px; font-weight: 700; margin-right: 6px; }
+.b { background: #f3f4f6; color: #4b5563; } .a { background: #1d4ed8; color: #fff; }
+ul { margin: 4px 0 10px; padding-left: 18px; } li { margin: 2px 0; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 5px 8px; text-align: left; vertical-align: top; } th { background: #f3f4f6; white-space: nowrap; }
+.ok { color: #047857; font-weight: 700; } .no { color: #6b7280; font-weight: 700; }
+.note { color: #6b7280; font-size: 12px; }
+</style></head><body>
+
+<section class="page">
+  <h1>멘토 피드백 반영 전후 (12/3)</h1>
+  <p class="sub">전 = 3800 스택(worktree ui1201) · 후 = 3900 스택(worktree mentor1203, 브랜치 feat-mentor-all-1203 = ui1201 그대로 + 이번 변경) · 웹 1440×900 · 폰 360</p>
+  <table>
+    <tr><th>#</th><th>멘토 말</th><th>바꾼 것</th><th>상태</th></tr>
+    <tr><td>6 · 8</td><td>카드 크기 같게, 카드 전체를 누를 수 있게</td><td>카드 전체가 재재 화면 링크 · 마우스 올리면 파란 테두리 · 같은 줄 카드 높이 같게</td><td class="ok">반영</td></tr>
+    <tr><td>9</td><td>'업체 고르기' · '표준견적서 새로 받기' 빼고 '채팅하러 가기' 단추</td><td>둘 다 뺌, 카드마다 '채팅하러 가기' 단추 하나(새 공사는 머리 '인테리어 시작')</td><td class="ok">반영</td></tr>
+    <tr><td>10</td><td>지역 대신 아파트명, 확인한 업체 수</td><td>작은 줄 맨 앞에 아파트 이름(실측 요청 때 적은 값, API에 apt_name 추가) · '업체 n곳 담음 · 견적서 n곳 · 확정 n곳', 마우스 올리면 업체별 상태</td><td class="ok">반영</td></tr>
+    <tr><td>5</td><td>첫 진입 추천 질문</td><td>입력칸 위 추천 질문 3개(지금 단계에 맞게). 누르면 재재에게 물음, 한 번 물으면 사라짐</td><td class="ok">반영</td></tr>
+    <tr><td>13</td><td>업체 고르기를 오른쪽 패널에서</td><td>업체 단계면 진행 패널 카드 안에서 가견적 낮은 순 4곳 · 조건 맞춘 수 · 담기/빼기. 정렬 · 필터 · 실측 요청은 대화 카드</td><td class="ok">반영</td></tr>
+    <tr><td>13-1</td><td>확정 · 미정이면 채팅에 점(●)</td><td>정할 것이 있는 재재 카드 위에 '● 정할 것'</td><td class="ok">반영</td></tr>
+    <tr><td>13-2</td><td>표준 · 실측 견적서 차이를 비서가 설명</td><td>견적서가 오면 '시장견적서와 왜 다른지 묻기' 단추 · 추천 질문. 설명은 재재 답(LLM), 금액 차이는 서버 값</td><td class="ok">반영</td></tr>
+    <tr><td>11-1</td><td>업체 채팅에서 견적서 올리기 · 확인</td><td>채팅 안 견적서 카드(견적서 보기 · 확인 · 비교하기), 업체 쪽 채팅 머리에 '견적서 올리기'</td><td class="ok">반영</td></tr>
+    <tr><td>22 · 23</td><td>시연 조종 화면 · 시연 데이터</td><td>따로 worktree(demo-ctl-1203)에서 다른 세션이 진행 중</td><td class="no">따로</td></tr>
+    <tr><td>2</td><td>공정별 입력 칸 정의 한 곳</td><td>이번에 안 봄</td><td class="no">안 함</td></tr>
+  </table>
+  <p class="note">검사: 웹 컨테이너 tsc · oxlint · test:unit 115개 통과, 백엔드 ruff · pytest(test_v3_project_home · test_v3_contract · test_overview 30개) 통과, 폰 360에서 가로 스크롤 없음 · 40px 아래 단추 없음. 커밋 안 함.</p>
+</section>
+
+<section class="page">
+  <h2>1. 내 공사 (#6 · #8 · #9 · #10)</h2>
+  <div class="ba">
+    <figure><span class="tag b">전</span><img src="img/before-w-my.png"><figcaption>'시장견적서 새로 받기' · '업체 고르기' 링크, 업체 수 없음</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-w-my.png"><figcaption>카드 전체 클릭 · 업체 수 줄 · '채팅하러 가기' 하나. 아파트 이름은 실측 요청 뒤 생김</figcaption></figure>
+  </div>
+</section>
+
+<section class="page">
+  <h2>2. 재재 화면 · 업체 단계 (#5 · #13)</h2>
+  <div class="ba">
+    <figure><span class="tag b">전</span><img src="img/before-w-mid.png"><figcaption>업체는 대화 카드에서만 담음, 추천 질문 없음</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-w-mid.png"><figcaption>오른쪽 진행 패널 안에서 바로 담기 · 입력칸 위 추천 질문</figcaption></figure>
+  </div>
+</section>
+
+<section class="page">
+  <h2>3. 견적서가 왔을 때 (#13-1 · #13-2)</h2>
+  <div class="ba">
+    <figure><span class="tag a">후</span><img src="img/after-w-dot.png"><figcaption>'● 정할 것' 점 · '견적서 비교하기' + '시장견적서와 왜 다른지 묻기'</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-w-quote2.png"><figcaption>추천 질문 맨 앞이 '실측 견적서가 시장견적서와 왜 달라요?'</figcaption></figure>
+  </div>
+  <p class="note">전 화면에는 견적서가 온 공사가 없어(3800 DB), 3900 DB에서만 업체 쪽 견적서 보내기를 돌려 찍음.</p>
+</section>
+
+<section class="page">
+  <h2>4. 업체 채팅 안 견적서 (#11-1)</h2>
+  <div class="ba3">
+    <figure><span class="tag b">전</span><img src="img/before-w-chat.png"><figcaption>'실측 견적서가 왔어요' 알약 글만</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-w-chat.png"><figcaption>견적서 카드 · 견적서 보기(확정 뒤라 확인 단추 없음)</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-w-chat2.png"><figcaption>확인 전: '견적서 보기' + '확인 · 비교하기'</figcaption></figure>
+  </div>
+</section>
+
+<section class="page">
+  <h2>5. 폰 360</h2>
+  <div class="phones">
+    <figure><span class="tag b">전</span><img src="img/before-m-my.png"><figcaption>내 공사</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-m-my.png"><figcaption>내 공사</figcaption></figure>
+    <figure><span class="tag b">전</span><img src="img/before-m-mid.png"><figcaption>재재 화면</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-m-mid.png"><figcaption>추천 질문(옆으로 밀기)</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-m-quote.png"><figcaption>견적서 온 공사</figcaption></figure>
+    <figure><span class="tag a">후</span><img src="img/after-m-chat.png"><figcaption>채팅 견적서 카드</figcaption></figure>
+  </div>
+</section>
+</body></html>

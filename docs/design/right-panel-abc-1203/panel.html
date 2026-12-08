@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1440px;height:900px;overflow:hidden;font-family:var(--mj-font-sans);color:var(--mj-text);background:#fff url(now.png) no-repeat 0 0}
+.p{position:absolute;left:1061px;top:181px;width:379px;height:719px;background:#fff;padding:18px 16px 0;overflow:hidden;display:none}
+:target,.p:target{display:block}
+.now{background:var(--mj-text);color:#fff;border-radius:12px;padding:14px 14px 13px;display:flex;align-items:center;gap:10px}
+.now div{flex:1}.now small{display:block;font-size:12px;opacity:.75}.now b{display:block;font-size:16px;margin:3px 0 4px}.now span{font-size:12px;opacity:.85}
+.now .go{background:#fff;color:var(--mj-text);border-radius:8px;font-size:13px;font-weight:700;padding:0 12px;height:40px;display:flex;align-items:center;white-space:nowrap}
+h3{font-size:15px;margin:18px 0 2px;display:flex;align-items:center;gap:6px}
+h3 .r{margin-left:auto;font-size:12px;font-weight:500;color:var(--mj-link,#1d4ed8)}
+.sub{font-size:12px;color:var(--mj-text-mute);margin:0 0 10px}
+.badge{font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--mj-primary-weak);color:var(--mj-primary)}
+.badge.ok{background:var(--mj-badge-ok-bg,#ecfdf3);color:var(--mj-ok)}
+.badge.wait{background:var(--mj-warn-weak);color:var(--mj-badge-wait-fg)}
+.card{border:1px solid var(--mj-line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.card.on{border-color:var(--mj-primary);box-shadow:0 0 0 1px var(--mj-primary)}
+.row{display:flex;align-items:center;gap:6px;font-size:13px}
+.row b{font-size:14px}.row .r{margin-left:auto}
+.slots{display:inline-flex;gap:3px;margin-left:auto;align-items:center;font-size:12px;color:var(--mj-text-mute)}
+.slots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--mj-primary);display:inline-block}
+.slots i.f{background:var(--mj-primary)}
+.vend{font-size:13px;color:var(--mj-text-sub);margin-top:6px;display:flex}
+.vend em{font-style:normal;font-weight:700;color:var(--mj-text);margin-left:auto}
+.mut{color:var(--mj-text-mute);font-size:12px}
+.todo{border-top:1px solid var(--mj-line-soft);margin-top:9px;padding-top:8px}
+.todo p{margin:0 0 4px;font-size:13px;font-weight:700}
+.todo label{display:flex;gap:8px;align-items:center;font-size:13px;min-height:32px}
+.todo label i{width:18px;height:18px;border:1.5px solid var(--mj-line-control,#9ca3af);border-radius:4px;flex:none}
+.link{font-size:13px;color:var(--mj-link,#1d4ed8);font-weight:600}
+.money{display:flex;gap:8px;margin-top:12px}
+.money div{flex:1;background:var(--mj-surface-sub);border-radius:10px;padding:9px 10px}
+.money small{display:block;font-size:12px;color:var(--mj-text-mute)}
+.money b{font-size:16px}
+.money .d{color:var(--mj-ok);font-size:12px;font-weight:600}
+.gantt{border:1px solid var(--mj-line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.gantt .h{font-size:13px;font-weight:700;display:flex}.gantt .h span{margin-left:auto;font-weight:500;color:var(--mj-text-mute);font-size:12px}
+.g{display:flex;align-items:center;font-size:12px;margin-top:7px;color:var(--mj-text-sub)}
+.g span{width:36px}.g div{flex:1;height:10px;background:var(--mj-fill);border-radius:5px;position:relative}
+.g div b{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--mj-range-vendor,#bfdbfe)}
+.g div b.d{background:repeating-linear-gradient(45deg,#bfdbfe 0 4px,#eff6ff 4px 8px)}
+.ax{display:flex;justify-content:space-between;margin-left:36px;font-size:11px;color:var(--mj-text-mute);margin-top:4px}
+/* B 표 */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:12px;font-weight:500;color:var(--mj-text-mute);text-align:left;padding:0 4px 6px;border-bottom:1px solid var(--mj-line)}
+td{padding:0 4px;height:52px;border-bottom:1px solid var(--mj-line-soft);vertical-align:middle}
+tr.on td{background:var(--mj-primary-weak)}
+tr.on td:first-child{box-shadow:inset 3px 0 0 var(--mj-primary)}
+td.n{text-align:right;font-weight:700;white-space:nowrap}
+.dots{display:flex;gap:2px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--mj-fill)}.dots i.f{background:var(--mj-primary)}.dots i.c{background:#93c5fd}
+td small{display:block;color:var(--mj-text-mute);font-size:11px;margin-top:3px}
+.more{font-size:12px;color:var(--mj-text-mute);text-align:center;padding:8px 0;border-bottom:1px solid var(--mj-line-soft)}
+/* C 할 일함 */
+.task{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--mj-line);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.task.top{border-color:var(--mj-primary);background:var(--mj-primary-weak)}
+.task .t{flex:1}.task .t b{font-size:14px;display:block;margin:3px 0 2px}.task .t span{font-size:12px;color:var(--mj-text-sub)}
+.task .btn{align-self:center;height:40px;padding:0 12px;border-radius:8px;background:var(--mj-primary);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;white-space:nowrap}
+.task .btn.w{background:#fff;color:var(--mj-text);border:1px solid var(--mj-line-control,#d1d5db)}
+.tag{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;background:var(--mj-fill);color:var(--mj-text-sub)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:12px;border:1px solid var(--mj-line);border-radius:999px;padding:5px 10px;display:flex;gap:6px;align-items:center}
+.chip b{font-size:12px}
+.done{font-size:12px;color:var(--mj-text-sub);background:var(--mj-surface-sub);border-radius:10px;padding:9px 12px;margin-top:4px}
+.done div{margin-top:3px}
+.tagv{position:absolute;right:10px;bottom:10px;font-size:11px;color:var(--mj-text-mute)}
+</style></head><body>
+
+<!-- A안: 지금 카드 모양은 두고, 카드에 '업체 몇 곳 · 누구 · 얼마'를 채우고 접기 -->
+<section class="p" id="a">
+  <div class="now"><div><small>지금 할 일 · 도배</small><b>업체 2곳 더 볼 수 있어요</b><span>공정마다 3곳까지 담아 실측을 받아요</span></div><span class="go">업체 보기 ›</span></div>
+  <h3>공사 플랜 <span class="r">목공 → 마루 → 도배</span></h3>
+  <p class="sub">고른 업체와 가견적이 여기에 모여요</p>
+  <div class="card"><div class="row"><b>목공</b><span class="badge">업체 고르는 중</span><span class="slots"><i class="f"></i><i></i><i></i>&nbsp;1/3곳</span></div>
+    <div class="vend">나무결목공<em>182만 원</em></div></div>
+  <div class="card"><div class="row"><b>마루</b><span class="badge">업체 고르는 중</span><span class="slots"><i class="f"></i><i></i><i></i>&nbsp;1/3곳</span></div>
+    <div class="vend">이마루<em>311만 원</em></div></div>
+  <div class="card on"><div class="row"><b>도배</b><span class="badge">업체 고르는 중</span><span class="slots"><i class="f"></i><i></i><i></i>&nbsp;1/3곳</span></div>
+    <div class="vend">알뜰도배<em>426만 3,220원</em></div>
+    <div class="todo"><p>내가 할 일 · 2개 남음</p>
+      <label><i></i>가견적만 보지 말고 후기 · 시공 수 보기</label>
+      <label><i></i>전체 업체 목록도 한 번 보기</label></div></div>
+  <div class="money"><div><small>시장견적서 합계</small><b>1,021만 원</b></div><div><small>고른 업체 가견적 합계</small><b>919만 원</b> <span class="d">10% 낮음</span></div></div>
+  <span class="tagv">A안 · 숫자는 예시</span>
+</section>
+
+<!-- B안: 공정 표(16공정까지 늘어나도 한 줄씩) + 미니 공정표를 첫 화면에 -->
+<section class="p" id="b">
+  <div class="now"><div><small>지금 할 일 · 도배</small><b>업체 고르기</b><span>공정마다 3곳까지 · 지금 1곳</span></div><span class="go">이어서 ›</span></div>
+  <h3>공사 플랜 <span class="r">3개 공정</span></h3>
+  <table>
+    <tr><th>공정</th><th>진행</th><th>업체</th><th style="text-align:right">가견적</th></tr>
+    <tr><td><b>목공</b><small>업체 고르기</small></td><td><span class="dots"><i class="f"></i><i class="f"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i></span></td><td>나무결목공<small>1/3곳</small></td><td class="n">182만 원</td></tr>
+    <tr><td><b>마루</b><small>업체 고르기</small></td><td><span class="dots"><i class="f"></i><i class="f"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i></span></td><td>이마루<small>1/3곳</small></td><td class="n">311만 원</td></tr>
+    <tr class="on"><td><b>도배</b><small>업체 고르기</small></td><td><span class="dots"><i class="f"></i><i class="f"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i></span></td><td>알뜰도배<small>1/3곳</small></td><td class="n">426만 원</td></tr>
+  </table>
+  <div class="more">공정이 늘어나면 표가 한 줄씩 늘어요 · 끝난 공정은 접혀요</div>
+  <div class="money"><div><small>시장견적서</small><b>1,021만 원</b></div><div><small>고른 업체 합계</small><b>919만 원</b> <span class="d">10% 낮음</span></div></div>
+  <div class="gantt"><div class="h">미니 공정표<span>12.17(목) ~ 1.2(토)</span></div>
+    <div class="g"><span>목공</span><div><b class="d" style="left:0;width:22%"></b></div></div>
+    <div class="g"><span>마루</span><div><b class="d" style="left:24%;width:30%"></b></div></div>
+    <div class="g"><span>도배</span><div><b class="d" style="left:58%;width:34%"></b></div></div>
+    <div class="ax"><span>12.17</span><span>12.24</span><span>12.31</span><span>1.2</span></div>
+    <p class="mut" style="margin:8px 0 0">빗금 = 예상 날짜 · 업체 날짜가 정해지면 채워져요</p></div>
+  <p style="margin:10px 0 0"><span class="link">도배 할 일 2개 ›</span> &nbsp; <span class="link">서류 ›</span> &nbsp; <span class="link">결정 기록 ›</span></p>
+  <span class="tagv">B안 · 숫자는 예시</span>
+</section>
+
+<!-- C안: 공정 대신 '할 일' 순서로. 비서 대화가 주, 오른쪽은 할 일함 -->
+<section class="p" id="c">
+  <h3 style="margin-top:0">재재가 정리한 할 일 <span class="badge">3개</span></h3>
+  <p class="sub">급한 것부터 · 누르면 대화에서 그 카드가 열려요</p>
+  <div class="task top"><div class="t"><span class="tag">도배</span><b>업체 2곳 더 담기</b><span>지금 1곳 · 후기 · 시공 수도 같이 보기</span></div><span class="btn">업체 보기</span></div>
+  <div class="task"><div class="t"><span class="tag">목공</span><b>실측 요청 보내기</b><span>나무결목공 1곳 · 더 담거나 바로 요청</span></div><span class="btn w">요청</span></div>
+  <div class="task"><div class="t"><span class="tag">마루</span><b>실측 요청 보내기</b><span>이마루 1곳 · 마루는 도배 전에 깔아요</span></div><span class="btn w">요청</span></div>
+  <div class="done"><b>재재가 챙긴 일</b>
+    <div>✓ 공사 순서 맞춤: 목공 → 마루 → 도배</div>
+    <div>✓ 시장견적서 만듦 · 1,021만 원</div></div>
+  <h3>공정 <span class="r">공사 플랜 크게 보기 ›</span></h3>
+  <div class="chips"><span class="chip"><b>목공</b>업체 1/3곳</span><span class="chip"><b>마루</b>업체 1/3곳</span><span class="chip" style="border-color:var(--mj-primary)"><b>도배</b>업체 1/3곳</span></div>
+  <div class="gantt"><div class="h">예상 공사 날짜<span>12.17(목) ~ 1.2(토)</span></div>
+    <div class="g"><span>목공</span><div><b class="d" style="left:0;width:22%"></b></div></div>
+    <div class="g"><span>마루</span><div><b class="d" style="left:24%;width:30%"></b></div></div>
+    <div class="g"><span>도배</span><div><b class="d" style="left:58%;width:34%"></b></div></div></div>
+  <span class="tagv">C안 · 숫자는 예시</span>
+</section>
+</body></html>

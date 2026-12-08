@@ -1,0 +1,22 @@
+[
+ {"name":"01-assistant-web-before","url":"{P}/assistant","w":1440,"h":900,"files":["assistant_before.js"],"wait":5},
+ {"name":"01-assistant-web-after","url":"{P}/assistant","w":1440,"h":900,"files":["assistant_after.js"],"wait":5},
+ {"name":"02-assistant-phone-before","url":"{P}/assistant","w":360,"h":780,"files":[],"wait":5},
+ {"name":"02-assistant-phone-after","url":"{P}/assistant","w":360,"h":780,"files":["assistant_after.js","assistant_phone_after.js"],"wait":5},
+ {"name":"03-start-web-before","url":"/start","w":1280,"h":800,"files":[],"wait":3},
+ {"name":"03-start-web-after","url":"/start","w":1280,"h":800,"files":["start1_after.js"],"wait":3},
+ {"name":"03-start-phone-before","url":"/start","w":360,"h":780,"files":[],"wait":3},
+ {"name":"03-start-phone-after","url":"/start","w":360,"h":780,"files":["start1_after.js"],"wait":3},
+ {"name":"04-start2-web-before","url":"/start","w":1280,"h":900,"files":["goto_step2.js","start2_common.js"],"wait":3},
+ {"name":"04-start2-web-after","url":"/start","w":1280,"h":900,"files":["goto_step2.js","start2_common.js","start2_after.js"],"wait":3},
+ {"name":"05-standard-phone-before","url":"{P}/assistant?open=standard","w":360,"h":780,"files":["std_open.js"],"wait":5},
+ {"name":"05-standard-phone-after","url":"{P}/assistant?open=standard","w":360,"h":780,"files":["std_open.js","std_after.js"],"wait":5},
+ {"name":"05-standard-web-before","url":"{P}/assistant?open=standard","w":1280,"h":900,"files":["std_open.js"],"wait":5},
+ {"name":"05-standard-web-after","url":"{P}/assistant?open=standard","w":1280,"h":900,"files":["std_open.js","std_after.js"],"wait":5},
+ {"name":"06-my-phone-before","url":"/my","w":360,"h":780,"files":[],"wait":3},
+ {"name":"06-my-phone-after","url":"/my","w":360,"h":780,"files":["my_after.js"],"wait":3},
+ {"name":"07-chat-phone-before","url":"/chat","w":360,"h":780,"files":[],"wait":3},
+ {"name":"07-chat-phone-after","url":"/chat","w":360,"h":780,"files":["chat_after.js"],"wait":3},
+ {"name":"08-guide-phone-before","url":"/guide","w":360,"h":780,"files":["scroll520.js"],"wait":3},
+ {"name":"08-guide-phone-after","url":"/guide","w":360,"h":780,"files":["guide_after.js"],"wait":3}
+]

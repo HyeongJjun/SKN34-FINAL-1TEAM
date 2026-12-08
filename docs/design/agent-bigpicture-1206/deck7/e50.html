@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>e50</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">07&nbsp; 성능 평가&nbsp; |&nbsp; 에이전트 평가 결과</div><h1>도배 에이전트: 맞는 답 6 → 22, 지어낸 사실 0</h1><div class="lead">같은 질문으로 버전 4개를 비교, 질문 해석과 답 만들기를 나눈 버전을 씀</div>
+
+<div class="lab" style="left:100px; top:272px;">버전별 결과 (같은 30문항 · 36턴, 실제 웹 챗봇)</div>
+<div class="t" style="left:100px; top:310px; width:1240px; grid-template-columns: 330px 160px 230px 270px 250px;"><div class="h">지표</div><div class="h r">초기</div><div class="h r">해석 · 생성 통합</div><div class="h r">조건부 분리 (채택)</div><div class="h r">후속 실험 (안 씀)</div><div class="k">답변 적합성 ↑</div><div class="r">6/36</div><div class="r">21/36</div><div class="r hl">22/36</div><div class="r">24/36</div><div class="k">사실 오류 없는 답 ↑</div><div class="r">27/36</div><div class="r">35/36</div><div class="r hl">36/36</div><div class="r">36/36</div><div class="k">지어낸 사실 ↓</div><div class="r">3/36</div><div class="r">0/36</div><div class="r hl">0/36</div><div class="r">0/36</div><div class="k">공종 분류 오류 ↓</div><div class="r">12/36</div><div class="r">7/36</div><div class="r hl">5/36</div><div class="r">7/36</div><div class="k">되묻기 오류 ↓</div><div class="r">6/27</div><div class="r">4/27</div><div class="r hl">3/27</div><div class="r">7/27</div><div class="k">필수 조건 모두 충족 ↑</div><div class="r">0/30</div><div class="r">8/30</div><div class="r hl">6/30</div><div class="r">6/30</div><div class="k">응답 시간 (중간값)</div><div class="r">3.04초</div><div class="r">5.15초</div><div class="r hl">4.62초</div><div class="r">5.44초</div></div>
+<div class="card blue" style="left:1400px; top:310px; width:420px; height:400px;"><div class="n">왜 조건부 분리</div><h3>질문 해석 → 근거 있을 때만 답 만들기</h3><p>공종 분류 · 되묻기 오류가 가장 적고 지어낸 사실 0</p><p style="color:var(--muted)">대신 필수 조건 충족 8 → 6, 비용 약 19%↑ → 모든 지표가 앞선 건 아님</p></div>
+<div class="row" style="top:760px;"><strong>약점</strong>필요한 안내를 다 챙긴 문항 6/30 → 확인 항목 빠뜨림이 다음 숙제</div>
+<div class="src">자료: 도배 에이전트 평가 보고서 (2026.12.04, 내부 평가 기록) · 중복 채점 · 별도 최종 검증 세트 없음</div>
+<div class="page">e50</div></body></html>

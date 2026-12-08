@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 UI/UX 트러블슈팅 · 개선 기록 (11/18 ~ 11/29)</title>
+<style>
+  @page { size: A4; margin: 13mm 13mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Pretendard", "Malgun Gothic", sans-serif; color: #1c2430; font-size: 9.2pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 21pt; margin: 0 0 4mm; letter-spacing: -0.5px; }
+  h2 { font-size: 14pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #1f5eff; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; color: #1f5eff; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .muted { color: #5b6675; }
+  .meta { display: flex; flex-wrap: wrap; gap: 2mm; margin: 0 0 5mm; }
+  .meta span { background: #eef3ff; color: #23408f; border-radius: 3px; padding: 0.6mm 2mm; font-size: 8.4pt; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 4mm 0 6mm; }
+  .kpi { border: 1px solid #d8dfea; border-radius: 4px; padding: 3mm; }
+  .kpi b { display: block; font-size: 18pt; color: #1f5eff; line-height: 1.1; }
+  .kpi span { font-size: 8.4pt; color: #5b6675; }
+  ul { margin: 1mm 0 2mm; padding-left: 4.5mm; }
+  li { margin: 0.4mm 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 8.1pt; line-height: 1.42; }
+  h3 { page-break-after: avoid; }
+  th, td { border: 1px solid #d8dfea; padding: 1mm 1.6mm; vertical-align: top; text-align: left; }
+  th { background: #f3f6fb; font-weight: 700; }
+  tr { page-break-inside: avoid; }
+  td.ref { white-space: nowrap; color: #23408f; font-weight: 600; }
+  td.no { width: 6mm; text-align: center; color: #5b6675; }
+  .tag { display: inline-block; font-size: 7.4pt; padding: 0 1.4mm; border-radius: 2px; background: #fff1d6; color: #8a5a00; margin-left: 1mm; }
+  .tag.ok { background: #e3f6e8; color: #1d6b35; }
+  .toc li { margin: 1mm 0; }
+  .pair { display: grid; grid-template-columns: 50mm 50mm 1fr; gap: 3mm; margin: 0 0 5mm; page-break-inside: avoid; }
+  .pair img { width: 50mm; border: 1px solid #c9d2de; border-radius: 3px; display: block; }
+  .pair .cap { font-size: 7.6pt; font-weight: 700; margin-bottom: 0.8mm; }
+  .pair .cap.b { color: #b4232f; } .pair .cap.a { color: #1d6b35; }
+  .pair h3 { margin-top: 0; }
+  .wide { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 1mm 0 2mm; page-break-inside: avoid; }
+  .wide img { width: 100%; border: 1px solid #c9d2de; border-radius: 3px; display: block; }
+  .wide3 { grid-template-columns: 1fr 1fr 1fr; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .ba > div { border-radius: 3px; padding: 1.5mm 2.5mm; }
+  .ba .b { background: #fdf0f1; } .ba .a { background: #edf8f0; }
+  .ba b { font-size: 8pt; }
+  .note { background: #f6f7f9; border-left: 3px solid #9aa6b6; padding: 1.5mm 3mm; margin: 2mm 0; font-size: 8.4pt; }
+  .warn { border-left-color: #e0a100; background: #fff8e6; }
+  .tl td:first-child { white-space: nowrap; width: 13mm; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- 1. 표지 · 요약 -->
+<section class="page">
+  <h1>믿집 UI/UX 트러블슈팅 · 개선 기록</h1>
+  <div class="meta">
+    <span>기간 2026-11-18 ~ 11-29</span>
+    <span>기준 dev fd09a305 (#244)</span>
+    <span>작성 HyeongJjun 담당분</span>
+    <span>폰 360 · 웹 1280</span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><b>22</b><span>UI/UX · 흐름 PR 병합<br>(#166 ~ #244)</span></div>
+    <div class="kpi"><b>32</b><span>정리한 문제 → 해결<br>(1장)</span></div>
+    <div class="kpi"><b>10</b><span>11/29 전후 비교 화면<br>(3장, 커밋 전)</span></div>
+    <div class="kpi"><b>8</b><span>개발 · 검증 환경 문제<br>(4장)</span></div>
+  </div>
+
+  <h3>한 줄 요약</h3>
+  <ul>
+    <li>폼 · 페이지 여러 개로 흩어진 고객 흐름을 <b>재재 비서 화면 하나(왼쪽 대화 · 오른쪽 보드 · 창)</b>로 모음</li>
+    <li>옮기는 과정에서 생긴 단계 불일치 · 옛 주소 · 대화 사라짐 · 스크롤 문제를 차례로 고침</li>
+    <li>11/29 손님 여정 순서로 전체 점검 → 화면 9곳 · 목공 계산 1건을 고쳐 전후 비교(아직 커밋 · PR 전)</li>
+  </ul>
+
+  <h3>차례</h3>
+  <ol class="toc">
+    <li>트러블슈팅: 문제 · 원인 · 해결 (영역별 32건)</li>
+    <li>흐름 개선 타임라인 (날짜별 PR)</li>
+    <li>11/29 UI 점검 수정 전후 사진</li>
+    <li>개발 · 검증 환경 트러블</li>
+    <li>남은 일</li>
+  </ol>
+
+  <div class="note">원인 칸은 PR 본문 · 점검 문서 · 코드로 확인한 것만 적음. 확인하지 못한 것은 '—'.<br>
+    <span class="tag">커밋 전</span> = 11/29 worktree <code>ui-audit</code> · 브랜치 <code>fix-ui-audit-1129</code>에서 고친 것(3200 포트에서 확인, 아직 dev에 없음)</div>
+</section>
+
+<!-- 2. 트러블슈팅 -->
+<section class="page">
+  <h2>1. 트러블슈팅: 문제 · 원인 · 해결</h2>
+
+  <h3>A. 재재 대화 화면</h3>
+  <table>
+    <tr><th class="no">#</th><th style="width:27%">문제</th><th style="width:27%">원인</th><th>해결</th><th style="width:13mm">근거</th></tr>
+    <tr><td class="no">1</td><td>재재 화면을 새로고침하면 나눈 대화가 모두 사라짐</td><td>대화는 서버에 저장되는데 화면이 열 때 읽지 않음</td><td>열 때 <code>GET /ai/threads?project_id=</code> → 대화 복원, 다음 질문은 같은 <code>chat_id</code>에 이어 저장. 공정 탭마다 따로 읽고(한 공정 실패해도 나머지 복원), 다 읽기 전엔 질문 막기. 서버 변경 없음</td><td class="ref">#244</td></tr>
+    <tr><td class="no">2</td><td>새 말풍선이 입력칸 뒤에 가려짐</td><td>스크롤 기준 표시가 입력칸 앞에 있음</td><td>스크롤 표시를 입력칸 뒤로 옮김</td><td class="ref">#183</td></tr>
+    <tr><td class="no">3</td><td>질문 버튼을 누르면 쓰던 글이 지워지고, 실패한 질문은 다시 못 누름</td><td>—</td><td>쓰던 글 유지, 답 기다리는 동안만 버튼 끔, 실패한 질문은 다시 누를 수 있게</td><td class="ref">#183</td></tr>
+    <tr><td class="no">4</td><td>시작 질문 버튼 중 AI가 엉뚱하게 답하는 질문이 섞임</td><td>질문 목록을 실제 답으로 확인하지 않고 둠</td><td>단계별 시드 고객 전원에게 실제로 물어 답이 질문과 맞는 것만 남김</td><td class="ref">#183</td></tr>
+    <tr><td class="no">5</td><td>부분 도배에서 공간 · 면을 안 고르면 견적이 막히고, 다시 고를 수 없고, 잠긴 카드가 눌림</td><td>—</td><td>공간 · 면 고르기를 다시 열 수 있게, 잠긴 카드는 누르지 못하게</td><td class="ref">#176</td></tr>
+    <tr><td class="no">6</td><td>닫힌 실측 · 지난 판 추가 금액 · 두 번 누름 · 폰 너비에서 화면이 멈춤</td><td>—</td><td>네 경우 각각에서 막히지 않게 고침</td><td class="ref">#176</td></tr>
+    <tr><td class="no">7</td><td>페이지 전체가 스크롤돼 플랜 띠 · 입력칸이 위로 사라짐</td><td><code>.plan</code> 높이를 <code>64px · 61px</code> 숫자로 박음(실제 띠 76~116px). 백과 칩 줄이 <code>.body</code> 밖에 있어 페이지가 길어짐</td><td>화면 높이 = <code>100dvh − 머리 · 띠 높이 토큰</code>, 대화 칸만 안에서 스크롤. 아래 백과 칩 줄 뺌<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">8</td><td>답에 <code>[목공]</code> · <code>업체에:</code> 같은 표시가 글자 그대로 보임</td><td>답 글의 표시를 화면이 해석하지 않음</td><td>공정은 파란 배지, '업체에:' 줄은 '업체에 물어볼 말' 회색 상자(PastAnswer)<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">9</td><td>입력칸 예시 문구가 폰에서 두 줄로 넘어가 잘림, 불러오는 중엔 단추 글이 바뀜</td><td>예시 문구가 김</td><td>'궁금한 걸 물어보세요' 한 줄, 불러오는 중은 대화 칸 안 한 줄로<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+  </table>
+
+  <h3>B. 단계 · 주소 · 입구</h3>
+  <table>
+    <tr><th class="no">#</th><th style="width:27%">문제</th><th style="width:27%">원인</th><th>해결</th><th style="width:13mm">근거</th></tr>
+    <tr><td class="no">10</td><td>위 진행 띠 · '지금 할 일' · 내 공사 목록이 보드 단계와 다름</td><td>화면마다 단계를 따로 셈(목록은 1부터 / 0부터 어긋남)</td><td><code>calc.progress</code>에서 공정별 8단계(<code>trade_steps</code>)를 한 번 계산하고 띠 · 목록 · 요약 · 보드가 같은 값을 읽음</td><td class="ref">#232</td></tr>
+    <tr><td class="no">11</td><td>알림 · 메일 속 옛 공사 화면 주소가 재재 화면과 따로 열림</td><td>공사 화면들을 재재 창 · 보드로 옮겼는데 옛 주소는 그대로</td><td>옛 주소 → 같은 창 · 보드 칸으로 넘김(<code>?open= · ?view= · ?vendor=</code>), 고른 공정 <code>?trade=</code> 유지</td><td class="ref">#237</td></tr>
+    <tr><td class="no">12</td><td>로그인한 고객의 홈 · 머리 메뉴 · 내 공사 카드가 옛 화면으로 감</td><td>입구 링크가 재재 화면 이전 주소</td><td>진행 중 띠 · '표준견적서 받기' · 카드 제목 → 공사 재재 화면</td><td class="ref">#186</td></tr>
+    <tr><td class="no">13</td><td>진행 중 공사가 있으면 다른 집 견적을 새로 시작할 수 없음</td><td>—</td><td>'다른 집 새로 받기'로 새 견적 시작</td><td class="ref">#186</td></tr>
+    <tr><td class="no">14</td><td>폰 업체 보기에서 뒤로 가면 재재로 안 돌아옴, 공사 띠에서 재재로 갈 길 없음</td><td>—</td><td>폰 뒤로 → 재재, 공사 띠에 '재재와 대화' 링크</td><td class="ref">#216</td></tr>
+    <tr><td class="no">15</td><td>웹에서 8단계가 위 띠 · 오른쪽 플랜에 두 번 나옴</td><td>단계 표시가 두 곳</td><td>웹은 플랜 동그라미 줄 숨기고 패널 제목 옆 ‹ › 로 이동<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">16</td><td>같은 할 일을 '날짜 고르기' · '실측 반나절 고르기' · '집에 계실 반나절'로 다르게 부름</td><td>화면마다 문구를 따로 씀</td><td>위 띠 · 패널 · 채팅 카드 · 내 공사 모두 '실측 날짜 고르기'<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">17</td><td>내 공사 카드에 다음 할 일이 둘('연락처 보기' + '날짜 고를 차례')</td><td>서버 할 일 문구가 실측 단계에서도 '업체에 연락할 차례'</td><td>할 일 문구 '실측 날짜를 정하는 중이에요 · 도배'(schedule.service), 큰 단추 하나<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+  </table>
+
+  <h3>C. 입력 · 금액 · 표기</h3>
+  <table>
+    <tr><th class="no">#</th><th style="width:27%">문제</th><th style="width:27%">원인</th><th>해결</th><th style="width:13mm">근거</th></tr>
+    <tr><td class="no">18</td><td>실측 견적서 · 추가 금액에서 10억 넘는 금액을 잘라 채우고 자동 저장, 10억이 1억으로 잘림</td><td>입력 한도를 넘는 값을 잘라서 받음</td><td>자르지 않고 한도 오류로 막고, 오류 중엔 옛 금액으로 자동 저장하지 않음</td><td class="ref">#176</td></tr>
+    <tr><td class="no">19</td><td>추가 금액 항목 이름이 천 단위 쉼표 · 억 금액에서 잘림</td><td>—</td><td>쉼표 · 억 금액이 있어도 항목 이름이 잘리지 않게</td><td class="ref">#176</td></tr>
+    <tr><td class="no">20</td><td>표준견적서 대비 '-19.7% 낮아요'처럼 부호와 말이 겹침</td><td>부호 붙은 %에 '낮아요'를 또 붙임</td><td><code>vsPct()</code>로 '19.7% 적어요'</td><td class="ref">#240</td></tr>
+    <tr><td class="no">21</td><td>한 창 안에 '180만 4,000원'(만 원 꼴)과 '4,135,200원'(쉼표 꼴)이 섞임, 공정 합계만 왼쪽 아래</td><td>v2 표기 함수와 새 표기가 섞임</td><td>만 원 꼴은 맨 위 큰 합계 하나, 나머지 쉼표 꼴. 공정 합계를 줄 금액과 같은 오른쪽 열로<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">22</td><td>실측 요청 뒤 잠긴 표준견적서에 '조건 바꾸기'가 보임</td><td><code>StandardSheet</code>가 잠김 여부를 받지 않고, <code>StandardDialog</code>는 잠겨도 <code>onEdit</code>을 넘김</td><td>잠긴 공사는 '조건 보기'(넣은 값만 보기)<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">23</td><td>'인테리어 받기'가 경로 · 제목에 두 번, 고르기 모양이 세 가지, 입력칸 안 'm²'와 단위 단추 중복</td><td>PageHead가 제목과 같은 한 칸 경로도 그림</td><td>이름 '표준견적서 받기'로 통일, 한 칸 경로가 제목과 같으면 안 그림, 고르기는 꽉 찬 묶음 단추 한 모양<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">24</td><td>도움말 '자세히'를 누르면 새 탭 백과로 넘어가 쓰던 화면을 떠남</td><td>Tip이 백과 페이지 링크</td><td>웹은 마우스만 올려도 한 줄 설명, '자세히'는 같은 화면 설명 칸(웹 오른쪽 · 폰 아래 시트)<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">25</td><td>백과 용어를 누르면 보던 화면을 떠나고, 카드 테두리가 그림에 가림</td><td>—</td><td><code>?term=</code>만 붙여 같은 화면 위에 열고 스크롤 유지(<code>withTerm</code> + 단위 시험)</td><td class="ref">#198</td></tr>
+  </table>
+
+  <h3>D. 업체 · 실측</h3>
+  <table>
+    <tr><th class="no">#</th><th style="width:27%">문제</th><th style="width:27%">원인</th><th>해결</th><th style="width:13mm">근거</th></tr>
+    <tr><td class="no">26</td><td>실측일 전에 업체가 견적서를 올리면 422 오류</td><td>서버는 실측일 전 제출을 막는데 화면은 단추를 보여 줌</td><td>실측일 전엔 단추 숨기고 '실측한 뒤에 견적서를 낼 수 있어요', 바로 오면 요청 화면으로 돌려보냄</td><td class="ref">#227</td></tr>
+    <tr><td class="no">27</td><td>업체 화면이 '남은 일' 상태에서 멈추고, 진행 사진 칸이 서버와 다르게 열림</td><td>화면이 서버 상태와 다른 조건으로 칸을 엶</td><td>서버 상태 기준으로 맞춤, 진행 사진 · 추가 금액 사진 겹침도 고침</td><td class="ref">#176</td></tr>
+    <tr><td class="no">28</td><td>업체가 제안한 날을 고를 때 한 집 같은 반나절에 업체 둘이 잡힘</td><td>업체 제안 날 고르기 경로에 겹침 검사 없음</td><td>그 경로에도 409</td><td class="ref">#243</td></tr>
+    <tr><td class="no">29</td><td>실측 달력에 '11.30 · 12.1'과 '2 · 3'이 섞이고, 일요일 칸이 주 번호처럼 보이고, 모든 날에 점</td><td>날짜 칸만 이어 붙인 표</td><td>한 달씩 '‹ 2026년 11월 ›', 칸엔 날짜 숫자만, 고를 수 있는 날은 테두리, 일 빨강 · 토 파랑<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+  </table>
+
+  <h3>E. 계산 ↔ 화면 불일치</h3>
+  <table>
+    <tr><th class="no">#</th><th style="width:27%">문제</th><th style="width:27%">원인</th><th>해결</th><th style="width:13mm">근거</th></tr>
+    <tr><td class="no">30</td><td>목공 '문'을 골라도 방문이 늘 1개, 화면 시장 단가(문 5개)와 금액이 크게 다름</td><td>v3 공사 · 손님 계산이 목공 공간을 저장 · 전달하지 않아 '고른 방 0 → 최소 1개'</td><td><code>mokgong_scope · mokgong_spaces</code> 추가, 전체 = 방 + 욕실, 부분 = 고른 방 수 × 공간 몫. FORMULA_VERSION 2026.11.3<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+    <tr><td class="no">31</td><td>목공 몰딩 · 걸레받이를 안 골라도 시장 단가 견적에 들어감</td><td>고른 항목을 거르지 않음</td><td>고른 것만 시장 단가에 넣기</td><td class="ref">#231</td></tr>
+    <tr><td class="no">32</td><td>홈에 진행 중 공사가 있는데 견본 '21평 407만 원'이 내 금액(492만 원) 옆에 보임</td><td>홈이 공사 유무와 상관없이 견본을 그림</td><td>진행 중 공사가 있으면 '내 표준견적서' 칸, 공사 없으면 견본 그대로<span class="tag">커밋 전</span></td><td class="ref">11/29</td></tr>
+  </table>
+</section>
+
+<!-- 3. 타임라인 -->
+<section class="page">
+  <h2>2. 흐름 개선 타임라인</h2>
+  <table class="tl">
+    <tr><th>날짜</th><th>PR</th><th>바뀐 것</th></tr>
+    <tr><td>11/20</td><td class="ref">#166</td><td>몰딩 비교표 카드(일반 · 마이너스 · 무몰딩), 공사 범위 되묻기 → 고른 답별 다음 카드</td></tr>
+    <tr><td>11/23</td><td class="ref">#176 묶음</td><td>비서 화면(재재 대화 + 내 도배 플랜), AI 답 모양 = 결론 한 줄 · 이 집 견적서 카드 · 업체에 요청할 말, 업체 작업 화면 = 왼쪽 재재 · 오른쪽 받은 일, 업체가 말로 적으면 기간 · 견적서 · 공사 날짜 · 추가 금액 칸 채우기(#174)</td></tr>
+    <tr><td>11/24</td><td class="ref">#176</td><td>재재 대화로 도배 공사 처음(메인 한 줄 입력)부터 리뷰까지, 오른쪽 '내 도배 플랜' 8단계, 공사 진행 사진</td></tr>
+    <tr><td>11/24</td><td class="ref">#183 · #186</td><td>입력칸 위 질문 버튼(단계별 안 물은 질문 최대 3개), 손님은 빈 칸 채우는 답 버튼 / 홈 · 메뉴 · 내 공사 입구를 재재로</td></tr>
+    <tr><td>11/25</td><td class="ref">#198</td><td>백과 용어 칸을 보던 화면 위에서 열기, '업체에 물을 말 복사' 단추 빼기</td></tr>
+    <tr><td>11/26</td><td class="ref">#212</td><td>인테리어 받기를 채팅 없는 단계 카드(우리 집 → 원하는 공사)로, 만든 뒤 재재 화면 표준견적서로 이음</td></tr>
+    <tr><td>11/26</td><td class="ref">#213 · #214</td><td>업체 보기 찾기 칸(이름 · 구) / 업체 영업일 등록, 담은 업체 영업일 중 실측 반나절 고르기</td></tr>
+    <tr><td>11/26</td><td class="ref">#216</td><td>테스트 피드백: 로그인 전 표준견적서도 왼쪽 재재 대화 · 오른쪽 견적서, 가입 이름 = 비밀번호 막기</td></tr>
+    <tr><td>11/27</td><td class="ref">#218</td><td>공정 고르기(목공 → 도배 → 바닥 준비 중), 표준견적서 공사 순서 띠</td></tr>
+    <tr><td>11/27</td><td class="ref">#220</td><td>재재 대화 ↔ 오른쪽 보드 연동: 답 · 물은 말에 맞는 보드 칸 · 업체 강조, 업체 칸 공정 탭(도배 · 목공 n/3)</td></tr>
+    <tr><td>11/27</td><td class="ref">#221 · #222</td><td>업체 보기 · 실측 요청 · 표준견적서 → 보드 칸 · 창 / 기본 정보 · 공정표 · 업체 채팅 · 공사 일정 · 리뷰 · 백과 · 결정 기록 → 창. 페이지 이동 없이 한 화면</td></tr>
+    <tr><td>11/27</td><td class="ref">#229</td><td>팀 피드백: 위 칩 줄 제거, 실측 반나절 고르기를 달력으로, 실측 기다리는 동안 기다림 띠 + 할 거리 카드, 목공 실측</td></tr>
+    <tr><td>11/27</td><td class="ref">#232 · #240</td><td>진행 띠 · 지금 할 일을 보드 8단계로 / % 표기</td></tr>
+    <tr><td>11/28</td><td class="ref">#234</td><td>재재 화면 공정 탭: 공정마다 대화 · 보드 · 표준견적서</td></tr>
+    <tr><td>11/29</td><td class="ref">#237 · #244</td><td>옛 주소 넘기기 / 새로고침 뒤 대화 복원</td></tr>
+    <tr><td>11/29</td><td class="ref">커밋 전</td><td>손님 여정 순서 전체 점검(이슈 6개 md) → 화면 9곳 + 목공 방 개수 고르기 · 계산 수정, 전후 PDF</td></tr>
+  </table>
+
+  <h3>개선 방향 정리</h3>
+  <ul>
+    <li><b>한 화면</b>: 업체 보기 · 실측 요청 · 표준견적서 · 일정 · 리뷰를 페이지에서 창 · 보드 칸으로 → 고객이 재재 화면을 떠나지 않음</li>
+    <li><b>한 기준</b>: 단계는 <code>calc.progress</code> 하나, 금액 표기 한 규칙, 할 일 이름 한 가지</li>
+    <li><b>말로 채우기</b>: 고객 · 업체 모두 말로 적으면 칸이 채워지고, 못 읽은 값은 옛 값으로 보내지 않음</li>
+    <li><b>처음 고객 기준</b>: 용어는 같은 화면 설명 칸, 질문 버튼은 실제로 답이 맞는 것만</li>
+  </ul>
+
+  <h3>전후 비교 문서</h3>
+  <ul class="muted">
+    <li><code>docs/design/vendor-11-15-compare.pdf</code> 업체 화면 11~15 (11/26)</li>
+    <li><code>docs/design/visit-flow-1126.pdf</code> 실측 흐름 (11/26)</li>
+    <li><code>docs/design/ui-review-1129/</code> 점검 이슈 1~6 · 시안 비교</li>
+    <li><code>docs/design/ui-fix-1129/compare.pdf · compare-web.pdf · room-calc.pdf</code> 실제 수정 전후</li>
+  </ul>
+</section>
+
+<!-- 4. 전후 사진 -->
+<section class="page">
+  <h2>3. 11/29 UI 점검 수정 전후 <span class="tag">커밋 전</span></h2>
+  <p class="muted">왼쪽 = dev 지금 화면(3000), 오른쪽 = 고친 코드(3200). 같은 고객 · 같은 공사(노원구 아파트 도배 · 실측 단계) · 폰 360</p>
+
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/01-assistant-phone-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/01-assistant-phone-after.jpg"></div>
+    <div><h3>① 재재 화면(폰)</h3>
+      <ul>
+        <li>페이지 전체 스크롤 → 화면 높이 고정, 대화 칸만 스크롤</li>
+        <li>'4/8 · 내 도배 플랜' 띠 · 입력칸 늘 보임</li>
+        <li><code>[목공]</code> 글자 → 파란 공정 배지</li>
+        <li>'업체에:' → '업체에 물어볼 말' 회색 상자</li>
+        <li>입력 예시 '궁금한 걸 물어보세요' 한 줄</li>
+        <li>아래 백과 칩 줄 뺌</li>
+      </ul>
+      <p class="muted">파일: secretary/ProjectFlow.tsx · PastAnswer.tsx(새) · flow.module.css</p></div>
+  </div>
+
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/03-calendar-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/03-calendar-after.jpg"></div>
+    <div><h3>② 실측 달력</h3>
+      <ul>
+        <li>'11.30 · 12.1'과 '2 · 3' 섞임 → 칸에는 날짜 숫자만</li>
+        <li>한 달씩 '‹ 2026년 11월 ›'</li>
+        <li>일요일 칸이 주 번호처럼 보임 → 1일 앞은 빈칸</li>
+        <li>모든 날 파란 점 → 고를 수 있는 날만 테두리</li>
+        <li>일 빨강 · 토 파랑</li>
+        <li>고를 수 있는 날 · 반나절은 서버 값 그대로</li>
+      </ul>
+      <p class="muted">파일: visit/HalfCalendar.tsx · .module.css</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="wide">
+    <div><div class="cap b" style="color:#b4232f;font-weight:700;font-size:7.6pt">전 · 웹 1280</div><img src="../ui-fix-1129/web-shots/02-assistant-end-before.jpg"></div>
+    <div><div class="cap a" style="color:#1d6b35;font-weight:700;font-size:7.6pt">후 · 웹 1280</div><img src="../ui-fix-1129/web-shots/02-assistant-end-after.jpg"></div>
+  </div>
+  <h3 style="margin-top:1mm">③ 재재 화면(웹) 끝까지 스크롤</h3>
+  <div class="ba">
+    <div class="b"><b>전</b><ul><li>페이지 전체가 스크롤돼 플랜 패널이 같이 올라감</li><li>위 띠 8단계 + 플랜 1~8 동그라미 두 번</li><li>플랜 높이 숫자 고정(64px · 61px)</li></ul></div>
+    <div class="a"><b>후</b><ul><li>대화 · 플랜이 따로 스크롤, 머리 · 띠 · 패널 제자리</li><li>동그라미 줄 숨김, 패널 제목 옆 ‹ › 단계 이동</li><li>높이 토큰 <code>--mj-sticky-top</code> 사용</li></ul></div>
+  </div>
+
+  <div class="pair" style="margin-top:5mm">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/04-my-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/04-my-after.jpg"></div>
+    <div><h3>④ 내 공사 카드</h3>
+      <ul>
+        <li>'업체에 연락할 차례예요 · 연락처 보기'와 '날짜 고를 차례'가 동시에 → 큰 단추 하나 '정담도배 실측 날짜 고르기'</li>
+        <li>할 일 문구 '실측 날짜를 정하는 중이에요 · 도배'(서버 schedule.service)</li>
+        <li>업체 줄 칩은 짧게 '날짜 고를 차례' 유지</li>
+      </ul>
+      <p class="muted">파일: my/ProjectCards.tsx · my/text.ts · schedule/service.py</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/05-chat-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/05-chat-after.jpg"></div>
+    <div><h3>⑤ 채팅 목록</h3>
+      <ul>
+        <li>글 없는 대화는 이름만 → 줄 높이 들쭉날쭉 → '아직 대화 없음'</li>
+        <li>같은 업체가 여러 줄인데 어느 공사인지 모름 → 이름 옆 '· 노원구 · 도배'(고객 화면만)</li>
+        <li>서버 <code>ThreadRowOut.project_label</code> 추가, <code>gen:api</code></li>
+      </ul>
+      <p class="muted">파일: thread/ThreadList.tsx · backend thread repository · service · schemas</p></div>
+  </div>
+
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/06-guide-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/06-guide-after.jpg"></div>
+    <div><h3>⑥ 믿집 백과(폰)</h3>
+      <ul>
+        <li>2열이라 '견적서 / 읽기' · '자주 묻는 / 질문'처럼 제목 꺾임</li>
+        <li>→ 480px 아래 1열, 제목 · 설명 한 줄씩</li>
+        <li>낱말 중간 줄바꿈 막음(keep-all), 웹은 그대로</li>
+      </ul>
+      <p class="muted">파일: guide/guide.module.css</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/07-home-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/07-home-after.jpg"></div>
+    <div><h3>⑦ 홈</h3>
+      <ul>
+        <li>진행 중 공사가 있는데 바로 아래 견본 '21평 407만 원' → 내 금액(492만 8,000원)과 다른 숫자가 나란히</li>
+        <li>→ 진행 중 공사가 있으면 '내 표준견적서' 칸(공사 이름 + 표준견적서 보기)</li>
+        <li>공사 없는 손님 · 새 고객은 견본 그대로</li>
+      </ul>
+      <p class="muted">파일: app/page.tsx · home/home.module.css</p></div>
+  </div>
+
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/08-start-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/08-start-after.jpg"></div>
+    <div><h3>⑧ 표준견적서 받기 1단계</h3>
+      <ul>
+        <li>화면 이름 '인테리어 받기' ↔ 홈 단추 '표준견적서 받기' → '표준견적서 받기'로 통일</li>
+        <li>웹 경로 · 제목 두 번 → 한 번(PageHead, 같은 모양 화면 모두)</li>
+        <li>'살면서 공사 / 빈 집'만 칩 모양 → 꽉 찬 묶음 단추</li>
+        <li>입력칸 안 'm²' + 단위 단추 중복 → 단위 글자 뺌</li>
+      </ul>
+      <p class="muted">파일: start/StepForm.tsx · app/start/page.tsx · site/Frame.tsx</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pair">
+    <div><div class="cap b">전</div><img src="../ui-fix-1129/shots/09-standard-before.jpg"></div>
+    <div><div class="cap a">후</div><img src="../ui-fix-1129/shots/09-standard-after.jpg"></div>
+    <div><h3>⑨ 표준견적서 창</h3>
+      <ul>
+        <li>잠겼는데 '조건 바꾸기' → '조건 보기'(넣은 값만)</li>
+        <li>'180만 4,000원'과 '4,135,200원' 섞임 → 만 원 꼴은 맨 위 큰 합계 하나</li>
+        <li>공정 합계를 줄 금액과 같은 오른쪽 열로</li>
+        <li>'·'가 줄 맨 앞에 떨어지지 않게 항목별 묶음</li>
+      </ul>
+      <p class="muted">파일: v2/market/MarketQuote.tsx · start/StandardSheet.tsx · secretary/StandardDialog.tsx</p></div>
+  </div>
+
+  <h3>⑩ 표준견적서 받기 2단계: 방 개수 고르기 + 목공 계산</h3>
+  <div class="wide wide3">
+    <div><div style="color:#b4232f;font-weight:700;font-size:7.6pt">전 · 도배 공간 칩 8개</div><img src="../ui-fix-1129/shots/10-room-before.jpg"></div>
+    <div><div style="color:#1d6b35;font-weight:700;font-size:7.6pt">후 · 목공 탭</div><img src="../ui-fix-1129/shots/11-room-mokgong-after.jpg"></div>
+    <div><div style="color:#1d6b35;font-weight:700;font-size:7.6pt">후 · 도배 탭</div><img src="../ui-fix-1129/shots/11-room-dobae-after.jpg"></div>
+  </div>
+  <table>
+    <tr><th>같은 집(노원구 · 공급 84.9㎡), 목공 고른 것</th><th>dev 지금</th><th>고친 뒤</th></tr>
+    <tr><td>전체 목공(문 + 몰딩)</td><td>문 1개 · 1,179,740원</td><td>문 5개(방 4 + 욕실 1) · 2,789,884원</td></tr>
+    <tr><td>문만</td><td>문 1개 · 402,536원</td><td>문 5개 · 2,012,680원</td></tr>
+    <tr><td>부분 목공(안방 · 작은방 1 · 거실)</td><td>보낼 수 없음(422)</td><td>문 2개 · 몰딩 35.1m(공간 몫 57%) · 1,247,819원</td></tr>
+  </table>
+  <ul>
+    <li>목공 · 도배 탭 모두 '전체 | 부분' → 방 개수(안 함 · 1 · 2 · 3개) + 그 밖의 곳(거실 · 주방 · 복도 · 현관 · 드레스룸)</li>
+    <li>목공 공간은 도배 공간과 따로 저장, 방문을 고르고 방을 안 고르면 '방문을 바꿀 방을 골라 주세요'</li>
+    <li>전체 목공 금액이 커진 것은 방문 1개 → 5개 때문. 화면에 먼저 보이는 시장 단가 견적(원래 5개)과 맞춰짐</li>
+  </ul>
+</section>
+
+<!-- 5. 환경 트러블 + 남은 일 -->
+<section class="page">
+  <h2>4. 개발 · 검증 환경 트러블</h2>
+  <table>
+    <tr><th class="no">#</th><th style="width:28%">증상</th><th style="width:30%">원인</th><th>대응</th></tr>
+    <tr><td class="no">1</td><td>pytest가 5분 넘게 멈춤(11/19)</td><td>테스트 DB 이름이 <code>mitjip_test</code>로 고정. 두 세션이 동시에 돌려 DROP TABLE이 다른 트랜잭션을 기다림</td><td>pytest 전 다른 세션 확인, 다른 브랜치는 worktree로 분리</td></tr>
+    <tr><td class="no">2</td><td>새벽에 올린 PR만 실측 날짜 테스트 실패(11/25 #188)</td><td>테스트가 DB <code>current_date</code>(UTC)와 서울 날짜를 섞어 씀 → KST 0~9시엔 하루 어긋남</td><td>낮에 다시 돌려 통과 확인. 테스트를 서울 날짜로 바꾸는 근본 수정은 남음</td></tr>
+    <tr><td class="no">3</td><td>CI 동시 요청 테스트가 가끔 실패(11/29 #237)</td><td><code>visit_events</code>를 <code>order by at</code>로 읽는데 <code>at</code>이 요청 시작 시각이라 동시 요청이면 순서가 뒤집힘</td><td>다시 돌려 통과. 정렬 기준 수정은 남음</td></tr>
+    <tr><td class="no">4</td><td>다른 세션 QA 데이터 20분치 사라짐(11/26)</td><td>녹화 전에 공유 스택(3100) DB를 백업으로 되돌림</td><td>공유 DB는 되돌리지 않고, 녹화 · 시연 데이터는 새 계정으로 더함</td></tr>
+    <tr><td class="no">5</td><td>재부팅 뒤 Docker가 안 뜸</td><td><code>%LOCALAPPDATA%\Docker\run</code> · <code>docker-secrets-engine</code>의 낡은 .sock</td><td>Docker 끄고 두 폴더 이름 바꾼 뒤 다시 켬</td></tr>
+    <tr><td class="no">6</td><td>코드를 고쳐도 3200 화면이 그대로</td><td>web 컨테이너가 시작할 때 소스를 /app으로 복사</td><td>고친 뒤 <code>docker exec … tar</code>로 /src → /app 다시 복사</td></tr>
+    <tr><td class="no">7</td><td>로컬에서 typecheck · lint를 못 돌림</td><td>PC에 node 없음</td><td>web 이미지로 <code>docker run</code>, /src 마운트 후 /app에 복사해 실행(오래 걸려 background로)</td></tr>
+    <tr><td class="no">8</td><td>모의 모드에서 보드 5~7칸 단추를 눌러도 단계가 안 넘어감</td><td>단추가 <code>call</code>이라 모의 모드에서도 실제 API를 부름(옛 부품은 <code>send(..., {step})</code>)</td><td>비교 칸 확정만 #237에서 <code>send</code>로 고침, 나머지는 남음</td></tr>
+  </table>
+
+  <h2 style="margin-top:6mm">5. 남은 일</h2>
+  <h3>11/29 수정분</h3>
+  <ul>
+    <li>브랜치 <code>fix-ui-audit-1129</code> 커밋 · PR 전. 같은 worktree에 'Dev 환경' 세션이 고친 Tip · 달력 몫이 섞여 있어 커밋 나눌 때 구분</li>
+    <li>안 한 것: 면적 '84.9㎡(25.7평)' 한 꼴 · 벽지 '벽면 86평'(서버 qty_why 문구), 내 공사 제목 아래 '11.26 시작'(목록 응답에 만든 날 없음), 방 4개 이상 · 바닥</li>
+  </ul>
+  <h3>보드 업체 · 실측 칸 빈칸 (#237 대조 결과)</h3>
+  <ul>
+    <li>바로 확정 업체 실측 날짜를 확인 창 없이 확정, 단추 글은 '보내기'</li>
+    <li>담은 업체가 '가견적 준비 중' 등이면 업체 칸에서 사라져 뺄 수 없음</li>
+    <li>'실측 받았어요' · '업체가 안 왔어요' 단추 없음, 한 번 더 요청 · 다시 고르기 · 기한 표시 없음</li>
+  </ul>
+  <h3>기능 · 서버 (이슈 md만, 올리지 않음)</h3>
+  <ul>
+    <li>이슈 4 목공 업체 단가 입력 화면 · 이슈 5 목공 → 도배 순서 빈틈 · 이슈 6 lib/api 밖 mock 정리</li>
+    <li>계산 엔진 점검 2~7: 바꾼 벽지 등급 무시한 %, 시장 단가 품 1 단위 올림(규칙 0.5), 부자재 수량 × 단가 ≠ 금액(124원) 등</li>
+  </ul>
+</section>
+
+</body>
+</html>

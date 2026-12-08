@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vendor-pick-b",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "4100", "--bind", "127.0.0.1", "--directory", "C:/Users/playdata2/SKN34-FINAL-1TEAM/.claude/worktrees/vendor-pick-b/docs/design/vendor-pick-b"],
+      "port": 4100
+    }
+  ]
+}

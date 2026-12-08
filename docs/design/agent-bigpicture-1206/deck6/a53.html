@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>a53</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">07&nbsp; 성능 평가&nbsp; |&nbsp; 의도 분류 결과</div><h1>서비스 모델: TF-IDF + LR, 기준 0.7</h1><div class="lead">held-out에서 가장 높고, 가볍고, LLM 없이 돌아감</div>
+
+<div class="big" style="left:100px; top:280px; width:520px; height:480px;">
+  <div class="n">0.970</div><div class="m">held-out 정확도</div><div class="s">보낼 곳 5개 라벨 · 67문장<br>LR 신뢰도 0.7 이상만 받고, 아래는 규칙</div>
+  <div class="sep"></div>
+  <div class="s"><b style="color:var(--navy)">1.000</b>&nbsp; 0.7 이상 바로 받은 것 (80.6%)</div>
+  <div class="s"><b style="color:var(--navy)">약 1ms</b>&nbsp; 지연 (KcELECTRA 52ms)</div>
+</div>
+<div class="lab" style="left:700px; top:272px;">held-out 67문장 정확도 (가로축 0.85부터)</div>
+<div style="position:absolute; left:700px; top:328px; width:280px; font-size:22px; font-weight:500; color:var(--navy)">TF-IDF + LR</div><div style="position:absolute; left:1000px; top:322px; width:426px; height:46px; background:#BEB5A8"></div><div style="position:absolute; left:1438px; top:326px; font-size:24px; font-weight:800; color:var(--muted)">0.940</div><div style="position:absolute; left:700px; top:400px; width:280px; font-size:22px; font-weight:500; color:var(--navy)">TF-IDF + SVM</div><div style="position:absolute; left:1000px; top:394px; width:426px; height:46px; background:#BEB5A8"></div><div style="position:absolute; left:1438px; top:398px; font-size:24px; font-weight:800; color:var(--muted)">0.940</div><div style="position:absolute; left:700px; top:472px; width:280px; font-size:22px; font-weight:500; color:var(--navy)">KcELECTRA</div><div style="position:absolute; left:1000px; top:466px; width:549px; height:46px; background:#BEB5A8"></div><div style="position:absolute; left:1561px; top:470px; font-size:24px; font-weight:800; color:var(--muted)">0.966</div><div style="position:absolute; left:700px; top:502px; font-size:16px; color:var(--muted)">시드 4개 평균</div><div style="position:absolute; left:700px; top:544px; width:280px; font-size:22px; font-weight:500; color:var(--navy)">Jev 1.14</div><div style="position:absolute; left:1000px; top:538px; width:147px; height:46px; background:#BEB5A8"></div><div style="position:absolute; left:1159px; top:542px; font-size:24px; font-weight:800; color:var(--muted)">0.881</div><div style="position:absolute; left:700px; top:574px; font-size:16px; color:var(--muted)">비교만 · 12/3 뺌</div><div style="position:absolute; left:700px; top:616px; width:280px; font-size:22px; font-weight:800; color:var(--navy)">LR(≥0.7) → 규칙</div><div style="position:absolute; left:1000px; top:610px; width:568px; height:46px; background:var(--blue)"></div><div style="position:absolute; left:1580px; top:614px; font-size:24px; font-weight:800; color:var(--blue)">0.970</div><div style="position:absolute; left:700px; top:646px; font-size:16px; color:var(--muted)">지금 관문</div><div style="position:absolute; left:1000px; top:670px; width:710px; height:2px; background:var(--line)"></div><div style="position:absolute; left:970px; top:678px; width:60px; text-align:center; font-size:17px; color:var(--muted)">0.85</div><div style="position:absolute; left:1207px; top:678px; width:60px; text-align:center; font-size:17px; color:var(--muted)">0.90</div><div style="position:absolute; left:1443px; top:678px; width:60px; text-align:center; font-size:17px; color:var(--muted)">0.95</div><div style="position:absolute; left:1680px; top:678px; width:60px; text-align:center; font-size:17px; color:var(--muted)">1.00</div>
+<div class="row" style="top:800px;"><strong>LLM 미사용</strong>신뢰도 0.7 이상이면 받음, 아래면 규칙 → 보던 화면 → 되묻기 (LLM 호출 0회)</div>
+<div class="row" style="top:878px; height:60px;"><strong>LLM 사용</strong>관문 앞 문맥 해석: 작은 모델 한 번, 실패하면 관문</div>
+<div class="src">자료: 학습 결과서 v1 (2026.11.11) · docs/v3/agents.md E1 · ADR agent-06 · 전체 표는 부록</div>
+<div class="page">a53</div></body></html>

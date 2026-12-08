@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>d42</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">06&nbsp; 데이터&nbsp; |&nbsp; 전처리</div><h1>전처리 흐름</h1><div class="lead">엑셀 견적서 → 품목별 시장 단가표</div>
+<svg width="1920" height="1080" style="z-index:5"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#82725F"/></marker></defs><g stroke="#82725F" stroke-width="2" fill="none"><line x1="412" y1="370" x2="449" y2="370" marker-end="url(#a)"/><line x1="764" y1="370" x2="801" y2="370" marker-end="url(#a)"/><line x1="1116" y1="370" x2="1153" y2="370" marker-end="url(#a)"/><line x1="1468" y1="370" x2="1505" y2="370" marker-end="url(#a)"/></g></svg><div class="step" style="left:100px; top:280px; width:312px; height:180px;"><div class="n">01</div><h3>엑셀 견적서</h3><p>235건 · 공정별 줄</p></div><div class="step" style="left:452px; top:280px; width:312px; height:180px;"><div class="n">02</div><h3>개인정보 빼기</h3><p>주소 삭제 · 글 번호 · 평형 · 구만</p></div><div class="step" style="left:804px; top:280px; width:312px; height:180px;"><div class="n">03</div><h3>숫자로</h3><p>원 단위 정수 · 부가세 별도</p></div><div class="step" style="left:1156px; top:280px; width:312px; height:180px;"><div class="n">04</div><h3>품목 맞추기</h3><p>도배 1200 · 바닥 1100 · 목공 1300 · 문 300</p></div><div class="step" style="left:1508px; top:280px; width:312px; height:180px; border-color:var(--blue); border-top-width:8px;"><div class="n">05</div><h3>시장 단가표</h3><p>중앙값 + P25 · P75 + 등장 건수</p></div>
+<div class="lab" style="left:100px; top:510px;">시장 단가표 (일부 · 전체는 부록)</div>
+<div class="t" style="left:100px; top:548px; width:1720px; grid-template-columns: 520px 200px 330px 430px 240px;"><div class="h">품목</div><div class="h">단위</div><div class="h r">중앙값 (원)</div><div class="h r">P25 ~ P75 (원)</div><div class="h r">등장 건수</div><div class="k">도배 인건비</div><div>품</div><div class="r k">300,000</div><div class="r">300,000 ~ 300,000</div><div class="r">235</div><div class="k">목공 인건비</div><div>품</div><div class="r k">350,000</div><div class="r">350,000 ~ 350,000</div><div class="r">231</div><div class="k">강마루 (자재 + 시공)</div><div>평</div><div class="r k">120,000</div><div class="r">120,000 ~ 140,000</div><div class="r">155</div></div>
+<div class="row" style="top:872px;"><strong>원칙</strong>공공 단가 · 노임은 쓰지 않음, 인건비도 235건 업체 인건비 중앙값</div>
+<div class="src">자료: data/market_quotes/seoul12_2026 · backend/app/refprice/market_book.py (dev, 2026.12.03) · floor_book.py</div>
+<div class="page">d42</div></body></html>

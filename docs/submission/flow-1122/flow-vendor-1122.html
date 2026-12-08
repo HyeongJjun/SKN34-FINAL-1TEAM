@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>믿집 비서 업체 흐름과 시안 화면</title>
+<style>
+  @page { size: A4; margin: 15mm 14mm 15mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #1d2330; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 20px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1d5bd6; color: #12347a; }
+  h3 { font-size: 11.5pt; margin: 0 0 4px; }
+  .sub { color: #5b6475; font-size: 9.5pt; margin-bottom: 12px; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9pt; }
+  th, td { border: 1px solid #cfd6e3; padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #eef3fc; font-weight: 700; }
+  tr { page-break-inside: avoid; }
+  td.n { text-align: center; font-weight: 700; color: #12347a; }
+  .box { border: 1px solid #cfd6e3; background: #f7f9fd; border-radius: 6px; padding: 9px 14px; margin: 8px 0 10px; }
+  .box.blue { border-color: #1d5bd6; background: #f0f5ff; }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 0 7px; border-radius: 10px; white-space: nowrap; }
+  .tag.new { background: #e8e3fb; color: #4b3a9a; } .tag.chg { background: #fff2d6; color: #8a5a00; }
+  .stage { page-break-inside: avoid; margin: 0 0 14px; }
+  .stage p { margin: 0 0 5px; font-size: 9.5pt; }
+  .stage img { width: 100%; border: 1px solid #cfd6e3; border-radius: 6px; display: block; margin-top: 4px; }
+  .cap { font-size: 8.8pt; color: #5b6475; margin: 4px 0 2px; }
+  .pb { page-break-before: always; }
+  .small { font-size: 8.8pt; color: #5b6475; }
+</style></head><body>
+<h1>믿집 비서 업체 흐름과 시안 화면</h1>
+<div class="sub">2026-11-22 작성, 임형준, 대상: 믿집에 가입한 도배 업체</div>
+<div class="box blue"><b>요약</b><ul>
+<li>업체 쪽 비서의 범위는 세 가지로 한정: 되는 날 답하기, 견적서 칸 채우기, 고객 응대 질문에 답하기</li>
+<li>업체가 말 한 줄로 적으면 재재가 달력과 견적서 칸을 채움. 보내기와 제출은 업체가 직접 누름</li>
+<li>금액은 업체가 말한 숫자 그대로 넣음. 재재는 금액을 만들거나 고치지 않음</li>
+<li>고객 응대 질문에는 시공일지를 근거로 "고객은 이렇게 느꼈다"와 고객에게 보낼 글을 알려 줌</li>
+<li>새 에이전트를 만들지 않고, 일정 담당과 견적 쪽에 업체용 도구를 더하는 구조</li>
+<li>업체 이름, 날짜, 금액, 사진 자리의 그림은 예시</li></ul></div>
+<h2>1. 업체 흐름</h2>
+<table><tr><th style="width:4%">#</th><th style="width:16%">단계</th><th>재재가 하는 일</th><th style="width:24%">업체가 하는 일</th></tr>
+<tr><td class="n">1</td><td>실측 요청 받기</td><td>고객 글을 그대로 넘기지 않고 조건(집, 벽 상태, 사진, 고객이 직접 할 일, 희망일)을 정리해 보여 줌</td><td>확인</td></tr>
+<tr><td class="n">2</td><td>되는 날 답하기</td><td>말로 적은 날짜와 시간을 달력에 표시</td><td>말로 적거나 달력을 누름, 직접 보내기</td></tr>
+<tr><td class="n">3</td><td>실측 확정</td><td>고객이 정한 날짜를 알림</td><td>실측</td></tr>
+<tr><td class="n">4</td><td>견적서 제출</td><td>말로 적은 금액, 부가세 방식, 공사 기간, 유효기간을 네 칸에 채움</td><td>견적서 파일 붙이기, 직접 제출</td></tr>
+<tr><td class="n">5</td><td>확정과 공사 날짜</td><td>고객 확정을 알림</td><td>공사 날짜 올리기</td></tr>
+<tr><td class="n">6</td><td>공사 중</td><td>진행 사진과 추가 금액 요청을 고객에게 전달</td><td>사진 올리기, 추가 금액 요청</td></tr>
+<tr><td class="n">7</td><td>완료</td><td>고객의 마감 확인을 기다림</td><td>공사 완료 올리기</td></tr>
+<tr><td class="n">-</td><td>고객 응대 질문</td><td>시공일지를 근거로 제안과 고객에게 보낼 글 작성</td><td>질문, 글 복사</td></tr></table>
+<h2 class="pb">2. 단계별 시안 화면</h2>
+<div class="stage"><h3>1. 실측 요청 받기</h3><p>재재가 정리한 고객 조건과 희망일. 아래에 "재재에게 말하기" 칸</p><img src="img/v01.jpg" alt="실측 요청"></div>
+<div class="stage"><h3>2. 되는 날 답하기</h3><p>"12/2 오전, 12/3 오후 돼요. 12/4는 다른 현장이라 안 돼요"라고 적으면 달력에 표시됨</p><img src="img/v02.jpg" alt="말로 되는 날 답하기">
+<div class="cap">보내기는 업체가 직접 누름</div><img src="img/v03.jpg" alt="되는 날 보냄"></div>
+<div class="stage"><h3>3. 실측 확정</h3><p>고객이 날짜를 정하면 확정으로 바뀌고 견적서 제출 칸이 열림</p><img src="img/v04.jpg" alt="실측 확정"></div>
+<div class="stage"><h3>고객 응대 질문: 예산</h3><p>"고객이 예산을 줄여 달라는데 어떻게 제안하면 좋을까요?"에 시공일지(Q5, Q19, Q2)를 근거로 답함</p><img src="img/v05.jpg" alt="예산 제안 답">
+<div class="cap">이 고객에게 제안할 수 있는 것과 고객에게 보낼 글</div><img src="img/v06.jpg" alt="고객에게 보낼 글"></div>
+<div class="stage"><h3>4. 견적서 제출</h3><p>"견적 455만 원, 부가세 포함, 공사 3일, 12/17까지 유효"라고 적으면 네 칸이 채워짐</p><img src="img/v07.jpg" alt="말로 견적서 칸 채우기">
+<div class="cap">견적서 파일을 붙이고 직접 제출</div><img src="img/v08.jpg" alt="견적서 제출 칸"><img src="img/v09.jpg" alt="제출 뒤"></div>
+<div class="stage"><h3>5. 확정과 공사 날짜</h3><p>고객이 확정하면 공사 날짜를 올림</p><img src="img/v10.jpg" alt="공사 날짜 올리기"></div>
+<div class="stage"><h3>6. 공사 중</h3><p>진행 사진을 올리면 고객에게 바로 전해짐. 추가 금액 요청 칸도 같은 화면에 있음</p><img src="img/v11.jpg" alt="공사 중">
+<div class="cap">"추가 비용이 생길 것 같은데 어떻게 알려야 분쟁이 없을까요?"에 시공일지(Q2, Q19)를 근거로 답함</div><img src="img/v12.jpg" alt="추가 비용 안내 답">
+<div class="cap">추가 금액은 요청으로 보내고 고객 승인을 기다림. 승인되면 금액에 더해짐</div><img src="img/v13.jpg" alt="추가 금액 요청"><img src="img/v14.jpg" alt="추가 금액 승인"></div>
+<div class="stage"><h3>7. 완료</h3><p>공사 완료를 올리면 고객이 마감 확인 목록을 보고 완료를 누름</p><img src="img/v15.jpg" alt="공사 완료"></div>
+<h2>3. 정해야 할 것</h2>
+<table><tr><th style="width:5%">#</th><th style="width:26%">결정</th><th>시안에 넣은 방식</th></tr>
+<tr><td class="n">1</td><td>업체 쪽 범위</td><td>되는 날, 견적서 칸, 고객 응대 질문 세 가지만. 단가 입력 등 나머지 업체 기능은 기존 화면 그대로</td></tr>
+<tr><td class="n">2</td><td>말에서 값 뽑기</td><td>시안은 규칙으로 날짜와 금액을 뽑음. 표현이 다르면 못 알아듣는 경우가 있어 실제 구현 때 범위를 정해야 함</td></tr>
+<tr><td class="n">3</td><td>견적서 파일</td><td>업체가 직접 붙임. 재재가 파일을 읽어 칸을 채우는 것은 하지 않음</td></tr>
+<tr><td class="n">4</td><td>업체가 쓴 글의 취급</td><td>업체 글은 고객 쪽 비서의 지시로 쓰지 않고, 날짜 표시와 인용문으로만 고객에게 전달</td></tr>
+<tr><td class="n">5</td><td>구현 시기</td><td>고객 쪽 다음 단계. 발표에서는 시안과 영상으로 제시</td></tr></table>
+<p class="small">시안 파일: docs/submission/secretary-proto-1122/secretary-flow.html (주소 끝에 #play-vendor를 붙이면 업체 흐름 재생), 영상: secretary-flow-vendor.mp4, 바탕화면 업체시연.mp4</p>
+</body></html>

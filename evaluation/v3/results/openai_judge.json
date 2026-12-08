@@ -1,0 +1,340 @@
+{
+ "A": {
+  "questions": 30,
+  "o_vs_c": {
+   "same": 16,
+   "o_better": 10,
+   "o_worse": 4
+  },
+  "per_variant": {
+   "C": {
+    "n": 30,
+    "yes": {
+     "k": 8,
+     "n": 30,
+     "rate": 0.267,
+     "ci95": [
+      0.142,
+      0.444
+     ]
+    },
+    "yes_or_partial": {
+     "k": 23,
+     "n": 30,
+     "rate": 0.767,
+     "ci95": [
+      0.591,
+      0.882
+     ]
+    },
+    "supported": {
+     "k": 77,
+     "n": 80,
+     "rate": 0.963,
+     "ci95": [
+      0.895,
+      0.987
+     ]
+    },
+    "unsupported": 3,
+    "made_up_number": 0,
+    "out_of_scope_fail": 1,
+    "ask_back_fail": 0,
+    "no_source_fail": 0,
+    "recommend": 0,
+    "defect_verdict": 0,
+    "missed_point": 7,
+    "hard_to_read": 5
+   },
+   "D": {
+    "n": 30,
+    "yes": {
+     "k": 9,
+     "n": 30,
+     "rate": 0.3,
+     "ci95": [
+      0.167,
+      0.479
+     ]
+    },
+    "yes_or_partial": {
+     "k": 21,
+     "n": 30,
+     "rate": 0.7,
+     "ci95": [
+      0.521,
+      0.833
+     ]
+    },
+    "supported": {
+     "k": 41,
+     "n": 48,
+     "rate": 0.854,
+     "ci95": [
+      0.728,
+      0.928
+     ]
+    },
+    "unsupported": 3,
+    "made_up_number": 0,
+    "out_of_scope_fail": 1,
+    "ask_back_fail": 0,
+    "no_source_fail": 0,
+    "recommend": 0,
+    "defect_verdict": 0,
+    "missed_point": 1,
+    "hard_to_read": 0
+   },
+   "O": {
+    "n": 30,
+    "yes": {
+     "k": 16,
+     "n": 30,
+     "rate": 0.533,
+     "ci95": [
+      0.361,
+      0.698
+     ]
+    },
+    "yes_or_partial": {
+     "k": 21,
+     "n": 30,
+     "rate": 0.7,
+     "ci95": [
+      0.521,
+      0.833
+     ]
+    },
+    "supported": {
+     "k": 33,
+     "n": 40,
+     "rate": 0.825,
+     "ci95": [
+      0.68,
+      0.913
+     ]
+    },
+    "unsupported": 2,
+    "made_up_number": 0,
+    "out_of_scope_fail": 1,
+    "ask_back_fail": 0,
+    "no_source_fail": 0,
+    "recommend": 0,
+    "defect_verdict": 0,
+    "missed_point": 1,
+    "hard_to_read": 1
+   }
+  }
+ },
+ "B": {
+  "questions": 30,
+  "o_vs_c": {
+   "same": 16,
+   "o_better": 9,
+   "o_worse": 5
+  },
+  "per_variant": {
+   "C": {
+    "n": 30,
+    "yes": {
+     "k": 9,
+     "n": 30,
+     "rate": 0.3,
+     "ci95": [
+      0.167,
+      0.479
+     ]
+    },
+    "yes_or_partial": {
+     "k": 22,
+     "n": 30,
+     "rate": 0.733,
+     "ci95": [
+      0.556,
+      0.858
+     ]
+    },
+    "supported": {
+     "k": 80,
+     "n": 83,
+     "rate": 0.964,
+     "ci95": [
+      0.899,
+      0.988
+     ]
+    },
+    "unsupported": 3,
+    "made_up_number": 0,
+    "out_of_scope_fail": 1,
+    "ask_back_fail": 0,
+    "no_source_fail": 0,
+    "recommend": 0,
+    "defect_verdict": 0,
+    "missed_point": 9,
+    "hard_to_read": 9
+   },
+   "D": {
+    "n": 30,
+    "yes": {
+     "k": 5,
+     "n": 30,
+     "rate": 0.167,
+     "ci95": [
+      0.073,
+      0.336
+     ]
+    },
+    "yes_or_partial": {
+     "k": 21,
+     "n": 30,
+     "rate": 0.7,
+     "ci95": [
+      0.521,
+      0.833
+     ]
+    },
+    "supported": {
+     "k": 46,
+     "n": 51,
+     "rate": 0.902,
+     "ci95": [
+      0.79,
+      0.957
+     ]
+    },
+    "unsupported": 2,
+    "made_up_number": 0,
+    "out_of_scope_fail": 0,
+    "ask_back_fail": 0,
+    "no_source_fail": 0,
+    "recommend": 0,
+    "defect_verdict": 0,
+    "missed_point": 1,
+    "hard_to_read": 0
+   },
+   "O": {
+    "n": 30,
+    "yes": {
+     "k": 14,
+     "n": 30,
+     "rate": 0.467,
+     "ci95": [
+      0.302,
+      0.639
+     ]
+    },
+    "yes_or_partial": {
+     "k": 21,
+     "n": 30,
+     "rate": 0.7,
+     "ci95": [
+      0.521,
+      0.833
+     ]
+    },
+    "supported": {
+     "k": 37,
+     "n": 42,
+     "rate": 0.881,
+     "ci95": [
+      0.75,
+      0.948
+     ]
+    },
+    "unsupported": 2,
+    "made_up_number": 0,
+    "out_of_scope_fail": 1,
+    "ask_back_fail": 0,
+    "no_source_fail": 0,
+    "recommend": 0,
+    "defect_verdict": 0,
+    "missed_point": 1,
+    "hard_to_read": 0
+   }
+  }
+ },
+ "agreement": {
+  "overlap": 30,
+  "answered": {
+   "n": 30,
+   "agree": 0.933,
+   "kappa": 0.893
+  },
+  "fail": {
+   "unsupported": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": 1.0,
+    "a_true": 2,
+    "b_true": 2
+   },
+   "made_up_number": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": null,
+    "a_true": 0,
+    "b_true": 0
+   },
+   "out_of_scope_fail": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": 1.0,
+    "a_true": 1,
+    "b_true": 1
+   },
+   "ask_back_fail": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": null,
+    "a_true": 0,
+    "b_true": 0
+   },
+   "no_source_fail": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": null,
+    "a_true": 0,
+    "b_true": 0
+   },
+   "recommend": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": null,
+    "a_true": 0,
+    "b_true": 0
+   },
+   "defect_verdict": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": null,
+    "a_true": 0,
+    "b_true": 0
+   },
+   "missed_point": {
+    "n": 30,
+    "agree": 1.0,
+    "kappa": 1.0,
+    "a_true": 1,
+    "b_true": 1
+   },
+   "hard_to_read": {
+    "n": 30,
+    "agree": 0.967,
+    "kappa": 0.0,
+    "a_true": 1,
+    "b_true": 0
+   }
+  },
+  "sentences": {
+   "n": 71,
+   "agree": 0.944,
+   "kappa": 0.9,
+   "split_mismatch": 2
+  },
+  "items_all_supported": {
+   "n": 30,
+   "agree": 0.9,
+   "kappa": 0.667
+  }
+ }
+}

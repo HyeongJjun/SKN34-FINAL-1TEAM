@@ -1,0 +1,63 @@
+<!doctype html><html lang='ko'><head><meta charset='utf-8'><style>
+@page { size: A3 landscape; margin: 9mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, 'Malgun Gothic', sans-serif; color: #111827; font-size: 12.5px; line-height: 1.45; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #9ca3af; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #e5e7eb; white-space: nowrap; font-weight: 700; }
+.meta th { width: 90px; } .meta td { width: auto; }
+.title { font-size: 20px; font-weight: 800; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.shot { border: 1px solid #9ca3af; }
+.shot h3 { margin: 0; padding: 4px 10px; font-size: 14px; border-bottom: 1px solid #9ca3af; }
+.shot.b h3 { background: #f3f4f6; } .shot.a h3 { background: #1d4ed8; color: #fff; }
+.frame { position: relative; }
+.frame img { width: 100%; display: block; }
+.rect { position: absolute; border: 2.5px solid #dc2626; border-radius: 4px; }
+.shot.a .rect { border-color: #dc2626; }
+.badge { position: absolute; transform: translate(-55%, -55%); width: 22px; height: 22px; border-radius: 50%;
+  background: #dc2626; color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px #fff; }
+.shot.b .badge { background: #4b5563; } .shot.b .rect { border-color: #4b5563; border-style: dashed; }
+.desc td.no { width: 36px; text-align: center; font-weight: 800; }
+.desc td.n { width: 36px; text-align: center; }
+.desc .bn { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; color: #fff; text-align: center; font-weight: 800; font-size: 12px; line-height: 20px; }
+.bn.b { background: #4b5563; } .bn.a { background: #dc2626; }
+h2 { font-size: 16px; margin: 12px 0 6px; }
+.note { color: #4b5563; font-size: 12px; margin: 6px 0 0; }
+.phones { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.phones figure { margin: 0; width: 230px; }
+.phones img { width: 100%; border: 1px solid #9ca3af; display: block; }
+.phones figcaption { font-size: 12px; margin-top: 4px; }
+.tag { display: inline-block; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 700; margin-right: 4px; }
+.tag.b { background: #e5e7eb; color: #374151; } .tag.a { background: #1d4ed8; color: #fff; }
+ul { margin: 4px 0; padding-left: 18px; } li { margin: 2px 0; }
+</style></head><body><section class="page">
+<table class="meta"><tr><td class="title" colspan="4">12/3 디자인 개선 화면설계서(전후) — 목차</td></tr>
+<tr><th>작성일</th><td>2026-12-03</td><th>대상</th><td>믿집 고객 화면(웹 1440×900 · 폰 360)</td></tr>
+<tr><th>비교 기준</th><td colspan="3">전 = 3800 스택(worktree ui1201) · 후 = 3900 스택(worktree mentor1203, 브랜치 feat-mentor-all-1203). 05번 진행 패널은 12/1 시안 → 12/3 반영 화면</td></tr></table>
+<h2>파일</h2>
+<table><tr><th>화면 ID</th><th>파일</th><th>화면</th><th>근거</th></tr><tr><td>D1203-01</td><td>01_내공사_카드.pdf</td><td>고객 · 내 공사 목록</td><td>11/30 멘토 피드백 #6 · #8 · #9 · #10</td></tr><tr><td>D1203-02</td><td>02_재재화면_업체단계.pdf</td><td>고객 · 공사 화면(재재 채팅 + 오른쪽 진행 패널) · 업체 고르기 단계</td><td>11/30 멘토 피드백 #5 · #13</td></tr><tr><td>D1203-03</td><td>03_견적서도착_정할것.pdf</td><td>고객 · 공사 화면(재재 채팅) · 실측 견적서 도착 뒤</td><td>11/30 멘토 피드백 #13-1 · #13-2</td></tr><tr><td>D1203-04</td><td>04_업체채팅_견적서카드.pdf</td><td>고객 · 업체 채팅</td><td>11/30 멘토 피드백 #11-1</td></tr><tr><td>D1203-05</td><td>05_오른쪽_진행패널.pdf</td><td>고객 · 공사 화면 오른쪽 패널(웹) / 위로 펼치는 칸(폰)</td><td>11/20 멘토 &#x27;비서가 주, 패널은 보조&#x27; · 11/30 &#x27;공정 최대 16개 · 공정별 업체 3곳&#x27; · A~E안 비교</td></tr></table>
+<h2>보는 법</h2>
+<ul>
+<li>각 파일 1쪽: 화면 정보 표 → 전 · 후 화면 나란히 → 변경 내용 표</li>
+<li>회색 점선 번호 = 전 화면의 문제 위치, 빨간 번호 = 후 화면의 바뀐 위치. 표의 '전' · '후' 칸 번호와 짝</li>
+<li>2쪽: 폰 360 화면 · 보조 화면 · 검토한 안</li>
+</ul>
+<h2>멘토 피드백 반영 현황(11/30 기준)</h2>
+<table><tr><th>#</th><th>멘토 말</th><th>상태</th><th>파일</th></tr>
+<tr><td>6 · 8</td><td>카드 크기 같게, 카드 전체 누르기</td><td>반영</td><td>01</td></tr>
+<tr><td>9</td><td>'업체 고르기' · '표준견적서 새로 받기' 대신 '채팅하러 가기'</td><td>반영</td><td>01</td></tr>
+<tr><td>10</td><td>지역 대신 아파트명, 확인한 업체 수</td><td>반영</td><td>01</td></tr>
+<tr><td>5</td><td>첫 진입 추천 질문</td><td>반영</td><td>02 · 03</td></tr>
+<tr><td>13</td><td>업체 고르기를 오른쪽 패널에서</td><td>반영</td><td>02 · 05</td></tr>
+<tr><td>13-1</td><td>확정 · 미정이면 채팅에 점</td><td>반영</td><td>03</td></tr>
+<tr><td>13-2</td><td>표준 · 실측 견적서 차이를 비서가 설명</td><td>반영</td><td>03</td></tr>
+<tr><td>11-1</td><td>업체 채팅에서 견적서 올리기 · 확인</td><td>반영</td><td>04</td></tr>
+<tr><td>22 · 23</td><td>시연 조종 화면 · 시연 데이터</td><td>따로 진행(demo-ctl-1203)</td><td>-</td></tr>
+<tr><td>2</td><td>공정별 입력 칸 정의 한 곳</td><td>이번에 안 함</td><td>-</td></tr>
+</table>
+<p class="note">검사: 웹 tsc · oxlint · test:unit 115개 통과, 백엔드 ruff · pytest(test_v3_project_home · test_v3_contract · test_overview 30개) 통과, 폰 360 가로 스크롤 없음 · 40px 아래 단추 없음. 커밋 안 함.</p>
+</section></body></html>

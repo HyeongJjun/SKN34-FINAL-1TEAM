@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* 바탕: 성민 v4(3400) 공사 화면 캡처. 머리 · 입력 칸은 그대로, 단계 띠 · 대화 · 보드만 다시 그림 */
+*{box-sizing:border-box}
+body{margin:0;width:1440px;height:900px;overflow:hidden;font-family:var(--mj-font-sans);color:var(--mj-text);background:#fff url(v4-now.png) no-repeat 0 0;font-size:14px}
+.m{display:none}.m:target{display:block}
+.cover{position:absolute;background:#fff}
+.pname{position:absolute;left:200px;top:74px;width:300px;height:28px;background:#fff;font-size:16px;font-weight:700;line-height:28px;padding-left:6px}
+/* 단계 띠(v4 StepBar 모양) */
+.steps{position:absolute;left:154px;top:124px;width:760px;height:54px;background:#fff;display:flex;gap:4px;border-bottom:1px solid var(--mj-line)}
+.st{flex:1;border-top:3px solid var(--mj-line);padding-top:8px;font-size:12px;color:var(--mj-text-mute)}
+.st.d{border-color:var(--mj-text);color:var(--mj-text-sub)}
+.st.n{border-color:var(--mj-primary);color:var(--mj-primary);font-weight:700}
+.st small{display:block;font-size:11px;font-weight:500;color:var(--mj-text-mute);margin-top:1px}
+/* 대화 */
+.chat{position:absolute;left:154px;top:180px;width:760px;height:590px;background:#fff;padding-top:14px;overflow:hidden}
+.ai{display:flex;gap:12px;margin-bottom:12px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--mj-text);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;margin-top:2px}
+.bub{flex:1;border:1px solid var(--mj-line);border-radius:16px;padding:14px 18px}
+.bub p{margin:0 0 8px;line-height:1.6}
+.me{display:flex;justify-content:flex-end;margin:4px 0 12px}.me span{background:var(--mj-fill);border-radius:14px;padding:9px 14px}
+.vc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.v{border:1px solid var(--mj-line);border-radius:12px;padding:10px 12px;font-size:13px}
+.v.on{border-color:var(--mj-primary);box-shadow:0 0 0 1px var(--mj-primary)}
+.v b{font-size:14px}.v .p{font-size:17px;font-weight:800;margin-top:4px}
+.v .c{color:var(--mj-text-mute);font-size:12px;margin-top:2px}
+.ok{color:var(--mj-ok);font-weight:700}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:10px;background:var(--mj-primary);color:#fff;font-weight:700;font-size:14px}
+.btn.w{background:#fff;color:var(--mj-text);border:1px solid var(--mj-line-control,#d1d5db)}
+.ax{border:1px solid var(--mj-line);border-radius:12px;padding:12px 14px;margin-top:6px;font-size:12px}
+.gr{display:flex;align-items:center;margin:7px 0}.gr>span{width:76px;color:var(--mj-text-sub)}.gr>div{flex:1;height:18px;background:var(--mj-fill);border-radius:5px;position:relative}
+.gr b{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--mj-primary);color:#fff;font-size:11px;padding-left:6px;line-height:18px;white-space:nowrap}
+.gr b.s{background:#93c5fd;color:var(--mj-text)}
+.days{display:flex;justify-content:space-between;margin-left:76px;color:var(--mj-text-mute);font-size:11px}
+/* 오른쪽 '진행' 패널(Asana 오른쪽 workflow 모양, v4 보드 자리 · 크기) */
+.bd{position:absolute;left:980px;top:129px;width:340px;height:755px;background:var(--mj-surface-sub);border-radius:20px;padding:20px 18px;overflow:hidden}
+.bh{display:flex;align-items:flex-start}.bh small{display:block;font-size:12px;color:var(--mj-text-mute)}.bh b{font-size:17px}
+.bh i{margin-left:auto;font-style:normal;color:var(--mj-text-mute);font-size:16px}
+.now{margin:14px -18px 0;padding:11px 18px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;border-top:1px solid var(--mj-line);border-bottom:1px solid var(--mj-line)}
+.now.blue{background:var(--mj-primary-weak);color:var(--mj-primary)}
+.now.green{background:var(--mj-badge-ok-bg,#ecfdf3);color:var(--mj-ok)}
+.now span{flex:1}.now em{font-style:normal;font-weight:500;font-size:12px;opacity:.85}
+.now .go{background:var(--mj-primary);color:#fff;border-radius:8px;height:40px;padding:0 12px;display:flex;align-items:center;font-size:13px;white-space:nowrap}
+.tl{list-style:none;margin:12px 0 0;padding:0;position:relative}
+.tl li{position:relative;padding:0 0 13px 30px}
+.tl li:before{content:"";position:absolute;left:9px;top:20px;bottom:0;width:2px;background:var(--mj-line)}
+.tl li:last-child:before{display:none}
+.dot{position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.dot.d{background:var(--mj-ok);color:#fff}
+.dot.n{background:#fff;border:2px solid var(--mj-primary);box-shadow:0 0 0 3px var(--mj-primary-weak)}
+.dot.n:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--mj-primary)}
+.dot.l{background:#fff;border:2px solid var(--mj-line-control,#d1d5db)}
+.tl .t{display:flex;align-items:baseline;gap:6px;font-size:14px;font-weight:700}
+.tl .t .who{font-size:11px;font-weight:600;border-radius:4px;padding:1px 5px;background:#fff;border:1px solid var(--mj-line);color:var(--mj-text-sub)}
+.tl .t .when{margin-left:auto;font-size:12px;font-weight:500;color:var(--mj-text-mute);white-space:nowrap}
+.tl .s{font-size:12px;color:var(--mj-text-sub);margin-top:2px;line-height:1.5}
+.tl li.later .t{color:var(--mj-text-mute);font-weight:600}
+.sub{background:#fff;border:1px solid var(--mj-line);border-radius:12px;margin-top:7px;overflow:hidden}
+.sub div{display:flex;align-items:center;gap:6px;font-size:12px;padding:7px 10px;border-top:1px solid var(--mj-line-soft)}
+.sub div:first-child{border-top:0}
+.sub b{width:30px;font-size:12px}.sub .r{margin-left:auto;color:var(--mj-text-mute);white-space:nowrap}
+.sub .r.k{color:var(--mj-ok);font-weight:700}.sub .r.w{color:var(--mj-badge-wait-fg);font-weight:700}
+.slot{display:inline-flex;gap:2px}.slot i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--mj-primary)}.slot i.f{background:var(--mj-primary)}
+.foot{position:absolute;left:18px;right:18px;bottom:16px;display:flex;gap:8px}
+.foot a{flex:1;background:#fff;border:1px solid var(--mj-line);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--mj-text-sub);text-decoration:none}
+.foot a b{display:block;white-space:nowrap;font-size:13px;color:var(--mj-text)}
+.tag{position:absolute;right:10px;bottom:4px;font-size:11px;color:var(--mj-text-mute)}
+</style></head><body>
+<div class="pname">연희동 우리 집 ⌄</div>
+
+<!-- ① 업체 고르기: 공정별 3곳 · 체크리스트 3가지 맞춘 수(e88a6447) -->
+<section class="m" id="m1">
+  <div class="steps"><div class="st d">집 정보</div><div class="st d">시장견적서</div><div class="st n">업체<small>3개 공정 고르는 중</small></div><div class="st">실측</div><div class="st">견적서</div><div class="st">공사 날짜</div><div class="st">공사</div></div>
+  <div class="chat">
+    <div class="me"><span>도배 업체 더 보여 줘</span></div>
+    <div class="ai"><div class="av">재재</div><div class="bub">
+      <p>도배는 지금 <b>알뜰도배 1곳</b>을 담았어요. 3곳까지 담아 실측을 받으면 견적을 비교할 수 있어요. 고르실 때 본 3가지(시장견적서 ±10% · 리뷰 30개 넘게 · 실측비 없음)에 맞춘 수를 같이 보여 드려요.</p>
+      <div class="vc">
+        <div class="v on"><b>알뜰도배</b> <span class="ok">담음</span><div class="p">426만 3,220원</div><div class="c">★ 3.4 · 리뷰 44 · 맞춘 수 2/3</div></div>
+        <div class="v"><b>새길도배</b><div class="p">458만 4,921원</div><div class="c">★ 4.7 · 리뷰 7 · 맞춘 수 2/3</div></div>
+        <div class="v"><b>바로도배</b><div class="p">497만 2,220원</div><div class="c">★ 4.2 · 리뷰 39 · 맞춘 수 3/3</div></div>
+        <div class="v"><b>비단벽지</b><div class="p">579만 8,386원</div><div class="c">★ 4.9 · 리뷰 65 · 맞춘 수 2/3</div></div>
+      </div>
+      <p style="margin:10px 0 0"><span class="btn">바로도배 담기</span> &nbsp;<span class="btn w">전체 업체 보기</span></p>
+    </div></div>
+  </div>
+  <aside class="bd">
+    <div class="bh"><div><small>진행</small><b>연희동 우리 집</b></div><i>⇥</i></div>
+    <div class="now blue"><span>지금 · 업체 담기<br><em>공정마다 3곳까지 · 지금 3곳 담음</em></span><span class="go" style="flex:none">업체 보기</span></div>
+    <ul class="tl">
+      <li><span class="dot d">✓</span><div class="t">공사 순서 정리 <span class="who">재재</span><span class="when">12.3 10:02</span></div><div class="s">목공 → 마루 → 도배 · 마루는 도배 전에 깔아요</div></li>
+      <li><span class="dot d">✓</span><div class="t">시장견적서 만듦 <span class="who">재재</span><span class="when">10:05</span></div><div class="s">3개 공정 1,021만 원 · 부가세 포함</div></li>
+      <li><span class="dot n"></span><div class="t">업체 담기 <span class="when">지금</span></div>
+        <div class="sub">
+          <div><b>목공</b><span class="slot"><i class="f"></i><i></i><i></i></span>나무결목공<span class="r">2곳 더</span></div>
+          <div><b>마루</b><span class="slot"><i class="f"></i><i></i><i></i></span>이마루<span class="r">2곳 더</span></div>
+          <div><b>도배</b><span class="slot"><i class="f"></i><i></i><i></i></span>알뜰도배<span class="r">2곳 더</span></div>
+        </div></li>
+      <li class="later"><span class="dot l"></span><div class="t">실측 날짜</div><div class="s">업체가 날짜를 내면 하루에 몰아 드려요</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">견적서 받고 업체 확정</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">공사 날짜</div><div class="s">업체 날짜를 한 축에 놓고 겹침을 봐요</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">공사 · 최종견적서</div></li>
+    </ul>
+    <div class="foot"><a>시장견적서<b>1,021만 원</b></a><a>예상 공사<b>12.17~1.2</b></a><a>서류<b>2개 ›</b></a></div>
+  </aside>
+</section>
+
+<!-- ② 실측: 날짜 낸 업체들의 실측을 하루에 몰기(6a54f02c) -->
+<section class="m" id="m2">
+  <div class="steps"><div class="st d">집 정보</div><div class="st d">시장견적서</div><div class="st d">업체</div><div class="st n">실측<small>날짜 수락</small></div><div class="st">견적서</div><div class="st">공사 날짜</div><div class="st">공사</div></div>
+  <div class="chat">
+    <div class="ai"><div class="av">재재</div><div class="bub">
+      <p>업체 다섯 곳이 실측 날짜를 냈어요. <b>12.9(화)</b>에 세 공정을 한 번에 받을 수 있어요. 집에 한 번만 계시면 돼요.</p>
+      <div class="ax">
+        <div class="gr"><span>나무결목공</span><div><b style="left:2%;width:30%">오전 10시</b></div></div>
+        <div class="gr"><span>이마루</span><div><b style="left:36%;width:30%">오후 1시</b></div></div>
+        <div class="gr"><span>알뜰도배</span><div><b style="left:68%;width:30%">오후 4시</b></div></div>
+        <div class="days"><span>12.9(화) 9시</span><span>12시</span><span>15시</span><span>18시</span></div>
+      </div>
+      <p style="margin:10px 0 0"><span class="btn">12.9(화)로 한 번에 수락</span> &nbsp;<span class="btn w">업체마다 고르기</span></p>
+      <p class="c" style="margin:8px 0 0;font-size:12px;color:var(--mj-text-mute)">바로도배 · 새길도배는 12.11(목)만 돼요. 따로 수락할 수 있어요</p>
+    </div></div>
+  </div>
+  <aside class="bd">
+    <div class="bh"><div><small>진행</small><b>연희동 우리 집</b></div><i>⇥</i></div>
+    <div class="now blue"><span>지금 · 실측 날짜 수락<br><em>12.9(화) 하루에 3곳 · 답 기한 12.5 18시</em></span><span class="go" style="flex:none">수락</span></div>
+    <ul class="tl">
+      <li><span class="dot d">✓</span><div class="t">공사 순서 · 시장견적서 <span class="who">재재</span><span class="when">12.3</span></div></li>
+      <li><span class="dot d">✓</span><div class="t">업체 담고 실측 요청 <span class="who">나</span><span class="when">12.3</span></div><div class="s">목공 1 · 마루 1 · 도배 3곳</div></li>
+      <li><span class="dot n"></span><div class="t">실측 날짜 <span class="when">지금</span></div>
+        <div class="sub">
+          <div><b>목공</b>나무결목공<span class="r w">12.9 오전 10시</span></div>
+          <div><b>마루</b>이마루<span class="r w">12.9 오후 1시</span></div>
+          <div><b>도배</b>알뜰도배<span class="r w">12.9 오후 4시</span></div>
+          <div><b></b>바로도배 · 새길도배<span class="r">12.11 오전</span></div>
+        </div>
+        <div class="s" style="margin-top:6px">재재가 하루에 몰았어요 · 겹침 없음</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">견적서 받고 업체 확정</div><div class="s">업체가 실측 견적서를 내면 실측 끝</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">공사 날짜</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">공사 · 최종견적서</div></li>
+    </ul>
+    <div class="foot"><a>시장견적서<b>1,021만 원</b></a><a>예상 공사<b>12.17~1.2</b></a><a>서류<b>2개 ›</b></a></div>
+  </aside>
+</section>
+
+<!-- ③ 공사 날짜: 업체들이 낸 날짜를 한 축에, 안 겹치면 한 번에 수락(a5cdc432) -->
+<section class="m" id="m3">
+  <div class="steps"><div class="st d">집 정보</div><div class="st d">시장견적서</div><div class="st d">업체</div><div class="st d">실측</div><div class="st d">견적서</div><div class="st n">공사 날짜<small>한 번에 수락</small></div><div class="st">공사</div></div>
+  <div class="chat">
+    <div class="ai"><div class="av">재재</div><div class="bub">
+      <p>확정한 세 업체가 공사 날짜를 냈어요. 순서(목공 → 마루 → 도배)도 맞고 <b>겹치는 날이 없어요</b>. 한 번에 수락하면 공정표가 확정돼요.</p>
+      <div class="ax">
+        <div class="gr"><span>목공</span><div><b style="left:0;width:14%">12.17~18</b></div></div>
+        <div class="gr"><span>마루</span><div><b style="left:20%;width:21%">12.21~23</b></div></div>
+        <div class="gr"><span>도배</span><div><b style="left:50%;width:21%">12.28~30</b></div></div>
+        <div class="days"><span>12.17(목)</span><span>12.21</span><span>12.25 공휴일</span><span>12.31</span></div>
+      </div>
+      <p style="margin:10px 0 0"><span class="btn">3개 공정 한 번에 수락</span> &nbsp;<span class="btn w">하나씩 보기</span></p>
+    </div></div>
+  </div>
+  <aside class="bd">
+    <div class="bh"><div><small>진행</small><b>연희동 우리 집</b></div><i>⇥</i></div>
+    <div class="now blue"><span>지금 · 공사 날짜 한 번에 수락<br><em>3개 공정 겹침 없음 · 순서 맞음</em></span><span class="go" style="flex:none">수락</span></div>
+    <ul class="tl">
+      <li><span class="dot d">✓</span><div class="t">공사 순서 · 시장견적서 <span class="who">재재</span><span class="when">12.3</span></div></li>
+      <li><span class="dot d">✓</span><div class="t">실측 하루에 받음 <span class="who">재재 제안</span><span class="when">12.9</span></div><div class="s">3곳 · 한 번만 집에 있음</div></li>
+      <li><span class="dot d">✓</span><div class="t">업체 확정 <span class="who">나</span><span class="when">12.11</span></div><div class="s">나무결목공 · 이마루 · 알뜰도배 · 979만 원(시장견적서보다 42만 원 낮음)</div></li>
+      <li><span class="dot n"></span><div class="t">공사 날짜 <span class="when">지금</span></div>
+        <div class="sub">
+          <div><b>목공</b>12.17(목) ~ 12.18(금)<span class="r k">겹침 없음</span></div>
+          <div><b>마루</b>12.21(월) ~ 12.23(수)<span class="r k">순서 맞음</span></div>
+          <div><b>도배</b>12.28(월) ~ 12.30(수)<span class="r k">공휴일 뺌</span></div>
+        </div></li>
+      <li class="later"><span class="dot l"></span><div class="t">공사 전 할 일</div><div class="s">관리사무소 신고 · 엘리베이터 보양</div></li>
+      <li class="later"><span class="dot l"></span><div class="t">공사 · 최종견적서</div></li>
+    </ul>
+    <div class="foot"><a>확정 금액<b>979만 원</b></a><a>공사<b>12.17~12.30</b></a><a>서류<b>5개 ›</b></a></div>
+  </aside>
+</section>
+<span class="tag">시안 · 숫자는 예시</span>
+</body></html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>믿집 비서 흐름 보드</title>
+<style>
+  :root { --ink: #1b222c; --mute: #616c7b; --line: #d5dae2; --cust: #1c64da; --vend: #0b8a55; --hand: #c2410c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--ink); background: #eceef2; display: flex; flex-direction: column; }
+  header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 17px; }
+  .lg { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--mute); flex: 1; }
+  .lg i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 4px; }
+  .zoom { display: flex; gap: 4px; }
+  button { font: inherit; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #scroll { flex: 1; overflow: auto; background-image: radial-gradient(#c9ced7 1px, transparent 1px); background-size: 20px 20px; }
+  #canvas { position: relative; display: inline-grid; grid-auto-flow: column; grid-template-rows: auto auto 120px auto; gap: 0 56px; padding: 24px 40px 60px; }
+  #wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .stage { grid-row: 1; font-weight: 800; font-size: 20px; padding: 6px 14px; border-radius: 10px; background: var(--ink); color: #fff; justify-self: start; margin-bottom: 22px; }
+  .stage small { font-weight: 500; opacity: .75; margin-left: 6px; font-size: 13px; }
+  .lane { display: flex; gap: 44px; align-items: flex-start; padding: 26px 18px 14px; border-radius: 14px; position: relative; min-height: 250px; }
+  .lane.c { grid-row: 2; background: rgba(28, 100, 218, .07); outline: 1.5px dashed rgba(28, 100, 218, .45); }
+  .lane.v { grid-row: 4; background: rgba(11, 138, 85, .07); outline: 1.5px dashed rgba(11, 138, 85, .45); }
+  .lane::before { position: absolute; left: 12px; top: 5px; font-size: 12px; font-weight: 700; }
+  .lane.c::before { content: "고객 화면"; color: var(--cust); } .lane.v::before { content: "업체 화면"; color: var(--vend); }
+  .lane.empty { outline-style: dotted; opacity: .55; align-items: center; justify-content: center; color: var(--mute); font-size: 13px; min-width: 200px; }
+  .frame { width: 248px; flex: none; cursor: zoom-in; border: 0; padding: 0; background: none; text-align: left; min-height: 0; border-radius: 0; }
+  .frame .nm { font-size: 12px; font-weight: 700; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c .frame .nm { color: var(--cust); } .v .frame .nm { color: var(--vend); }
+  .frame img { display: block; width: 248px; height: 155px; object-fit: cover; object-position: top left; background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgba(27, 34, 44, .25), 0 6px 16px -8px rgba(27, 34, 44, .4); }
+  .frame .cp { font-size: 12.5px; line-height: 1.4; margin-top: 6px; color: var(--ink); }
+  .frame .who { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-top: 4px; }
+  .who.ai { background: #fff3c4; color: #7a5200; } .who.me { background: #e7e9ee; color: #333c48; }
+  .tag { position: absolute; transform: translate(-50%, -50%); background: #fff; border: 1.5px solid var(--hand); color: var(--hand); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  #big { position: fixed; inset: 0; background: rgba(27, 34, 44, .8); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; z-index: 5; cursor: zoom-out; }
+  #big[hidden] { display: none; }
+  #big img { max-width: 100%; max-height: 86vh; border-radius: 8px; }
+  #big p { margin: 0; color: #fff; font-size: 15px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>믿집 비서 흐름 보드 · 도배</h1>
+  <div class="lg"><span><i style="border-color:#1c64da"></i>고객 화면 안 이동</span><span><i style="border-color:#0b8a55"></i>업체 화면 안 이동</span><span><i style="border-color:#c2410c;border-top-style:dashed"></i>고객 ↔ 업체로 넘어가는 것</span><span>노란 표시 = 재재가 대신 함 · 회색 표시 = 사람이 직접 누름</span></div>
+  <div class="zoom"><button data-z="0.45">한눈에</button><button data-z="0.7">70%</button><button data-z="1" class="on">100%</button></div>
+</header>
+<div id="scroll"><div id="canvas"><svg id="wires"><defs>
+  <marker id="mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1c64da"/></marker>
+  <marker id="mv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0b8a55"/></marker>
+  <marker id="mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker></defs></svg></div></div>
+<div id="big" hidden><img alt=""><p></p></div>
+<script>
+/* 화면 캡처(img/sNN · vNN)를 단계별 칸에 놓고 화살표로 이어요. [캡처 번호, 화면 이름, 설명, 누가(ai=재재가 대신 / me=사람이 직접)] */
+const STAGES = [
+  { n: "1 집", sub: "말 한 줄로 시작", c: [[1, "메인", "하려는 공사를 한 줄로 적어요", "me"], [2, "인사 · 시기", "재재가 먼저 묻고 길을 안내해요", "ai"], [4, "집 정보 채움", "적은 한 줄로 칸을 대신 채워요", "ai"], [6, "방 사진", "가벼운 예시 사진을 보고 찍어 올려요", "me"], [7, "벽 상태 확인", "사진과 그림을 보며 같이 확인해요", "ai"], [9, "직접 할 일", "반셀프로 할 일을 골라 플랜에 넣어요", "me"]], v: [] },
+  { n: "2 견적", sub: "표준견적서", c: [[10, "표준견적서", "대화 안에 기준 금액이 떠요", "ai"], [11, "조건 고치기", "옆 폼을 고치면 다시 계산해요", "me"], [12, "벽지 질문", "그림과 함께 답 양식으로 답해요", "ai"]], v: [] },
+  { n: "3 업체", sub: "가견적", c: [[14, "업체 가견적", "두 곳의 가견적과 가견적서 문서", "ai"], [15, "예산 질문", "줄일 곳과 지킬 곳을 알려 줘요", "ai"]], v: [] },
+  { n: "4 실측", sub: "달력으로 날짜 맞추기", c: [[17, "되는 날 고르기", "달력에서 집에 있는 날을 눌러요", "me"], [21, "업체 답 도착", "되는 날 · 안 되는 날이 달력에 떠요", "ai"], [22, "다시 묻기", "안 되는 날은 다시 물어봐요", "ai"], [23, "실측 확정", "두 곳이 다 되는 날로 잡아요", "me"], [24, "실측 전날", "준비할 것과 물어볼 말", "ai"]],
+    v: [[1, "실측 요청 받음", "재재가 정리한 고객 조건이 폼에 와요", "ai"], [2, "되는 날 말하기", "말로 적으면 달력이 채워져요", "ai"], [3, "되는 날 보내기", "보내기는 업체가 직접 눌러요", "me"], [4, "실측 확정", "고객이 정하면 확정으로 바뀌어요", "ai"]] },
+  { n: "5 비교", sub: "실측 견적서", c: [[26, "견적서 비교", "묻기 전에 표준견적서와 견줘요", "ai"], [28, "업체에 묻기", "물어볼 글을 써 주고 답을 다시 견줘요", "ai"], [29, "업체 확정", "확정은 고객이 직접 눌러요", "me"]],
+    v: [[5, "응대 질문", "예산을 줄여 달라는 고객에게 할 제안", "ai"], [7, "견적 말하기", "말로 적으면 견적서 칸이 채워져요", "ai"], [8, "견적서 제출", "문서를 미리 보고 직접 제출해요", "me"], [9, "비교 기다림", "고객이 비교하는 동안 기다려요", "ai"]] },
+  { n: "6 일정", sub: "공사 날짜", c: [[32, "날짜 수락", "업체가 올린 날짜를 직접 수락해요", "me"], [33, "확정 공정표", "공정표가 만들어져요", "ai"], [34, "공사 전날", "신고 · 가구 준비를 먼저 알려요", "ai"]], v: [[10, "공사 날짜 올림", "확정되면 공사 날짜를 올려요", "me"]] },
+  { n: "7 공사", sub: "진행 사진 · 추가 금액", c: [[37, "진행 사진 알림", "사진이 오면 재재가 먼저 알려요", "ai"], [38, "어디까지 됐어요?", "물으면 기록으로 답해요", "ai"], [40, "업체와 채팅", "글은 써 주고 보내기는 직접", "me"], [42, "추가 금액 승인", "설명을 듣고 직접 승인해요", "me"]],
+    v: [[11, "진행 사진 올림", "반나절마다 사진을 올려요", "me"], [12, "추가 비용 질문", "분쟁 없이 알리는 법을 물어요", "ai"], [13, "추가 금액 요청", "요청으로 보내고 승인을 기다려요", "me"], [14, "승인됨", "금액에 더해지고 완료를 올려요", "me"]] },
+  { n: "8 완료", sub: "마감 확인 · 리뷰", c: [[45, "마감 확인", "확인 목록과 사진을 같이 봐요", "ai"], [47, "완료 · 리뷰 초안", "별점을 고르면 초안을 써 줘요", "ai"], [48, "리뷰 등록", "등록은 직접 눌러요", "me"]], v: [[15, "공사 완료 올림", "고객이 마감을 확인해요", "me"]] },
+];
+/* 고객 ↔ 업체로 넘어가는 것: [보내는 화면, 받는 화면, 넘어가는 것] */
+const HAND = [["s17", "v1", "실측 요청 · 조건 · 희망일"], ["v3", "s21", "되는 날"], ["s23", "v4", "실측 날짜 확정"], ["v8", "s26", "실측 견적서"], ["s29", "v10", "업체 확정"],
+  ["v10", "s32", "공사 날짜 제안"], ["v11", "s37", "진행 사진"], ["v13", "s42", "추가 금액 요청"], ["s42", "v14", "승인"], ["v15", "s45", "공사 완료"]];
+const pad = (n) => String(n).padStart(2, "0"), cv = document.getElementById("canvas");
+const frame = (p, [n, nm, cp, who]) => `<button class="frame" id="${p}${n}" data-src="img/${p}${pad(n)}.jpg" data-cap="${nm} · ${cp}"><div class="nm">${p === "s" ? "고객" : "업체"} ${n} · ${nm}</div><img src="img/${p}${pad(n)}.jpg" alt="${nm}" loading="lazy"><div class="cp">${cp}</div><span class="who ${who}">${who === "ai" ? "재재가 대신" : "사람이 직접"}</span></button>`;
+cv.insertAdjacentHTML("beforeend", STAGES.map((s) => `<div class="stage">${s.n}<small>${s.sub}</small></div><div class="lane c">${s.c.map((f) => frame("s", f)).join("")}</div><div></div>
+  ${s.v.length ? `<div class="lane v">${s.v.map((f) => frame("v", f)).join("")}</div>` : `<div class="lane v empty">업체가 할 일 없음</div>`}`).join(""));
+const pos = (el) => { let x = 0, y = 0, e = el; while (e && e !== cv) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } const im = el.querySelector("img"); return { x, y: y + im.offsetTop, w: im.offsetWidth, h: im.offsetHeight }; };
+function wires() {
+  const sv = document.getElementById("wires"); sv.querySelectorAll("path").forEach((p) => p.parentNode.tagName !== "marker" && p.remove()); cv.querySelectorAll(".tag").forEach((t) => t.remove());
+  const line = (d, col, mk, dash) => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", col); p.setAttribute("stroke-width", 2.5); p.setAttribute("marker-end", `url(#${mk})`); if (dash) p.setAttribute("stroke-dasharray", "7 5"); sv.append(p); };
+  for (const [cls, col, mk] of [["c", "#1c64da", "mc"], ["v", "#0b8a55", "mv"]]) { const fs = [...cv.querySelectorAll(`.lane.${cls} .frame`)].map(pos);
+    fs.slice(1).forEach((b, i) => { const a = fs[i]; line(`M${a.x + a.w + 4} ${a.y + a.h / 2} L${b.x - 6} ${b.y + b.h / 2}`, col, mk); }); }
+  HAND.forEach(([f, t, label], i) => { const a = pos(document.getElementById(f)), b = pos(document.getElementById(t)), down = f[0] === "s";
+    const x1 = a.x + a.w * (down ? .62 : .38), x2 = b.x + b.w * (down ? .38 : .62), el1 = document.getElementById(f), el2 = document.getElementById(t);
+    const y1 = down ? pos(el1).y + el1.offsetHeight - 20 : a.y - 22, y2 = down ? b.y - 24 : pos(el2).y + el2.offsetHeight - 16, my = (y1 + y2) / 2;
+    line(`M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}`, "#c2410c", "mh", true);
+    const tg = document.createElement("div"); tg.className = "tag"; tg.textContent = (down ? "고객 → 업체 · " : "업체 → 고객 · ") + label; tg.style.left = (x1 + x2) / 2 + "px"; tg.style.top = my + (i % 2 ? 14 : -14) + "px"; cv.append(tg); });
+}
+addEventListener("load", wires);
+document.addEventListener("click", (e) => {
+  const z = e.target.closest("[data-z]"), f = e.target.closest(".frame"), big = document.getElementById("big");
+  if (z) { cv.style.zoom = z.dataset.z; document.querySelectorAll("[data-z]").forEach((b) => b.classList.toggle("on", b === z)); return; }
+  if (f) { big.querySelector("img").src = f.dataset.src; big.querySelector("p").textContent = f.dataset.cap; big.hidden = false; return; }
+  if (e.target.closest("#big")) big.hidden = true;
+});
+document.querySelector(`[data-z="${/#fit/.test(location.hash) ? "0.45" : innerWidth < 1100 ? "0.7" : "1"}"]`).click();
+/* 피그마처럼 빈 곳을 잡고 끌어서 옮겨요 */
+const sc = document.getElementById("scroll"); let drag = null;
+sc.addEventListener("pointerdown", (e) => { if (!e.target.closest(".frame")) { drag = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop }; sc.style.cursor = "grabbing"; } });
+addEventListener("pointermove", (e) => { if (drag) { sc.scrollLeft = drag.l - (e.clientX - drag.x); sc.scrollTop = drag.t - (e.clientY - drag.y); } });
+addEventListener("pointerup", () => { drag = null; sc.style.cursor = "grab"; }); sc.style.cursor = "grab";
+</script>
+</body>
+</html>

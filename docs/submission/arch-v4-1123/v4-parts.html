@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 v4 구성 분류표</title>
+<style>
+  @page { size: 420mm 297mm; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1b222c; font-size: 14.5px; line-height: 1.5; }
+  .page { width: 1500px; margin: 0 auto; padding: 6px 0; }
+  h1 { font-size: 24px; margin: 0 0 10px; } h1 small { font-size: 15px; font-weight: 500; color: #616c7b; margin-left: 10px; }
+  .key { border: 2.5px solid #0b8a55; background: #f2fbf6; border-radius: 14px; padding: 12px 16px; font-size: 18px; }
+  .key b { color: #0b6b43; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+  .sec { border: 1px solid #dfe3ea; border-radius: 14px; padding: 11px 14px; } .sec h2 { font-size: 16.5px; margin: 0 0 6px; } .sec ul { margin: 0; padding-left: 18px; } .sec li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; } th, td { border: 1px solid #d5dae2; padding: 5px 9px; text-align: left; vertical-align: top; } th { background: #f1f3f6; white-space: nowrap; }
+  .t { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+  .rule { background: #e2f4ea; color: #0b6b43; } .code { background: #e7e9ee; color: #333c48; } .tool { background: #fff3c4; color: #7a5200; } .view { background: #e8eefc; color: #12347a; } .llm { background: #ece9ff; color: #3c3489; } .new { background: #0b8a55; color: #fff; } .later { background: #fde8e8; color: #9b1c1c; }
+  tr.hl td { background: #f2fbf6; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 13px; background: #f1f3f6; padding: 0 4px; border-radius: 4px; }
+  .note { color: #616c7b; font-size: 12.5px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>믿집 v4 구성 분류표 <small>무엇이 규칙이고 무엇이 LLM인지 · 2026-11-23</small></h1>
+  <div class="key"><b>결론: 진행 담당은 룰베이스.</b> LLM을 부르지 않음. 다른 담당과 같은 자리에 꽂히지만 판단은 단계 표 + 정해 둔 글로만 함. v4에서 LLM을 쓰는 곳은 늘지 않음</div>
+
+  <div class="two">
+    <div class="sec"><h2>분류 기준 네 가지</h2><ul>
+      <li><span class="t rule">규칙 담당</span> 담당 자리에 있고, 판단을 규칙 · 표 · 정해 둔 글로 함. LLM 없음</li>
+      <li><span class="t code">코드</span> 분류 · 조립 · 검사처럼 정해진 절차를 도는 코드</li>
+      <li><span class="t tool">도구</span> 시킨 일 하나만 하고 값을 돌려줌. 고객에게 말하지 않음</li>
+      <li><span class="t view">화면 · 연결</span> 프런트 화면이나 데이터가 오가는 길</li>
+      <li><span class="t llm">LLM 글쓰기</span> 이미 만들어진 답 묶음을 LLM이 다시 쓰는 층. <code>LLM_LIVE</code>가 켜졌을 때만</li></ul></div>
+    <div class="sec"><h2>코드로 확인한 것 (팀 dev, agent/v3)</h2><ul>
+      <li>LLM을 부르는 곳은 한 곳: <code>llm_mode.rewrite</code> (<code>turn.py</code>가 부름)</li>
+      <li>하는 일: 담당이 카드 · 검색 · 계산으로 만든 답 묶음의 글만 다시 씀</li>
+      <li>점수 높은 카드 · 정해 둔 글 · 계산 묶음은 다시 쓰지 않고 그대로 둠</li>
+      <li>누가 답할지(관문), 무엇을 답할지(담당), 금액 · 날짜(계산 엔진), 합치기(오케스트레이터)는 전부 코드</li>
+      <li>따라서 진행 담당을 규칙으로 만드는 것은 지금 구조와 같은 방식</li></ul></div>
+  </div>
+
+  <table>
+    <tr><th>이름</th><th>하는 일</th><th>분류</th><th>LLM</th><th>v4에서</th></tr>
+    <tr><td>관문</td><td>들어온 말을 보고 어느 담당이 답할지 정함</td><td><span class="t code">코드</span> 분류 모델 + 규칙</td><td>안 씀</td><td>그대로</td></tr>
+    <tr><td>오케스트레이터</td><td>복합 요청을 쪼개 담당을 부르고 답을 합침</td><td><span class="t code">코드</span> 조립</td><td>안 씀</td><td>그대로</td></tr>
+    <tr><td>가이드</td><td>시작 순서 · 용어 · 기본 안내</td><td><span class="t rule">규칙 담당</span> 카드 · 검색</td><td rowspan="4"><span class="t llm">LLM 글쓰기</span> 켰을 때만 답 글을 다시 씀</td><td>그대로</td></tr>
+    <tr><td>공종</td><td>도배 · 목공 조건 묻기, 공종 지식 답</td><td><span class="t rule">규칙 담당</span> 공종 설정 · 카드 · 검색</td><td>그대로</td></tr>
+    <tr><td>견적 설명</td><td>계산 엔진이 만든 금액을 풀어 설명</td><td><span class="t rule">규칙 담당</span> 계산 결과 + 정해 둔 글</td><td>그대로</td></tr>
+    <tr><td>일정</td><td>공정표 · 실측 일정을 읽어 설명</td><td><span class="t rule">규칙 담당</span> 계산 결과 + 정해 둔 글</td><td>그대로</td></tr>
+    <tr class="hl"><td>진행 담당</td><td>지금 단계 · 다음 할 일 · 먼저 알림 글</td><td><span class="t rule">규칙 담당</span> 단계 표 + 정해 둔 글</td><td>안 씀</td><td><span class="t new">새로</span></td></tr>
+    <tr><td>출력 검사</td><td>숫자 · 근거 · 금지 표현 · 개인정보 확인</td><td><span class="t code">코드</span></td><td>안 씀</td><td>뽑은 값 확인 추가</td></tr>
+    <tr><td>계산 엔진</td><td>금액 · 수량 · 기간 · 날짜 계산</td><td><span class="t tool">도구</span></td><td>안 씀</td><td>그대로</td></tr>
+    <tr><td>지식 검색</td><td>답 카드 · 시방서 조각 찾기</td><td><span class="t tool">도구</span></td><td>안 씀(임베딩만)</td><td>백과 연결 추가</td></tr>
+    <tr><td>값 뽑기</td><td>말에서 평형 · 거주 · 날짜 · 금액을 뽑음</td><td><span class="t tool">도구</span> 규칙</td><td>안 씀</td><td><span class="t new">새로</span></td></tr>
+    <tr><td>업체 폼 채움 (업체 도우미)</td><td>업체가 적은 말로 기간 · 견적서 칸을 채움</td><td><span class="t tool">도구</span> + 화면 칸</td><td>안 씀</td><td><span class="t new">새로</span></td></tr>
+    <tr><td>채움 · 달력 · 비교 · 체크 카드</td><td>답에 딸려 나와 폼 · 달력 · 표로 그려짐</td><td><span class="t view">화면</span></td><td>—</td><td><span class="t new">새로</span></td></tr>
+    <tr><td>비서 주 화면</td><td>대화 왼쪽 + 내 도배 플랜 오른쪽</td><td><span class="t view">화면</span></td><td>—</td><td><span class="t new">새로</span></td></tr>
+    <tr><td>이벤트 입구</td><td>업체 답 · 견적서 도착 · 기한을 대화로 들여보냄</td><td><span class="t view">연결</span></td><td>안 씀</td><td><span class="t new">새로</span></td></tr>
+    <tr><td>업체 응대 안내</td><td>업체의 고객 응대 질문에 공개 지식으로 답</td><td><span class="t rule">규칙 담당</span> + <span class="t llm">LLM 글쓰기</span></td><td>켰을 때만</td><td><span class="t later">후속</span></td></tr>
+  </table>
+
+  <h1 style="page-break-before:always;margin-top:14px">진행 담당 자세히 <small>룰베이스로 도는 방식</small></h1>
+  <div class="two">
+    <div class="sec"><h2>진행 담당이 도는 방식 (룰베이스)</h2><ul>
+      <li>입력: 프로젝트 사실(단계 · 실측 · 견적서 · 공정표 · 기한) + 이벤트 종류</li>
+      <li>판단: 단계 표에서 (공종, 단계, 이벤트)에 맞는 줄을 찾음</li>
+      <li>출력: 정해 둔 글 + 카드(체크 · 비교 · 달력). 다른 담당과 같은 모양으로 돌려줌</li>
+      <li>부르는 길: 이벤트는 관문 없이 바로. 고객이 말로 물으면 가이드가 넘김</li>
+      <li>의도 라벨은 5개 그대로. 분류 자료 · 평가를 다시 만들지 않음</li>
+      <li>규칙은 코드 if문이 아니라 공종별 표로 둠. 목공을 붙일 때 줄만 추가</li></ul></div>
+    <div class="sec"><h2>단계 표 예시 (도배)</h2>
+      <table style="margin-top:0"><tr><th>단계</th><th>이벤트</th><th>재재가 하는 말</th><th>카드</th></tr>
+        <tr><td>실측</td><td>업체가 되는 기간을 보냄</td><td>두 곳이 되는 날을 보냈어요. 겹치는 날을 표시했어요</td><td>달력</td></tr>
+        <tr><td>실측</td><td>실측 전날</td><td>내일 실측이에요. 준비할 것과 물어볼 말이에요</td><td>체크</td></tr>
+        <tr><td>비교</td><td>실측 견적서 도착</td><td>견적서가 왔어요. 표준견적서와 견줘 뒀어요</td><td>비교</td></tr>
+        <tr><td>공사</td><td>공사 전날</td><td>내일 공사 시작이에요. 관리사무소 신고를 확인해 주세요</td><td>체크</td></tr>
+        <tr><td>완료</td><td>업체가 완료를 올림</td><td>완료 전에 마감을 같이 확인해요</td><td>체크</td></tr></table></div>
+  </div>
+  <div class="sec" style="margin-top:12px"><h2>팀 공유용 한 문단</h2>v4에서 LLM을 쓰는 곳은 늘지 않음. 기존 담당 넷(가이드 · 공종 · 견적 설명 · 일정)은 v3 그대로. 새로 붙는 진행 담당은 담당 자리에 들어가지만 규칙으로만 동작. 값 뽑기와 업체 폼 채움은 도구. 금액 · 날짜는 계산 엔진, 저장 · 확정은 사람이 누른 요청으로만</div>
+  <p class="note">'그대로' 줄은 팀 dev(2026-11-23) agent/v3의 llm_mode.py · turn.py · orchestrator.py를 읽고 적음. 담당별 본문 전체를 읽은 것은 아님. '새로' · '후속' 줄은 제안이며 구현 전(업체 폼 채움 초안만 작업 폴더에 있음). 단계 표의 문장은 예시</p>
+</div>
+</body>
+</html>

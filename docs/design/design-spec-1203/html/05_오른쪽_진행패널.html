@@ -1,0 +1,56 @@
+<!doctype html><html lang='ko'><head><meta charset='utf-8'><style>
+@page { size: A3 landscape; margin: 9mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, 'Malgun Gothic', sans-serif; color: #111827; font-size: 12.5px; line-height: 1.45; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #9ca3af; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #e5e7eb; white-space: nowrap; font-weight: 700; }
+.meta th { width: 90px; } .meta td { width: auto; }
+.title { font-size: 20px; font-weight: 800; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.shot { border: 1px solid #9ca3af; }
+.shot h3 { margin: 0; padding: 4px 10px; font-size: 14px; border-bottom: 1px solid #9ca3af; }
+.shot.b h3 { background: #f3f4f6; } .shot.a h3 { background: #1d4ed8; color: #fff; }
+.frame { position: relative; }
+.frame img { width: 100%; display: block; }
+.rect { position: absolute; border: 2.5px solid #dc2626; border-radius: 4px; }
+.shot.a .rect { border-color: #dc2626; }
+.badge { position: absolute; transform: translate(-55%, -55%); width: 22px; height: 22px; border-radius: 50%;
+  background: #dc2626; color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px #fff; }
+.shot.b .badge { background: #4b5563; } .shot.b .rect { border-color: #4b5563; border-style: dashed; }
+.desc td.no { width: 36px; text-align: center; font-weight: 800; }
+.desc td.n { width: 36px; text-align: center; }
+.desc .bn { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; color: #fff; text-align: center; font-weight: 800; font-size: 12px; line-height: 20px; }
+.bn.b { background: #4b5563; } .bn.a { background: #dc2626; }
+h2 { font-size: 16px; margin: 12px 0 6px; }
+.note { color: #4b5563; font-size: 12px; margin: 6px 0 0; }
+.phones { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.phones figure { margin: 0; width: 230px; }
+.phones img { width: 100%; border: 1px solid #9ca3af; display: block; }
+.phones figcaption { font-size: 12px; margin-top: 4px; }
+.tag { display: inline-block; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 700; margin-right: 4px; }
+.tag.b { background: #e5e7eb; color: #374151; } .tag.a { background: #1d4ed8; color: #fff; }
+ul { margin: 4px 0; padding-left: 18px; } li { margin: 2px 0; }
+</style></head><body><section class="page">
+<table class="meta">
+<tr><td colspan="6" class="title">05. 오른쪽 &#x27;진행&#x27; 패널 — 검은 상자 · 같은 말 반복 정리</td></tr>
+<tr><th>화면 ID</th><td>D1203-05</td><th>화면명</th><td>고객 · 공사 화면 오른쪽 패널(웹) / 위로 펼치는 칸(폰)</td><th>작성일</th><td>2026-12-03</td></tr>
+<tr><th>근거</th><td colspan="3">11/20 멘토 &#x27;비서가 주, 패널은 보조&#x27; · 11/30 &#x27;공정 최대 16개 · 공정별 업체 3곳&#x27; · A~E안 비교</td><th>해상도</th><td>웹 1440×900 · 폰 360</td></tr>
+<tr><th>비교 기준</th><td colspan="5">전 = 12/1 시안 3800(ui1201) 처음 모양 · 후 = 12/3 3800 반영 화면(fix-bugs-design-1203)</td></tr>
+</table><div class="shots"><div class="shot b"><h3>전 · 검은 상자 + 머리 띠 + 공정 카드 3장</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/right-panel-final-1203/shots/ui1201-now.png"><div class="rect" style="left:74.722%;top:22.222%;width:24.167%;height:10.667%"></div><div class="badge" style="left:74.722%;top:22.222%">1</div><div class="rect" style="left:83.889%;top:12.556%;width:7.917%;height:6.444%"></div><div class="badge" style="left:83.889%;top:12.556%">2</div><div class="rect" style="left:7.917%;top:13.556%;width:75.139%;height:4.000%"></div><div class="badge" style="left:7.917%;top:13.556%">3</div><div class="rect" style="left:74.722%;top:41.111%;width:24.167%;height:20.000%"></div><div class="badge" style="left:74.722%;top:41.111%">4</div><div class="rect" style="left:75.278%;top:74.222%;width:23.194%;height:8.222%"></div><div class="badge" style="left:75.278%;top:74.222%">5</div><div class="rect" style="left:74.722%;top:90.889%;width:24.167%;height:9.111%"></div><div class="badge" style="left:74.722%;top:90.889%">6</div></div></div><div class="shot a"><h3>후 · 끝난 단계 접기 → 지금 할 일 → 다음 → 금액 · 기간</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/status-1203/img/mid-w1440.png"><div class="rect" style="left:74.722%;top:22.000%;width:24.167%;height:6.444%"></div><div class="badge" style="left:74.722%;top:22.000%">1</div><div class="rect" style="left:74.722%;top:29.778%;width:24.167%;height:33.333%"></div><div class="badge" style="left:74.722%;top:29.778%">2</div><div class="rect" style="left:75.833%;top:40.444%;width:22.083%;height:15.111%"></div><div class="badge" style="left:75.833%;top:40.444%">3</div><div class="rect" style="left:75.833%;top:56.889%;width:22.083%;height:4.889%"></div><div class="badge" style="left:75.833%;top:56.889%">4</div><div class="rect" style="left:74.722%;top:64.222%;width:24.167%;height:10.444%"></div><div class="badge" style="left:74.722%;top:64.222%">5</div><div class="rect" style="left:74.722%;top:75.889%;width:24.167%;height:6.889%"></div><div class="badge" style="left:74.722%;top:75.889%">6</div><div class="rect" style="left:74.722%;top:84.000%;width:24.167%;height:10.000%"></div><div class="badge" style="left:74.722%;top:84.000%">7</div><div class="rect" style="left:7.917%;top:8.889%;width:17.917%;height:2.667%"></div><div class="badge" style="left:7.917%;top:8.889%">8</div></div></div></div><p class="note">※ 전 화면은 도배 단계, 후 화면은 목공 단계라 공정 · 업체 이름이 다름(모양 비교용).</p><h2>변경 내용</h2><table class='desc'><tr><th>전</th><th>후</th><th>영역</th><th>전 (Before)</th><th>후 (After)</th><th>근거 · 까닭</th></tr><tr><td class='n'><span class="bn b">1</span></td><td class='n'><span class="bn a">2</span></td><td>패널 맨 위</td><td>큰 검은 &#x27;지금 할 일&#x27; 상자 — 화면에서 가장 무거워 대화보다 먼저 보임</td><td>검은 상자 삭제. 파랑 테두리 &#x27;지금 할 일&#x27; 카드 하나(위에서 늘 세 번째)</td><td>비서(대화)가 주, 패널은 보조</td></tr><tr><td class='n'><span class="bn b">2</span></td><td class='n'>-</td><td>머리 띠 오른쪽</td><td>&#x27;지금 할 일 · 업체 고르기&#x27; 단추 — 검은 상자와 같은 말</td><td>삭제</td><td>같은 말 세 번(띠 · 상자 · 대화 칩) → 한 번</td></tr><tr><td class='n'><span class="bn b">3</span></td><td class='n'><span class="bn a">8</span></td><td>머리 띠</td><td>&#x27;도배 진행 3/8&#x27; 두꺼운 8칸 막대</td><td>&#x27;공사 순서 목공 → 마루 → 도배&#x27; 한 줄. 공정별 진행은 패널 지금 카드 안에만</td><td>같은 진행을 여러 곳에서 따로 세지 않음</td></tr><tr><td class='n'><span class="bn b">4</span></td><td class='n'><span class="bn a">3</span></td><td>공정별 진행</td><td>공정마다 큰 카드 3장이 &#x27;고르는 중 3/8 · 1곳 고름&#x27;으로 똑같이 보임</td><td>지금 카드 안 공정 줄(공정당 약 45px): ●○○ 담은 칸 · 업체 이름 · &#x27;3곳 더&#x27;</td><td>공정 16개로 늘어도 단계 수는 그대로(11/30 확장성)</td></tr><tr><td class='n'>-</td><td class='n'><span class="bn a">4</span></td><td>지금 카드 단추</td><td>-</td><td>단추 하나. 한 번에 끝나는 일은 패널에서, 고르기 · 비교는 &#x27;대화 카드에서 하기&#x27;</td><td>대화 카드와 단추 중복 방지(C안 약점 보완)</td></tr><tr><td class='n'><span class="bn b">5</span></td><td class='n'>-</td><td>할 일 체크박스</td><td>패널 안 체크박스(이 기기에만 저장, 다른 기기에서 사라짐)</td><td>삭제. 재재가 대화 카드에서 묻고, 끝나면 ✓ 기록으로</td><td>서버에 없는 상태 없앰</td></tr><tr><td class='n'>-</td><td class='n'><span class="bn a">1</span></td><td>끝난 단계</td><td>-</td><td>&#x27;끝난 단계 n개&#x27; 한 줄 접기 + 펼치기</td><td>끝난 단계가 쌓여도 &#x27;지금&#x27;이 아래로 밀리지 않음(A안 약점 보완)</td></tr><tr><td class='n'>-</td><td class='n'><span class="bn a">5</span></td><td>다음 · 남은 단계</td><td>-</td><td>&#x27;다음 · 실측 날짜&#x27; 한 줄 + 남은 단계 4개 한 줄</td><td>앞뒤 흐름은 보이되 짧게</td></tr><tr><td class='n'><span class="bn b">6</span></td><td class='n'><span class="bn a">6</span></td><td>금액 · 기간</td><td>미니 공정표가 첫 화면 아래로 밀림, 금액 없음</td><td>시장견적서 금액 · 예상 공사 기간 칸 2개</td><td>처음 고객이 돈 · 날짜를 한눈에</td></tr><tr><td class='n'>-</td><td class='n'><span class="bn a">7</span></td><td>맨 아래</td><td>-</td><td>우리 집 한 줄 + 서류 보기 · 업체 모두 보기 · 결정 기록 링크</td><td>자주 찾는 정보로 가는 길</td></tr></table></section><section class="page">
+<h2>검토한 안과 고른 까닭</h2>
+<table>
+<tr><th>안</th><th>모양</th><th>좋은 점</th><th>아쉬운 점</th><th>결과</th></tr>
+<tr><td>A/B/C (업체 단계)</td><td>A 카드 채우기 · B 공정 표 + 미니 공정표 · C 할 일함</td><td>B: 16공정까지 한 줄씩, C: 패널 = 대화 카드 바로가기</td><td>A: 공정마다 큰 카드 그대로</td><td>A~E 비교로 넘어감</td></tr>
+<tr><td>A 단계 타임라인(Asana식)</td><td>공사 단계 7개 세로, 지금 단계 안에 공정 줄, ✓ 줄마다 누가 · 날짜</td><td>공정이 늘어도 단계 수 같음, 재재가 한 일이 보임</td><td>끝난 단계가 쌓이면 '지금'이 밀림</td><td><b>바탕으로 채택</b></td></tr>
+<tr><td>B 공정 × 단계 표</td><td>공정 줄 · 단계 칸 점 표</td><td>공정별 위치 한눈에</td><td>공정 16개면 길어짐, 할 일이 약함</td><td>점 대신 줄 글자만 가져옴</td></tr>
+<tr><td>C 할 일 카드 + 지난 일</td><td>맨 위 큰 할 일 카드</td><td>해야 할 일이 가장 또렷, 길이 일정</td><td>전체 단계 약함, 대화 카드와 단추 중복</td><td>'지금 할 일 카드' 가져옴, 단추는 하나</td></tr>
+<tr><td>D 공정 칩 + 공정별 타임라인</td><td>공정 칩으로 고르기</td><td>한 공정을 깊게 보기</td><td>멘토가 뺀 공정 탭과 비슷, 칩 넘침</td><td>버림</td></tr>
+<tr><td>E 달력 중심</td><td>주 단위 달력, 실측 ◆ · 공사 막대</td><td>일정 · 겹침이 바로 보임</td><td>업체 단계엔 달력이 빔</td><td>날짜 단계에서만 지금 카드 안 막대로</td></tr>
+</table>
+<p class="note">자세한 시안: 오른쪽패널-ABC.pdf · 진행패널-Asana식-시안.pdf · 진행패널-A-E안.pdf · 진행패널-개선판.pdf (같은 zip의 참고 폴더)</p>
+<h2>다른 상태 · 폰</h2>
+<div class="shots"><div class="shot a"><h3>후 · 끝난 공사, 접기 펼침(공정별 날짜 막대)</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/status-1203/img/done-w1440-past.png"></div></div><div><div class="phones"><figure><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/status-1203/img/mid-m360.png"><figcaption><span class="tag a">후</span>폰 360 · 진행 패널은 위로 펼치는 칸</figcaption></figure></div></div></div></section></body></html>

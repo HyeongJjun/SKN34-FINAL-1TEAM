@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>e51</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">07&nbsp; 성능 평가&nbsp; |&nbsp; 에이전트 평가 결과</div><h1>목공 에이전트: 근거 없음 2/3 → 직접 답 3/3</h1><div class="lead">답이 막히던 질문을 고치기 전 · 후로 실제 LLM에 다시 돌려 확인</div>
+
+<div class="lab" style="left:100px; top:272px;">고치기 전 · 후 (같은 질문, 실제 OpenAI 상담 · 3회씩)</div>
+<div class="t" style="left:100px; top:310px; width:1240px; grid-template-columns: 330px 300px 610px;"><div class="h">질문</div><div class="h">고치기 전</div><div class="h">고친 뒤</div><div class="k">문틀 · 몰딩 차이 비교</div><div>직접 비교 부족</div><div class="hl">직접 비교 3/3 (바꿔 말한 질문 포함)</div><div class="k">후속: 문짝만 긁혔을 때</div><div>교체 여부 답 못함</div><div class="hl">‘꼭 바꿀 필요 없음’ + 규격 · 경첩 확인</div><div class="k">몰딩 좋음 · 도배만 다시</div><div>근거 없음 2/3</div><div class="hl">유지 가능 + 출처 3/3</div><div class="k">같은 질문 공종 배정</div><div>도배로만 2/3</div><div class="hl">목공만 3/3</div></div>
+<div class="card blue" style="left:1400px; top:310px; width:420px; height:250px;"><div class="n">어떻게 고침</div><p>비교 질문을 ‘차이 설명’과 ‘교체 판단’으로 나눠 근거 찾기</p><p>현장 정보가 없는 교체 판단은 단정하지 않고 부분 답</p></div>
+<div class="row" style="top:600px;"><strong>확인</strong>관련 테스트 240개 통과 · 12/7 배포 서버 고객 화면에서 같은 질문 · 바꿔 말한 질문 모두 답함</div>
+<div class="row" style="top:690px;"><strong>약점</strong>질문 몇 개를 3회씩 확인 → 마루 · 도배처럼 문항 묶음 평가는 다음 일</div>
+<div class="src">자료: 이슈 #331 · PR #333 (2026.12.07, 실제 OpenAI 상담 전후 확인) · 담당자 확인 전 초안</div>
+<div class="page">e51</div></body></html>

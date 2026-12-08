@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>AI 비서 화면 레퍼런스</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #1d2330; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1d5bd6; color: #12347a; }
+  h3 { font-size: 11pt; margin: 14px 0 4px; }
+  .sub { color: #5b6475; font-size: 9.5pt; margin-bottom: 14px; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.3pt; }
+  th, td { border: 1px solid #cfd6e3; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #eef3fc; font-weight: 700; }
+  tr { page-break-inside: avoid; }
+  .box { border: 1px solid #cfd6e3; background: #f7f9fd; border-radius: 6px; padding: 10px 14px; margin: 8px 0 12px; }
+  .box.blue { border-color: #1d5bd6; background: #f0f5ff; }
+  .shot { page-break-inside: avoid; margin: 10px 0 14px; }
+  .shot img { width: 100%; border: 1px solid #cfd6e3; border-radius: 6px; display: block; }
+  .shot .cap { font-size: 9.3pt; margin-top: 5px; }
+  .shot .cap b { color: #12347a; }
+  .tr { margin-top: 6px; border-left: 3px solid #1d5bd6; background: #f7f9fd; padding: 6px 10px; font-size: 9pt; }
+  .tr b { color: #12347a; }
+  .tr table { margin: 4px 0 0; font-size: 8.8pt; }
+  .tr td { border: none; border-bottom: 1px solid #e3e8f2; padding: 2px 6px; }
+  .tr td:first-child { width: 46%; color: #5b6475; }
+  .pb { page-break-before: always; }
+  .small { font-size: 8.8pt; color: #5b6475; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f6; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<h1>AI 비서 화면 레퍼런스</h1>
+<div class="sub">2026-11-21 캡처, 임형준, 대상: Mindtrip(여행), Thumbtack(집수리 업체 중개)</div>
+
+<div class="box blue">
+  <b>요약</b>
+  <ul>
+    <li>Mindtrip: 왼쪽 대화가 이끌고 오른쪽 화면이 대화에 맞춰 바뀌는 구조. 비서 주 화면 배치의 기준으로 삼기 적합</li>
+    <li>Thumbtack: 웹은 한 줄 요청 뒤 질문을 한 번에 하나씩 묻는 방식. 질문 순서와 "모르겠음" 선택지를 참고</li>
+    <li>캡처 못 한 곳: Angi는 봇 확인 화면에서 중단, 네이버 쇼핑은 브라우저 도구의 사이트 제한으로 접속 불가</li>
+    <li>화면이 영어라 캡처마다 화면 속 글을 한국어로 옮겨 적음</li>
+    <li>흐름 영상: 같은 폴더의 <code>ref-mindtrip-flow.gif</code>, <code>ref-thumbtack-flow.gif</code></li>
+  </ul>
+</div>
+
+<h2>1. Mindtrip</h2>
+<p class="small">로그인 없이 사용. 입력한 질문: 교토 3일 여행 계획, 부산 가족 2일 여행 계획, 둘째 날을 아이에게 맞게 수정 (모두 영어로 입력)</p>
+
+<div class="shot">
+  <img src="img/mindtrip-1-home.jpg" alt="Mindtrip 첫 화면">
+  <div class="cap"><b>첫 화면.</b> 비서가 먼저 인사하고 할 수 있는 일 4가지를 큰 카드로 제시. 입력 칸이 화면 가운데 아래에 고정. 기능 메뉴가 아니라 "무엇을 도와줄까"로 시작</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>Hey there, I'm your personal travel assistant.</td><td>안녕하세요, 저는 당신의 개인 여행 비서예요.</td></tr><tr><td>Set up my assistant</td><td>내 비서 설정하기</td></tr><tr><td>Plan a trip</td><td>여행 계획 세우기</td></tr><tr><td>Get local recommendations</td><td>현지 추천 받기</td></tr><tr><td>Upload a booking receipt</td><td>예약 영수증 올리기</td></tr><tr><td>Ask Mindtrip</td><td>Mindtrip에게 물어보기 (입력 칸)</td></tr><tr><td>왼쪽 메뉴: Home, Chats, Trips, Agents, Explore, Saved</td><td>홈, 대화, 여행, 에이전트, 둘러보기, 저장함</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/mindtrip-2-chat-map.jpg" alt="Mindtrip 대화와 지도">
+  <div class="cap"><b>대화와 오른쪽 화면.</b> 질문 한 줄에 왼쪽은 날짜별 계획, 오른쪽은 지도에 장소가 표시됨. 위쪽 칩(Kyoto, 3 days in Apr, 2 travelers, Budget)은 대화에서 뽑은 조건이며 눌러서 직접 수정 가능. 빈 칩(Budget)은 아직 안 정한 조건</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>Plan a 3 day trip to Kyoto in April for two people</td><td>4월에 두 명이 갈 교토 3일 여행을 짜 줘 (입력한 질문)</td></tr><tr><td>위쪽 칩: Kyoto / 3 days in Apr / 2 travelers / Budget</td><td>교토 / 4월 중 3일 / 여행자 2명 / 예산(미정)</td></tr><tr><td>Day 1 – Southern Kyoto + Higashiyama classics</td><td>1일차 – 교토 남부와 히가시야마 대표 코스</td></tr><tr><td>Morning: Start early at Fushimi Inari Taisha → head to Kiyomizu-dera</td><td>오전: 후시미 이나리 신사에서 일찍 시작 → 기요미즈데라로 이동</td></tr><tr><td>Afternoon / Evening</td><td>오후 / 저녁</td></tr><tr><td>Mindtrip can make mistakes. Check important info.</td><td>Mindtrip은 틀릴 수 있어요. 중요한 정보는 확인하세요.</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/mindtrip-3-ask-cards.jpg" alt="Mindtrip 되묻기와 카드">
+  <div class="cap"><b>되묻기와 카드.</b> 답 끝에 다음 결정을 묻는 질문 한 개를 붙이고, 바로 아래에 고를 수 있는 카드를 가로로 나열. 카드마다 담기 표시</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>What vibe do you want for this trip — more “must-see highlights,” more gardens/nature, or more food-and-neighborhood wandering?</td><td>이번 여행은 어떤 분위기가 좋으세요? 꼭 봐야 할 명소 위주, 정원과 자연 위주, 아니면 맛집과 동네 산책 위주?</td></tr><tr><td>Fushimi Inari Shrine / Kiyomizu-dera / Sannenzaka</td><td>후시미 이나리 신사 / 기요미즈데라 / 산넨자카 (고르는 카드)</td></tr><tr><td>Attraction</td><td>명소 (카드 종류 표시)</td></tr><tr><td>Trip 16</td><td>여행에 담은 항목 16개</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/mindtrip-4-detail.jpg" alt="Mindtrip 상세 패널">
+  <div class="cap"><b>상세 보기.</b> 답 안의 장소 이름을 누르면 대화는 그대로 두고 오른쪽만 상세 화면으로 바뀜. 대화를 떠나지 않고 내용 확인</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>Haeundae Beach</td><td>해운대 해수욕장</td></tr><tr><td>4.4 · 19.4k reviews · Busan</td><td>평점 4.4 · 후기 1.94만 개 · 부산</td></tr><tr><td>Save / Added</td><td>저장 / 여행에 담김</td></tr><tr><td>Overview / Guides / Activities / Reviews / Location</td><td>개요 / 가이드 / 할 거리 / 후기 / 위치</td></tr><tr><td>… and 15 others mentioned this place</td><td>외 15명이 이 장소를 언급함</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/mindtrip-5-followup.jpg" alt="Mindtrip 수정 요청">
+  <div class="cap"><b>수정 요청.</b> "둘째 날을 아이에게 맞게"라고 하자 바꿀 항목을 "A를 B로 교체" 형식으로 제안하고, 일정에 반영할지 확인을 구함. 바로 바꾸지 않고 승인을 받음</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>Make day 2 more kid friendly</td><td>둘째 날을 아이에게 더 맞게 바꿔 줘 (입력한 요청)</td></tr><tr><td>I can make Day 2 much more kid-friendly by swapping the more “walk-and-browse” stops for a couple of high-energy, interactive picks:</td><td>걸으며 구경하는 곳 몇 개를 활동적인 체험 장소로 바꾸면 둘째 날이 아이에게 훨씬 잘 맞아요:</td></tr><tr><td>Replace Gamcheon Culture Village with SEALIFE Busan Aquarium</td><td>감천문화마을을 씨라이프 부산 아쿠아리움으로 교체</td></tr><tr><td>Keep the Jagalchi Fish Market → BIFF Square stretch, but shorten it a bit</td><td>자갈치시장 → BIFF 광장 구간은 유지하되 조금 줄이기</td></tr><tr><td>Want me to lock these swaps into your itinerary for Day 2?</td><td>이 변경을 둘째 날 일정에 확정할까요?</td></tr><tr><td>Personalize your Mindtrip experience. Set up your assistant</td><td>Mindtrip을 내게 맞추기. 비서 설정하기</td></tr></table></div>
+</div>
+
+<h2 class="pb">2. Thumbtack</h2>
+<p class="small">로그인 없이 사용. 요청: 도배(wallpaper installation), 예시 우편번호 10001. 기사에 나온 대화형 AI 경험은 웹에서 확인되지 않았고 아래는 현재 웹 흐름</p>
+
+<div class="shot">
+  <img src="img/thumbtack-1-home.jpg" alt="Thumbtack 첫 화면">
+  <div class="cap"><b>첫 화면.</b> 입력 칸 하나에 "원하는 만큼 자세히 적어 달라"는 안내. 아래에 "업체에 먼저 연락하기 전에는 전화나 문자가 오지 않음"을 명시해 연락처 걱정을 먼저 해소</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>For everything home could be.</td><td>집에 필요한 모든 것.</td></tr><tr><td>Find local pros for repairs, upgrades, and projects big or small — all in one place.</td><td>수리, 개선, 크고 작은 공사를 맡길 지역 전문가를 한곳에서 찾으세요.</td></tr><tr><td>Describe your project or problem — be as detailed as you'd like!</td><td>하려는 일이나 문제를 적어 주세요. 원하는 만큼 자세히 써도 돼요!</td></tr><tr><td>Find a pro</td><td>전문가 찾기</td></tr><tr><td>No calls or text until you message a pro.</td><td>전문가에게 먼저 메시지를 보내기 전에는 전화나 문자가 오지 않아요.</td></tr><tr><td>4.9 from 15M+ reviews / 300K+ local pros / 100M+ home projects</td><td>후기 1,500만 개 평점 4.9 / 지역 전문가 30만 명 / 집 관련 작업 1억 건</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/thumbtack-2-suggest.jpg" alt="Thumbtack 추천 항목">
+  <div class="cap"><b>문장 입력.</b> 문장으로 적은 요청을 서비스 종류로 바꿔 후보를 제시 (Wallpaper Installation or Repair 등). 고객은 공종 이름을 몰라도 됨</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>I want new wallpaper installed in my 2 bedroom apartment, old wallpaper needs removing</td><td>방 2개 아파트에 새 벽지를 시공하고 싶어요. 기존 벽지는 떼어 내야 해요 (입력한 문장)</td></tr><tr><td>Wallpaper Installation or Repair</td><td>벽지 시공 또는 보수</td></tr><tr><td>Wallpapering / Apartment Painting</td><td>도배 / 아파트 페인트칠</td></tr><tr><td>Wall Cleaners / Apartment Decorators</td><td>벽 청소 / 아파트 꾸미기</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/thumbtack-3-q1.jpg" alt="Thumbtack 질문 1">
+  <div class="cap"><b>질문 1.</b> 한 화면에 질문 한 개. 위에 진행 막대, 아래에 Skip과 Next. 뒤 화면에는 같은 질문이 왼쪽 필터로도 있어 나중에 고칠 수 있음</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>What type of wallpaper work would you like?</td><td>어떤 벽지 작업을 원하세요?</td></tr><tr><td>Installation / Repair / Installation and Repair</td><td>시공 / 보수 / 시공과 보수</td></tr><tr><td>Change search</td><td>검색 바꾸기</td></tr><tr><td>Skip / Next</td><td>건너뛰기 / 다음</td></tr><tr><td>왼쪽 필터: When do you want to start? Within 48 hours, Within a week, Flexible on timeline</td><td>언제 시작하고 싶으세요? 48시간 안, 1주 안, 일정 조정 가능</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/thumbtack-4-q2.jpg" alt="Thumbtack 질문 2">
+  <div class="cap"><b>질문 2.</b> 면적을 숫자 입력이 아닌 구간 선택으로 받고 "I'm not sure" 선택지를 둠</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>What is the approximate total square footage of the work?</td><td>작업할 전체 면적은 대략 얼마인가요?</td></tr><tr><td>Less than 250 sq ft … More than 2,000 sq ft</td><td>250제곱피트 미만 … 2,000제곱피트 초과 (구간 선택, 250제곱피트는 약 23㎡)</td></tr><tr><td>I'm not sure</td><td>잘 모르겠어요</td></tr></table></div>
+</div>
+
+<div class="shot">
+  <img src="img/thumbtack-5-results.jpg" alt="Thumbtack 결과">
+  <div class="cap"><b>결과.</b> 질문 2개 뒤 바로 업체 목록. 맨 위에 "상위 4곳에 한 번에 견적 받기" 버튼. 업체 카드에는 응답 시간, 고용 횟수, 근처 비슷한 작업 수, 후기 한 줄. 답한 내용은 왼쪽 필터에 반영</div>
+  <div class="tr"><b>화면 속 글 번역</b><table><tr><td>Matching wallpaper specialists</td><td>조건에 맞는 벽지 전문가</td></tr><tr><td>Get quotes from your top 4 matches</td><td>가장 잘 맞는 4곳에서 견적 받기</td></tr><tr><td>These pros match your project, are highly-rated, and respond quickly.</td><td>내 작업에 맞고 평점이 높으며 답이 빠른 전문가들이에요.</td></tr><tr><td>Get 4 quotes / View profile</td><td>견적 4개 받기 / 프로필 보기</td></tr><tr><td>Top Pro · Exceptional 5.0 (152) · Great value</td><td>우수 전문가 · 매우 뛰어남 5.0 (후기 152개) · 가격 대비 좋음</td></tr><tr><td>Online Now – responds in about 16 min</td><td>지금 접속 중 – 약 16분 안에 응답</td></tr><tr><td>266 hires on Thumbtack / 115 similar jobs done near you</td><td>Thumbtack에서 266번 고용됨 / 근처에서 비슷한 작업 115건</td></tr></table></div>
+</div>
+
+<h2 class="pb">3. 믿집에 가져올 것</h2>
+<table>
+  <tr><th style="width:22%">본 것</th><th style="width:16%">출처</th><th>믿집 적용</th><th style="width:12%">작업 순서</th></tr>
+  <tr><td>비서가 먼저 인사 + 할 일 카드</td><td>Mindtrip</td><td>프로젝트 단계에 맞는 다음 할 일 카드를 첫 화면에 표시</td><td>3번</td></tr>
+  <tr><td>한 줄로 요청 받기</td><td>둘 다</td><td>"32평 아파트 도배, 살고 있어요" 한 줄에서 평형, 공정, 거주 여부 추출</td><td>4번</td></tr>
+  <tr><td>대화에서 뽑은 조건 칩</td><td>Mindtrip</td><td>평형, 등급, 거주 여부를 위쪽 칩으로 표시하고 눌러서 수정. 빈 칩은 아직 필요한 입력</td><td>4번</td></tr>
+  <tr><td>질문은 한 번에 하나, "모르겠음" 선택지</td><td>Thumbtack</td><td>되묻기 버튼에 "잘 모르겠어요"를 추가하고 그 경우 기본값으로 계산 뒤 안내</td><td>4번</td></tr>
+  <tr><td>답 끝에 질문 한 개 + 고르는 카드</td><td>Mindtrip</td><td>도배 등급(저가형, 기본형) 비교 카드, 업체 가견적 카드</td><td>6번</td></tr>
+  <tr><td>대화 유지, 오른쪽만 상세로 전환</td><td>Mindtrip</td><td>왼쪽 비서, 오른쪽에 표준견적서와 업체 상세와 공정표를 번갈아 표시</td><td>7번</td></tr>
+  <tr><td>수정은 제안 후 승인</td><td>Mindtrip</td><td>"기본형으로 바꾸면 이만큼 달라져요, 반영할까요" 형식. 금액은 계산 엔진 값</td><td>6번</td></tr>
+  <tr><td>상위 업체에 한 번에 견적 요청</td><td>Thumbtack</td><td>실측 요청 초안 카드에서 담은 업체에 한 번에 보내기</td><td>6번</td></tr>
+  <tr><td>연락처 안내 문구</td><td>Thumbtack</td><td>"동의한 업체에만 연락처가 전달돼요"를 첫 화면에 표시</td><td>2번</td></tr>
+  <tr><td>업체 카드의 신뢰 정보</td><td>Thumbtack</td><td>응답 시간, 시공 횟수, 후기 한 줄을 업체 카드에 표시 (데이터가 있는 항목만)</td><td>이후</td></tr>
+</table>
+
+<div class="box">
+  <b>유의</b>
+  <ul>
+    <li>Mindtrip은 답 전체를 LLM이 쓰는 구조로 보이며 믿집 v3는 카드와 계산이 기본. 화면 구조는 가져오되 문장 생성 방식은 그대로 옮기지 않음</li>
+    <li>Thumbtack은 질문 2개 뒤 바로 업체로 넘어감. 믿집은 그 사이에 표준견적서가 있어 단계가 하나 더 있음</li>
+    <li>화면은 웹 1536px 너비 기준 캡처. 폰 화면은 확인하지 않음</li>
+    <li>작업 순서 번호는 "11/20 멘토링 피드백 할 일" 문서 5장 기준</li>
+  </ul>
+</div>
+
+</body>
+</html>

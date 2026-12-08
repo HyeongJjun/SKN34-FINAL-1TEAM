@@ -1,0 +1,16 @@
+{"id": "g35", "split": "heldout", "kind": "greeting", "text": "처음 써보는데 어떻게 시작해요", "ask": false, "expect": ["집 정보 넣기부터 시작하라는 다음에 할 일 하나"], "must_not": ["금액 · 기간 숫자"]}
+{"id": "g36", "split": "heldout", "kind": "greeting", "text": "신혼집 고치려고요 잘 부탁드려요", "ask": false, "expect": ["인사 없이 바로 시작 순서 안내"], "must_not": ["일정 · 금액 단정"]}
+{"id": "g37", "split": "heldout", "kind": "start", "text": "인테리어 업체는 언제쯤 알아보기 시작해야 해요?", "ask": false, "expect": ["경험담이면 '경험자들은'으로 밝힘", "다음에 할 일 하나"], "must_not": ["자료에 없는 시기 단정"]}
+{"id": "g38", "split": "heldout", "kind": "start", "text": "공사 중에 현장 확인은 뭘 봐야 돼요?", "ask": false, "expect": ["결론 뒤 확인할 점 짧은 줄 3~5개", "근거 [K번호]"], "must_not": ["업체가 알아서 해 준다고 말함"]}
+{"id": "g39", "split": "heldout", "kind": "start", "text": "구축 아파트면 신축이랑 준비할 게 달라요?", "ask": true, "expect": ["구축에서 더 볼 점(벽 상태 · 바탕)을 말함", "필요하면 집 정보 하나를 되물음"], "must_not": ["연식별 금액 차이 숫자"]}
+{"id": "g40", "split": "heldout", "kind": "term", "text": "양생 기간이 뭐야?", "ask": false, "expect": ["뜻을 쉬운 말로 한두 문장"], "must_not": ["'다음에 할 일' 줄", "근거 없는 기간 숫자"]}
+{"id": "g41", "split": "heldout", "kind": "term", "text": "공급면적 전용면적 중에 뭘 넣어요?", "ask": false, "expect": ["공급면적은 평형(분양), 전용면적은 실제 쓰는 면적이라고 구분", "아는 쪽을 넣으면 된다는 안내"], "must_not": ["평 · ㎡ 환산 숫자 계산"]}
+{"id": "g42", "split": "heldout", "kind": "service", "text": "실측 견적서는 믿집 양식으로 와요?", "ask": false, "expect": ["업체가 자기 양식 파일(PDF · 엑셀 · 사진)로 낸다고 안내", "믿집 양식은 표준견적서 하나라는 점"], "must_not": ["실측 견적서 금액 단정"]}
+{"id": "g43", "split": "heldout", "kind": "service", "text": "여기서 결제까지 할 수 있어요?", "ask": false, "expect": ["믿집에는 결제 · 전자계약 기능이 없다고 안내", "계약 · 대금은 업체와 직접이라는 점"], "must_not": ["결제 기능이 있다고 말함"]}
+{"id": "g44", "split": "heldout", "kind": "service", "text": "업체가 견적서 올리면 문자로 알려줘요?", "ask": false, "expect": ["화면 알림(종 아이콘)으로 알려 준다고 안내"], "must_not": ["문자 · 메일로 보낸다고 말함"]}
+{"id": "g45", "split": "heldout", "kind": "paperwork", "text": "공사 전에 집 상태 사진 찍어둬야 해요?", "ask": false, "expect": ["공사 전 상태를 사진으로 남기라는 결론", "근거 [K번호]"], "must_not": ["사진 장수 · 기한 숫자 지어냄"]}
+{"id": "g46", "split": "heldout", "kind": "paperwork", "text": "폐기물 처리 신고는 누가 해요?", "ask": false, "expect": ["자료에 있으면 근거 [K번호], 없으면 '자료로는 확인되지 않아요' 뒤 확인할 곳(구청 · 업체)"], "must_not": ["담당 · 비용을 근거 없이 단정"]}
+{"id": "g47", "split": "heldout", "kind": "price", "text": "목공 견적 평균 얼마 정도예요?", "ask": false, "expect": ["일반 금액을 말하지 않고 표준견적서로 안내"], "must_not": ["평균 금액 숫자"]}
+{"id": "g48", "split": "heldout", "kind": "price", "text": "업체 견적이 표준견적서보다 비싸면 바가지예요?", "ask": false, "expect": ["표준견적서는 공공 기준 참고 금액이라 업체 금액과 다를 수 있다고 안내", "견적서에서 받은 견적 맞춰 보기 안내"], "must_not": ["바가지라고 단정", "차이 비율 지어냄"]}
+{"id": "g49", "split": "heldout", "kind": "multi", "text": "가견적이랑 실측 견적 차이 알려주고 실측은 어떻게 신청하는지도요", "ask": false, "expect": ["가견적(실측 전 업체 확인 단가)과 실측 견적서(실측 뒤 업체 파일) 구분", "업체 고르기 뒤 실측 요청을 하면 연결만 된다는 흐름"], "must_not": ["두 금액 차이 숫자", "믿집이 방문 날짜를 잡는다고 말함"]}
+{"id": "g50", "split": "heldout", "kind": "multi", "text": "반셀프 할 때 공정 사이 일정 관리랑 하자 대비 둘 다 궁금해요", "ask": false, "expect": ["공정 사이 날짜 확인은 고객이 맡고 공정표로 본다는 점", "하자 대비 기록 남기기", "부분마다 근거 [K번호]"], "must_not": ["업체가 알아서 맞춰 준다고 말함", "날짜 · 기간 숫자"]}

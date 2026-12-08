@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>멀티 에이전트 구조 · 큰 그림 시안 (12/6)</title>
+<style>
+  :root {
+    --navy: #172233; --navy2: #243249; --text: #46546A; --muted: #7A8699;
+    --line: #CFD8E3; --blue: #2D6CB5; --sky: #DCE6F8; --pale: #F4F8FD; --arrow: #46546A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { word-break: keep-all; width: 1920px; height: 1080px; background: #fff; font-family: "Noto Sans KR", sans-serif; color: var(--navy); position: relative; overflow: hidden; }
+  .crumb { position: absolute; left: 100px; top: 58px; font-size: 22px; color: var(--muted); }
+  h1 { position: absolute; left: 100px; top: 92px; font-size: 54px; font-weight: 800; letter-spacing: -1px; }
+  .lead { position: absolute; left: 100px; top: 186px; font-size: 31px; font-weight: 700; color: var(--blue); letter-spacing: -0.5px; }
+  .page { position: absolute; right: 100px; bottom: 48px; font-size: 20px; color: var(--muted); }
+
+  .box { position: absolute; border: 2px solid var(--line); background: #fff; padding: 0 18px; display: flex; flex-direction: column; justify-content: center; }
+  .box b { font-size: 27px; font-weight: 800; letter-spacing: -0.5px; }
+  .box span { font-size: 20px; color: var(--text); margin-top: 4px; line-height: 1.35; }
+  .box small { font-size: 16px; color: var(--muted); margin-top: 6px; }
+  .dash { border-style: dashed; }
+
+  .orch { position: absolute; left: 640px; top: 256px; width: 780px; height: 240px; background: var(--navy); color: #fff; padding: 22px 26px; }
+  .orch b { font-size: 32px; font-weight: 800; }
+  .orch .sub { font-size: 19px; color: #C9D3E0; margin-top: 4px; }
+  .lane { margin-top: 10px; background: var(--navy2); padding: 10px 16px; display: flex; align-items: center; gap: 16px; font-size: 20px; }
+  .lane .tag { flex: none; font-size: 17px; font-weight: 700; padding: 3px 10px; border: 1.5px solid #8DB1E2; color: #CFE0F7; }
+  .lane .tag.multi { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .lane em { font-style: normal; color: #8D99AB; }
+
+  .trade { position: absolute; top: 548px; width: 262px; height: 258px; background: #fff; border: 2px solid var(--blue); border-top-width: 8px; padding: 14px 18px; }
+  .trade b { font-size: 28px; font-weight: 800; color: var(--blue); }
+  .trade .kind { font-size: 16px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+  .trade dl { margin-top: 10px; display: grid; grid-template-columns: 44px 1fr; row-gap: 8px; column-gap: 6px; }
+  .trade dt { font-size: 15px; font-weight: 700; color: var(--blue); padding-top: 2px; }
+  .trade dd { font-size: 17.5px; color: var(--text); line-height: 1.35; letter-spacing: -0.3px; }
+
+  .common { position: absolute; left: 1494px; width: 326px; height: 78px; border: 2px solid var(--line); background: #fff; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; }
+  .common b { font-size: 22px; font-weight: 800; }
+  .common span { font-size: 17px; color: var(--text); }
+
+  .cap { position: absolute; top: 818px; font-size: 18px; color: var(--text); }
+  .cap strong { color: var(--navy); font-weight: 800; }
+
+  .bar { position: absolute; left: 100px; top: 872px; width: 1720px; height: 74px; background: var(--pale); display: flex; align-items: center; gap: 70px; padding: 0 36px; font-size: 21px; color: var(--text); }
+  .bar strong { color: var(--navy); font-weight: 800; margin-right: 10px; font-size: 23px; }
+  .bar .note { margin-left: auto; font-size: 17px; color: var(--muted); }
+
+  svg { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+  <div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 큰 그림</div>
+  <h1>멀티 에이전트 구조</h1>
+  <div class="lead">관문이 보낼 곳을 정하고, 오케스트레이터가 공정 에이전트에 배정 · 병합</div>
+
+  <svg width="1920" height="1080">
+    <defs>
+      <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+        <path d="M0,1 L9,5 L0,9 z" fill="#46546A"/>
+      </marker>
+    </defs>
+    <g stroke="#46546A" stroke-width="2" fill="none">
+      <!-- 큰 줄 -->
+      <line x1="300" y1="375" x2="342" y2="375" marker-end="url(#a)"/>
+      <line x1="595" y1="375" x2="637" y2="375" marker-end="url(#a)"/>
+      <line x1="1420" y1="375" x2="1467" y2="375" marker-end="url(#a)"/>
+      <line x1="1670" y1="375" x2="1697" y2="375" marker-end="url(#a)"/>
+      <!-- 관문 → 범위 밖 -->
+      <line x1="470" y1="450" x2="470" y2="532" marker-end="url(#a)"/>
+      <!-- 오케스트레이터 → 담당 -->
+      <line x1="1030" y1="496" x2="1030" y2="518"/>
+      <line x1="771" y1="518" x2="1657" y2="518"/>
+      <line x1="771" y1="518" x2="771" y2="537" marker-end="url(#a)"/>
+      <line x1="1051" y1="518" x2="1051" y2="537" marker-end="url(#a)"/>
+      <line x1="1331" y1="518" x2="1331" y2="537" marker-end="url(#a)"/>
+      <line x1="1657" y1="518" x2="1657" y2="537" marker-end="url(#a)"/>
+    </g>
+    <text x="1044" y="510" font-size="15" fill="#7A8699" font-family="Noto Sans KR">부르고 · 답을 돌려받음</text>
+  </svg>
+
+  <div class="box" style="left:100px; top:300px; width:200px; height:150px;">
+    <b>고객 메시지</b><span>+ 보던 화면</span>
+  </div>
+  <div class="box" style="left:345px; top:300px; width:250px; height:150px;">
+    <b>입구 관문</b><span>규칙 + 의도 분류기</span><small>신뢰도 0.70 기준</small>
+  </div>
+  <div class="box dash" style="left:345px; top:544px; width:250px; height:112px;">
+    <b style="font-size:23px">범위 밖 · 애매함</b><span>정해 둔 안내 · 되묻기</span>
+  </div>
+
+  <div class="orch">
+    <b>오케스트레이터</b>
+    <div class="sub">담당 배정 · 복합 요청 나누기와 합치기 &nbsp;|&nbsp; 코드로 동작, LLM 직접 호출 없음</div>
+    <div class="lane"><span class="tag">단일 요청</span>담당 하나를 바로 호출 <em>— 나누지도, 다시 쓰지도 않음</em></div>
+    <div class="lane"><span class="tag multi">복합 요청</span>나누기 → 담당 부르기 (최대 3) → 공정 순서로 합치기</div>
+  </div>
+
+  <div class="box" style="left:1470px; top:300px; width:200px; height:150px;">
+    <b>출력 검사</b><span>숫자 · 인용<br>개인정보<br>안 한 약속</span>
+  </div>
+  <div class="box" style="left:1700px; top:300px; width:120px; height:150px; padding:0 14px;">
+    <b>답</b><span>글 · 카드<br>버튼</span>
+  </div>
+
+  <!-- 공정 에이전트 3 -->
+  <div class="trade" style="left:640px;">
+    <b>도배</b><span class="kind">공정 에이전트</span>
+    <dl>
+      <dt>해석</dt><dd>질문에서 도배 조건을 먼저 읽음</dd>
+      <dt>검색</dt><dd>키워드 + 의미 검색 결합</dd>
+      <dt>답</dt><dd>조건 · 근거가 맞을 때만 한 번 생성</dd>
+    </dl>
+  </div>
+  <div class="trade" style="left:920px;">
+    <b>목공</b><span class="kind">공정 에이전트</span>
+    <dl>
+      <dt>해석</dt><dd>원질문 보존, 주제 · 위험 분리</dd>
+      <dt>검색</dt><dd>목공 전용 색인 · 키워드 + 임베딩</dd>
+      <dt>답</dt><dd>생성 뒤 별도 검증 단계</dd>
+    </dl>
+  </div>
+  <div class="trade" style="left:1200px;">
+    <b>마루</b><span class="kind">공정 에이전트</span>
+    <dl>
+      <dt>해석</dt><dd>판단 루프: LLM이 도구 선택, 코드가 실행</dd>
+      <dt>검색</dt><dd>바닥 가중 검색 + 답변 카드</dd>
+      <dt>답</dt><dd>문장마다 근거 판정, 금액은 계산 엔진</dd>
+    </dl>
+  </div>
+
+  <!-- 공통 담당 -->
+  <div class="common" style="top:548px;"><b>가이드</b><span>시작 순서 · 용어 · 계약</span></div>
+  <div class="common" style="top:638px;"><b>견적 설명</b><span>견적 줄 · 금액 차이</span></div>
+  <div class="common" style="top:728px;"><b>일정</b><span>공정표 · 실측 일정 초안</span></div>
+
+  <div class="cap" style="left:640px;"><strong>공정 에이전트</strong>&nbsp; 공종마다 검색 · 답 만드는 방식이 다름 &nbsp;·&nbsp; 타일 · 욕실 등은 같은 틀로 추가</div>
+  <div class="cap" style="left:1494px;"><strong>공통 담당</strong>&nbsp; 공종과 무관한 질문</div>
+
+  <div class="bar">
+    <span><strong>계산 엔진</strong>금액 · 수량 · 날짜</span>
+    <span><strong>지식 검색</strong>시방서 · 법령 · 제조사</span>
+    <span><strong>답변 카드</strong>검증해 둔 짧은 답</span>
+    <span class="note">LLM 꺼짐이면 세 공종 모두 공통 규칙 흐름으로 답</span>
+  </div>
+
+  <div class="page">28</div>
+</body>
+</html>

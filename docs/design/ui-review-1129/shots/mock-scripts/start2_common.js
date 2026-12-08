@@ -1,0 +1,1 @@
+const pops=[...document.querySelectorAll('.mk-wpanel .mk-pop')];if(pops[0]){pops[0].classList.add('mkopen');mkCss('.mkopen{display:block!important;opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:auto!important}')}

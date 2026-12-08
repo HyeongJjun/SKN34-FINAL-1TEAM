@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 3100 기능 · 실측 일정 흐름 (2026-11-26)</title>
+<style>
+@page { size: A4; margin: 12mm 12mm 12mm 12mm; }
+* { box-sizing: border-box; }
+body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; color: #1f2328; font-size: 10.5pt; margin: 0; line-height: 1.45; }
+.page { page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; }
+h1 { font-size: 20pt; margin: 0 0 2mm; }
+h2 { font-size: 15pt; margin: 0 0 1.5mm; }
+h3 { font-size: 11.5pt; margin: 3mm 0 1.5mm; }
+.sub { color: #59636e; font-size: 9.5pt; margin-bottom: 4mm; }
+.tag { display: inline-block; font-size: 8.5pt; padding: 0.4mm 2mm; border-radius: 3mm; font-weight: 700; }
+.c { background: #e3effd; color: #0b4f9c; }   /* 고객 */
+.v { background: #fdebd9; color: #8a4300; }   /* 업체 */
+.s { background: #eceff2; color: #3b434b; }   /* 믿집 */
+.ok { background: #dcf3e2; color: #1a6b33; }
+.warn { background: #fdecc8; color: #7a5200; }
+.bad { background: #fde2e1; color: #a1251f; }
+
+/* 기능 표 */
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; }
+.card { border: 1px solid #d0d7de; border-radius: 2.5mm; padding: 3mm; }
+.card h3 { margin-top: 0; }
+.card ul { margin: 0; padding-left: 4.5mm; }
+.card li { margin: 0.6mm 0; }
+.card.cust { border-top: 2mm solid #2f7de1; }
+.card.vend { border-top: 2mm solid #e07b1a; }
+.card.adm { border-top: 2mm solid #6e7781; }
+.path { color: #6e7781; font-size: 8.5pt; }
+
+/* 상태 지도 */
+svg text { font-family: "Malgun Gothic", sans-serif; }
+
+/* 기한 표 */
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+th, td { border: 1px solid #d0d7de; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+th { background: #f3f5f7; }
+td.t { white-space: nowrap; font-weight: 700; }
+
+/* 대화(티키타카) */
+.chat { border: 1px solid #d0d7de; border-radius: 2.5mm; padding: 2mm 3mm 3mm; }
+.heads { display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; font-weight: 700; font-size: 9.5pt; margin-bottom: 1.5mm; }
+.heads div:nth-child(1) { color: #0b4f9c; text-align: left; }
+.heads div:nth-child(2) { color: #3b434b; }
+.heads div:nth-child(3) { color: #8a4300; text-align: right; }
+.row { display: flex; margin: 1.4mm 0; align-items: flex-start; }
+.row .when { width: 21mm; flex: none; font-size: 8.3pt; color: #59636e; padding-top: 1mm; font-weight: 700; }
+.row .body { flex: 1; display: flex; }
+.bub { max-width: 64%; border-radius: 3mm; padding: 1.6mm 2.6mm; font-size: 9.5pt; }
+.bub small { display: block; color: #59636e; font-size: 8.3pt; margin-top: 0.4mm; }
+.row.cust .body { justify-content: flex-start; }
+.row.cust .bub { background: #e3effd; border: 1px solid #b6d4f8; border-top-left-radius: 0.5mm; }
+.row.vend .body { justify-content: flex-end; }
+.row.vend .bub { background: #fdebd9; border: 1px solid #f4c896; border-top-right-radius: 0.5mm; }
+.row.sys .body { justify-content: center; }
+.row.sys .bub { background: #f3f5f7; border: 1px dashed #aab2bb; max-width: 74%; text-align: center; font-size: 9pt; }
+.row.sys.timer .bub { background: #fff8e5; border: 1px dashed #d4a72c; }
+.row.sys.end-ok .bub { background: #dcf3e2; border: 1px solid #8fd1a2; }
+.row.sys.end-bad .bub { background: #fde2e1; border: 1px solid #f1a7a3; }
+.st { display: inline-block; font-size: 7.8pt; font-family: Consolas, monospace; background: #fff; border: 1px solid #c4ccd4; border-radius: 1mm; padding: 0 1.2mm; margin-left: 1mm; color: #3b434b; }
+.note { font-size: 9pt; color: #3b434b; background: #f6f8fa; border-left: 1.2mm solid #8c959f; padding: 1.5mm 2.5mm; margin-top: 2.5mm; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+.mini .bub { max-width: 80%; font-size: 9pt; }
+.mini .row .when { width: 15mm; font-size: 8pt; }
+.mini .row.sys .bub { max-width: 90%; }
+.foot { font-size: 8.3pt; color: #6e7781; margin-top: 3mm; }
+</style>
+</head>
+<body>
+
+<!-- 1쪽: 기능 -->
+<section class="page">
+  <h1>믿집 localhost:3100 기능 · 실측 일정 흐름</h1>
+  <div class="sub">2026-11-26 기준 · 로컬 스택 mitjip-flow(worktree dev-flow, 브랜치 qa-1125-all) 코드에서 확인 · 실서버 배포 아님</div>
+
+  <div class="grid3">
+    <div class="card cust">
+      <h3><span class="tag c">고객</span> 할 수 있는 것</h3>
+      <ul>
+        <li>비회원 표준견적서 <span class="path">/start · /estimate</span></li>
+        <li>가입 · 공사(프로젝트) 만들기, 집 정보 · 주차 · 엘리베이터</li>
+        <li>표준견적서 · 예상 공정표 <span class="path">/standard · /plan</span></li>
+        <li>업체 찾기 · 상세 · 리뷰 · 담기(공정마다 3곳)</li>
+        <li><b>실측 요청</b>: 희망 기간 + 업체 영업일에서 반나절 고르기</li>
+        <li>업체가 낸 다른 날 고르기 · 확정 뒤 일정 바꾸기 요청</li>
+        <li>요청 취소 · 한 번 더 요청(같은 업체 2번까지)</li>
+        <li>'실측 받았어요' / '업체가 안 왔어요'</li>
+        <li>업체와 채팅(요청 때 열림) · 캘린더(.ics)</li>
+        <li>실측 견적서 비교 · 업체 확정 <span class="path">/quotes</span></li>
+        <li>공사 날짜 수락 · 공사 일정 · 서류 · 리뷰</li>
+        <li>AI 상담 재재 <span class="path">/projects/{id}/assistant</span></li>
+        <li>알림(종) · 가이드 · FAQ · 용어</li>
+      </ul>
+    </div>
+    <div class="card vend">
+      <h3><span class="tag v">업체</span> 할 수 있는 것</h3>
+      <ul>
+        <li>가입(사업자등록증) → 관리자 승인 뒤 사용</li>
+        <li>영업 요일 · 쉬는 날 등록 <span class="path">/vendor/open-days</span></li>
+        <li>단가 확인(가견적 바탕) <span class="path">/vendor/prices</span></li>
+        <li>요청함: 새 요청 · 현장 정보 보기 <span class="path">/vendor/requests</span></li>
+        <li><b>고객이 고른 반나절 수락</b> · 다른 날 1~3개 제안 · 못 받아요</li>
+        <li>(반나절을 안 고른 요청이면) 되는 기간 답하기</li>
+        <li>바꾸기 요청 받기 · 다른 날 내기</li>
+        <li>실측 일정 달력 <span class="path">/vendor/schedule</span></li>
+        <li>실측 견적서 보내기(파일 + 금액 · 부가세 · 기간 · 유효기간)</li>
+        <li>공사(jobs): 공사 날짜 올리기 · 완료 알림</li>
+        <li>고객과 채팅 · 리뷰 답글 · 프로필</li>
+      </ul>
+    </div>
+    <div class="card adm">
+      <h3><span class="tag s">관리자 · 서버</span></h3>
+      <ul>
+        <li>업체 가입 승인 · 회원 · 신고 처리 <span class="path">/admin</span></li>
+        <li>worker가 1분마다 기한 지난 일을 거둠(sweep_jobs)</li>
+        <li>같은 반나절 동시 선택은 DB 제약으로 늦은 쪽 409</li>
+        <li>업체에 가는 글에는 고객 이름 · 연락처 · 동 · 호 없음</li>
+        <li>연락처는 고객이 업체마다 동의했을 때만</li>
+        <li>알림은 화면(종)만, 문자 · 메일 없음</li>
+      </ul>
+      <h3 style="margin-top:4mm">3100에 아직 없는 것</h3>
+      <ul>
+        <li>회의(11/25) 규칙: 업체 첫 답 24시간, 확정 뒤 고객 취소 3시간 → <b>3100은 48시간 · 취소 제한 없음</b></li>
+        <li>업체가 확정된 실측을 먼저 바꾸거나 취소하기</li>
+        <li>최종견적서 올리기, AI가 날짜 조율</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:5mm">실측 요청 상태 지도</h3>
+  <svg viewBox="0 0 760 250" width="100%">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+      <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker>
+    </defs>
+    <style>
+      .bx { fill: #fff; stroke: #57606a; stroke-width: 1.2; }
+      .live { fill: #eef6ff; }
+      .end { fill: #fdecec; stroke: #c0392b; }
+      .good { fill: #e3f6e8; stroke: #2d8a4e; }
+      .t1 { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #1f2328; }
+      .t2 { font-size: 9.5px; text-anchor: middle; fill: #59636e; }
+      .ln { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#a); }
+      .lr { stroke: #c0392b; stroke-width: 1; fill: none; stroke-dasharray: 3 2; marker-end: url(#r); }
+      .lb { font-size: 9px; fill: #3b434b; }
+      .lbr { font-size: 9px; fill: #c0392b; }
+    </style>
+    <!-- 줄 1 -->
+    <rect class="bx live" x="5" y="20" width="96" height="40" rx="6"/><text class="t1" x="53" y="38">요청함</text><text class="t2" x="53" y="52">requested</text>
+    <rect class="bx live" x="150" y="20" width="96" height="40" rx="6"/><text class="t1" x="198" y="38">날짜 고를 차례</text><text class="t2" x="198" y="52">offered</text>
+    <rect class="bx live" x="295" y="20" width="96" height="40" rx="6"/><text class="t1" x="343" y="38">수락 기다림</text><text class="t2" x="343" y="52">picked</text>
+    <rect class="bx live" x="440" y="20" width="96" height="40" rx="6"/><text class="t1" x="488" y="38">실측 확정</text><text class="t2" x="488" y="52">booked</text>
+    <rect class="bx live" x="585" y="20" width="80" height="40" rx="6"/><text class="t1" x="625" y="38">실측 받음</text><text class="t2" x="625" y="52">visited</text>
+    <rect class="bx live" x="585" y="95" width="80" height="40" rx="6"/><text class="t1" x="625" y="113">견적서 옴</text><text class="t2" x="625" y="127">quoted</text>
+    <rect class="bx good" x="680" y="95" width="75" height="40" rx="6"/><text class="t1" x="717" y="113">업체 확정</text><text class="t2" x="717" y="127">chosen</text>
+    <rect class="bx live" x="295" y="95" width="96" height="40" rx="6"/><text class="t1" x="343" y="113">다른 날 제안 옴</text><text class="t2" x="343" y="127">proposed</text>
+
+    <path class="ln" d="M101,40 H150"/><text class="lb" x="104" y="15">업체 기간 답</text>
+    <path class="ln" d="M53,60 C53,85 250,85 300,60"/><text class="lb" x="70" y="92">요청 때 반나절 고름(3100 기본)</text>
+    <path class="ln" d="M246,40 H295"/><text class="lb" x="252" y="15">반나절 고름</text>
+    <path class="ln" d="M391,40 H440"/><text class="lb" x="398" y="15">업체 수락</text>
+    <path class="ln" d="M536,40 H585"/><text class="lb" x="538" y="15">실측 받았어요</text>
+    <path class="ln" d="M625,60 V95"/><text class="lb" x="630" y="82">견적서 보냄</text>
+    <path class="ln" d="M665,115 H680"/>
+    <path class="ln" d="M343,60 V95"/><text class="lb" x="348" y="82">다른 날 제안</text>
+    <path class="ln" d="M391,115 C430,115 470,90 480,60"/><text class="lb" x="415" y="128">고객이 하나 고름</text>
+    <path class="ln" d="M295,118 C240,118 200,90 198,60"/><text class="lb" x="190" y="128">업체 기간에서 다시</text>
+
+    <!-- 끝 상태 -->
+    <rect class="bx end" x="5" y="185" width="120" height="40" rx="6"/><text class="t1" x="65" y="203">못 받음</text><text class="t2" x="65" y="217">declined · 업체</text>
+    <rect class="bx end" x="150" y="185" width="120" height="40" rx="6"/><text class="t1" x="210" y="203">기한 지남</text><text class="t2" x="210" y="217">expired · 답 없음/안 고름</text>
+    <rect class="bx end" x="295" y="185" width="120" height="40" rx="6"/><text class="t1" x="355" y="203">취소</text><text class="t2" x="355" y="217">cancelled · 고객</text>
+    <rect class="bx end" x="440" y="185" width="120" height="40" rx="6"/><text class="t1" x="500" y="203">업체가 안 옴</text><text class="t2" x="500" y="217">no_show · 고객</text>
+    <rect class="bx end" x="635" y="185" width="120" height="40" rx="6"/><text class="t1" x="695" y="203">닫힘</text><text class="t2" x="695" y="217">closed · 다른 업체 확정</text>
+
+    <path class="lr" d="M40,60 V185"/>
+    <path class="lr" d="M305,60 C280,150 130,150 100,185"/>
+    <path class="lr" d="M80,60 C120,120 180,140 195,185"/>
+    <path class="lr" d="M210,60 V185"/>
+    <path class="lr" d="M380,135 V185"/>
+    <path class="lr" d="M500,60 V185"/>
+    <path class="lr" d="M625,135 C640,160 680,165 690,185"/>
+    <text class="lbr" x="8" y="245">못 받음: 요청함 · 수락 기다림에서   기한 지남: 업체 48시간 답 없음 · 고객 7일 안 고름   취소: 요청함 ~ 실측 받음 어디서나   안 옴: 반나절 끝난 뒤</text>
+  </svg>
+  <div class="note">점선 붉은 화살표 = 끝나는 길. 끝나면 담기 칸이 비고, 잡아 둔 반나절이 풀리고, 남은 기한 일이 취소되고, 채팅은 읽기만 돼요. 같은 업체에는 한 번 더(2번째) 요청할 수 있어요.</div>
+</section>
+
+<!-- 2쪽: 기한 표 -->
+<section class="page">
+  <h2>누가 · 언제까지 · 안 하면</h2>
+  <div class="sub">기한 값은 backend/app/calc/deadline.py 한 곳에 있어요. worker가 1분마다 지난 일을 거두고, 화면은 따로 '지남'을 계산해요. 모든 시각은 서울 기준.</div>
+  <table>
+    <tr><th style="width:13%">차례</th><th style="width:27%">해야 할 일</th><th style="width:25%">언제까지</th><th>안 하면 (자동 처리)</th></tr>
+    <tr><td><span class="tag v">업체</span></td><td>새 요청에 답하기<br><small>(고객이 반나절을 안 골랐을 때: 되는 기간 답)</small></td><td class="t">요청 + 48시간</td><td>기한 지남(reply) · 담기 칸 비움 · 고객에게 '답하지 않았어요' → 고객은 다른 업체 담기나 한 번 더 요청</td></tr>
+    <tr><td><span class="tag c">고객</span></td><td>업체 기간에서 반나절 고르기</td><td class="t">업체 답 + 7일</td><td>기한 지남(pick) · 칸 비움 · 업체에 알림(기간이 풀림)</td></tr>
+    <tr><td><span class="tag v">업체</span></td><td>고객이 고른 반나절 수락 / 다른 날 제안 / 못 받아요</td><td class="t">고른 때 + 48시간<br>단, 그 반나절 시작 전까지</td><td>잡아 둔 반나절만 풀리고 '날짜 고를 차례'로 돌아감 → 고객이 다시 고름</td></tr>
+    <tr><td><span class="tag c">고객</span></td><td>업체가 낸 다른 날(1~3개) 고르기</td><td class="t">제안 + 48시간</td><td>제안 지남 · '날짜 고를 차례'로 돌아감</td></tr>
+    <tr><td><span class="tag s">믿집</span></td><td>실측 전날 알림(양쪽)</td><td class="t">실측 전날 18:00</td><td>동 · 호수를 아직 안 보냈으면 고객에게 한 줄 더</td></tr>
+    <tr><td><span class="tag c">고객</span></td><td>확정 뒤 일정 바꾸기 요청(열린 요청 하나)</td><td class="t">실측 확정 상태일 때만</td><td>업체가 받기 전까지 원래 반나절 그대로</td></tr>
+    <tr><td><span class="tag v">업체</span></td><td>바꾸기 요청에 받기 / 다른 날 내기</td><td class="t">요청 + 48시간</td><td>바꾸기 요청 지남 · <b>원래 일정 그대로</b> · 고객 알림</td></tr>
+    <tr><td><span class="tag c">고객</span></td><td>업체가 낸 바꾸기 다른 날 고르기</td><td class="t">제안 + 48시간</td><td>바꾸기 요청 지남 · 원래 일정 그대로</td></tr>
+    <tr><td><span class="tag c">고객</span></td><td>'실측 받았어요' / '업체가 안 왔어요'</td><td class="t">오전 칸 13:00 · 오후 칸 18:00 뒤부터</td><td>(자동 처리 없음) 안 왔으면 칸 비우고 업체에 알림</td></tr>
+    <tr><td><span class="tag v">업체</span></td><td>실측 견적서 보내기</td><td class="t">실측일 + 3일 18:00</td><td>고객에게 '견적서가 늦어요' → 기다리기 또는 닫기(취소 이유 '견적서가 늦어서')</td></tr>
+    <tr><td><span class="tag c">고객</span></td><td>견적서 비교 → 업체 확정</td><td class="t">견적서 유효기간 안</td><td>유효기간 3일 · 1일 전 18:00 알림, 지나면 '다시 받기'(한 번)</td></tr>
+    <tr><td><span class="tag v">업체</span></td><td>확정 뒤 공사 날짜 올리기</td><td class="t">업체 확정 + 2일 18:00</td><td>기한 일로 처리</td></tr>
+  </table>
+  <div class="note">
+    반나절 = 오전(09~13시) · 오후(13~18시). 업체 한 곳은 같은 반나절에 칸 3개까지 받을 수 있고, 두 고객이 같은 칸을 거의 같이 고르면 늦은 쪽이 '방금 다른 고객이 잡았어요'(409)를 받아요.<br>
+    3100 화면은 요청 때 업체 영업일에서 반나절을 바로 고르게 해서, 보통은 '요청함 → 수락 기다림'으로 바로 가요(업체 기간 답 단계를 건너뜀).
+  </div>
+  <h3>예시에 쓰는 날짜</h3>
+  <div class="sub" style="margin:0">2026-11-30(월) 요청 · 희망 기간 12/1~12/14 · 고른 반나절 12/3(목) 오전 · 업체 영업일 월~토. 다음 쪽부터 왼쪽은 <span class="tag c">고객</span>, 가운데는 <span class="tag s">믿집(서버 · 기한)</span>, 오른쪽은 <span class="tag v">업체</span>예요.</div>
+</section>
+
+<!-- 3쪽: 정상 -->
+<section class="page">
+  <h2>① 무탈하게 흘러가는 경우</h2>
+  <div class="sub">요청 → 업체 수락 → 실측 → 견적서 → 업체 확정 → 공사 날짜</div>
+  <div class="chat">
+    <div class="heads"><div>고객</div><div>믿집</div><div>업체</div></div>
+
+    <div class="row cust"><div class="when">11/30(월) 10:00</div><div class="body"><div class="bub">도배 업체 3곳 담고 실측 요청 보내요. 희망 기간 12/1~12/14, <b>A업체는 12/3(목) 오전</b>으로 골라요<small>현장 사진 · 메모 · 연락처 공유 동의(선택)</small></div></div></div>
+    <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub">요청 접수 → A업체는 <b>수락 기다림</b> <span class="st">picked</span><br>12/3 오전 칸을 잡아 둠 · 업체 수락 기한 <b>12/2(수) 10:00</b> (고른 때 + 48시간, 반나절 시작 전 넘지 않음)<br>채팅방 열림 + 안내 두 줄 · 업체에 알림</div></div></div>
+    <div class="row vend"><div class="when">11/30(월) 14:20</div><div class="body"><div class="bub">요청함에서 현장 정보(구 · 동, 평형, 주차 · 엘리베이터, 가견적) 확인 → <b>수락</b><small>고객 이름 · 연락처 · 동 · 호는 이 단계에서 안 보여요</small></div></div></div>
+    <div class="row sys"><div class="when"></div><div class="body"><div class="bub"><b>실측 확정</b> <span class="st">booked</span> · 양쪽 알림 · 고객은 캘린더(.ics) 받기 가능</div></div></div>
+    <div class="row cust"><div class="when">11/30(월) 15:00</div><div class="body"><div class="bub">(채팅) 주차는 지하 2층에 하시면 돼요</div></div></div>
+    <div class="row vend"><div class="when">11/30(월) 15:10</div><div class="body"><div class="bub">(채팅) 네, 9시 반쯤 도착할게요</div></div></div>
+    <div class="row sys timer"><div class="when">12/2(수) 18:00</div><div class="body"><div class="bub">전날 알림 양쪽 · 동 · 호수를 아직 안 보냈으면 고객에게 한 줄 더</div></div></div>
+    <div class="row vend"><div class="when">12/3(목) 오전</div><div class="body"><div class="bub">현장 방문 · 실측</div></div></div>
+    <div class="row cust"><div class="when">12/3(목) 13:00 뒤</div><div class="body"><div class="bub"><b>'실측 받았어요'</b> 누르기<small>오전 칸은 13:00이 지나야 눌러져요</small></div></div></div>
+    <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub"><b>실측 받음</b> <span class="st">visited</span> · 견적서 기한 <b>12/6(일) 18:00</b> (실측일 + 3일)</div></div></div>
+    <div class="row vend"><div class="when">12/4(금) 17:00</div><div class="body"><div class="bub"><b>실측 견적서 보내기</b>: 자기 양식 파일(PDF · 엑셀 · 사진) + 금액 · 부가세 방식 · 공사 기간 · 유효기간</div></div></div>
+    <div class="row sys"><div class="when"></div><div class="body"><div class="bub"><b>견적서 옴</b> <span class="st">quoted</span> · 공급가 · 부가세 · 합계는 계산 엔진이 만듦 · 고객 알림</div></div></div>
+    <div class="row cust"><div class="when">12/5(토)</div><div class="body"><div class="bub">표준견적서 · 다른 업체 견적서와 비교 → <b>A업체로 확정</b></div></div></div>
+    <div class="row sys end-ok"><div class="when"></div><div class="body"><div class="bub"><b>업체 확정</b> <span class="st">chosen</span> · 확정한 견적서 버전 고정 · 나머지 업체 요청은 <b>닫힘</b>(다른 업체 확정)<br>업체 공사 날짜 올림 기한 12/7(월) 18:00</div></div></div>
+    <div class="row vend"><div class="when">12/6(일)</div><div class="body"><div class="bub">공사 날짜 올리기 → 고객 수락 → 공사 일정 확정 · 공사 끝나면 완료 알림 → 리뷰</div></div></div>
+  </div>
+  <div class="note">고객이 요청 때 반나절을 안 고른 경우: 업체가 48시간 안에 '되는 기간 · 빼는 날'을 답하고(<span class="st">offered</span>), 고객이 7일 안에 그 안에서 반나절을 고르면 위와 같이 이어져요. 업체가 '바로 확정'을 켜 두면 수락 단계 없이 바로 <span class="st">booked</span>.</div>
+</section>
+
+<!-- 4쪽: 변경 -->
+<section class="page">
+  <h2>② 날짜가 바뀌는 경우</h2>
+  <div class="sub">확정 전에는 업체가 다른 날을 제안하고, 확정 뒤에는 고객이 바꾸기를 요청해요. 어느 쪽이든 고르는 쪽에 48시간이 있어요.</div>
+
+  <h3>②-1 확정 전: 업체가 "그날은 안 돼요" → 다른 날 제안</h3>
+  <div class="chat">
+    <div class="heads"><div>고객</div><div>믿집</div><div>업체</div></div>
+    <div class="row cust"><div class="when">11/30(월) 10:00</div><div class="body"><div class="bub">12/3(목) 오전으로 실측 요청</div></div></div>
+    <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub">수락 기다림 <span class="st">picked</span> · 업체 기한 12/2(수) 10:00</div></div></div>
+    <div class="row vend"><div class="when">11/30(월) 16:00</div><div class="body"><div class="bub"><b>다른 날 제안</b>: 이유 '다른 현장이 있어요' + 12/4(금) 오후 · 12/5(토) 오전<small>고객 희망 기간 안에서 1~3개 (밖이면 막힘)</small></div></div></div>
+    <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub">잡아 둔 12/3 오전 칸 풀림 · <b>다른 날 제안 옴</b> <span class="st">proposed</span> · 고객 기한 <b>12/2(수) 16:00</b> (제안 + 48시간)</div></div></div>
+    <div class="row cust"><div class="when">12/1(화) 09:30</div><div class="body"><div class="bub"><b>12/4(금) 오후</b> 고르기</div></div></div>
+    <div class="row sys end-ok"><div class="when"></div><div class="body"><div class="bub">업체가 낸 날을 고르면 <b>바로 실측 확정</b> <span class="st">booked</span> (업체가 다시 수락하지 않음)</div></div></div>
+  </div>
+  <div class="two" style="margin-top:2mm">
+    <div class="note">마음에 드는 날이 없으면 → '업체 기간에서 다시 고르기' <span class="st">offered</span>로 돌아가 다시 반나절 선택</div>
+    <div class="note">고객이 48시간 안 고르면 → 제안 지남, '날짜 고를 차례' <span class="st">offered</span>. 업체가 48시간 아무것도 안 하면 → 잡은 칸 풀리고 같은 상태로</div>
+  </div>
+
+  <h3 style="margin-top:4mm">②-2 확정 뒤: 고객이 일정 바꾸기 요청</h3>
+  <div class="chat">
+    <div class="heads"><div>고객</div><div>믿집</div><div>업체</div></div>
+    <div class="row sys"><div class="when"></div><div class="body"><div class="bub">12/3(목) 오전 <b>실측 확정</b> <span class="st">booked</span> 상태</div></div></div>
+    <div class="row cust"><div class="when">11/30(월) 20:00</div><div class="body"><div class="bub">급한 일이 생겨서 <b>바꾸기 요청</b>: 업체 달력에서 12/5(토) 오전 고름</div></div></div>
+    <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub">바꾸기 요청 열림(하나만) · <b>업체가 받기 전까지 12/3 오전 그대로</b> · 업체 기한 <b>12/2(수) 20:00</b></div></div></div>
+    <div class="row vend"><div class="when">12/1(화) 10:00</div><div class="body"><div class="bub">12/5 오전은 꽉 찼어요 → <b>다른 날 내기</b>: 12/5(토) 오후 · 12/7(월) 오전</div></div></div>
+    <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub">업체가 다른 날 냄 <span class="st">countered</span> · 고객 기한 <b>12/3(목) 10:00</b></div></div></div>
+    <div class="row cust"><div class="when">12/1(화) 12:00</div><div class="body"><div class="bub"><b>12/5(토) 오후</b> 고르기</div></div></div>
+    <div class="row sys end-ok"><div class="when"></div><div class="body"><div class="bub">바꾸기 받음 <span class="st">accepted</span> · 반나절이 12/5 오후로 바뀜 · 전날 알림도 새 날짜로</div></div></div>
+  </div>
+  <div class="two" style="margin-top:2mm">
+    <div class="note">업체가 처음 요청을 그대로 <b>받기</b> → 바로 12/5 오전으로 바뀜. 고객은 언제든 요청 <b>거두기</b> 가능(업체가 낸 날도 같이 닫힘)</div>
+    <div class="note">업체 48시간 무응답 · 고객이 다른 날 48시간 안 고름 → 바꾸기 요청 지남, <b>원래 12/3 오전 그대로</b>. 실측 자체는 취소되지 않음</div>
+  </div>
+</section>
+
+<!-- 5쪽: 취소 -->
+<section class="page">
+  <h2>③ 취소 · 끝나는 경우</h2>
+  <div class="sub">어떤 길이든 끝나면: 담기 칸 비움 · 잡은 반나절 풀림 · 남은 기한 일 취소 · 채팅 읽기만 · 상대에게 알림. 같은 업체에는 한 번 더(총 2번) 요청할 수 있어요.</div>
+
+  <div class="two mini">
+    <div>
+      <h3>③-1 고객이 취소</h3>
+      <div class="chat">
+        <div class="row sys"><div class="when"></div><div class="body"><div class="bub">12/3 오전 실측 확정 <span class="st">booked</span></div></div></div>
+        <div class="row cust"><div class="when">12/1</div><div class="body"><div class="bub"><b>요청 취소</b> · 이유 고르기: 일정이 바뀌었어요 / 다른 업체로 할래요 / 그 밖(한 줄)</div></div></div>
+        <div class="row sys end-bad"><div class="when"></div><div class="body"><div class="bub"><b>취소</b> <span class="st">cancelled</span> · 채팅에 '취소했어요' 카드</div></div></div>
+        <div class="row vend"><div class="when"></div><div class="body"><div class="bub">알림 '고객이 실측 요청을 취소했어요'</div></div></div>
+      </div>
+      <div class="note">요청함 ~ 실측 받음 어디서나 가능. <b>견적서가 온 뒤에는 취소 불가</b>(업체 확정 단계로). 3100에는 확정 뒤 시간 제한(회의의 3시간)이 아직 없어요.</div>
+    </div>
+    <div>
+      <h3>③-2 업체가 못 받아요</h3>
+      <div class="chat">
+        <div class="row cust"><div class="when">11/30</div><div class="body"><div class="bub">12/3 오전으로 요청</div></div></div>
+        <div class="row vend"><div class="when">11/30</div><div class="body"><div class="bub"><b>못 받아요</b> · 이유: 일정이 꽉 찼어요 / 지역 밖이에요 / 그 밖(한 줄)<small>현장 정보(주차 · 엘리베이터)를 보고도 가능</small></div></div></div>
+        <div class="row sys end-bad"><div class="when"></div><div class="body"><div class="bub"><b>못 받음</b> <span class="st">declined</span> · 고른 이유가 고객에게 보임</div></div></div>
+        <div class="row cust"><div class="when"></div><div class="body"><div class="bub">알림 '이번 요청을 받지 못해요 · 다른 업체를 담아 주세요'</div></div></div>
+      </div>
+      <div class="note">요청함 · 수락 기다림일 때만. <b>실측 확정 뒤에는 업체가 취소하는 버튼이 없어요</b>(채팅으로 말하고 고객이 바꾸기 · 취소).</div>
+    </div>
+  </div>
+
+  <div class="two mini" style="margin-top:2mm">
+    <div>
+      <h3>③-3 업체가 답이 없음</h3>
+      <div class="chat">
+        <div class="row cust"><div class="when">11/30 10:00</div><div class="body"><div class="bub">반나절 없이 요청(기간만)</div></div></div>
+        <div class="row sys timer"><div class="when"></div><div class="body"><div class="bub">요청함 <span class="st">requested</span> · 업체 답 기한 12/2 10:00</div></div></div>
+        <div class="row vend"><div class="when">…</div><div class="body"><div class="bub">(답 없음)</div></div></div>
+        <div class="row sys end-bad"><div class="when">12/2 10:00</div><div class="body"><div class="bub"><b>기한 지남</b> <span class="st">expired·reply</span> · 고객 알림 '답하지 않았어요'</div></div></div>
+        <div class="row cust"><div class="when"></div><div class="body"><div class="bub"><b>한 번 더 요청</b>(지난 날은 빼고 다시) 또는 다른 업체 담기</div></div></div>
+      </div>
+      <div class="note">반대로 업체가 기간을 답했는데 고객이 7일 안 고르면 <span class="st">expired·pick</span>, 업체 기간이 풀려요. 업체가 수락 기한(48시간)을 넘기면 끝나지 않고 칸만 풀려 다시 고르기.</div>
+    </div>
+    <div>
+      <h3>③-4 업체가 안 옴 · 견적서가 늦음</h3>
+      <div class="chat">
+        <div class="row sys"><div class="when"></div><div class="body"><div class="bub">12/3 오전 실측 확정</div></div></div>
+        <div class="row cust"><div class="when">12/3 13:00 뒤</div><div class="body"><div class="bub"><b>'업체가 안 왔어요'</b></div></div></div>
+        <div class="row sys end-bad"><div class="when"></div><div class="body"><div class="bub"><b>업체가 안 옴</b> <span class="st">no_show</span> · 칸 비움 · 업체 알림</div></div></div>
+        <div class="row sys timer"><div class="when">12/6 18:00</div><div class="body"><div class="bub">(왔지만) 견적서가 아직 없으면 고객에게 '견적서가 늦어요'</div></div></div>
+        <div class="row cust"><div class="when"></div><div class="body"><div class="bub">더 기다리기 / <b>닫기</b>(취소 이유 '견적서가 늦어서')</div></div></div>
+      </div>
+      <div class="note">'안 왔어요'는 반나절이 끝난 뒤(오전 13:00 · 오후 18:00)에만 눌러져요. 견적서가 온 뒤에는 다른 업체를 확정하면 이 요청은 <span class="st">closed</span>.</div>
+    </div>
+  </div>
+  <div class="foot">근거: backend/app/calc/deadline.py(기한 값) · visit/flow.py(요청 · 고르기 · 수락 · 제안 · 바꾸기) · visit/service.py(cancel · decline) · visit/jobs.py(기한 지난 뒤 처리) · visit/models.py(상태 · 이유 코드). 예시 날짜는 설명용.</div>
+</section>
+
+</body>
+</html>

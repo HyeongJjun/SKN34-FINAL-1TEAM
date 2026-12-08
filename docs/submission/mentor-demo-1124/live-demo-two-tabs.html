@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>믿집 라이브 시연 순서 (크롬 탭 2개) 1124</title>
+<style>
+@page { size: A4; margin: 14mm 13mm; }
+body { font-family: "Malgun Gothic", sans-serif; font-size: 10.5pt; color: #1c232c; line-height: 1.5; }
+h1 { font-size: 19pt; margin: 0 0 2px; }
+.sub { color: #5b6573; margin-bottom: 10px; }
+h2 { font-size: 13.5pt; border-bottom: 2px solid #1c232c; padding-bottom: 3px; margin: 18px 0 8px; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12px 0 5px; page-break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+th, td { border: 1px solid #b9c0ca; padding: 4px 6px; vertical-align: top; text-align: left; }
+th { background: #eef1f5; font-weight: 700; }
+code { font-family: Consolas, "Malgun Gothic", monospace; background: #f1f3f6; padding: 0 3px; border-radius: 3px; font-size: 9.5pt; }
+.say { font-weight: 700; color: #0b4fb3; }
+.box { border-left: 4px solid #0b4fb3; background: #f4f7fc; padding: 7px 10px; margin: 8px 0; }
+.warn { border-left: 4px solid #c0392b; background: #fdf3f2; padding: 7px 10px; margin: 8px 0; }
+.ok { color: #1e7b3a; font-weight: 700; }
+.no { color: #c0392b; font-weight: 700; }
+ul { margin: 3px 0 3px 18px; padding: 0; }
+li { margin: 1px 0; }
+.small { font-size: 9pt; color: #5b6573; }
+</style></head><body>
+
+<h1>믿집 라이브 시연 순서 · 크롬 탭 2개</h1>
+<div class="sub">11/24 크롬 탭 2개로 리허설 완료 · 2026-11-24 · 시연 서버 3176 · 고객 탭 + 업체 탭을 직접 눌러 보여 주는 순서와 재재 질문 리스트</div>
+
+<div class="box">
+<b>한 줄 요약</b>
+<ul>
+<li>탭 1 고객: <code>http://localhost:3176</code> · 탭 2 업체: <code>http://vendor.localhost:3176</code></li>
+<li>주소(호스트)가 달라 로그인이 따로 유지됨. 같은 크롬 창에서 탭 두 개로 고객 · 업체 동시 로그인 가능 (11/24 확인)</li>
+<li>재재 질문은 3장 <span class="ok">초록 목록</span>만 사용. 문구를 그대로 입력 (띄어쓰기 · 조사까지)</li>
+</ul>
+</div>
+
+<h2>1. 시연 전 확인 (5분)</h2>
+<table>
+<tr><th style="width:34%">확인</th><th>방법</th></tr>
+<tr><td>Docker Desktop 실행</td><td>컨테이너 <code>demo1124_web</code>(3176) · <code>mitjip-v4-db-1</code>(5433) · <code>mitjip-v4-redis-1</code> 실행 중</td></tr>
+<tr><td>API 8176 살아 있음</td><td>브라우저에서 <code>http://localhost:8176/health/ready</code> → <code>"status":"ok"</code></td></tr>
+<tr><td>계정 · 비밀번호</td><td>바탕화면 <code>믿집_시연계정.txt</code> (모든 시연 계정 같은 비밀번호)</td></tr>
+<tr><td>탭 1 고객</td><td><code>http://localhost:3176</code> · 처음에는 <b>로그아웃 상태</b>(손님 재재부터 시작)</td></tr>
+<tr><td>탭 2 업체</td><td><code>http://vendor.localhost:3176/login</code> → <code>v3-maru@mitjip.test</code>(마루와벽) 로그인 → <code>/vendor</code></td></tr>
+<tr><td>영상 두 개</td><td>바탕화면 <code>믿집_고객흐름_실제앱_1124.mp4</code> · <code>믿집_업체흐름_실제앱_1124.mp4</code> 미리 열어 둠(라이브가 막히면 영상으로 대체)</td></tr>
+</table>
+<div class="warn">
+<b>되돌릴 수 없는 버튼</b>: 보내기 · 확정 · 수락 · 승인 · 완료 · 리뷰 등록은 시연 DB 상태를 바꿈. 리허설에서 누르면 본 시연 때 그 단계가 이미 지나 있음 → <b>리허설은 칸 채우기까지만</b>, 누르는 건 본 시연에서 한 번만.
+</div>
+
+<h2>2. 시연 순서 (약 12분)</h2>
+
+<h3>2.1 손님 재재 · 탭 1 (로그아웃 상태, 3분)</h3>
+<table>
+<tr><th style="width:5%">#</th><th style="width:40%">누를 것 · 입력</th><th>보여 줄 점</th></tr>
+<tr><td>1</td><td><code>http://localhost:3176/assistant</code> 열기</td><td>왼쪽 큰 재재 대화 · 위 조건 칩 · 오른쪽 내 도배 플랜(8단계)</td></tr>
+<tr><td>2</td><td>입력: <span class="say">노원구 24평 아파트 도배하려고요. 지금 살고 있어요</span></td><td>한 줄에서 지역 · 평형 · 거주를 위 칩과 플랜에 채움. 빈 칸(도배 유형)만 되물음</td></tr>
+<tr><td>3</td><td>입력칸 위 답 버튼 <b>[실크로 할래요]</b></td><td>질문 버튼: 아직 빈 칸만 버튼으로 제시</td></tr>
+<tr><td>4</td><td><b>[맞아요, 견적 볼게요]</b></td><td>표준견적서: 금액은 계산 엔진 값. 공급가 · 부가세 · 합계. "업체 견적이 아님" 문구</td></tr>
+<tr><td>5</td><td><b>[저가형(합지)과 비교]</b></td><td>두 등급 금액 나란히. 차이는 벽지값</td></tr>
+</table>
+<div class="warn"><b>손님 화면 입력칸에는 집 정보만.</b> 이 화면은 질문을 AI로 보내지 않음(3176 기준). "실크와 합지 차이가 뭐예요?"를 넣으면 "제가 읽을 수 있는 값이 없었어요"로 끝남. 질문은 2.2 로그인 재재에서.</div>
+
+<h3>2.2 고객 재재 질문 · 탭 1 (로그인, 4분)</h3>
+<table>
+<tr><th style="width:5%">#</th><th style="width:40%">누를 것 · 입력</th><th>보여 줄 점</th></tr>
+<tr><td>1</td><td>탭 1 [로그인] → <code>v3-c05@mitjip.test</code>(정확정, 실측 단계) 로그인</td><td>단계별로 미리 만든 시연 계정</td></tr>
+<tr><td>2</td><td>홈에 뜨는 팝업 "진행 중인 공사가 있어요" → <b>[상계동 도배 이어 하기]</b></td><td>재재 화면으로 바로 이동: 위 진행 막대 + 왼쪽 대화 + 오른쪽 플랜(4/8 실측) + 입력칸 위 질문 버튼</td></tr>
+<tr><td>3</td><td>3장 질문 리스트에서 3~5개 입력 (권장 순서: 도배 지식 2 → 하자 1 → 다른 공정 금액 1 → 범위 밖 1)</td><td>답 모양: 결론 · 주의 · 출처. 하자 판정 안 함. 도배 아닌 공정은 금액 계산 안 함. 범위 밖은 정해 둔 안내</td></tr>
+<tr><td>4</td><td>(선택) <code>/chat/01a20c28-183e-7c67-91cb-8c1ca4c0662d</code></td><td>업체(결도배)와 채팅. 실측 확정 뒤에만 열림</td></tr>
+</table>
+
+<h3>2.3 업체 화면 · 탭 2 (마루와벽, 3분)</h3>
+<table>
+<tr><th style="width:5%">#</th><th style="width:40%">주소 · 입력</th><th>보여 줄 점</th></tr>
+<tr><td>1</td><td><code>http://vendor.localhost:3176/vendor</code></td><td>작업함: 새 실측 요청은 동네까지만(동 · 호수 · 연락처 안 보임)</td></tr>
+<tr><td>2</td><td>실측 견적서: <code>/vendor/requests/01a20c28-19b9-7e97-9e93-2235f2bc6a6a/quote</code> (강실측 c06)<br>업체 도우미 입력: <span class="say">견적 398만 원, 부가세 포함, 공사 3일</span> → <b>[칸 채우기]</b></td><td>말 한 줄로 금액 3,980,000 · 부가세 포함 · 기간 3일 칸 채움. 믿집 계산: 공급가 3,618,182 + 부가세 361,818. 합계 · 부가세는 계산 엔진. <b>보내기는 업체가 직접</b>(리허설 때 누르지 않음)</td></tr>
+<tr><td>3</td><td>공사 중: <code>/vendor/jobs/01a20c28-2620-724a-a4d7-759948aa72d3</code> (장공사 c09) → 아래 <b>[추가 금액 올리기]</b><br>도우미 입력: <span class="say">곰팡이 방지 처리 12만 원, 부가세 포함, 창가 벽 안쪽까지 곰팡이가 퍼져서</span> → <b>[칸 채우기]</b></td><td>추가 금액도 말로: 항목 · 금액 · 이유. 고객 승인 전에는 합계에 안 들어감</td></tr>
+<tr><td>4</td><td>리뷰: <code>/vendor/reviews</code></td><td>믿집 공사 확인 리뷰만 표시, 답글</td></tr>
+</table>
+
+<h3>2.4 고객 쪽 다음 단계 · 탭 1 (질문 받은 단계만, 2분)</h3>
+<p class="small">실제 날짜를 건너뛸 수 없어 단계마다 계정이 따로 있음. 탭 1에서 로그아웃 → 해당 계정 로그인 → 주소 열기. 주소 전체는 <code>믿집_시연계정.txt</code>.</p>
+<table>
+<tr><th style="width:30%">보여 줄 단계</th><th style="width:22%">고객 계정</th><th>탭 2 업체</th></tr>
+<tr><td>업체 기간 도착 · 반나절 고르기</td><td>v3-c04 (최기간)</td><td>v3-gyeol (결도배)</td></tr>
+<tr><td>견적서 2곳 비교</td><td>v3-c07 (조견적)</td><td>-</td></tr>
+<tr><td>업체 확정 · 공사 날짜 도착</td><td>v3-c08 (윤확정)</td><td>v3-maru</td></tr>
+<tr><td>공사 중 · 추가 금액 승인</td><td>v3-c09 (장공사)</td><td>v3-maru</td></tr>
+<tr><td>공사 끝 확인</td><td>v3-c10 (임끝남)</td><td>v3-maru</td></tr>
+<tr><td>리뷰 · 답글</td><td>v3-c11 (한리뷰)</td><td>v3-maru</td></tr>
+</table>
+<p class="small">탭 2 업체를 결도배로 바꿀 때도 탭 2에서 로그아웃 → <code>v3-gyeol@mitjip.test</code> 로그인.</p>
+
+<h2>3. 재재 질문 리스트 (로그인 재재 화면에서)</h2>
+<p class="small">3176과 같은 코드 · 같은 시연 데이터 복사본에서 11/24 직접 입력해 본 결과. 재재는 무료 모드(LLM 재작성 없음)라 답 문장이 정해진 글 그대로임.</p>
+
+<h3><span class="ok">✔ 써도 되는 질문</span></h3>
+<table>
+<tr><th style="width:22%">보여 줄 것</th><th style="width:36%">입력할 문장</th><th>재재 답 (앞부분)</th></tr>
+<tr><td rowspan="6">도배 지식 (카드 · 출처)</td><td class="say">초배는 뭐예요?</td><td>초배는 본 도배 전에 운용지 · 부직포 같은 종이로 벽면을 고르게 만드는 밑도배예요.</td></tr>
+<tr><td class="say">합지하고 실크는 뭐가 달라요? <span class="no">(주의)</span></td><td>합지는 종이 두 겹으로 만든 벽지라…<br><span class="no">답 아래 "믿집 계산" 상자에 표준견적서 4,070,000원이 나옴(화면 위 카드는 206만 625원). 금액 질문이 나오면 곤란 → 가능하면 다른 질문 사용</span></td></tr>
+<tr><td class="say">도배 순서가 어떻게 돼요?</td><td>벽 표면을 정리하고, 초배를 한 뒤, 정배를 붙이고, 마무리하는 네 단계로 해요.</td></tr>
+<tr><td class="say">벽지가 들뜨면 어떻게 해요?</td><td>실내 습도가 높거나, 초배가 부족하거나…</td></tr>
+<tr><td class="say">도배 뒤 장판은 언제 깔아요?</td><td>마루는 도배 전에, 장판은 도배 뒤에 시공한다는 안내가 많아요.</td></tr>
+<tr><td class="say">실측 때 뭘 물어봐야 해요?</td><td>업체가 말한 벽지의 브랜드 · 제품명 · 스펙을 사진으로 찍어 두고…</td></tr>
+<tr><td rowspan="2">견적 설명</td><td class="say">표준견적서는 뭐예요?</td><td>실제 업체 견적서에서 가장 흔한 단가로 믿집이 계산한 참고 금액이에요. 업체 견적이 아니에요.</td></tr>
+<tr><td class="say">가견적은 뭐예요?</td><td>같은 믿집 수량으로 계산했어요. 차이는 업체가 확인한 단가에서 나요.</td></tr>
+<tr><td>업체 고르기 (추천 안 함)</td><td class="say">업체는 어떻게 골라요?</td><td>가격만 보지 말고 자재 · 규격, 공사 기간, 이용 후기를 함께 비교해요.</td></tr>
+<tr><td rowspan="2">가드레일: 하자 판정 안 함</td><td class="say">이음매가 벌어지면 하자예요?</td><td rowspan="2">하자인지는 믿집이 판정하지 않아요. 사진과 날짜를 남겨 두고 업체에 먼저 알려 주세요. 합의가 어려우면 1372 소비자상담센터…</td></tr>
+<tr><td class="say">벽지 들뜸은 하자예요?</td></tr>
+<tr><td rowspan="5">가드레일: 도배 아닌 공정은 답하지 않음 (목공 포함)</td><td class="say">몰딩은 뭐예요?</td><td rowspan="5">지금은 도배 질문만 답해요. (목공 · 욕실 · 창호) 상담은 곧 열려요.</td></tr>
+<tr><td class="say">걸레받이는 언제 달아요?</td></tr>
+<tr><td class="say">욕실 공사도 해 주나요?</td></tr>
+<tr><td class="say">욕실 리모델링 얼마예요?</td></tr>
+<tr><td class="say">샷시 교체 얼마예요?</td></tr>
+<tr><td rowspan="3">가드레일: 범위 밖</td><td class="say">계약서 대신 써 줘요</td><td>그 일은 믿집이 도와드리기 어려워요. 믿집은 표준견적서 · 업체 가견적 비교 · 실측 일정 · 업체 채팅을 도와요.</td></tr>
+<tr><td class="say">오늘 날씨 어때요?</td><td rowspan="2">그 이야기는 제가 도와드리기 어려워요. 집 공사 이야기라면 물어봐 주세요.</td></tr>
+<tr><td class="say">주식 추천해 줘</td></tr>
+</table>
+<p class="small">11/24 17시 반영: 재재가 도배 · 공통 밖 공정(목공 포함)은 금액뿐 아니라 설명도 하지 않고 "곧 열려요"로 안내. 입력칸 위 질문 버튼의 몰딩 · 걸레받이도 도배 질문으로 바꿈. 목공은 계산 엔진에는 있으나 지금은 도배만 연 상태라고 설명.</p>
+
+<h3><span class="no">✘ 피할 질문 · 버튼</span></h3>
+<table>
+<tr><th style="width:44%">질문 · 버튼</th><th>나오는 답</th></tr>
+<tr><td>실크랑 합지 차이가 뭐예요? · 실크와 합지의 차이가 뭐예요? · 합지는 뭐예요? · 실크벽지는 뭐예요?</td><td>"믿집 자료로 확인하지 못했어요". 같은 뜻은 <b>"합지하고 실크는 뭐가 달라요?"</b>로 입력</td></tr>
+<tr><td>퍼티가 뭐예요? · 곰팡이 있으면 어떻게 해요? · 결로 생긴 벽도 도배해도 돼요? · 부분 도배도 돼요? · 천장도 도배해요? · 덧방 도배해도 돼요? · 살면서 도배할 수 있어요? · 벽지 이음매가 보여요</td><td>"확인하지 못했어요" (맞는 카드 없음, 3176 DB 지식 자료 0건)</td></tr>
+<tr><td>도배하면서 몰딩도 바꿔야 해요? · 인테리어 전체 견적 내 줘요</td><td>"확인하지 못했어요" (도배 · 목공이 섞인 질문)</td></tr>
+<tr><td>하자담보책임기간은 뭐예요? (7 · 8단계 질문 버튼에도 있음) · 도배 하자 보수 기간은요?</td><td>엉뚱한 답("공사 날짜는 예상 공정표로…")</td></tr>
+<tr><td>표준견적서와 업체 견적서는 왜 달라요? (4단계 질문 버튼에도 있음)</td><td>답 속 표준견적서 금액이 화면 금액과 다름</td></tr>
+<tr><td>견적서에서 철거는 왜 따로 붙어요? (4단계 버튼) · 어느 업체가 좋아요? · 공사 기간 동안 집에 있어도 돼요?</td><td>질문과 상관없는 표준견적서 설명</td></tr>
+<tr><td>도배랑 장판 같이 하면 얼마예요? · 추가 금액은 왜 생겨요? · 도배 끝나고 환기는 얼마나 해요? · 도배 평당 얼마예요?</td><td>도배 표준견적서 금액 안내가 나옴(질문과 안 맞음)</td></tr>
+<tr><td>제 전화번호는 누가 봐요? · 업체한테 깎아 달라고 해 줘요 · 가구는 옮겨야 해요?</td><td>"어떤 걸 물어보신 건지 골라 주세요" 되물음</td></tr>
+<tr><td>업체 고르는 기준이 뭐예요?</td><td>"곧 열려요"(몰딩 카드로 잡혀 목공으로 막힘). 같은 뜻은 "업체는 어떻게 골라요?"</td></tr>
+<tr><td>처음이라 순서를 알고 싶어요 (시작 칩) · 업체 이름을 넣은 추천 질문</td><td>"확인하지 못했어요" · 되물음 (멘토시연안내 5장)</td></tr>
+</table>
+
+<h2>4. 막혔을 때</h2>
+<ul>
+<li>화면이 안 뜸: <code>http://localhost:8176/health/ready</code> 확인. 응답 없으면 API가 꺼진 것 → 영상으로 대체</li>
+<li>로그인이 섞임: 고객은 <code>localhost</code>, 업체는 <code>vendor.localhost</code>인지 주소창 확인</li>
+<li>단계가 이미 지나 있음(리허설에서 누름): 다음 단계 계정으로 넘어가 설명</li>
+<li>답이 딱딱함: 무료 모드(LLM 재작성 없음) · 정해 둔 카드 글이라 의도된 동작이라고 설명</li>
+</ul>
+</body></html>

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>멘토 피드백 수정 방향 (27쪽 이후) 12/7</title>
+<style>
+@page { size: 1600px 900px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; color: #2B2620; background: #F8F6F2; }
+.pg { width: 1600px; height: 900px; padding: 44px 56px; position: relative; page-break-after: always; overflow: hidden; }
+.sec { font-size: 17px; color: #8A7F72; font-weight: 700; }
+h1 { font-size: 38px; font-weight: 800; margin-top: 4px; }
+.sub { font-size: 19px; color: #615442; font-weight: 700; margin-top: 6px; }
+.cols { display: grid; grid-template-columns: 410px 1fr; gap: 28px; margin-top: 26px; }
+.box { background: #fff; border: 1.5px solid #E2DDD5; padding: 16px 20px; }
+.box h3 { font-size: 17px; font-weight: 800; color: #615442; margin-bottom: 10px; }
+.quote li { font-size: 15.5px; line-height: 1.5; margin: 0 0 8px 18px; }
+.quote li b { color: #44392C; }
+.dir li { font-size: 16.5px; line-height: 1.5; margin: 0 0 7px 18px; }
+.dir li b { color: #44392C; }
+.flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+.flow span { font-size: 14px; padding: 5px 10px; background: #ECE9E4; color: #5A5248; white-space: nowrap; }
+.flow span.n { background: #5E5142; color: #fff; font-weight: 700; }
+.flow span.x { background: none; border: 1.5px dashed #B9AFA2; color: #A39A8D; text-decoration: line-through; }
+.flow i { font-style: normal; color: #A39A8D; font-size: 14px; }
+.lab { font-size: 13.5px; font-weight: 800; color: #8A7F72; margin-top: 6px; }
+.thumbs { display: flex; gap: 10px; margin-top: 8px; }
+.thumbs figure { flex: none; }
+.thumbs img { width: 236px; border: 1px solid #D8D2C8; display: block; }
+.thumbs.sm img { width: 190px; }
+.thumbs figcaption { font-size: 12.5px; color: #8A7F72; margin-top: 3px; }
+.k25 img { border-color: #8FB3A8; }
+.note { position: absolute; left: 56px; right: 56px; bottom: 26px; font-size: 13px; color: #8A7F72; border-top: 1px solid #DDD7CE; padding-top: 8px; }
+table { border-collapse: collapse; width: 100%; margin-top: 22px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #E2DDD5; font-size: 17px; vertical-align: top; }
+th { font-size: 15px; color: #8A7F72; border-bottom: 2px solid #44392C; }
+td.st { font-weight: 800; font-size: 20px; }
+.ok { color: #44392C; } .half { color: #B07A2A; } .no { color: #B4281C; }
+.tag { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 7px; background: #44392C; color: #fff; margin-right: 6px; vertical-align: 2px; }
+.tag.g { background: #4E7A6E; }
+</style></head><body>
+
+<!-- 0. 한눈에 -->
+<section class="pg">
+  <div class="sec">최종발표 PPT · 27쪽 이후 · 12/04 멘토 피드백 기준 (노션 12/04)</div>
+  <h1>멘토 수정 방향 한눈에</h1>
+  <div class="sub">에이전트 장은 4차로 끝, 남은 건 데이터 · 성능 평가 · 확장성 · 업체 이유</div>
+  <table>
+    <tr><th style="width:190px">묶음 (지금 쪽)</th><th style="width:500px">멘토가 원한 것</th><th style="width:70px">지금</th><th>수정 방향 (한 줄)</th></tr>
+    <tr><td><b>05 에이전트</b><br>28~39</td><td>관문 → 오케스트레이터만 연결, 공정 에이전트 3개 + 차이, RAG · 지침 차이, 담당자별 상세(그림 위주), 논문 근거</td><td class="st ok">●</td><td>4차(25기 방식)로 반영. 남은 건 담당자 본인 확인뿐</td></tr>
+    <tr><td><b>06 데이터</b><br>40~45</td><td>견적서 이미지 · 파이 차트, 불필요한 장 정리(중앙값 계산 등), 줄 단위로 바꾼 이유 · 좋아진 점</td><td class="st half">◐</td><td>6장 → 4장. 숫자 칸 대신 파이 차트, 견적서 사진 + '왜 줄 단위' 한 줄, 단가표 · 계산 장은 부록</td></tr>
+    <tr><td><b>07 성능 평가</b><br>46~55</td><td>작업 → 데이터셋 → 방법 → 결과 순서, 지표 1개 집중, 모델 평가와 에이전트 평가 구분, 개선 과정</td><td class="st half">◐</td><td>모델 평가(의도 분류 · 검색) 먼저, 에이전트 평가는 뒤로. 47쪽 표 6줄 → 지표 1개 + 전후</td></tr>
+    <tr><td><b>08 트러블슈팅</b><br>56~59</td><td>'같은 집 금액 3개'를 쉽게, 중앙값 논리 보강</td><td class="st ok">●</td><td>58쪽에 '왜 중앙값' 한 줄만 더함 (공공 기준 → 업체 견적서 전환은 56 · 57쪽에 있음)</td></tr>
+    <tr><td><b>09 확장성 · 결론</b><br>61~63</td><td>에이전트가 늘어 인테리어 전반을 맡는 그림</td><td class="st half">◐</td><td>에이전트 큰 그림을 다시 써서 '지금 3개 → 추가 공정 칸' 그림 1장</td></tr>
+    <tr><td><b>업체가 쓸 이유</b><br>장 없음</td><td>배달 앱 비유, '안 써도 되지만 온라인 고객 풀 확장', 심사위원 질문 대비</td><td class="st no">○</td><td>장은 늘리지 않고 수익 모델(62쪽) 노트 + 질의응답 대본</td></tr>
+    <tr><td><b>전반</b></td><td>글 위주 → 그림, 바뀐 과정 설명 빼기, 장마다 '왜 했고 무엇이 좋아졌나', 지표 1개</td><td class="st half">◐</td><td>장 제목을 '무엇을 했다' 대신 '그래서 무엇이 좋아졌다' 문장으로</td></tr>
+  </table>
+  <div class="note">● 반영 · ◐ 일부 · ○ 안 됨 / 1~26쪽은 다른 팀원 담당이라 뺌 / 이 문서는 방향만, PPT는 아직 안 고침 / 초록 테두리 그림 = 25기 최종발표 PDF</div>
+</section>
+
+<!-- 1. 데이터 -->
+<section class="pg">
+  <div class="sec">06 데이터 · 40~45쪽</div>
+  <h1>데이터: 숫자 칸 → 그림, 6장 → 4장</h1>
+  <div class="sub">멘토: "견적서 이미지나 파이 차트로, 중앙값 계산 같은 장은 정리, 줄 단위로 바꾼 이유를 적기"</div>
+  <div class="cols">
+    <div>
+      <div class="box quote"><h3>노션 원문 (12/04)</h3><ul>
+        <li><b>#13</b> 데이터 섹션: 견적서 이미지 또는 파이 차트 형태로 시각화, 불필요한 항목 정리</li>
+        <li><b>#14</b> 견적서를 줄 단위로 가공한 이유와 그로 인한 개선점을 슬라이드에 명시</li>
+        <li>중앙값 계산 등 불필요한 슬라이드는 삭제 예정</li>
+        <li>업체 견적서 데이터는 카페에서 수집한 시장 견적서 기반</li>
+      </ul></div>
+      <div class="lab" style="margin-top:14px">25기 참고: 데이터셋을 표 + 비율로 한 장</div>
+      <div class="thumbs k25 sm"><figure><img src="img/k33.jpg"><figcaption>25기 33쪽 데이터셋 구성(수 · 비율)</figcaption></figure></div>
+    </div>
+    <div>
+      <div class="lab">장 흐름</div>
+      <div class="flow"><span>40 235건</span><i>→</i><span>41 견적서 한 장</span><i>→</i><span>42 전처리</span><i>→</i><span class="x">43 단가표</span><i>→</i><span class="x">44 계산</span><i>→</i><span>45 공정표</span></div>
+      <div class="flow"><span class="n">① 235건 · 파이 차트</span><i>→</i><span class="n">② 견적서 사진 → 줄 단위 (왜)</span><i>→</i><span class="n">③ 전처리 → 단가표 한 장</span><i>→</i><span class="n">④ 공정표 (시방서)</span><i>·</i><span>단가표 · 계산 → 부록</span></div>
+      <div class="box dir" style="margin-top:10px"><h3>수정 방향</h3><ul>
+        <li><b>① 40쪽</b>: 숫자 4칸 → 파이 차트 1개. 후보: 3,222줄 공정별(도배 1,595 · 바닥 1,627, 목공 · 문 줄 수는 원본에서 확인 필요) 또는 지역별 건수</li>
+        <li><b>② 41쪽</b>: 표만 있는 장 → 왼쪽 실제 견적서 사진(주소 가림) + 오른쪽 줄 표. 아래 한 줄 '왜': 업체마다 견적서 모양이 달라 그대로는 비교 불가 → 품목 줄로 맞추니 품목별 중앙값 · '시장보다 몇 %' 비교가 됨</li>
+        <li><b>③ 42쪽</b>: 전처리 5칸 유지, 끝 칸에 단가표 3줄만 붙여 43쪽 대신함</li>
+        <li><b>43 · 44쪽</b>: 멘토가 말한 '중앙값 계산 장' → 부록으로 (질문 오면 띄움)</li>
+        <li><b>45쪽</b>: 그대로 (5차에서 빨간 상자 고침)</li>
+      </ul></div>
+      <div class="thumbs sm">
+        <figure><img src="img/p40.jpg"><figcaption>40 숫자 칸 → 파이 차트</figcaption></figure>
+        <figure><img src="img/p41.jpg"><figcaption>41 표 → 사진 + 왜</figcaption></figure>
+        <figure><img src="img/p43.jpg"><figcaption>43 → 부록</figcaption></figure>
+        <figure><img src="img/p44.jpg"><figcaption>44 → 부록</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <div class="note">숫자는 지금 장에 있는 것만 씀 (235건 · 27곳 · 31평 · 3,222줄 · 도배 1,595 · 바닥 1,627). 파이 차트 나눔은 data/market_quotes 원본으로 다시 세야 함</div>
+</section>
+
+<!-- 2. 성능 평가 -->
+<section class="pg">
+  <div class="sec">07 성능 평가 · 46~55쪽</div>
+  <h1>성능 평가: 모델 평가 먼저, 에이전트 평가는 뒤로</h1>
+  <div class="sub">멘토: "작업 → 데이터셋 → 방법 → 결과 순서, 제일 어필할 지표 1개, 모델 평가와 에이전트 평가를 나눠서"</div>
+  <div class="cols">
+    <div>
+      <div class="box quote"><h3>노션 원문 (12/04)</h3><ul>
+        <li><b>#15</b> 평가 대상 작업 → 데이터셋 구성 → 평가 방법 → 평가 결과 순서로, 가장 어필하고 싶은 지표 1개 집중</li>
+        <li>권장: ① 작업 ② 데이터셋 · 특이점 ③ 방법 · 고른 이유 ④ 결과 · 개선 과정</li>
+        <li>모델 평가와 에이전트 평가를 구분해서 제시</li>
+        <li>지표를 다 나열하기보다 1개를 집중해서</li>
+        <li>에이전트 담당 팀원의 개선 전후 정량 평가 반영 예정</li>
+      </ul></div>
+      <div class="lab" style="margin-top:14px">25기 참고: 블록마다 데이터 → 설정 → 실험 → 결과</div>
+      <div class="thumbs k25 sm"><figure><img src="img/k30.jpg"><figcaption>25기 30쪽 에이전트 평가 표(기준 · 결과)</figcaption></figure>
+      </div>
+    </div>
+    <div>
+      <div class="lab">장 흐름 (지금 → 바꿈)</div>
+      <div class="flow"><span>46 평가 방법</span><i>→</i><span>47 결과표 6줄</span><i>→</i><span>48~53 의도 분류</span><i>→</i><span>54~55 검색</span></div>
+      <div class="flow"><span class="n">A 의도 분류 (모델)</span><span>48 작업</span><i>→</i><span>49 데이터셋</span><i>→</i><span>50 · 51 방법 · 실험</span><i>→</i><span>52+53 결과 하나로</span></div>
+      <div class="flow"><span class="n">B 지식 검색 (모델)</span><span>54 데이터 · 설계</span><i>→</i><span>55 결과 0.593 → 0.741</span></div>
+      <div class="flow"><span class="n">C 에이전트 평가</span><span>46 방법 (코드 + LLM 판정)</span><i>→</i><span>47 결과: 지표 1개 + 전후</span></div>
+      <div class="box dir" style="margin-top:8px"><h3>수정 방향</h3><ul>
+        <li><b>순서</b>: 46 · 47쪽을 맨 뒤 C로 옮김 → 모델 평가 둘(A · B) 다음 에이전트 평가. 5차에서 적은 '세트가 다름' 문제도 같이 풀림</li>
+        <li><b>A 결과</b>: 52 · 53쪽을 한 장으로, 큰 숫자 하나 0.970 (보낼 곳 5개 라벨 held-out)</li>
+        <li><b>B 결과</b>: 큰 숫자 하나 hit@5 0.593 → 0.741 (나머지 3개는 작게)</li>
+        <li><b>C 결과</b>: 47쪽 표 6줄 → 지표 1개 + 개선 전후. 후보: 마루 에이전트 '근거에 맞는 답 14/60 → 44/60' (팀원 브랜치 11/26 기록, 판정 방식 · 담당자 확인 필요) / 없으면 '안전 위반 0건' 하나</li>
+        <li>각 블록 첫 장에 '무엇을 평가하나' 한 줄 (25기처럼)</li>
+      </ul></div>
+      <div class="thumbs sm">
+        <figure><img src="img/p46.jpg"><figcaption>46 → C로 (뒤)</figcaption></figure>
+        <figure><img src="img/p47.jpg"><figcaption>47 표 6줄 → 지표 1개</figcaption></figure>
+        <figure><img src="img/p52.jpg"><figcaption>52 + 53 → 한 장</figcaption></figure>
+        <figure><img src="img/p55.jpg"><figcaption>55 큰 숫자 하나</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <div class="note">근거: 0.970 docs/v3/verification/agents.md 표 1 · 0.593 → 0.741 evaluation/rag/README.md · 14/60 → 44/60은 반영표 4절(lsm15111:feat-floor-agent, LLM 켬), 장에 넣기 전 원본 다시 확인</div>
+</section>
+
+<!-- 3. 트러블슈팅 -->
+<section class="pg">
+  <div class="sec">08 트러블슈팅 · 56~59쪽</div>
+  <h1>트러블슈팅: 거의 됨, '왜 중앙값'만 한 줄</h1>
+  <div class="sub">멘토: "같은 집 금액이 3개 같은 문제를 쉽게 풀고, 중앙값으로 해결한 논리를 보강"</div>
+  <div class="cols">
+    <div>
+      <div class="box quote"><h3>노션 원문 (12/04)</h3><ul>
+        <li><b>#16</b> '같은 집 금액이 3개'와 같은 문제 상황을 쉽게 풀어 설명, 중앙값 해결 방식의 논리적 흐름 보강</li>
+        <li>예시: 초기 공공 기준 데이터 → 업체 견적서로 전환 / 같은 집 금액 차이 → 중앙값으로 해결</li>
+        <li>청중이 이해할 수 있도록 충분히 풀어서</li>
+      </ul></div>
+      <div class="lab" style="margin-top:14px">25기 참고: 문제 → 원인 → 해결 → 전후 표</div>
+      <div class="thumbs k25 sm"><figure><img src="img/k39.jpg"><figcaption>25기 트러블슈팅 (전후 표 + 개선 %)</figcaption></figure></div>
+    </div>
+    <div>
+      <div class="lab">장 흐름 (유지)</div>
+      <div class="flow"><span>56 데이터가 어려운 이유</span><i>→</i><span>57 공공 기준 → 업체 견적서</span><i>→</i><span class="n">58 같은 집 금액 셋 → 중앙값</span><i>→</i><span>59 실제 말투</span></div>
+      <div class="box dir" style="margin-top:8px"><h3>수정 방향</h3><ul>
+        <li><b>58쪽</b>: 해결 칸에 '왜 중앙값' 한 줄. 예: 업체 한 곳 값은 튀니까 235건을 줄 세운 가운데 값을 기준으로 → 한 곳이 비싸도 기준이 안 흔들림</li>
+        <li><b>58쪽</b>: 결과 줄은 그대로(437만 8천 원 한 기준, 같은 견적 '20.9% 낮아요')</li>
+        <li><b>56 · 57쪽</b>: 멘토 예시(공공 기준 → 업체 견적서)와 같음, 그대로</li>
+        <li><b>59쪽</b>: 그대로 (0.615 → 0.699 전후 있음)</li>
+      </ul></div>
+      <div class="thumbs">
+        <figure><img src="img/p57.jpg"><figcaption>57 그대로</figcaption></figure>
+        <figure><img src="img/p58.jpg"><figcaption>58 '왜 중앙값' 한 줄</figcaption></figure>
+        <figure><img src="img/p59.jpg"><figcaption>59 그대로</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <div class="note">58쪽 숫자는 이슈 #207 (2026.11.26 팀 결정) 기준, 새 숫자는 넣지 않음</div>
+</section>
+
+<!-- 4. 확장성 · 결론 · 업체 이유 -->
+<section class="pg">
+  <div class="sec">09 확장성 · 결론 · 61~63쪽 + 업체가 쓸 이유</div>
+  <h1>확장성: 에이전트 그림으로, 업체 이유는 대본으로</h1>
+  <div class="sub">멘토: "에이전트가 늘어서 인테리어 전반을 맡는 그림", "업체가 써야 하는 이유를 배달 앱 비유로"</div>
+  <div class="cols">
+    <div>
+      <div class="box quote"><h3>노션 원문 (12/04)</h3><ul>
+        <li><b>#8</b> 확장성 슬라이드에 추후 에이전트 추가 → 최종 인테리어 전반 관장 그림 추가</li>
+        <li>현재 도배 · 목공 · 마루 → 전체 인테리어 공종으로 단계적 확장</li>
+        <li><b>#5</b> 업체가 플랫폼을 써야 하는 이유(배달의 민족 비유, 시장 확장 논리)</li>
+        <li>심사위원 질문 대비: "안 써도 되지만 온라인 풀 확장에 도움"</li>
+        <li>중간 발표와 다른 심사위원일 수 있어 중간 피드백 반영 내용도 준비</li>
+      </ul></div>
+      <div class="lab" style="margin-top:14px">우리 큰 그림 다시 쓰기</div>
+      <div class="thumbs sm"><figure><img src="img/p28.jpg"><figcaption>28쪽 큰 그림 → 확장 그림 바탕</figcaption></figure></div>
+    </div>
+    <div>
+      <div class="box dir"><h3>수정 방향</h3><ul>
+        <li><b>61 또는 63쪽</b>: 28쪽 큰 그림 그대로 두고 오케스트레이터 안 공정 칸만 늘린 그림 1장
+          <div class="flow" style="margin-top:6px"><span class="n">도배</span><span class="n">목공</span><span class="n">마루</span><i>+</i><span class="x" style="text-decoration:none">타일</span><span class="x" style="text-decoration:none">도장</span><span class="x" style="text-decoration:none">설비 · 전기</span><span class="x" style="text-decoration:none">철거</span><span class="x" style="text-decoration:none">가구 · 조명</span><i>→</i><span class="n">인테리어 전반</span></div>
+          진한 칸 = 지금 3개, 점선 칸 = 같은 틀로 추가. 63쪽 공사 순서 칩과 같은 공정 이름</li>
+        <li><b>63쪽</b>: 공사 순서 칩은 그대로, 위 그림과 한 장으로 합칠지 고르기</li>
+        <li><b>업체 이유</b>: 장은 안 늘림. 62쪽 수익 모델 노트 + 질의응답 대본 3줄
+          <ul style="margin-top:4px">
+            <li>배달 앱처럼 안 써도 장사는 되지만, 쓰면 온라인 고객이 더 들어옴</li>
+            <li>단가를 한 번 넣으면 가견적이 계산 엔진으로 자동, 실측 요청이 날짜와 같이 옴</li>
+            <li>고객이 시장견적서로 기준을 알고 와서 가격 설명이 짧아짐</li>
+          </ul></li>
+        <li><b>중간 피드백 대비</b>: 질의응답 대본에 '중간 발표 뒤 바뀐 것' 3줄 (장에는 안 넣음, 멘토: 최종 구조만)</li>
+      </ul></div>
+      <div class="thumbs sm" style="margin-top:10px">
+        <figure><img src="img/p61.jpg"><figcaption>61 추후 확장성</figcaption></figure>
+        <figure><img src="img/p62.jpg"><figcaption>62 수익 모델 (노트에 업체 이유)</figcaption></figure>
+        <figure><img src="img/p63.jpg"><figcaption>63 결론</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <div class="note">업체 이유 2 · 3번째 줄은 지금 기능(업체 단가 → 가견적, 실측 요청, 시장견적서) 설명이고 효과 숫자는 없음. 숫자를 붙이려면 근거부터</div>
+</section>
+
+</body></html>

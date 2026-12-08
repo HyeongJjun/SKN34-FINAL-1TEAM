@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>재재 캐릭터 시트</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEAE3;font-family:'Gowun Dodum',sans-serif;color:#1E2A2F}
+.sheet{display:flex;max-width:980px;margin:24px auto;background:#FBF8F2;border-radius:6px;overflow:hidden;box-shadow:0 2px 0 #d9d3c7}
+.art{flex:0 0 460px;background:#E3EAE6;display:flex;flex-direction:column;align-items:center;padding:36px 0 30px}
+.art svg{width:380px;height:auto}
+.quote{font-family:'Jua';color:#2F7D78;font-size:22px;margin-top:6px;transform:rotate(-1.5deg)}
+.info{padding:44px 40px}
+.kicker{font-size:13px;color:#5b6a6f;letter-spacing:.02em}
+h1{font-family:'Jua';font-size:72px;margin:2px 0 10px;line-height:1}
+.lead{font-size:15px;line-height:1.7;margin:0 0 22px;padding-bottom:22px;border-bottom:1.5px dashed #cfc6b4}
+dl{display:grid;grid-template-columns:110px 1fr;gap:14px 12px;font-size:14px;line-height:1.6;margin:0}
+dt{color:#2F7D78;font-weight:bold} dd{margin:0}
+.sw{display:flex;gap:16px;margin-top:34px;flex-wrap:wrap}
+.sw div{font-size:11px;color:#5b6a6f}
+.sw i{display:block;width:62px;height:40px;border:2.5px solid #1E2A2F;border-radius:10px 12px 9px 11px;margin-bottom:6px}
+@media (max-width:760px){.sheet{flex-direction:column}.art{flex:auto}.info{padding:28px 18px}}
+</style></head><body>
+<div class="sheet">
+ <div class="art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 460" width="420" height="460">
+  <defs>
+    <!-- 손으로 그린 선처럼 살짝 흔들리게 -->
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="3.2"/>
+    </filter>
+    <clipPath id="bodyClip">
+      <path d="M200 128 C275 126 322 170 324 240 C326 312 278 362 202 364 C126 366 78 318 76 244 C74 172 124 130 200 128 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- 그림자 -->
+  <ellipse cx="206" cy="394" rx="118" ry="12" fill="#1E2A2F" opacity="0.1"/>
+
+  <g filter="url(#rough)" stroke="#1E2A2F" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+
+    <!-- 발 -->
+    <path d="M126 368 C126 350 146 342 166 344 C186 346 196 360 194 374 C192 386 176 390 158 389 C138 388 126 380 126 368 Z" fill="#1E2A2F"/>
+    <path d="M212 372 C211 356 228 344 250 345 C272 346 284 360 282 374 C280 386 264 391 246 390 C226 389 213 383 212 372 Z" fill="#1E2A2F"/>
+
+    <!-- 줄자 꼬리 -->
+    <path d="M316 302 C360 300 390 330 382 364 C374 394 334 398 322 374 C312 354 330 338 350 346" fill="none" stroke-width="30"/>
+    <path d="M316 302 C360 300 390 330 382 364 C374 394 334 398 322 374 C312 354 330 338 350 346" fill="none" stroke="#F6D47A" stroke-width="20"/>
+    <path d="M326 302 C360 300 390 330 382 364 C374 394 334 398 322 374" fill="none" stroke-width="3.5" stroke-dasharray="1 10"/>
+    <path d="M344 338 L362 334 L366 352 L350 356 Z" fill="#AEB8BB" stroke-width="4.5"/>
+
+    <!-- 연필 (안전모 뒤에 꽂음) -->
+    <g transform="rotate(28 286 126)">
+      <rect x="279" y="78" width="15" height="66" rx="3" fill="#E8735A"/>
+      <path d="M279 78 L286.5 58 L294 78 Z" fill="#F1D2A8"/>
+      <path d="M284 65 L286.5 58 L289 65 Z" fill="#1E2A2F" stroke-width="2"/>
+    </g>
+
+    <!-- 몸통 -->
+    <path d="M200 128 C275 126 322 170 324 240 C326 312 278 362 202 364 C126 366 78 318 76 244 C74 172 124 130 200 128 Z" fill="#F2B33D"/>
+    <g clip-path="url(#bodyClip)" stroke="none">
+      <path d="M96 210 C104 168 140 144 182 140 C150 160 128 190 122 232 Z" fill="#F8CB6A"/>
+      <path d="M316 250 C314 310 272 352 210 358 C262 336 296 300 304 246 Z" fill="#DE9C2C"/>
+    </g>
+
+    <!-- 이름표 -->
+    <path d="M176 314 L226 312 C230 312 232 315 232 319 L232 338 C232 342 229 344 225 344 L178 345 C174 345 172 342 172 338 L172 319 C172 316 173 314 176 314 Z" fill="#FFF8E6" stroke-width="4"/>
+    <path d="M172 322 L232 320" fill="none" stroke="#2F7D78" stroke-width="7"/>
+    <text x="202" y="341" text-anchor="middle" font-family="Jua, 'Gowun Dodum', sans-serif" font-size="14" fill="#1E2A2F" stroke="none">안내</text>
+    <!-- 잠금 버튼 -->
+    <rect x="94" y="268" width="24" height="15" rx="6" fill="#1E2A2F"/>
+
+    <!-- 오른팔 -->
+    <path d="M318 218 C336 210 352 222 350 240 C348 256 334 264 322 258" fill="#F2B33D"/>
+
+    <!-- 얼굴 창 -->
+    <path d="M198 162 C240 161 273 194 272 236 C271 279 238 310 196 309 C155 308 124 276 125 235 C126 194 158 163 198 162 Z" fill="#FFF8E6"/>
+    <path d="M150 190 L156 196 M198 170 L198 178 M245 188 L239 195" fill="none" stroke-width="3" opacity="0.5"/>
+
+    <!-- 눈썹 · 눈 -->
+    <path d="M159 207 Q170 200 182 205" fill="none" stroke-width="4.5"/>
+    <path d="M211 203 Q223 197 234 204" fill="none" stroke-width="4.5"/>
+    <ellipse cx="172" cy="229" rx="7" ry="10" fill="#1E2A2F"/>
+    <ellipse cx="222" cy="227" rx="7.5" ry="10.5" fill="#1E2A2F"/>
+    <circle cx="174.5" cy="224" r="2.6" fill="#FFF8E6" stroke="none"/>
+    <circle cx="224.5" cy="222" r="2.8" fill="#FFF8E6" stroke="none"/>
+
+    <!-- 볼 · 입 -->
+    <ellipse cx="152" cy="254" rx="13" ry="8" fill="#F4A99A" stroke="none" opacity="0.85"/>
+    <ellipse cx="245" cy="251" rx="13" ry="8" fill="#F4A99A" stroke="none" opacity="0.85"/>
+    <path d="M181 257 C189 273 211 273 219 254" fill="none" stroke-width="5"/>
+
+    <!-- 안전모 -->
+    <g transform="rotate(-7 204 140)">
+      <path d="M118 150 C120 96 160 70 204 70 C250 70 288 98 290 150 Z" fill="#2F7D78"/>
+      <path d="M138 128 C144 102 164 86 186 82" fill="none" stroke="#6FB2AA" stroke-width="6" opacity="0.9"/>
+      <path d="M190 116 L204 103 L218 116 L218 130 L190 130 Z" fill="#FFF8E6" stroke-width="4"/>
+      <rect x="200" y="119" width="8" height="11" fill="#2F7D78" stroke-width="2.5"/>
+      <path d="M100 150 C100 141 106 137 116 137 L294 139 C304 139 310 145 309 153 C308 161 302 164 292 164 L114 163 C105 163 100 158 100 150 Z" fill="#256864"/>
+    </g>
+
+    <!-- 왼팔 + 체크리스트 -->
+    <g transform="rotate(-14 50 180)">
+      <rect x="10" y="128" width="72" height="92" rx="9" fill="#C98B4F"/>
+      <rect x="19" y="142" width="54" height="70" rx="3" fill="#FFF8E6" stroke-width="4"/>
+      <rect x="33" y="120" width="26" height="14" rx="4" fill="#AEB8BB" stroke-width="4"/>
+      <path d="M26 158 L30 163 L37 152 M26 176 L30 181 M26 194 L30 199" fill="none" stroke="#2F7D78" stroke-width="4"/>
+      <path d="M43 158 L66 158 M43 176 L64 176 M43 194 L60 194" fill="none" stroke-width="3" opacity="0.6"/>
+    </g>
+    <path d="M82 232 C64 236 50 220 56 202 C60 190 74 186 86 192" fill="#F2B33D"/>
+
+    <!-- 반짝임 -->
+    <path d="M20 112 L30 122 M44 98 L46 112 M8 140 L22 142" fill="none" stroke-width="4"/>
+  </g>
+</svg>
+
+<div class="quote">'치수부터 견적까지, 재재가 재 드릴게요!'</div></div>
+ <div class="info">
+  <div class="kicker">믿집 인테리어 서비스 공식 캐릭터</div>
+  <h1>재재</h1>
+  <p class="lead">'재다'에서 온 이름. 도배솔 한 자루와 줄자 하나로 현장을 누빈 15년 차 반장님이에요. 어려운 말 대신, 처음 인테리어 하는 사람 눈높이로 집을 같이 재 줘요.</p>
+  <dl>
+   <dt>모티브</dt><dd>동그란 줄자(몸통) · 집 배지 안전모 · 귀에 꽂은 연필 · 작업 앞치마와 접자 · 줄자 꼬리</dd>
+   <dt>전문 분야</dt><dd>도배 · 목공. 벽 상태 보고 초배 필요 여부, 몰딩 · 걸레받이 치수까지 챙겨요</dd>
+   <dt>성격</dt><dd>꼼꼼함, 듬직함, 오지랖 조금. 1mm라도 틀리면 다시 잰다</dd>
+   <dt>서비스 속 역할</dt><dd>AI 상담 도우미 — 공종 선택 안내, 표준견적서 풀이, 공정표 일정 알림, 생활 기준 치수 팁</dd>
+   <dt>말버릇</dt><dd>"일단 재 볼게요!" · "이 공정은 여기서 끝!" · "다음은 도배 차례예요"</dd>
+  </dl>
+  <div class="sw">
+   <div><i style="background:#F2B33D"></i>머스터드 #F2B33D</div>
+   <div><i style="background:#2F7D78"></i>현장 틸 #2F7D78</div>
+   <div><i style="background:#FFF8E6"></i>얼굴 아이보리 #FFF8E6</div>
+   <div><i style="background:#E8D9BC"></i>앞치마 캔버스 #E8D9BC</div>
+   <div><i style="background:#1E2A2F"></i>라인 잉크 #1E2A2F</div>
+  </div>
+ </div>
+</div></body></html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>C안 · 멘토 피드백 그대로</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .orch { position: absolute; left: 640px; top: 262px; width: 780px; height: 226px; background: var(--navy); color: #fff; padding: 22px 26px; }
+  .orch b { font-size: 32px; font-weight: 800; }
+  .orch ol { list-style: none; margin-top: 12px; }
+  .orch li { font-size: 21px; padding: 6px 0; color: #E6ECF5; }
+  .orch li em { font-style: normal; display: inline-block; width: 34px; color: #8DB1E2; font-weight: 800; }
+
+  .trade { position: absolute; top: 548px; width: 262px; height: 258px; background: #fff; border: 2px solid var(--blue); border-top-width: 8px; padding: 14px 18px; }
+  .trade b { font-size: 28px; font-weight: 800; color: var(--blue); }
+  .trade .kind { font-size: 16px; color: var(--muted); margin-left: 6px; }
+  .trade dl { margin-top: 10px; display: grid; grid-template-columns: 62px 1fr; row-gap: 9px; column-gap: 6px; }
+  .trade dt { font-size: 15px; font-weight: 700; color: var(--blue); padding-top: 2px; }
+  .trade dd { font-size: 17.5px; color: var(--text); line-height: 1.35; letter-spacing: -0.3px; }
+
+  .grow { position: absolute; left: 1494px; width: 326px; height: 78px; border: 2px dashed var(--line); padding: 0 16px; display: flex; flex-direction: column; justify-content: center; }
+  .grow b { font-size: 21px; font-weight: 800; color: var(--text); }
+  .grow span { font-size: 16px; color: var(--muted); }
+  .grow.end { border: 2px solid var(--navy); }
+  .grow.end b { color: var(--navy); }
+  .cap { position: absolute; top: 818px; font-size: 18px; color: var(--text); }
+  .cap strong { color: var(--navy); font-weight: 800; }
+</style>
+</head>
+<body>
+  <div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 큰 그림</div>
+  <h1>멀티 에이전트 구조</h1>
+  <div class="lead">오케스트레이터가 질문을 분류해 공정 에이전트로 보내고, 답을 다듬어 최종 답변</div>
+
+  <svg width="1920" height="1080">
+    <defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#46546A"/></marker></defs>
+    <g stroke="#46546A" stroke-width="2" fill="none">
+      <line x1="300" y1="375" x2="342" y2="375" marker-end="url(#a)"/>
+      <line x1="595" y1="375" x2="637" y2="375" marker-end="url(#a)"/>
+      <line x1="1420" y1="375" x2="1467" y2="375" marker-end="url(#a)"/>
+      <line x1="1670" y1="375" x2="1697" y2="375" marker-end="url(#a)"/>
+      <line x1="1030" y1="488" x2="1030" y2="518"/>
+      <line x1="771" y1="518" x2="1331" y2="518"/>
+      <line x1="771" y1="518" x2="771" y2="537" marker-end="url(#a)"/>
+      <line x1="1051" y1="518" x2="1051" y2="537" marker-end="url(#a)"/>
+      <line x1="1331" y1="518" x2="1331" y2="537" marker-end="url(#a)"/>
+      <!-- 확장 -->
+      <line x1="1462" y1="677" x2="1491" y2="677" stroke-dasharray="5 4" marker-end="url(#a)"/>
+      <line x1="1657" y1="626" x2="1657" y2="635" />
+      <line x1="1657" y1="716" x2="1657" y2="725" />
+    </g>
+  </svg>
+
+  <div class="box" style="left:100px; top:300px; width:200px; height:150px;"><b>고객 메시지</b><span>+ 보던 화면</span></div>
+  <div class="box" style="left:345px; top:300px; width:250px; height:150px;"><b>입구 관문</b><span>개인정보 가림 ·<br>길이 제한</span></div>
+
+  <div class="orch">
+    <b>오케스트레이터</b>
+    <ol>
+      <li><em>01</em>의도 분류 모델로 질문 분류</li>
+      <li><em>02</em>해당 공정 에이전트로 라우팅 · 복합 질문은 나눠 전달</li>
+      <li><em>03</em>에이전트 답을 LLM으로 다듬어 최종 답변</li>
+    </ol>
+  </div>
+
+  <div class="box" style="left:1470px; top:300px; width:200px; height:150px;"><b>출력 검사</b><span>숫자 · 인용<br>개인정보</span></div>
+  <div class="box" style="left:1700px; top:300px; width:120px; height:150px; padding:0 14px;"><b>답</b><span>글 · 카드<br>버튼</span></div>
+
+  <div class="trade" style="left:640px;"><b>도배</b><span class="kind">공정 에이전트</span>
+    <dl><dt>RAG</dt><dd>도배 자료 · 키워드 + 의미 검색</dd>
+        <dt>방식</dt><dd>조건 해석 → 근거 맞을 때만 생성</dd>
+        <dt>프롬프트</dt><dd>질문 해석 · 답 생성 지침</dd></dl></div>
+  <div class="trade" style="left:920px;"><b>목공</b><span class="kind">공정 에이전트</span>
+    <dl><dt>RAG</dt><dd>목공 전용 색인 · 키워드 + 임베딩</dd>
+        <dt>방식</dt><dd>자체 엔진: 이해 → 조건 → 검색 → 검증</dd>
+        <dt>프롬프트</dt><dd>답 작성 · 검증 지침</dd></dl></div>
+  <div class="trade" style="left:1200px;"><b>마루</b><span class="kind">공정 에이전트</span>
+    <dl><dt>RAG</dt><dd>바닥 가중 검색 + 답변 카드</dd>
+        <dt>방식</dt><dd>판단 루프: LLM이 도구 선택, 코드 실행</dd>
+        <dt>프롬프트</dt><dd>바닥 담당 지침 + 공통 루프</dd></dl></div>
+
+  <div class="grow" style="top:548px;"><b>+ 타일 · 욕실</b><span>공종 폴더 준비됨</span></div>
+  <div class="grow" style="top:638px;"><b>+ 나머지 공종</b><span>주방 · 도장 · 전기 등 지식 카드</span></div>
+  <div class="grow end" style="top:728px;"><b>→ 인테리어 전반</b><span>공종 에이전트로 전체 관장</span></div>
+
+  <div class="cap" style="left:640px;"><strong>공정 에이전트</strong>&nbsp; 각자 별도 RAG · 개발 방식 · 시스템 프롬프트</div>
+  <div class="cap" style="left:1494px;"><strong>확장</strong>&nbsp; 같은 틀로 공종 추가</div>
+
+  <div class="bar">
+    <span><strong>계산 엔진</strong>금액 · 수량 · 날짜</span>
+    <span><strong>지식 검색</strong>시방서 · 법령 · 제조사</span>
+    <span><strong>답변 카드</strong>검증해 둔 짧은 답</span>
+  </div>
+  <div class="page">28</div>
+</body>
+</html>

@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>메인 → 채팅 끝 흐름 시안 비교 (웹)</title>
+<style>
+:root{
+  --g50:#f8f9fb;--g100:#f1f3f6;--g200:#e3e6eb;--g300:#ced3da;--g400:#acb3be;--g500:#7f8a99;--g600:#616c7b;--g700:#495563;--g900:#1b222c;
+  --b50:#ebf2fe;--b100:#cfe1fe;--b200:#9ec3fb;--b600:#1b66d8;--b700:#1856b4;
+  --ok:#1f7a45;--okw:#e6f5ec;--warn:#9a5b00;--warnw:#fff4e0;--bad:#c2352b;--badw:#fdecea;
+  font-family:"Pretendard Variable","Pretendard",-apple-system,system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  color:var(--g900);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--g100)}
+button{font:inherit}
+.top{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--g200);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:16px;margin:0 8px 0 0}
+.seg{display:inline-flex;background:var(--g100);border-radius:10px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:0 12px;border-radius:8px;font-size:13px;color:var(--g700);cursor:pointer;min-height:36px}
+.seg button.on{background:#fff;color:var(--g900);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.meter{font-size:13px;color:var(--g600);font-variant-numeric:tabular-nums}
+.meter b{color:var(--g900)}
+main{padding:16px 18px;max-width:1400px;margin:0 auto}
+.hint{font-size:13px;color:var(--g600)}
+.btn{border:0;border-radius:10px;font-size:14px;padding:0 16px;min-height:40px;cursor:pointer;font-weight:600}
+.pri{background:var(--b600);color:#fff}.pri:hover{background:var(--b700)}
+.pri:disabled{background:var(--g200);color:var(--g500);cursor:default}
+.weak{background:var(--b50);color:var(--b700)}
+.ghost{background:var(--g100);color:var(--g700)}
+.line{background:#fff;color:var(--g900);border:1px solid var(--g300)}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--g300);background:#fff;cursor:pointer;font-size:14px;color:var(--g900)}
+.chip.on{border-color:var(--b600);background:var(--b50);color:var(--b700);font-weight:700}
+select{min-height:40px;border:1px solid var(--g300);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;width:100%;background:#fff}
+
+/* 설명 */
+.intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:14px}
+.intro .card h3{margin:0 0 4px;font-size:14px}
+.intro .card p{margin:0;font-size:13px;color:var(--g700);line-height:1.6}
+.card{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:14px}
+.card.sel{border-color:var(--b600);box-shadow:0 0 0 3px var(--b50)}
+
+/* 기기 틀 */
+.device{background:#fff;border:1px solid var(--g300);border-radius:12px;overflow:hidden;box-shadow:0 6px 20px rgba(27,34,44,.08);height:680px;display:flex;flex-direction:column;position:relative}
+.gnb{height:52px;flex:none;display:flex;align-items:center;gap:22px;padding:0 20px;border-bottom:1px solid var(--g200);font-size:14px;color:var(--g700)}
+.gnb b{font-size:17px;color:var(--g900)}
+.gnb .r{margin-left:auto;font-size:13px}
+.stage{flex:1;min-height:0;display:flex;overflow:auto}
+.stepbar{flex:none;display:flex;gap:4px;padding:8px 20px;border-bottom:1px solid var(--g200);font-size:12px;color:var(--g600)}
+.stepbar span{flex:1;padding-top:6px;border-top:3px solid var(--g200)}
+.stepbar span.ok{border-color:var(--b200);color:var(--g700)}
+.stepbar span.cur{border-color:var(--b600);color:var(--b700);font-weight:700}
+
+/* 메인 */
+.hero{margin:auto;width:min(720px,92%);text-align:left;padding:30px 0}
+.hero .eb{color:var(--b600);font-weight:700;font-size:14px;margin:0 0 6px}
+.hero h2{font-size:34px;line-height:1.3;margin:0 0 18px}
+.hero textarea{width:100%;border:1px solid var(--g300);border-radius:12px;padding:12px 14px;font:inherit;font-size:15px;resize:none;height:76px}
+.hero .row{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.hero .row .sp{flex:1}
+.hero .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.hero .two .card{cursor:pointer;min-height:110px}
+.hero .two .card h3{margin:0 0 6px;font-size:17px}
+.hero .two .card p{margin:0;font-size:13px;color:var(--g600);line-height:1.5}
+
+/* 대화 */
+.chat{flex:1;min-width:0;display:flex;flex-direction:column}
+.msgs{flex:1;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:78%;font-size:14px;line-height:1.6}
+.m.ai{align-self:flex-start;display:flex;gap:8px}
+.m.ai .av{width:30px;height:30px;border-radius:50%;background:#f3c74a;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;color:#5a4300}
+.m.ai .bub{background:var(--g100);border-radius:4px 14px 14px 14px;padding:10px 13px}
+.m.me{align-self:flex-end;background:var(--b600);color:#fff;border-radius:14px 4px 14px 14px;padding:9px 13px}
+.m .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.m .acts{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.empty{margin:auto;color:var(--g500);font-size:14px;text-align:center}
+.compose{flex:none;padding:10px 16px;border-top:1px solid var(--g200)}
+.compose .qs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.compose .qs span{font-size:12px;border:1px solid var(--g200);border-radius:14px;padding:5px 10px;color:var(--g700)}
+.compose .in{display:flex;gap:6px}
+.compose input{flex:1;min-height:42px;border:1px solid var(--g300);border-radius:21px;padding:0 16px;font:inherit;font-size:14px}
+
+/* 오른쪽 칸 */
+.side{width:360px;flex:none;border-left:1px solid var(--g200);background:var(--g50);display:flex;flex-direction:column;min-height:0}
+.side.wide{width:400px}
+.tabs{display:flex;border-bottom:1px solid var(--g200);background:#fff;flex:none}
+.tabs button{flex:1;border:0;background:none;min-height:44px;font-size:13px;color:var(--g600);cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--b700);border-color:var(--b600);font-weight:700}
+.tabs button .n{display:inline-block;min-width:18px;border-radius:9px;background:var(--b600);color:#fff;font-size:11px;margin-left:4px;padding:0 5px}
+.sbody{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sbody h4{margin:0;font-size:15px}
+.kv{list-style:none;margin:0;padding:0}
+.kv li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--g200);font-size:14px}
+.kv li .k{color:var(--g600)}
+.kv li.cur{background:var(--b50);margin:0 -8px;padding:9px 8px;border-radius:8px;border:0}
+.kv li .wait{color:var(--g400)}
+.kv li .done{color:var(--ok);font-weight:700}
+.flash{animation:fl 1.2s ease}
+@keyframes fl{0%{background:#fff3b0}100%{background:transparent}}
+.plan{display:flex;gap:4px;font-size:11px;color:var(--g600)}
+.plan span{flex:1;text-align:center;padding-top:22px;position:relative}
+.plan span::before{content:attr(data-n);position:absolute;top:0;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:var(--g200);display:grid;place-items:center;color:var(--g700)}
+.plan span.ok::before{background:var(--okw);color:var(--ok);content:"✓"}
+.plan span.cur{color:var(--b700);font-weight:700}
+.plan span.cur::before{background:var(--b600);color:#fff}
+.todo{font-size:13px;color:var(--g700);display:flex;flex-direction:column;gap:8px}
+.todo label{display:flex;gap:8px;align-items:center}
+.todo input{width:18px;height:18px}
+
+/* 견적 · 업체 · 일정 */
+.quote .big{font-size:28px;font-weight:800;margin:4px 0}
+.quote .tag{font-size:12px;color:var(--g600)}
+.quote table{width:100%;font-size:13px;border-collapse:collapse;margin-top:8px}
+.quote td{padding:6px 0;border-top:1px solid var(--g200)}
+.quote td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.vd{display:flex;flex-direction:column;gap:6px}
+.vd .top2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.vd .nm{font-weight:700;font-size:15px}
+.vd .meta{font-size:12px;color:var(--g600)}
+.vd .pr{font-weight:800;font-size:16px}
+.vd .pr small{font-weight:400;font-size:12px;color:var(--g600)}
+.vd .na{font-size:12px;color:var(--g500)}
+.vd .btn{align-self:flex-start}
+.vd.in{border-color:var(--b600);background:var(--b50)}
+.slots{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.slots .chip{border-radius:8px}
+.okbox{background:var(--okw);color:var(--ok);border-radius:10px;padding:12px;font-weight:700;font-size:14px}
+
+/* B: 정보 먼저 */
+.form1{margin:auto;width:min(640px,92%);padding:24px 0}
+.form1 h2{font-size:24px;margin:0 0 4px}
+.form1 .q{margin-top:18px}
+.form1 .q p{margin:0 0 8px;font-weight:700;font-size:15px}
+.form1 .q .chips{display:flex;gap:6px;flex-wrap:wrap}
+.form1 .foot{margin-top:24px;display:flex;justify-content:flex-end}
+.prog{height:6px;border-radius:3px;background:var(--g200);overflow:hidden;margin-top:12px}
+.prog span{display:block;height:100%;background:var(--b600);transition:width .2s}
+
+/* C: 업체 둘러보기 */
+.browse{flex:1;min-width:0;display:flex;flex-direction:column}
+.filters{flex:none;padding:12px 20px;border-bottom:1px solid var(--g200);display:flex;flex-direction:column;gap:8px}
+.filters .fr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.filters .fr b{width:52px;font-size:13px;color:var(--g600);font-weight:500}
+.band{flex:none;margin:10px 20px 0;padding:10px 14px;border-radius:10px;background:var(--b50);font-size:14px;color:var(--b700)}
+.grid{flex:1;overflow-y:auto;padding:14px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;align-content:start}
+.tray{flex:none;border-top:1px solid var(--g200);padding:10px 20px;display:flex;align-items:center;gap:10px;background:#fff}
+.tray .sp{flex:1;font-size:14px}
+
+/* 결과 */
+.res{margin-top:16px}
+.res h2{font-size:16px;margin:0 0 8px}
+table.t{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:12px;overflow:hidden}
+table.t th,table.t td{border-bottom:1px solid var(--g200);padding:9px 10px;text-align:left;vertical-align:top}
+table.t th{background:var(--g50);color:var(--g600);font-weight:600}
+table.t td.n{font-variant-numeric:tabular-nums}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}.mid{color:var(--warn);font-weight:700}
+.best{background:var(--okw)}
+.qa li{margin:2px 0}
+.qa{margin:0;padding-left:16px}
+.rec{border-left:4px solid var(--b600)}
+.rec h3{margin:0 0 6px;font-size:15px}
+.rec p,.rec li{font-size:14px;line-height:1.7;color:var(--g700)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>메인 → 채팅 끝 흐름 시안 (웹)</h1>
+  <div class="seg" id="vseg">
+    <button data-v="N">지금 dev</button>
+    <button data-v="A" class="on">A. 대화가 하나씩 묻기</button>
+    <button data-v="B">B. 정보 먼저, 대화는 그다음</button>
+    <button data-v="C">C. 업체 둘러보기 중심</button>
+  </div>
+  <button class="btn ghost" id="again" style="min-height:36px">처음부터</button>
+  <button class="btn weak" id="runAll" style="min-height:36px">자동 A/B · QA 돌리기</button>
+  <span class="meter">이번 시안 누름 <b id="mc">0</b> · <b id="mt">0.0</b>초</span>
+</header>
+
+<main>
+  <section class="intro">
+    <div class="card"><h3>과제(모든 시안 같음)</h3><p>노원구 상계동 · 24평 · 살면서 · 전체 · 기본형으로 표준견적서를 보고, 업체 1곳을 담아 실측 반나절을 보내기까지.</p></div>
+    <div class="card"><h3>멘토 피드백 ①</h3><p>오른쪽에 입력 칸이 있는데 대화도 빈 채로 시작해서 어디부터 할지 헷갈려요 → 대화가 하나씩 묻거나, 정보를 먼저 받고 대화를 열기.</p></div>
+    <div class="card"><h3>멘토 피드백 ②</h3><p>AI 비서 말고도 손님이 직접 업체를 둘러보는 곳이 있어야 해요.</p></div>
+    <div class="card"><h3>멘토 피드백 ③</h3><p>오른쪽 칸에 업체 목록 · 일정을 띄우고, 거기서 누른 게 대화와 이어져야 해요.</p></div>
+  </section>
+
+  <div class="device" id="dev">
+    <div class="gnb"><b>믿집</b><span>표준견적서 받기</span><span>내 공사</span><span>업체 둘러보기</span><span>백과</span><span class="r">알림 · 회원님</span></div>
+    <div class="stepbar" id="stepbar"></div>
+    <div class="stage" id="stage"></div>
+  </div>
+
+  <section class="res" id="res" hidden>
+    <h2>자동 A/B 결과 (같은 과제를 각 시안에서 끝까지 눌러 봤어요)</h2>
+    <table class="t"><thead><tr><th>시안</th><th>누른 횟수</th><th>화면 바뀜</th><th>빈 대화로 시작</th><th>다음 할 일이 안 보인 순간</th><th>오른쪽 칸 → 대화 연동</th><th>직접 업체 둘러보기</th><th>QA (가로 넘침 · 40px · 막힘)</th></tr></thead><tbody id="rb"></tbody></table>
+    <h2 style="margin-top:16px">손으로 해 본 기록</h2>
+    <table class="t"><thead><tr><th>시안</th><th>누른 횟수</th><th>걸린 시간</th></tr></thead><tbody id="hb"><tr><td colspan="3" class="hint">위 시안에서 과제를 끝까지 하면 여기 쌓여요.</td></tr></tbody></table>
+    <div class="card rec" style="margin-top:16px" id="rec"></div>
+  </section>
+</main>
+
+<script>
+/* ---------- 예시 데이터(숫자는 모두 예시, 실제는 계산 엔진 값) ---------- */
+const Q = [
+  {k:"area", q:"집이 몇 평이에요? (분양 평형)", opts:[["18","18평"],["24","24평"],["32","32평"],["40","40평"]]},
+  {k:"occ", q:"공사할 때 집에서 지내세요?", opts:[["live","살면서 해요"],["empty","빈집이에요"]]},
+  {k:"scope", q:"어디까지 도배하세요?", opts:[["all","집 전체"],["part","방 몇 개만"]]},
+  {k:"grade", q:"도배 유형은요?", opts:[["economy","저가형(합지)"],["basic","기본형(실크)"]]},
+];
+const LBL = {area:"평형",occ:"거주",scope:"범위",grade:"유형"};
+const val = (k,v)=> (Q.find(x=>x.k===k).opts.find(o=>o[0]===v)||[])[1];
+const VENDORS = [
+  {id:"v1",nm:"마루와벽",star:"4.8",n:132,yrs:11,pr:"198만 원",tag:"실측 빠름"},
+  {id:"v2",nm:"상계도배",star:"4.6",n:87,yrs:7,pr:"189만 원",tag:"주말 가능"},
+  {id:"v3",nm:"한빛벽지",star:"4.9",n:214,yrs:15,pr:"221만 원",tag:"후기 많음"},
+];
+const SLOTS = ["12/1(월) 오전","12/1(월) 오후","12/2(화) 오후","12/3(수) 오전"];
+const STEPS = ["집 정보","표준견적서","업체","실측","비교","일정","공사","완료"];
+const QUOTE = ()=>`<div class="quote"><span class="tag">표준견적서 · 예시 숫자</span><div class="big">206만 원</div><span class="tag">부가세 포함 · 상계동 24평 · 기본형 · 업체 견적이 아니에요</span>
+  <table><tr><td>초배 · 정배</td><td>112만 원</td></tr><tr><td>실크벽지</td><td>71만 원</td></tr><tr><td>철거 · 폐기물</td><td>23만 원</td></tr></table></div>`;
+
+/* ---------- 상태 ---------- */
+let V = "A", S, M = {clicks:0,t0:null,tEnd:null};
+const log = []; // 손으로 한 기록
+function fresh(){
+  S = {scr:"main", info:{}, msgs:[], tab:null, picked:[], slot:null, sent:false, quote:false, vendorsShown:false, screens:1, sync:0, flashKey:null};
+  M = {clicks:0,t0:null,tEnd:null};
+}
+const filled = ()=> Q.every(x=>S.info[x.k]);
+const nextQ = ()=> Q.find(x=>!S.info[x.k]);
+function step(){ if(S.sent) return 4; if(S.picked.length) return 3; if(S.quote) return 2; if(filled()) return 1; return 0; }
+const ai = (h)=>S.msgs.push({w:"ai",h});
+const me = (h)=>S.msgs.push({w:"me",h});
+const go = (scr)=>{ S.scr=scr; S.screens++; };
+
+/* ---------- 조각 ---------- */
+function msgsHTML(emptyText){
+  if(!S.msgs.length) return `<div class="msgs"><div class="empty">${emptyText||""}</div></div>`;
+  return `<div class="msgs">${S.msgs.map(m=>m.w==="me"?`<div class="m me">${m.h}</div>`:`<div class="m ai"><span class="av">재</span><div class="bub">${m.h}</div></div>`).join("")}</div>`;
+}
+function compose(qs){
+  return `<div class="compose">${qs?`<div class="qs">${qs.map(x=>`<span>${x}</span>`).join("")}</div>`:""}<div class="in"><input placeholder="궁금한 걸 물어보세요"><button class="btn line">보내기</button></div></div>`;
+}
+function planHTML(){ const c=step(); return `<div class="plan">${STEPS.map((x,i)=>`<span data-n="${i+1}" class="${i<c?'ok':i===c?'cur':''}">${x}</span>`).join("")}</div>`; }
+function vendorCard(v, opt={}){
+  const inn=S.picked.includes(v.id);
+  return `<div class="card vd ${inn?'in':''}"><div class="top2"><span class="nm">${v.nm}</span><span class="meta">★${v.star} · 시공 ${v.n}건</span></div>
+   <span class="meta">${v.tag} · 경력 ${v.yrs}년</span>
+   ${opt.noPrice?`<span class="na">조건을 다 고르면 가견적이 보여요</span>`:`<span class="pr">${v.pr} <small>가견적 · 부가세 포함</small></span>`}
+   ${inn?`<button class="btn ghost" data-a="del:${v.id}">담기 취소</button>`:`<button class="btn weak" data-a="add:${v.id}" ${opt.noPrice?"disabled":""}>담기</button>`}</div>`;
+}
+function slotsHTML(){
+  const v=VENDORS.find(x=>x.id===S.picked[0]);
+  if(S.sent) return `<div class="okbox">${v.nm}에 ${S.slot} 실측을 보냈어요 ✓<br><span style="font-weight:400;font-size:13px">업체가 확정하면 대화로 알려 드려요.</span></div>`;
+  return `<h4>${v.nm} 실측 반나절</h4><p class="hint" style="margin:0">업체가 비워 둔 칸이에요. 집에 계실 반나절을 골라 주세요.</p>
+   <div class="slots">${SLOTS.map((x,i)=>`<button class="chip ${S.slot===x?'on':''}" data-a="slot:${i}">${x}</button>`).join("")}</div>
+   <button class="btn pri" data-a="send" ${S.slot?"":"disabled"}>이 반나절로 실측 요청</button>`;
+}
+function hero(variant){
+  if(variant==="C") return `<div class="hero"><p class="eb">인테리어가 처음이어도</p><h2>우리 동네 도배 업체,<br>가견적까지 한눈에</h2>
+    <div class="two"><div class="card" data-a="browse" role="button"><h3>업체 직접 둘러보기 →</h3><p>평형 · 유형만 고르면 업체별 가견적과 후기를 나란히 봐요. 궁금하면 옆의 재재에게 물어요.</p></div>
+    <div class="card" data-a="askfirst" role="button"><h3>재재에게 먼저 물어보기</h3><p>처음이라 뭘 골라야 할지 모르겠다면 대화로 하나씩 정해요.</p></div></div></div>`;
+  return `<div class="hero"><p class="eb">인테리어가 처음이어도</p><h2>말 한 줄이면<br>재재가 끝까지 챙겨요</h2>
+    <textarea placeholder="예: 노원구 24평 아파트 도배하려고요. 지금 살고 있어요"></textarea>
+    <div class="row"><button class="btn ghost" style="font-weight:400">예시 문장 넣기</button><span class="sp"></span><button class="btn pri" data-a="start">${variant==="B"?"표준견적서 받기":"인테리어 시작하기"}</button></div>
+    <p class="hint">1분 · 가입 없이 바로 봐요</p></div>`;
+}
+
+/* ---------- 시안별 화면 ---------- */
+const VIEW = {
+  /* 지금 dev: 빈 대화 + 오른쪽 폼(드롭다운) */
+  N(){
+    if(S.scr==="main") return hero("N");
+    const sel=(k)=>`<label style="font-size:13px;color:var(--g700)">${LBL[k]}<select data-a="sel:${k}"><option value="">골라 주세요</option>${Q.find(x=>x.k===k).opts.map(o=>`<option value="${o[0]}" ${S.info[k]===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label>`;
+    return `<div class="chat">${msgsHTML("")}${compose(["처음인데 뭐부터 해요?","살면서 할 수 있어요?","실크랑 합지 차이?"])}</div>
+    <aside class="side"><div class="sbody"><h4>내 도배 플랜</h4>${planHTML()}
+      ${S.quote?`<p class="hint">2. 견적 · 대화에서 이어가요</p>`:`<b style="font-size:14px">1. 집</b>${Q.map(x=>sel(x.k)).join("")}<button class="btn pri" data-a="nsubmit" ${filled()?"":"disabled"}>표준견적서 받기</button>`}
+      <div class="todo"><label><input type="checkbox">벽지를 손으로 만져 보기</label><label><input type="checkbox">곰팡이 보기</label></div></div></aside>`;
+  },
+  /* A: 대화가 하나씩 묻고, 오른쪽은 대화와 이어진 '우리 집 · 업체 · 일정' */
+  A(){
+    if(S.scr==="main") return hero("A");
+    const tabs=[["home","우리 집"],["vendors","업체"],["sched","일정"]];
+    const tab=S.tab||"home";
+    let body="";
+    if(tab==="home"){
+      const nq=nextQ();
+      body=`<h4>우리 집</h4><p class="hint" style="margin:0">대화에서 답하면 여기 채워져요. 누르면 고칠 수 있어요.</p><ul class="kv">
+        <li><span class="k">지역</span><span class="done">노원구 상계동</span></li>
+        ${Q.map(x=>`<li class="${nq&&nq.k===x.k?'cur':''} ${S.flashKey===x.k?'flash':''}"><span class="k">${LBL[x.k]}</span>${S.info[x.k]?`<span class="done">${val(x.k,S.info[x.k])}</span>`:nq&&nq.k===x.k?`<span style="color:var(--b700)">지금 물어보는 중</span>`:`<span class="wait">아직</span>`}</li>`).join("")}</ul>
+        ${S.quote?`<div class="card">${QUOTE()}</div>`:""}`;
+    } else if(tab==="vendors"){
+      body=`<h4>상계동 도배 업체 3곳</h4><p class="hint" style="margin:0">담으면 대화에 기록되고 재재가 다음 할 일을 알려 줘요.</p>${VENDORS.map(v=>vendorCard(v)).join("")}`;
+    } else {
+      body=S.picked.length?slotsHTML():`<p class="hint">업체를 담으면 실측 날짜를 여기서 골라요.</p>`;
+    }
+    return `<div class="chat">${msgsHTML()}${compose()}</div>
+    <aside class="side wide"><div class="tabs">${tabs.map(([k,t])=>`<button data-a="tab:${k}" class="${tab===k?'on':''}">${t}${k==="vendors"&&S.picked.length?`<span class="n">${S.picked.length}</span>`:""}</button>`).join("")}</div><div class="sbody">${body}</div></aside>`;
+  },
+  /* B: 한 화면 폼 → 표준견적서 → 대화 + 오른쪽 탭 */
+  B(){
+    if(S.scr==="main") return hero("B");
+    if(S.scr==="info"){
+      const n=Q.filter(x=>S.info[x.k]).length;
+      return `<div class="form1"><h2>집 정보 4가지만 알려 주세요</h2><p class="hint">노원구 상계동 · 아파트 도배 기준이에요.</p><div class="prog"><span style="width:${n/4*100}%"></span></div>
+        ${Q.map(x=>`<div class="q"><p>${x.q}</p><div class="chips">${x.opts.map(o=>`<button class="chip ${S.info[x.k]===o[0]?'on':''}" data-a="ans:${x.k}:${o[0]}">${o[1]}</button>`).join("")}</div></div>`).join("")}
+        <div class="foot"><button class="btn pri" data-a="bquote" ${filled()?"":"disabled"}>표준견적서 보기</button></div></div>`;
+    }
+    if(S.scr==="quote"){
+      return `<div class="form1"><div class="card">${QUOTE()}</div><p class="hint">업체 가견적과 비교할 기준이에요. 이제 업체를 고르고 재재에게 물어볼 수 있어요.</p>
+        <div class="foot"><button class="btn pri" data-a="bws">업체 고르러 가기</button></div></div>`;
+    }
+    const tabs=[["vendors","업체"],["sched","일정"],["plan","플랜"]];
+    const tab=S.tab||"vendors";
+    let body="";
+    if(tab==="vendors") body=`<h4>상계동 도배 업체 3곳</h4>${VENDORS.map(v=>vendorCard(v)).join("")}${S.picked.length&&!S.slot&&!S.sent?`<button class="btn pri" data-a="visit">실측 날짜 고르기</button>`:""}`;
+    else if(tab==="sched") body=S.picked.length?slotsHTML():`<p class="hint">업체를 담으면 여기서 실측 날짜를 골라요.</p>`;
+    else body=`<h4>내 도배 플랜</h4>${planHTML()}<ul class="kv">${Q.map(x=>`<li><span class="k">${LBL[x.k]}</span><span class="done">${val(x.k,S.info[x.k])}</span></li>`).join("")}</ul>`;
+    return `<div class="chat">${msgsHTML()}${compose(["가견적이 표준견적서보다 싸면 괜찮아요?","후기 많은 곳이 좋아요?"])}</div>
+    <aside class="side wide"><div class="tabs">${tabs.map(([k,t])=>`<button data-a="tab:${k}" class="${tab===k?'on':''}">${t}</button>`).join("")}</div><div class="sbody">${body}</div></aside>`;
+  },
+  /* C: 업체 목록이 중심, 위 거르기 = 집 정보, 오른쪽에 재재 */
+  C(){
+    if(S.scr==="main") return hero("C");
+    const ok=filled();
+    let center;
+    if(S.scr==="visit"){
+      center=`<div class="form1" style="margin:0 auto">${slotsHTML()}${S.sent?"":`<button class="btn ghost" data-a="back" style="margin-top:8px">업체 목록으로</button>`}</div>`;
+    } else {
+      center=`<div class="filters">${Q.map(x=>`<div class="fr"><b>${LBL[x.k]}</b>${x.opts.map(o=>`<button class="chip ${S.info[x.k]===o[0]?'on':''}" data-a="ans:${x.k}:${o[0]}">${o[1]}</button>`).join("")}</div>`).join("")}</div>
+        ${ok?`<div class="band">표준견적서(예시) <b>206만 원</b> 기준으로 업체 가견적을 비교해요 · <u>줄 보기</u></div>`:`<div class="band" style="background:var(--g100);color:var(--g700)">위 4가지를 고르면 업체별 가견적이 보여요 (${Q.filter(x=>S.info[x.k]).length}/4)</div>`}
+        <div class="grid">${VENDORS.map(v=>vendorCard(v,{noPrice:!ok})).join("")}</div>
+        <div class="tray"><span class="sp">${S.picked.length?`담은 업체 <b>${S.picked.map(id=>VENDORS.find(v=>v.id===id).nm).join(", ")}</b>`:"마음에 드는 업체를 담아 보세요"}</span><button class="btn pri" data-a="visit" ${S.picked.length?"":"disabled"}>실측 날짜 고르기</button></div>`;
+    }
+    return `<div class="browse">${center}</div>
+    <aside class="side"><div class="tabs"><button class="on">재재에게 묻기</button></div><div style="flex:1;min-height:0;display:flex;flex-direction:column">${msgsHTML()}${compose()}</div></aside>`;
+  },
+};
+
+/* ---------- 동작 ---------- */
+function act(a){
+  const [k,x,y]=a.split(":");
+  S.flashKey=null;
+  /* 공통 */
+  if(k==="start"){
+    if(V==="B"){ go("info"); return; }
+    go("ws");
+    if(V==="A"){ ai(`안녕하세요, 재재예요. 노원구 상계동 아파트 도배로 알아볼게요. 4가지만 여쭤볼게요.`); askNext(); }
+    return;
+  }
+  if(k==="browse"){ go("browse"); ai("업체 목록 위에서 평형 · 거주 · 범위 · 유형을 고르면 업체별 가견적이 보여요. 궁금한 건 여기 물어보세요."); return; }
+  if(k==="askfirst"){ return; }
+  if(k==="tab"){ S.tab=x; return; }
+  if(k==="sel"){ S.info[x]=y||undefined; return; }
+  if(k==="nsubmit"){ S.quote=true; me("표준견적서 받기"); ai(`${QUOTE()}<div class="acts"><button class="btn pri" data-a="nvendors">업체 보기</button></div>`); return; }
+  if(k==="nvendors"){ S.vendorsShown=true; ai(`상계동 업체 3곳이에요.<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${VENDORS.map(v=>`<div style="display:flex;gap:8px;align-items:center"><span style="flex:1">${v.nm} · ${v.pr}</span><button class="btn weak" data-a="add:${v.id}">담기</button></div>`).join("")}</div>`); return; }
+  if(k==="ans"){
+    S.info[x]=y; S.flashKey=x;
+    if(V==="A"){
+      me(val(x,y));
+      const n=nextQ();
+      if(n) askNext(); else { S.quote=true; ai(`다 모였어요. 표준견적서예요. 오른쪽 '우리 집'에도 붙여 뒀어요.${QUOTE()}<div class="acts"><button class="btn pri" data-a="avendors">상계동 업체 보기</button></div>`); }
+    }
+    if(V==="C" && filled() && !S.quote){ S.quote=true; ai("조건이 다 모였어요. 업체마다 가견적이 붙었고, 표준견적서(206만 원)와 비교할 수 있어요. 한빛벽지는 가견적이 기준보다 높은데 후기가 가장 많아요."); }
+    return;
+  }
+  if(k==="avendors"){ S.tab="vendors"; S.vendorsShown=true; me("상계동 업체 보기"); ai("오른쪽 '업체'에 3곳을 띄웠어요. 담기를 누르면 여기에 기록하고 다음 할 일을 알려 드릴게요."); return; }
+  if(k==="bquote"){ S.quote=true; go("quote"); return; }
+  if(k==="bws"){ go("ws"); S.tab="vendors"; S.vendorsShown=true; ai(`상계동 24평 · 살면서 · 전체 · 기본형으로 정리했어요. 표준견적서는 206만 원(예시)이에요. 오른쪽에서 업체를 담으면 제가 비교해 드릴게요.`); return; }
+  if(k==="add"){
+    if(!S.picked.includes(x)) S.picked.push(x);
+    const v=VENDORS.find(z=>z.id===x);
+    if(V==="N"){ me(`${v.nm} 담기`); ai(`${v.nm}를 담았어요.<div class="acts"><button class="btn pri" data-a="visit">실측 요청하기</button></div>`); return; }
+    if(V==="A"){ me(`${v.nm} 담았어요`); ai(`${v.nm}는 가견적 ${v.pr}로 표준견적서보다 8만 원 낮아요. 이제 실측 날짜를 잡을까요?<div class="acts"><button class="btn pri" data-a="visit">실측 날짜 고르기</button></div>`); }
+    if(V==="B"){ ai(`${v.nm}를 담았어요. 가견적 ${v.pr}, 후기 ${v.n}건이에요. 오른쪽 '실측 날짜 고르기'로 이어가요.`); }
+    if(V==="C"){ ai(`${v.nm}를 담았어요. ${v.tag}이 강점이에요. 아래 '실측 날짜 고르기'를 누르면 업체가 비워 둔 반나절이 나와요.`); }
+    return;
+  }
+  if(k==="del"){ S.picked=S.picked.filter(z=>z!==x); return; }
+  if(k==="visit"){
+    if(V==="N"){ ai(`실측 반나절을 골라 주세요.<div class="slots" style="margin-top:8px">${SLOTS.map((t,i)=>`<button class="chip" data-a="slot:${i}">${t}</button>`).join("")}</div>`); return; }
+    if(V==="A"){ S.tab="sched"; me("실측 날짜 고르기"); ai("오른쪽 '일정'에 업체가 비워 둔 반나절을 띄웠어요."); return; }
+    if(V==="B"){ S.tab="sched"; ai("오른쪽 '일정'에서 반나절을 골라 주세요."); return; }
+    if(V==="C"){ go("visit"); return; }
+  }
+  if(k==="back"){ go("browse"); return; }
+  if(k==="slot"){
+    S.slot=SLOTS[+x];
+    if(V==="N"){ ai(`${S.slot}로 보낼까요?<div class="acts"><button class="btn pri" data-a="send">실측 요청 보내기</button></div>`); }
+    return;
+  }
+  if(k==="send"){
+    S.sent=true;
+    const v=VENDORS.find(z=>z.id===S.picked[0]);
+    if(V!=="N") me(`${S.slot} 실측 요청`);
+    ai(`${v.nm}에 ${S.slot} 실측을 보냈어요. 업체가 24시간 안에 확정하면 알려 드릴게요. 그동안 실측 날 물어볼 것을 정리해 둘까요?`);
+    return;
+  }
+}
+function askNext(){
+  const n=nextQ(); if(!n) return;
+  ai(`${n.q}<div class="chips">${n.opts.map(o=>`<button class="chip" data-a="ans:${n.k}:${o[0]}">${o[1]}</button>`).join("")}</div>`);
+}
+
+/* ---------- 그리기 ---------- */
+const stage=document.getElementById("stage");
+function render(){
+  stage.innerHTML=VIEW[V]();
+  const c=step();
+  document.getElementById("stepbar").innerHTML=STEPS.slice(0,5).map((x,i)=>`<span class="${i<c?'ok':i===c?'cur':''}">${i+1}. ${x}</span>`).join("");
+  stage.querySelectorAll(".msgs").forEach(m=>m.scrollTop=m.scrollHeight);
+  document.getElementById("mc").textContent=M.clicks;
+  if(S.sent && !M.tEnd && M.t0){ M.tEnd=performance.now(); if(!AUTO){ log.push({v:V,c:M.clicks,s:(M.tEnd-M.t0)/1000}); drawLog(); } }
+}
+let AUTO=false;
+function handle(el){
+  if(!el || el.disabled) return;
+  if(!M.t0) M.t0=performance.now();
+  if(M.tEnd) return;
+  M.clicks += el.tagName==="SELECT" ? 2 : 1; // 드롭다운은 열고 고르는 두 번
+  // 연동: 대화 밖에서 누른 게 대화에 기록되거나, 대화에서 누른 게 대화 밖 칸을 바꾸면 1번
+  const inChat=!!el.closest(".msgs"), n0=S.msgs.length, o0=outside();
+  act(el.tagName==="SELECT" ? `${el.dataset.a}:${el.value}` : el.dataset.a);
+  render();
+  if(S.scr===S._scr && ((inChat && outside()!==o0) || (!inChat && S.msgs.length>n0))) S.sync++;
+  S._scr=S.scr;
+}
+function outside(){
+  const c=stage.cloneNode(true); c.querySelectorAll(".msgs,.compose").forEach(x=>x.remove());
+  return c.innerHTML.replace(/ flash/g,"");
+}
+stage.addEventListener("click",e=>{ const el=e.target.closest("[data-a]"); if(el && el.tagName!=="SELECT") handle(el); });
+stage.addEventListener("change",e=>{ const el=e.target.closest("select[data-a]"); if(el) handle(el); });
+(function tick(){ const end=M.tEnd||performance.now(); document.getElementById("mt").textContent=M.t0?((end-M.t0)/1000).toFixed(1):"0.0"; requestAnimationFrame(tick); })();
+
+function setV(v){ V=v; document.querySelectorAll("#vseg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); fresh(); render(); }
+document.getElementById("vseg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) setV(b.dataset.v); });
+document.getElementById("again").addEventListener("click",()=>setV(V));
+
+/* ---------- 자동 A/B · QA ---------- */
+const SCRIPT = {
+  N:["start","sel:area=24","sel:occ=live","sel:scope=all","sel:grade=basic","nsubmit","nvendors","add:v1","visit","slot:0","send"],
+  A:["start","ans:area:24","ans:occ:live","ans:scope:all","ans:grade:basic","avendors","add:v1","visit","slot:0","send"],
+  B:["start","ans:area:24","ans:occ:live","ans:scope:all","ans:grade:basic","bquote","bws","add:v1","visit","slot:0","send"],
+  C:["browse","ans:area:24","ans:occ:live","ans:scope:all","ans:grade:basic","add:v1","visit","slot:0","send"],
+};
+function qaSnap(r){
+  // 1) 가로 넘침
+  if(stage.scrollWidth>stage.clientWidth+1) r.qa.add("가로 넘침");
+  stage.querySelectorAll(".sbody,.msgs,.grid").forEach(x=>{ if(x.scrollWidth>x.clientWidth+1) r.qa.add("칸 안 가로 넘침"); });
+  // 2) 40px
+  stage.querySelectorAll("button,select,input:not([type=checkbox])").forEach(b=>{ const h=b.getBoundingClientRect().height; if(h>0&&h<40) r.qa.add(`40px 미만(${b.textContent.trim().slice(0,8)||b.tagName})`); });
+  // 3) 다음 할 일: 누를 수 있는 주 단추나 답 칩이 보이는가
+  const hasNext=[...stage.querySelectorAll(".pri:not(:disabled),[data-a^='ans:'],[data-a^='slot:'],[data-a^='add:']:not(:disabled),[data-a='browse']")].some(b=>b.getBoundingClientRect().height>0);
+  if(!hasNext && !S.sent) r.lost++;
+  // 4) 빈 대화
+  const msgs=stage.querySelector(".msgs"); if(msgs && !msgs.querySelector(".m") && r.firstWs===undefined) r.firstWs=true;
+  if(msgs && r.firstWs===undefined) r.firstWs=false;
+}
+function runOne(v){
+  setV(v); AUTO=true;
+  const r={v,clicks:0,qa:new Set(),lost:0,firstWs:undefined,stuck:null};
+  qaSnap(r);
+  for(const a of SCRIPT[v]){
+    let el;
+    if(a.startsWith("sel:")){ const [k,val2]=a.slice(4).split("="); el=stage.querySelector(`select[data-a="sel:${k}"]`); if(el) el.value=val2; }
+    else el=[...stage.querySelectorAll(`[data-a="${a}"]`)].pop();
+    if(!el || el.disabled){ r.stuck=a; break; }
+    handle(el); qaSnap(r);
+  }
+  r.clicks=M.clicks; r.screens=S.screens; r.sync=S.sync; r.done=S.sent;
+  AUTO=false; return r;
+}
+const META = {
+  N:{name:"지금 dev",browse:"없음(대화 카드 안 목록)"},
+  A:{name:"A. 대화가 하나씩 묻기",browse:"오른쪽 '업체' 탭"},
+  B:{name:"B. 정보 먼저 → 대화",browse:"오른쪽 '업체' 탭"},
+  C:{name:"C. 업체 둘러보기 중심",browse:"가운데 전체(거르기 · 담기 칸)"},
+};
+let RES=[];
+document.getElementById("runAll").addEventListener("click",()=>{
+  RES=["N","A","B","C"].map(runOne);
+  const minC=Math.min(...RES.filter(r=>r.done).map(r=>r.clicks));
+  document.getElementById("rb").innerHTML=RES.map(r=>`<tr class="${r.clicks===minC?'best':''}">
+    <td><b>${META[r.v].name}</b></td>
+    <td class="n">${r.clicks}회${r.done?"":` <span class="fail">(막힘: ${r.stuck})</span>`}</td>
+    <td class="n">${r.screens}</td>
+    <td>${r.firstWs?'<span class="fail">예</span>':'<span class="pass">아니요</span>'}</td>
+    <td>${r.lost?`<span class="fail">${r.lost}번</span>`:'<span class="pass">0번</span>'}</td>
+    <td>${r.sync>=5?`<span class="pass">${r.sync}번 이어짐</span>`:r.sync?`<span class="mid">${r.sync}번</span>`:'<span class="fail">없음</span>'}</td>
+    <td>${r.v==="N"?'<span class="fail">'+META[r.v].browse+'</span>':r.v==="C"?'<span class="pass">'+META[r.v].browse+'</span>':'<span class="mid">'+META[r.v].browse+'</span>'}</td>
+    <td>${r.qa.size?`<ul class="qa">${[...r.qa].map(x=>`<li class="fail">${x}</li>`).join("")}</ul>`:'<span class="pass">통과</span>'}${r.done?'':' <span class="fail">끝까지 못 감</span>'}</td></tr>`).join("");
+  document.getElementById("rec").innerHTML=recHTML();
+  document.getElementById("res").hidden=false;
+  setV("A");
+  document.getElementById("res").scrollIntoView({behavior:"smooth"});
+});
+function drawLog(){
+  document.getElementById("res").hidden=false;
+  document.getElementById("hb").innerHTML=log.map(l=>`<tr><td>${META[l.v].name}</td><td class="n">${l.c}회</td><td class="n">${l.s.toFixed(1)}초</td></tr>`).join("");
+}
+function recHTML(){
+  const g=v=>RES.find(r=>r.v===v);
+  return `<h3>추천: A를 기본으로, C의 '업체 둘러보기'를 메뉴 입구로 더하기</h3>
+  <ul>
+    <li><b>지금 dev</b>는 대화가 빈 채로 열리고(${g("N").firstWs?"빈 대화 예":"-"}), 다음 할 일이 안 보인 순간이 ${g("N").lost}번이에요. 드롭다운 때문에 누름도 가장 많아요(${g("N").clicks}회). 멘토 피드백 ①이 그대로 재현돼요.</li>
+    <li><b>A</b>는 첫 화면부터 재재가 질문 + 답 칩을 띄워서 길을 잃는 순간이 ${g("A").lost}번이고, 오른쪽 칸 ↔ 대화가 ${g("A").sync}번 이어져요(피드백 ①③). 누름 ${g("A").clicks}회.</li>
+    <li><b>B</b>는 화면이 ${g("B").screens}번 바뀌고 누름 ${g("B").clicks}회로 가장 '서류' 같아요. 대화는 정보가 다 모인 뒤에만 쓸모가 있어 비서 느낌이 약해요.</li>
+    <li><b>C</b>는 누름 ${g("C").clicks}회로 가장 짧고 업체를 직접 비교하기 좋아요(피드백 ②). 대신 처음 고객은 '평형 · 유형'을 혼자 골라야 해서 비서 역할이 뒤로 밀려요.</li>
+  </ul>
+  <p>그래서: 홈의 '인테리어 시작하기'는 A 흐름(재재가 하나씩 묻고 → 오른쪽 '우리 집 · 업체 · 일정'이 따라 바뀜), 위 메뉴와 홈 두 번째 단추에 C의 '업체 둘러보기'(집 정보가 있으면 가견적까지)를 둬요. 둘은 같은 '담은 업체'를 써서 어디서 담아도 대화에 기록돼요.</p>
+  <p class="hint">한계: 자동 결과는 누름 수 · 화면 수 · 규칙 검사만 재요. '편한지'는 팀원 3~5명이 위에서 손으로 해 본 시간과 느낌으로 확인해야 해요.</p>`;
+}
+
+setV("A");
+</script>
+</body>
+</html>

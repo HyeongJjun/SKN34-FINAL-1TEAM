@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#192~#197 미리보기 · 전후 비교</title>
+<style>
+:root{--text:#1f2328;--sub:#5b6170;--line:#d5d9e0;--bg:#f1f3f5;--acc:#2563eb;--accbg:#e8f0fe;--ok:#1a7f37;--warn:#9a6700;--warnbg:#fff6e0}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text);background:var(--bg);line-height:1.6}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:24px;margin:0 0 4px}
+.lead{color:var(--sub);margin:0 0 24px;font-size:14px}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 22px}
+h2{font-size:18px;margin:0 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.iss{font-size:12px;font-weight:700;color:var(--acc);background:var(--accbg);border-radius:6px;padding:2px 8px}
+ul{margin:6px 0 14px;padding-left:20px;font-size:14px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.pair figure{margin:0;min-width:0}
+figcaption{font-size:13px;font-weight:700;margin:0 0 6px}
+.b figcaption{color:var(--sub)}.a figcaption{color:var(--ok)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.stack{display:grid;gap:8px}
+.note{font-size:13px;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:8px 12px;margin:10px 0 0}
+.box{border:1px dashed var(--line);border-radius:10px;padding:16px;font-size:14px;color:var(--sub)}
+@media (max-width:760px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>#192~#197 미리보기 · 전후 비교</h1>
+<p class="lead">로컬 3000(dev + 백과 PR #198 + 이번 변경, 커밋 안 함). 왼쪽이 지금 dev, 오른쪽이 고친 뒤. 고객 화면은 시연 계정 v3-c03(노원구 · 업체 담기 단계)으로 찍었어요.</p>
+
+<section>
+  <h2>1. 인테리어 받기 시작 화면 <span class="iss">#192</span><span class="iss">#193</span></h2>
+  <ul>
+    <li>왼쪽 재재 대화를 빼고, 성민 폼 카드 모양 단계 화면(우리 집 → 원하는 공사 → 표준견적서)으로 바꿈. 기본정보 고치기도 같은 카드</li>
+    <li>면적 ㎡ | 평 고르기(평으로 넣으면 바꾼 ㎡ 표시), 칸 옆 ?는 백과 용어 칸을 이 화면 위에 열기</li>
+    <li>원하는 공사: 공정 칩(도배 · 목공 준비 중 · 바닥(마루) 준비 중), 도배할 곳 '집 전체 | 일부만', 목공 · 바닥 칸 틀</li>
+    <li>로그인 고객은 공사를 만든 뒤 재재 화면으로 감, 손님은 표준견적서로 감</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 왼쪽 재재 대화 + 오른쪽 칸</figcaption><img src="b1-start.jpg" alt="고치기 전 시작 화면"></figure>
+    <figure class="a"><figcaption>후 · 채팅 없는 단계 카드 (1단계 · 2단계)</figcaption><div class="stack"><img src="a1-start-1.jpg" alt="우리 집 단계"><img src="a1-start-2.jpg" alt="원하는 공사 단계"></div></figure>
+  </div>
+  <p class="note">목공 · 바닥은 '준비 중' 틀만이에요. dev의 시작 화면 API(HomeInfoIn)와 표준견적서 계산(standard_v3)이 도배만 받아서, 목공을 열려면 계산 엔진 작업이 필요해요(#193 범위 다시 정하기).</p>
+</section>
+
+<section>
+  <h2>2. 메뉴 '표준견적서 받기' 입구 <span class="iss">#192</span></h2>
+  <ul><li>/assistant는 진행 중 공사가 없으면 채팅 없이 /start로 보내요. 공사가 있으면 그 공사의 재재 화면으로 가요(그대로)</li></ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 손님도 재재 대화부터 시작</figcaption><img src="b2-assistant.jpg" alt="고치기 전 재재 시작 화면"></figure>
+    <figure class="a"><figcaption>후 · /start 단계 화면으로 이동</figcaption><div class="box">기본 정보를 다 넣은 뒤에만 채팅이 시작돼요. 위 1번 오른쪽 화면과 같아요.</div></figure>
+  </div>
+</section>
+
+<section>
+  <h2>3. 재재 공사 화면 <span class="iss">#196</span><span class="iss">#197</span></h2>
+  <ul>
+    <li>대화 안의 담기 · 반나절 고르기 · 견적서 확정 · 날짜 수락 · 추가 금액 승인 · 공사 끝 확인 단추를 오른쪽 '내 공사 보드'로 옮김. 대화에는 말과 '보드에서 보기' 단추만</li>
+    <li>보드 업체 칸: 공정 탭(도배 2/3 · 목공 준비 중 · 바닥 준비 중) + 업체 찾기 + 담기, 담으면 '영업일 보고 실측 요청하기'</li>
+    <li>질문이나 답에 나온 업체는 보드에서 '재재가 말한 업체'로 강조, 질문 낱말(업체 · 실측 · 견적서 · 일정)로 보드의 맞는 칸을 열어요</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · 대화 말풍선 안에 업체 목록과 담기 단추</figcaption><img src="b3-project.jpg" alt="고치기 전 재재 공사 화면"></figure>
+    <figure class="a"><figcaption>후 · '마루와벽은 어떤 업체예요?' → 보드에서 마루와벽 강조</figcaption><img src="a3-project.jpg" alt="고친 뒤 재재 공사 화면"></figure>
+  </div>
+</section>
+
+<section>
+  <h2>4. 업체 보기 <span class="iss">#194</span></h2>
+  <ul><li>목록 위 업체 찾기 칸(업체 이름 · 지역 낱말), 담은 업체 띠</li></ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전</figcaption><img src="b4-vendors.jpg" alt="고치기 전 업체 보기"></figure>
+    <figure class="a"><figcaption>후 · 찾기 칸</figcaption><img src="a4-vendors.jpg" alt="고친 뒤 업체 보기"></figure>
+  </div>
+</section>
+
+<section>
+  <h2>5. 실측 일정 요청 <span class="iss">#195</span></h2>
+  <ul>
+    <li>업체가 등록한 영업일에서 업체별 반나절을 바로 고름(요청하면 그 반나절로 잡힘), 현장 정보(주차 · 엘리베이터)를 같이 보냄</li>
+    <li>업체 메뉴 '영업일'(영업 요일 · 쉬는 날), DB 0038, 실측 요청 때 채팅방 열기</li>
+  </ul>
+  <div class="pair">
+    <figure class="b"><figcaption>전 · (담은 업체가 없던 상태)</figcaption><img src="b5-visit.jpg" alt="고치기 전 실측 요청"></figure>
+    <figure class="a"><figcaption>후 · 업체 영업일 달력에서 오전 · 오후 고르기</figcaption><img src="a5-visit.jpg" alt="고친 뒤 실측 요청"></figure>
+  </div>
+  <p class="note">전 화면은 업체를 담기 전이라 빈 화면이에요. 예전 방식은 희망 기간(언제부터 · 언제까지)을 보내고 업체가 되는 기간으로 답하는 방식이었어요.</p>
+</section>
+</div>
+</body>
+</html>

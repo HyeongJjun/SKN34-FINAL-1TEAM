@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 서비스 흐름 · 단계별 기능 (11/25)</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", sans-serif; color: #1f2430; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 14pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #2f6fed; }
+  h3 { font-size: 11.5pt; margin: 0 0 1.5mm; }
+  .sub { color: #5b6475; margin: 0 0 6mm; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+
+  /* 큰 흐름 */
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 4mm 0 5mm; }
+  .step { flex: 1; border: 1.5px solid #2f6fed; border-radius: 3mm; padding: 3mm 3mm 3.5mm; background: #f4f7ff; }
+  .step .no { display: inline-block; background: #2f6fed; color: #fff; border-radius: 50%; width: 7mm; height: 7mm; text-align: center; line-height: 7mm; font-weight: 700; font-size: 10pt; }
+  .step .name { font-weight: 700; font-size: 12pt; margin: 1.5mm 0 1mm; }
+  .step .get { font-size: 9.5pt; color: #2f6fed; font-weight: 700; }
+  .step ul { margin: 1.5mm 0 0; padding-left: 4mm; font-size: 9.2pt; }
+  .arrow { width: 7mm; display: flex; align-items: center; justify-content: center; color: #2f6fed; font-size: 15pt; font-weight: 700; }
+  .step.after { border-style: dashed; border-color: #8a93a6; background: #f6f7f9; }
+  .step.after .no { background: #8a93a6; }
+  .step.after .get { color: #5b6475; }
+
+  .lane { display: flex; gap: 4mm; }
+  .box { flex: 1; border: 1px solid #d5dae3; border-radius: 2.5mm; padding: 3mm 4mm; }
+  .box.we { border-color: #2f6fed; }
+  .box.not { border-color: #c9563c; }
+  .box ul { margin: 1mm 0 0; padding-left: 4.5mm; }
+  .tag-we { color: #2f6fed; } .tag-not { color: #c9563c; }
+
+  /* 단계별 표 */
+  table { width: 100%; border-collapse: collapse; font-size: 9.3pt; }
+  th, td { border: 1px solid #d5dae3; padding: 1.8mm 2.2mm; vertical-align: top; text-align: left; }
+  th { background: #eef2fb; font-weight: 700; }
+  td.stage { width: 25mm; font-weight: 700; background: #f8f9fc; }
+  td ul { margin: 0; padding-left: 4mm; }
+  td li { margin: 0.3mm 0; }
+  .col-c { width: 30%; } .col-v { width: 24%; } .col-m { width: 30%; }
+  .rule { color: #8a4b00; }
+  .warn { background: #fff6e5; border: 1px solid #f0c36d; border-radius: 2mm; padding: 2mm 3mm; margin-top: 3mm; font-size: 9.3pt; }
+  .two { display: flex; gap: 5mm; }
+  .two > div { flex: 1; }
+  .p3 th, .p3 td { padding: 1mm 1.8mm; font-size: 8.3pt; line-height: 1.35; }
+  .p3 h2 { margin-bottom: 2mm; }
+  .p3 .two { margin-top: 2.5mm !important; }
+  .p3 .box { padding: 2mm 3.5mm; }
+  .p3 .box li { font-size: 8.5pt; }
+  .p3 .box h3 { font-size: 10pt; }
+  .small { font-size: 9pt; color: #5b6475; }
+</style>
+</head>
+<body>
+
+<!-- 1쪽: 큰 흐름 -->
+<section class="page">
+  <h1>믿집 서비스 흐름</h1>
+  <p class="sub">11/25 회의 반영안 · 1차 공정: 도배 · 목공 · 바닥 · 믿집은 고객과 업체를 이어 주는 중개 서비스</p>
+
+  <div class="flow">
+    <div class="step">
+      <span class="no">1</span>
+      <div class="name">기본정보 입력</div>
+      <div class="get">→ 표준견적서</div>
+      <ul>
+        <li>집 · 평수 · 방 · 지역</li>
+        <li>공정 고르기</li>
+        <li>입력 화면에서 받은 뒤 채팅 시작</li>
+      </ul>
+    </div>
+    <div class="arrow">›</div>
+    <div class="step">
+      <span class="no">2</span>
+      <div class="name">견적 받기</div>
+      <div class="get">→ 업체별 가견적</div>
+      <ul>
+        <li>업체 보기 · 검색 · 담기</li>
+        <li>가견적 비교</li>
+        <li>AI 비서 상담</li>
+      </ul>
+    </div>
+    <div class="arrow">›</div>
+    <div class="step">
+      <span class="no">3</span>
+      <div class="name">실측 날짜 잡기</div>
+      <div class="get">→ 실측 견적서</div>
+      <ul>
+        <li>업체 가능 날짜 중 고르기</li>
+        <li>실측 요청 24시간 유효</li>
+        <li>업체 확정 · 다시 고르기</li>
+      </ul>
+    </div>
+    <div class="arrow">›</div>
+    <div class="step">
+      <span class="no">4</span>
+      <div class="name">공사 진행</div>
+      <div class="get">→ 확정 공사 일정</div>
+      <ul>
+        <li>공사 일정 확정 · 수정 · 취소</li>
+        <li>공사 중 일은 고객 ↔ 업체 직접</li>
+      </ul>
+    </div>
+    <div class="arrow">›</div>
+    <div class="step">
+      <span class="no">5</span>
+      <div class="name">공사 완료</div>
+      <div class="get">→ 최종 견적서</div>
+      <ul>
+        <li>업체 최종 견적서 업로드</li>
+        <li>고객 최종 견적서 확인</li>
+        <li>리뷰 쓰기</li>
+      </ul>
+    </div>
+    <div class="arrow">›</div>
+    <div class="step after">
+      <span class="no">+</span>
+      <div class="name">하자 발생 시</div>
+      <div class="get">→ 처리 가이드</div>
+      <ul>
+        <li>처리 순서 · 기준 안내만</li>
+        <li>해결은 고객 ↔ 업체</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>믿집이 맡는 범위</h2>
+  <div class="lane">
+    <div class="box we">
+      <h3 class="tag-we">믿집이 하는 것</h3>
+      <ul>
+        <li>기본정보 · 표준견적서 · 업체 가견적 비교</li>
+        <li>업체 찾기 · 담기 · AI 비서 상담</li>
+        <li>실측 날짜 선택 · 실측 견적서 비교 · 업체 확정</li>
+        <li>공사 일정 확정 · 수정 · 취소 처리</li>
+        <li>최종 견적서 보관 · 확인 화면</li>
+        <li>리뷰</li>
+        <li>하자 발생 시 처리 방법 가이드</li>
+      </ul>
+    </div>
+    <div class="box not">
+      <h3 class="tag-not">믿집이 하지 않는 것</h3>
+      <ul>
+        <li>공사 중 문제 해결 · 중재 (고객과 업체가 직접)</li>
+        <li>공사 중간 과정 관리 (자재 · 추가 작업 · 일정 소소한 변경)</li>
+        <li>하자 보수 책임 · 판정</li>
+        <li>전자계약 · 결제</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 2쪽: 단계별 기능 (1~3) -->
+<section class="page">
+  <h2>단계별 기능 ① 기본정보 · 견적 받기 · 실측 날짜</h2>
+  <table>
+    <thead>
+      <tr><th>단계</th><th class="col-c">고객 기능</th><th class="col-v">업체 기능</th><th class="col-m">믿집 화면 · 규칙</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="stage">1<br>기본정보 입력</td>
+        <td><ul>
+          <li>집 종류(아파트) · 평수 · 방 · 지역 입력</li>
+          <li>공정 고르기: 도배 · 목공 · 바닥</li>
+          <li>현장 정보: 주차 · 엘리베이터 유무</li>
+          <li>표준견적서 보기</li>
+        </ul></td>
+        <td><ul><li>—</li></ul></td>
+        <td><ul>
+          <li>입력은 화면에서 받음. 채팅 안에 입력 폼 없음</li>
+          <li>처음 견적 받기 · 내 공사보드 기본정보 수정 · 도움말 화면을 같은 형식으로 통일</li>
+          <li class="rule">AI 비서 채팅은 기본정보를 받은 뒤 시작 (v4 기준)</li>
+        </ul></td>
+      </tr>
+      <tr>
+        <td class="stage">2<br>견적 받기</td>
+        <td><ul>
+          <li>기본정보(지역 · 공정 · 평수)에 맞는 <b>업체 목록</b> 보기</li>
+          <li>업체를 눌러 상세 · <b>후기</b> 보기</li>
+          <li>업체 <b>검색</b> · 담기</li>
+          <li>업체별 가견적 비교</li>
+          <li>AI 비서에게 질문 (채팅만)</li>
+        </ul></td>
+        <td><ul>
+          <li>회원가입 · 사업자등록증 · 관리자 승인</li>
+          <li>단가 등록 · 확인 → 가견적 생성</li>
+        </ul></td>
+        <td><ul>
+          <li>채팅 옆 오른쪽 패널에 업체 목록 · 일정 표시</li>
+          <li>채팅 내용과 패널을 연동 (AI가 말한 업체가 패널에 뜸)</li>
+          <li>AI 비서 없이도 직접 업체를 찾는 공간</li>
+          <li class="rule">기본정보를 넣으면 그 조건에 맞는 업체 목록을 바로 보여 줌 (목록 · 상세 · 후기 · 검색 모두 클릭으로 이동)</li>
+        </ul></td>
+      </tr>
+      <tr>
+        <td class="stage">3<br>실측 날짜 잡기</td>
+        <td><ul>
+          <li>담은 업체의 가능 영업일 중 날짜 고르기 → 실측 요청</li>
+          <li>업체와 채팅 (실측 요청 때 방 열림)</li>
+          <li>실측 견적서 비교</li>
+          <li>업체 확정 또는 다시 고르기</li>
+        </ul></td>
+        <td><ul>
+          <li>실측 가능 날짜 미리 등록</li>
+          <li>실측 요청 수락 · 날짜 변경 제안 · 거절</li>
+          <li>실측 견적서 파일 업로드</li>
+          <li><b>실측 일정 취소</b></li>
+        </ul></td>
+        <td><ul>
+          <li class="rule">실측 요청은 24시간 동안 유효 (문구: "실측 요청은 24시간 동안 유효해요")</li>
+          <li class="rule">고객 연락처는 실측 요청 뒤에만 업체에 공개</li>
+          <li>주차 · 엘리베이터 정보를 요청에 같이 보냄 → 거절 줄이기</li>
+          <li>거절 · 기한 지남 · 취소 → 다른 날짜 또는 다른 업체 고르기</li>
+        </ul></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="two" style="margin-top:4mm">
+    <div class="box">
+      <h3>고객 ↔ 업체 소통 수단</h3>
+      <ul>
+        <li><b>채팅</b>: 업체마다 방 하나. 쪽지는 만들지 않음</li>
+        <li><b>알림</b>: 안 읽은 글 수 · 종 알림</li>
+        <li><b>연락처</b>: 실측 요청 이후 공개</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>실측 날짜가 안 맞을 때</h3>
+      <ul>
+        <li>업체가 날짜 변경을 제안하거나 거절</li>
+        <li>조율은 고객과 업체가 채팅 · 연락처로 직접 (11/25 확정)</li>
+        <li>믿집은 조율에 끼지 않고, 정해진 날짜만 확정 버튼으로 받음</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3쪽: 단계별 기능 (4~5, 하자) -->
+<section class="page p3">
+  <h2>단계별 기능 ② 공사 진행 · 공사 완료 · 하자</h2>
+  <table>
+    <thead>
+      <tr><th>단계</th><th class="col-c">고객 기능</th><th class="col-v">업체 기능</th><th class="col-m">믿집 화면 · 규칙</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="stage">4<br>공사 일정 확정</td>
+        <td><ul>
+          <li>공정이 여러 개면 <b>목공 → 도배 → 바닥</b> 순서 안내를 봄</li>
+          <li>앞 공정부터 차례로 일정 받기: 목공 일정이 정해져야 도배 업체가 그 뒤 날짜를 냄</li>
+          <li>업체가 낸 공사 일정에 <b>확정 · 수정 요청 · 취소</b></li>
+          <li>순서가 뒤집히거나 날짜가 겹치면 경고를 보고 수정 요청</li>
+        </ul></td>
+        <td><ul>
+          <li>앞 공정이 끝나는 날을 보고 그 다음 날부터 공사 일정 제안</li>
+          <li>수정 요청에 답하기</li>
+          <li><b>확정 공사 일정 취소</b></li>
+        </ul></td>
+        <td><ul>
+          <li>공정 순서는 <b>목공 → 도배 → 바닥</b>으로 고정</li>
+          <li>이유 한 줄: 목공(문틀 · 몰딩 · 벽)이 끝나야 벽지를 바르고, 바닥은 마지막에 깔아야 상하지 않음</li>
+          <li>업체에게 일정 요청도 이 순서로 보냄. 뒤 공정 업체는 "앞 공정 끝나는 날" 다음부터만 고를 수 있음</li>
+          <li>공정별 일정을 한 줄 타임라인으로 모아 보여 주고, 겹침 · 순서 뒤집힘은 빨간 표시</li>
+          <li>공정이 하나뿐이면 순서 안내 없이 바로 일정 제안</li>
+          <li class="rule">취소하면 고객은 업체를 다시 고를 수 있음. 앞 공정 일정이 바뀌면 뒤 공정 업체에 다시 확인 요청</li>
+        </ul></td>
+      </tr>
+      <tr>
+        <td class="stage">예시</td>
+        <td colspan="3">
+          <b>화면 문구</b>: "목공 → 도배 → 바닥 순서로 진행해요. 앞 공정이 끝나야 다음 공정을 시작할 수 있어요."<br>
+          <b>타임라인</b>: 목공 1.04(월) ~ 1.06(수) → 도배 1.07(목) ~ 1.08(금) → 바닥 1.11(월) ~ 1.12(화)<br>
+          <b>도배 업체 화면</b>: "목공이 1.06(수)에 끝나요. 1.07(목)부터 날짜를 골라 주세요."
+        </td>
+      </tr>
+      <tr>
+        <td class="stage">4<br>공사 진행</td>
+        <td><ul><li>공사 중 문제는 업체와 직접 (채팅 · 연락처)</li></ul></td>
+        <td><ul><li>공사 진행 · 고객과 직접 소통</li></ul></td>
+        <td><ul><li class="rule">믿집은 중간 과정에 관여하지 않음</li></ul></td>
+      </tr>
+      <tr>
+        <td class="stage">5<br>공사 완료</td>
+        <td><ul>
+          <li><b>최종 견적서 확인</b> (실측 견적서와 나란히 보기)</li>
+          <li>리뷰 쓰기</li>
+        </ul></td>
+        <td><ul>
+          <li><b>최종 견적서 업로드</b></li>
+          <li>리뷰 답글</li>
+        </ul></td>
+        <td><ul>
+          <li>최종 견적서를 공사 기록으로 보관</li>
+          <li>최종 견적서가 올라오면 리뷰로 연결</li>
+        </ul></td>
+      </tr>
+      <tr>
+        <td class="stage">+<br>하자 발생</td>
+        <td><ul>
+          <li>하자 처리 가이드 보기</li>
+          <li>업체에 직접 연락해 보수 요청</li>
+        </ul></td>
+        <td><ul><li>고객 요청에 직접 대응</li></ul></td>
+        <td><ul>
+          <li>가이드만 제공: 하자 확인 · 사진 남기기 · 업체 연락 순서 · 보수 기간 · 분쟁 시 기관 안내</li>
+          <li>근거: 하자판정기준(국토부) · 소비자분쟁해결기준 · 표준계약서 · KCS 도배 · 목공 시방서 · 소비자원 사례 · 시공일지(내부)</li>
+          <li>기관: 소비자원 1372 · 하자심사분쟁조정위원회(공동주택) · 관리사무소</li>
+          <li class="rule">믿집은 보수 책임 · 판정 · 중재를 하지 않음</li>
+        </ul></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="two" style="margin-top:4mm">
+    <div class="box">
+      <h3>취소 규칙 (실측 · 공사 일정 공통)</h3>
+      <table>
+        <tr><th style="width:18mm">업체</th><td>언제든 버튼으로 취소. 이유 고르기 필수 · 고객에게 알림 · 채팅 카드</td></tr>
+        <tr><th>고객</th><td>실측: 확정 뒤 <b>3시간</b> · 공사 일정: 수락 뒤 <b>24시간</b> 안에만 버튼으로 취소 (안)<br>둘 다 시작 하루 전까지만. 그 뒤에는 업체에 연락해 업체가 취소</td></tr>
+        <tr><th>공통</th><td>누가 취소하든 고객은 업체를 다시 고름</td></tr>
+      </table>
+    </div>
+    <div class="box">
+      <h3>정한 것 · 남은 것</h3>
+      <ul>
+        <li><b>정함</b> 공정 순서 목공 → 도배 → 바닥</li>
+        <li><b>정함</b> 실측 날짜 조율은 채팅 · 연락처로 고객과 업체가 직접</li>
+        <li><b>안</b> 고객 취소: 실측 3시간 · 공사 24시간, 시작 하루 전까지</li>
+        <li><b>남음</b> 앞 공정 일정이 바뀌었을 때 뒤 공정 업체가 답할 기한</li>
+        <li><b>남음</b> 하자 가이드: 바닥(마루 · 장판) 시방서 자료 추가</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small" style="margin-top:3mm">작성 2026-11-25 · 11/25 회의 메모 기준 정리안. 구현 여부와 무관한 목표 흐름</p>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "믿집 AI 한 턴 흐름 (dev 기준)",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "free", "label": "무료 모드 기본 길", "focus": ["user", "api", "gate", "orch", "trade", "cards", "check", "reply"], "note": "LLM 없이 관문 → 담당 → 카드 · 자료 → 출력 검사로 답해요." },
+      { "id": "llm", "label": "LLM 켬: 공종 담당", "focus": ["trade", "specialist", "check"], "note": "LLM_LIVE=true일 때 도배 · 목공 · 바닥 · 타일 담당 폴더의 판단 루프가 규칙 답을 다시 써요. 실패하면 규칙 답 그대로." },
+      { "id": "issues", "label": "이슈 위치", "focus": ["gate", "orch", "guide", "cards"], "note": "#160은 관문 → 가이드 · 오케스트레이터 모름 처리, #158은 카드 찾기." }
+    ]
+  },
+  "lanes": [
+    { "id": "web", "label": "화면 · API" },
+    { "id": "gate", "label": "입구 관문", "variant": "exception" },
+    { "id": "agents", "label": "담당 고르기" },
+    { "id": "trades", "label": "공종 상담" },
+    { "id": "tools", "label": "지식 · 검사" }
+  ],
+  "mainPath": ["user", "api", "gate", "orch", "trade", "cards", "check", "reply"],
+  "nodes": [
+    { "id": "user", "lane": "web", "col": 0, "type": "external", "label": "고객", "sublabel": "재재 채팅", "width": 132 },
+    { "id": "api", "lane": "web", "col": 1, "type": "frontend", "label": "chat.service", "sublabel": "POST /ai/turns", "tag": "세션 · 공사 고정", "width": 140 },
+    { "id": "reply", "lane": "web", "col": 5, "type": "frontend", "label": "답 저장 · SSE", "sublabel": "chat.service", "width": 140 },
+    { "id": "gate", "lane": "gate", "col": 2, "type": "security", "label": "관문 gate.py", "sublabel": "규칙 + 의도 분류기", "tag": "LLM 없음", "width": 150 },
+    { "id": "askback", "lane": "gate", "col": 3, "type": "security", "label": "범위 밖 · 되묻기", "sublabel": "정해 둔 글", "width": 140 },
+    { "id": "orch", "lane": "agents", "col": 3, "type": "backend", "label": "orchestrator", "sublabel": "나누기 · 합치기", "width": 140 },
+    { "id": "guide", "lane": "agents", "col": 4, "type": "backend", "label": "가이드 · 견적 · 일정", "sublabel": "담당 3개", "width": 150 },
+    { "id": "trade", "lane": "trades", "col": 4, "type": "backend", "label": "trade_agent", "sublabel": "공종 13개 한 벌", "width": 140 },
+    { "id": "specialist", "lane": "trades", "col": 5, "type": "cloud", "label": "공종 담당 폴더", "sublabel": "도배 · 목공 · 바닥 · 타일", "tag": "LLM 켬만", "width": 160 },
+    { "id": "cards", "lane": "tools", "col": 4, "type": "database", "label": "카드 · 자료 찾기", "sublabel": "cards.find · BM25", "width": 150 },
+    { "id": "check", "lane": "tools", "col": 5, "type": "security", "label": "출력 검사", "sublabel": "check · house.shape", "width": 150 }
+  ],
+  "edges": [
+    { "id": "ask", "from": "user", "to": "api", "label": "질문" },
+    { "id": "to-gate", "from": "api", "to": "gate", "label": "가린 글", "variant": "emphasis" },
+    { "id": "gate-out", "from": "gate", "to": "askback", "label": "범위 밖", "variant": "security", "role": "branch" },
+    { "id": "gate-orch", "from": "gate", "to": "orch", "label": "담당 · multi", "variant": "emphasis" },
+    { "id": "orch-guide", "from": "orch", "to": "guide", "role": "branch" },
+    { "id": "orch-trade", "from": "orch", "to": "trade", "label": "공종", "variant": "emphasis" },
+    { "id": "trade-llm", "from": "trade", "to": "specialist", "label": "LLM 켬", "variant": "dashed", "role": "branch" },
+    { "id": "trade-cards", "from": "trade", "to": "cards", "label": "카드 찾기", "variant": "emphasis" },
+    { "id": "cards-check", "from": "cards", "to": "check", "label": "답 조각", "variant": "emphasis" },
+    { "id": "spec-check", "from": "specialist", "to": "check", "variant": "dashed" },
+    { "id": "check-reply", "from": "check", "to": "reply", "label": "결론 한 줄", "variant": "emphasis" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "무료 모드가 기본", "items": ["LLM_LIVE=false면 관문 · 카드 · 정해 둔 글만", "금액 · 기간은 calc 값만 옮김", "DB 쓰기 없음, 저장은 chat.service"] },
+    { "dot": "rose", "title": "열린 이슈 위치", "items": ["#160 인사 → 관문이 가이드로, 가이드에 인사 답 없음", "#158 cards.find 점수 · accept 기준", "#156 evaluation이 run_turn을 바로 부름"] }
+  ]
+}

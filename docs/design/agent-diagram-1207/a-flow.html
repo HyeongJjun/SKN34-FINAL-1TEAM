@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.stage { position: absolute; left: 84px; right: 84px; top: 250px; height: 470px; }
+.box { position: absolute; background: #fff; border-radius: 16px; box-shadow: 0 1px 2px rgba(60,45,25,.06), 0 8px 24px rgba(60,45,25,.07); }
+.step { position: absolute; top: -30px; left: 0; font-size: 13px; font-weight: 800; color: var(--gold); letter-spacing: .08em; }
+.node { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.node b { font-size: 22px; font-weight: 800; }
+.node small { font-size: 14px; color: var(--sub); margin-top: 6px; line-height: 1.4; }
+.ask { position: absolute; border: 1.5px dashed #C9BFAF; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: var(--sub); background: rgba(255,255,255,.5); }
+.orch { position: absolute; left: 470px; top: 0; width: 700px; height: 372px; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 4px rgba(60,45,25,.06), 0 18px 40px rgba(60,45,25,.10); }
+.orch .hd { background: var(--ink); color: #fff; padding: 18px 26px; display: flex; align-items: baseline; justify-content: space-between; }
+.orch .hd b { font-size: 24px; font-weight: 800; }
+.orch .hd span { font-size: 14px; color: #CFC8BC; }
+.orch .bd { padding: 18px 26px; }
+.grp { font-size: 13px; font-weight: 700; color: var(--mute); margin: 4px 0 10px; letter-spacing: .04em; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.agent { border-radius: 12px; padding: 14px 16px 14px; background: var(--soft); position: relative; overflow: hidden; height: 108px; }
+.agent::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
+.agent b { display: block; font-size: 24px; font-weight: 800; color: var(--c); }
+.agent small { display: block; font-size: 13.5px; color: var(--sub); margin-top: 8px; line-height: 1.45; }
+.common { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; height: 72px; }
+.common b { display: block; font-size: 18px; font-weight: 800; }
+.common small { display: block; font-size: 13px; color: var(--sub); margin-top: 4px; }
+svg.wires { position: absolute; inset: 0; overflow: visible; }
+.tools { position: absolute; left: 0; right: 0; top: 440px; height: 64px; border-radius: 14px; background: #EFEADF; display: flex; align-items: center; gap: 18px; padding: 0 24px; }
+.tools .t { font-size: 13px; font-weight: 800; color: var(--brown); letter-spacing: .06em; margin-right: 6px; }
+.chip { background: #fff; border-radius: 999px; padding: 9px 18px; font-size: 16px; font-weight: 800; box-shadow: 0 1px 2px rgba(60,45,25,.08); }
+.chip span { font-weight: 500; color: var(--sub); margin-left: 6px; }
+.tools .note { margin-left: auto; font-size: 14px; color: var(--sub); }
+</style></head><body><div class="slide">
+<div class="eyebrow">05 에이전트 플로우 &nbsp;|&nbsp; 큰 그림</div>
+<h1>멀티 에이전트 구조</h1>
+<p class="lead">의도 분류가 보낼 곳을 정하고, 오케스트레이터가 담당을 부름</p>
+
+<div class="stage">
+  <svg class="wires" viewBox="0 0 1432 470">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8F877B"/></marker></defs>
+    <g stroke="#B7AD9E" stroke-width="2" fill="none" marker-end="url(#ar)">
+      <path d="M150 150 H186"/>
+      <path d="M410 150 H462"/>
+      <path d="M1178 150 H1226"/>
+      <path d="M1318 196 V246"/>
+      <path d="M298 196 V256"/>
+    </g>
+    <g stroke="#C9BFAF" stroke-width="1.5" stroke-dasharray="4 5" fill="none">
+      <path d="M820 372 V438"/>
+    </g>
+  </svg>
+
+  <div class="box node" style="left:0;top:104px;width:150px;height:92px"><span class="step">01</span><b>고객 질문</b></div>
+  <div class="box node" style="left:194px;top:104px;width:208px;height:92px"><span class="step">02</span><b>의도 분류</b><small>규칙 + 학습한 분류기</small></div>
+  <div class="ask" style="left:214px;top:262px;width:168px;height:58px">안내 · 되묻기</div>
+
+  <div class="orch">
+    <div class="hd"><b>오케스트레이터</b><span>단일은 바로 부르고, 복합은 나눠서 합침</span></div>
+    <div class="bd">
+      <div class="grp">공종 에이전트</div>
+      <div class="row">
+        <div class="agent" style="--c:var(--mok)"><b>목공</b><small>승인한 근거로만 답하고<br>따로 검증</small></div>
+        <div class="agent" style="--c:var(--maru)"><b>마루</b><small>LLM은 도구를 고르고<br>코드가 실행</small></div>
+        <div class="agent" style="--c:var(--dobae)"><b>도배</b><small>조건을 먼저 읽고<br>근거가 맞을 때만 답함</small></div>
+      </div>
+      <div class="grp" style="margin-top:18px">공통 담당 · 숫자는 만들지 않음</div>
+      <div class="row">
+        <div class="common"><b>가이드</b><small>다음 할 일 안내</small></div>
+        <div class="common"><b>견적 설명</b><small>견적서가 왜 다른지</small></div>
+        <div class="common"><b>일정</b><small>공정표 · 실측 일정</small></div>
+      </div>
+    </div>
+  </div>
+  <span class="step" style="left:470px;top:-30px;position:absolute">03</span>
+
+  <div class="box node" style="left:1234px;top:104px;width:168px;height:92px"><span class="step">04</span><b>출력 검사</b></div>
+  <div class="box node" style="left:1234px;top:254px;width:168px;height:72px;background:var(--ink);color:#fff"><span class="step">05</span><b>답</b></div>
+
+  <div class="tools"><span class="t">함께 쓰는 도구</span>
+    <span class="chip">계산 엔진<span>금액 · 날짜</span></span>
+    <span class="chip">지식 검색<span>시방서 · 법령</span></span>
+    <span class="note">금액 · 날짜는 계산 엔진만 만듦</span>
+  </div>
+</div>
+<div class="foot">23</div>
+</div></body></html>

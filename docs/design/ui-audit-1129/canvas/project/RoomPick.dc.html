@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>방 고르기 · 웹 지금과 바꾼 안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1b66d8}a:hover{color:#1856b4}
+</style>
+</helmet>
+<main style="width: 1440px; height: 980px; box-sizing: border-box; padding: 56px 64px; background: #f1f3f6; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1b222c; display: flex; flex-direction: column; gap: 28px">
+<header style="display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; color: #616c7b">표준견적서 받기 2단계 · 도배 범위 '부분' · 웹 1280</p>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em">방 고르기</h1>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start">
+
+<section aria-label="지금" style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 16px; font-weight: 700; color: #b42318">지금</p>
+<div style="background: #ffffff; border: 1px solid #e3e6eb; border-radius: 20px; overflow: hidden; height: 620px"><img src="/_blob/00fde0e061137e6352a316b548d455f5" alt="지금 화면: 공간 칩 8개가 한 줄로 깔림" style="display: block; width: 1000px; max-width: none; margin-left: -205px; margin-top: -40px"></div>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #495563">
+<li>공간 칩 8개가 한 줄: 방 셋(안방 · 작은방 1 · 작은방 2)을 하나씩 눌러야 함</li>
+<li>방 이름이 집마다 달라 '작은방 2'가 어느 방인지 헷갈림</li>
+<li>고른 결과를 한눈에 보여 주는 곳이 없음</li>
+</ul>
+</section>
+
+<section aria-label="바꾼 안" style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 16px; font-weight: 700; color: #067647">바꾼 안 · 눌러 볼 수 있어요</p>
+<div style="background: #ffffff; border: 1px solid #e3e6eb; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 14px; font-weight: 700">도배 범위</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #f1f3f6">
+<button type="button" style="min-height: 40px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 14px; color: #495563">전체</button>
+<button type="button" aria-pressed="true" style="min-height: 40px; border: 1.5px solid #1b66d8; border-radius: 10px; background: #ffffff; font: inherit; font-size: 14px; font-weight: 700; color: #1b222c">부분</button>
+</div>
+</div>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 700">방 <span style="font-weight: 400; color: #616c7b">· 도배할 방 개수</span></legend>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #f1f3f6">
+<sc-for list="{{ roomOpts }}" as="o" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; color: #616c7b">{{ roomHint }}</p>
+</fieldset>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 700">그 밖의 곳 <span style="font-weight: 400; color: #616c7b">· 여러 개 골라요</span></legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ placeOpts }}" as="o" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+</sc-for>
+</div>
+</fieldset>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 700">면</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ faceOpts }}" as="o" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+</sc-for>
+</div>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 12px; background: #ebf2fe">
+<span style="font-size: 13px; font-weight: 700; color: #1856b4">고른 곳</span>
+<span style="font-size: 16px; font-weight: 700; color: #1b222c">{{ summary }}</span>
+<span style="font-size: 14px; color: #495563">{{ faceSummary }}</span>
+</div>
+</div>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #495563">
+<li>방은 개수만 고름(안 함 · 1 · 2 · 3개), 안방부터 차례로 들어감</li>
+<li>나머지 다섯 곳은 지금처럼 칩, 맨 아래 '고른 곳' 한 줄로 확인</li>
+</ul>
+</section>
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { rooms: 2, places: { living: true }, faces: { wall: true, ceiling: true } };
+  }
+  renderVals() {
+    const ROOM_NAMES = ['안방', '작은방 1', '작은방 2'];
+    const PLACES = [['living', '거실'], ['kitchen', '주방'], ['hall', '복도'], ['entry', '현관'], ['dress', '드레스룸']];
+    const FACES = [['wall', '벽'], ['ceiling', '천장']];
+    const seg = (on) => 'min-height: 40px; border-radius: 10px; font: inherit; font-size: 14px; cursor: pointer; ' + (on ? 'border: 1.5px solid #1b66d8; background: #ffffff; font-weight: 700; color: #1b222c' : 'border: 1.5px solid transparent; background: transparent; color: #495563');
+    const chip = (on) => 'min-height: 40px; padding: 0 16px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer; ' + (on ? 'border: 1.5px solid #1b66d8; background: #ebf2fe; font-weight: 700; color: #1856b4' : 'border: 1.5px solid #f1f3f6; background: #f1f3f6; color: #495563');
+    const { rooms, places, faces } = this.state;
+    const roomOpts = [0, 1, 2, 3].map((n) => ({
+      label: n === 0 ? '안 함' : n + '개',
+      on: rooms === n,
+      style: seg(rooms === n),
+      pick: () => this.setState({ rooms: n }),
+    }));
+    const placeOpts = PLACES.map(([k, label]) => ({
+      label: (places[k] ? '✓ ' : '') + label,
+      on: !!places[k],
+      style: chip(!!places[k]),
+      pick: () => this.setState({ places: { ...places, [k]: !places[k] } }),
+    }));
+    const faceOpts = FACES.map(([k, label]) => ({
+      label: (faces[k] ? '✓ ' : '') + label,
+      on: !!faces[k],
+      style: chip(!!faces[k]),
+      pick: () => this.setState({ faces: { ...faces, [k]: !faces[k] } }),
+    }));
+    const roomList = ROOM_NAMES.slice(0, rooms);
+    const placeList = PLACES.filter(([k]) => places[k]).map(([, l]) => l);
+    const all = roomList.concat(placeList);
+    const faceList = FACES.filter(([k]) => faces[k]).map(([, l]) => l);
+    return {
+      roomOpts, placeOpts, faceOpts,
+      roomHint: rooms ? '안방부터 차례로 넣어요: ' + roomList.join(' · ') : '방은 빼고 아래 곳만 해요',
+      summary: all.length ? all.join(' · ') : '아직 고른 곳이 없어요',
+      faceSummary: faceList.length ? faceList.join(' · ') + ' 도배' : '벽이나 천장을 골라 주세요',
+    };
+  }
+}
+</script>
+</body>
+</html>

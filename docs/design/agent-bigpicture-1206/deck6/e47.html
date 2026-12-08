@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>e47</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">07&nbsp; 성능 평가&nbsp; |&nbsp; 에이전트 평가 결과</div><h1>마루 에이전트: 근거에 맞는 답 14 → 44</h1><div class="lead">같은 질문 60개를 규칙만 vs 도구 고르기 루프로 비교</div>
+
+<div class="lab" style="left:100px; top:272px;">근거에 맞는 답 (바닥 질문 60개, 같은 질문)</div>
+<div style="position:absolute; left:100px; top:328px; font-size:24px; font-weight:800; color:var(--navy)">규칙만</div><div style="position:absolute; left:100px; top:366px; font-size:18px; color:var(--muted)">LLM 끔 · 모름 42</div><div style="position:absolute; left:400px; top:320px; width:900px; height:70px; background:#EFEBE4"></div><div style="position:absolute; left:400px; top:320px; width:210px; height:70px; background:#BEB5A8"></div><div style="position:absolute; left:626px; top:326px; width:70px; font-size:44px; font-weight:800; color:var(--muted)">14</div><div style="position:absolute; left:686px; top:344px; font-size:24px; font-weight:700; color:var(--muted)">/ 60</div>
+<div style="position:absolute; left:100px; top:448px; font-size:24px; font-weight:800; color:var(--navy)">도구 고르기 루프</div><div style="position:absolute; left:100px; top:486px; font-size:18px; color:var(--muted)">LLM 켬 · 모름 11</div><div style="position:absolute; left:400px; top:440px; width:900px; height:70px; background:#EFEBE4"></div><div style="position:absolute; left:400px; top:440px; width:660px; height:70px; background:var(--blue)"></div><div style="position:absolute; left:1076px; top:446px; width:70px; font-size:44px; font-weight:800; color:var(--blue)">44</div><div style="position:absolute; left:1136px; top:464px; font-size:24px; font-weight:700; color:var(--muted)">/ 60</div>
+<div class="card" style="left:1440px; top:300px; width:380px; height:240px;"><div class="n">판정 방법</div><p>문항마다 정한 근거 낱말이 답 · 인용 원문에 다 들어 있으면 ‘맞음’ (코드 채점)</p><p style="font-size:17px; color:var(--muted)">사람 확인 전 · 2026.11.26</p></div>
+<div class="card" style="left:100px; top:590px; width:1720px; height:120px; display:flex; align-items:center; gap:40px;"><div class="n" style="flex:none">LLM 판정 (held-out)</div><p style="margin:0; font-size:23px">지어낸 숫자 · 업체 추천 · 하자 단정 <b style="color:var(--blue)">0건</b>, 문장마다 근거 받침 <b style="color:var(--blue)">41/41</b> (판정자 2명)</p></div>
+<div class="row" style="top:760px;"><strong>약점</strong>처음 보는 질문은 근거 찾기가 숙제 → 의미 검색 · 공종별 공공 자료 보강</div>
+<div class="src">자료: evaluation/floor/agent_eval.md (마루 에이전트 브랜치, 2026.11.26) · docs/v3/verification/agents-final.md (2026.11.19) · 담당자 확인 전 초안</div>
+<div class="page">e47</div></body></html>

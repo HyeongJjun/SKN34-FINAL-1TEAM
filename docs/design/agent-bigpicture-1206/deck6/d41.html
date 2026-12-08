@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>d41</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">06&nbsp; 데이터&nbsp; |&nbsp; 견적서 한 장</div><h1>견적서 한 장 → 줄 단위로</h1><div class="lead">업체마다 다르게 쓴 견적을 같은 품목 줄로 맞춤</div>
+
+<div class="lab" style="left:100px; top:262px;">업체 엑셀 그대로 (강북구 43평 도배, 주소는 뺌)</div>
+<div class="t" style="left:100px; top:300px; width:880px; grid-template-columns: 410px 120px 100px 90px 160px;"><div class="h">업체가 쓴 내용</div><div class="h r">단가</div><div class="h r">수량</div><div class="h">단위</div><div class="h">비고</div><div class="" style="font-size:18px">퍼티작업(사전퍼티 또는 밑작업)</div><div class="r">20,000</div><div class="r">43.0</div><div class="">평</div><div class=""></div><div class="hl" style="font-size:18px">실크벽지 {LX디마망 포티스)</div><div class="r hl">21,000</div><div class="r hl">-</div><div class="hl">평</div><div class="hl">고객선택</div><div class="hl" style="font-size:18px">실크벽지(LX디아망or개나리프리모)</div><div class="r hl">15,000</div><div class="r hl">-</div><div class="hl">평</div><div class="hl">고객선택</div><div class="" style="font-size:18px">실크벽지(LX베스띠 or 개나리 로하스)</div><div class="r">9,500</div><div class="r">110.0</div><div class="">평</div><div class=""></div><div class="" style="font-size:18px">부자재(풀,부직포,네바리,실리콘 등)</div><div class="r">13,000</div><div class="r">43.0</div><div class="">평</div><div class=""></div><div class="" style="font-size:18px">인건비</div><div class="r">300,000</div><div class="r">9.0</div><div class="hl">ML</div><div class=""></div><div class="" style="font-size:18px">식대</div><div class="r">15,000</div><div class="r">9.0</div><div class="">개</div><div class=""></div><div class="" style="font-size:18px">운송비</div><div class="r">30,000</div><div class="r">1.0</div><div class="">대</div><div class=""></div></div>
+<div class="lab" style="left:100px; top:760px; font-size:19px; color:#8A3B12">고른 등급 없는 줄 · 업체마다 다른 단위(‘ML’)</div>
+<svg width="1920" height="1080" style="z-index:5"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#82725F"/></marker></defs><g stroke="#82725F" stroke-width="2" fill="none"><line x1="995" y1="520" x2="1050" y2="520" marker-end="url(#a)"/></g></svg>
+<div class="lab" style="left:1065px; top:262px;">줄로 맞춘 뒤 (품목 코드 · 원 단위 정수)</div>
+<div class="t" style="left:1065px; top:300px; width:755px; grid-template-columns: 100px 185px 145px 125px 200px;"><div class="h">코드</div><div class="h">품목</div><div class="h r">단가</div><div class="h r">수량</div><div class="h r">금액</div><div class="k">1201</div><div>퍼티 작업</div><div class="r">20,000</div><div class="r">43 평</div><div class="r">860,000</div><div class="k">1204</div><div>실크 벽지</div><div class="r">9,500</div><div class="r">110 평</div><div class="r">1,045,000</div><div class="k">1205</div><div>부자재</div><div class="r">13,000</div><div class="r">43 평</div><div class="r">559,000</div><div class="k">1206</div><div>인건비</div><div class="r">300,000</div><div class="r">9 품</div><div class="r">2,700,000</div><div class="k">1207</div><div>식대</div><div class="r">15,000</div><div class="r">9 개</div><div class="r">135,000</div><div class="k">1208</div><div>운송비</div><div class="r">30,000</div><div class="r">1 대</div><div class="r">30,000</div></div>
+<div style="position:absolute; left:1065px; top:660px; width:755px; height:56px; border-bottom:2px solid var(--navy); display:flex; align-items:center; justify-content:space-between; padding:0 16px; font-size:23px; font-weight:800; color:var(--navy)"><span>도배 소계</span><span>5,329,000원 · 부가세 별도</span></div>
+<div class="lab" style="left:1065px; top:730px; font-size:19px">고객 선택 2줄은 ‘고를 수 있는 줄’로 따로 둠</div>
+<div class="row" style="top:872px;"><strong>왜 줄로</strong>견적서 모양 · 품목 이름 · 단위가 업체마다 다름 → 같은 코드 줄끼리 모아야 235건 중앙값 · ‘시장보다 몇 %’ 비교가 됨</div>
+<div class="src">자료: data/market_quotes/seoul12_2026 · backend/app/refprice/market_book.py (dev, 2026.12.03)</div>
+<div class="page">d41</div></body></html>

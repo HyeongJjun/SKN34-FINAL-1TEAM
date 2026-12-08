@@ -1,0 +1,23 @@
+/* 발표자료 23쪽 다이어그램 시안 공용 (덱 색 · 글꼴 그대로) */
+:root {
+  --bg: #F8F5ED;
+  --ink: #1C1C1E;
+  --brown: #615442;
+  --sub: #625C53;
+  --mute: #8F877B;
+  --line: #D9D2C6;
+  --soft: #F3F0EC;
+  --gold: #C8952B;
+  --mok: #615442;
+  --maru: #9A7B55;
+  --dobae: #C8952B;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1600px; height: 900px; background: var(--bg); font-family: "Noto Sans KR", sans-serif; color: var(--ink); word-break: keep-all; }
+.slide { position: relative; width: 1600px; height: 900px; padding: 44px 84px 0; }
+.eyebrow { font-size: 18px; color: var(--sub); letter-spacing: .02em; }
+.eyebrow::before { content: ""; display: block; width: 48px; height: 2px; background: var(--brown); margin-bottom: 12px; }
+h1 { font-size: 46px; font-weight: 800; margin-top: 4px; letter-spacing: -.01em; }
+.lead { font-size: 23px; font-weight: 700; color: var(--brown); margin-top: 18px; }
+.foot { position: absolute; left: 84px; right: 84px; bottom: 44px; border-top: 1px solid var(--line); padding-top: 12px; text-align: right; font-size: 16px; color: var(--sub); }
+.tag { display: inline-block; font-size: 13px; font-weight: 700; color: var(--mute); letter-spacing: .04em; }

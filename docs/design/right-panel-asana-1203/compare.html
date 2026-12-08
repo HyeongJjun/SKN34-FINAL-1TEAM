@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><title>진행 패널(Asana식) 시안</title><style>@page{size:A3 landscape;margin:8mm}body{font-family:'Pretendard','Malgun Gothic',sans-serif;font-size:13px;margin:16px;line-height:1.5;color:#111827}h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:18px 0 6px}.note{color:#6b7280;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}figure{margin:0}figure img{width:100%;border:1px solid #d1d5db}figcaption{font-weight:700;margin-bottom:4px}figcaption span{font-weight:400;color:#4b5563}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d1d5db;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f4f6}.rec{background:#eff6ff}.pb{page-break-before:always}</style>
+<h1>오른쪽 '진행' 패널 — Asana식 · 성민 v4 바탕</h1>
+<p class=note>바탕 = 성민 v4(3400, sungmin/feat-v4-secretary) 공사 화면 · 기준 = 12/3 병합 #304(공정별 3곳 · 체크리스트 맞춘 수, 실측 하루 몰기, 공사 날짜 한 축 · 한 번에 수락) · 1440×900 · 업체 · 금액은 3800 시연과 같은 예시</p>
+<div class=grid>
+<figure><figcaption>지금 3800 <span>— 검은 '지금 할 일' + 머리 띠 진행 막대 + 대화 공정 칩: 같은 말 3번, 공정 카드 3장이 똑같이 보임</span></figcaption><img src=ui1201-now.png></figure>
+<figure><figcaption>성민 v4 지금 <span>— 조용한 회색 보드(우리 집 · 금액 · 업체 · 기간 · 서류) + 얇은 7칸 띠. '무엇을 해야 하는지'는 안 보임</span></figcaption><img src=v4-now.png></figure>
+</div>
+<h2>참고: Asana — 왼쪽 AI 대화, 오른쪽 workflow(맨 위 결과 줄 + ✓ 단계 · 누가 · 언제)</h2>
+<img src=asana.png style="width:46%;border:1px solid #d1d5db">
+<div class=pb></div>
+<h1>시안 ①~③ (같은 패널이 단계마다 바뀌는 모습)</h1>
+<div class=g3>
+<figure><figcaption>① 업체 담기 <span>공정마다 ●○○ 3칸 · 맞춘 수는 대화 카드</span></figcaption><img src=m1.png></figure>
+<figure><figcaption>② 실측 날짜 <span>재재가 하루에 몰고, 패널 맨 위가 '수락'</span></figcaption><img src=m2.png></figure>
+<figure><figcaption>③ 공사 날짜 <span>한 축 · 겹침 없음 → 한 번에 수락</span></figcaption><img src=m3.png></figure>
+</div>
+<h2>정리 — 검은 버튼 · 진행 표시를 어떻게</h2>
+<table>
+<tr><th>무엇</th><th>지금 3800</th><th class=rec>시안</th><th>까닭</th></tr>
+<tr><td>검은 '지금 할 일' 상자</td><td>패널 맨 위 큰 검은 상자 + 머리 띠 오른쪽 파란 단추(같은 말 두 번)</td><td class=rec>없앰. Asana의 맨 위 결과 줄 자리에 <b>연한 파랑 한 줄 '지금 · ○○' + 단추 하나</b>. 다 끝나면 초록 ✓ 줄</td><td>검은 상자는 화면에서 가장 무거워 대화보다 먼저 눈에 들어옴(멘토 11/20: 비서가 주). 한 줄이면 패널 위에 붙어 '지금'만 알려 줌</td></tr>
+<tr><td>머리 진행 막대</td><td>'도배 진행 3/8' 두꺼운 8칸 + 대화 안 '목공 3/8 · 마루 3/8 · 도배 3/8' 알약</td><td class=rec>성민 v4 얇은 7칸 띠로 되돌림. 공사 전체 기준 한 줄(예: '업체 · 3개 공정 고르는 중')</td><td>공정별 숫자는 패널 타임라인 '지금' 줄 안에만. 같은 진행을 세 곳에서 따로 세지 않음</td></tr>
+<tr><td>공정별 진행</td><td>공정마다 카드(3/8 막대) — 공정이 늘면 길어짐</td><td class=rec>타임라인은 <b>공사 단계</b>로 한 줄, 공정은 '지금' 단계 안 하위 줄(공정당 30px)</td><td>공정이 16개여도 단계 수(7)는 그대로. 공정은 지금 단계에서만 펼침(멘토 11/30 확장성)</td></tr>
+<tr><td>누가 했는지</td><td>없음</td><td class=rec>✓ 줄마다 '재재 · 나 · 재재 제안' 표시와 날짜</td><td>재재가 한 일(순서 정리 · 하루 몰기)이 보여야 비서 효과가 보임 — 발표 때 설명하기 쉬움</td></tr>
+<tr><td>할 일 체크</td><td>패널 안 체크박스(이 기기에만 저장)</td><td class=rec>패널에서 뺌. 재재가 그 단계 대화 카드에서 묻고, 끝나면 ✓ 줄로 남김</td><td>패널은 '기록 + 지금 할 일 하나'만. 체크가 서버에 없어 다른 기기에서 사라지는 문제도 없앰</td></tr>
+<tr><td>금액 · 기간 · 서류</td><td>패널 아래 큰 상자</td><td class=rec>성민 v4 보드 내용을 맨 아래 칸 3개로(누르면 v4처럼 카드 자리로 열기)</td><td>v4 보드 장점(자세히로 바로 가기)은 살리고 자리는 줄임</td></tr>
+</table>

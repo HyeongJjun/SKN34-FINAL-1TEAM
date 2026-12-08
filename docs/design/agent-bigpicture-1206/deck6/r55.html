@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>r55</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../deck4/deck.css">
+<style>
+.row { position: absolute; left: 100px; width: 1720px; height: 66px; background: var(--pale); display: flex; align-items: center; gap: 26px; padding: 0 32px; font-size: 23px; color: var(--text); }
+.row strong { color: var(--blue); font-weight: 800; flex: none; width: 120px; }
+.lab { position: absolute; font-size: 21px; font-weight: 800; color: var(--muted); }
+.t { position: absolute; display: grid; border-top: 2px solid var(--navy); }
+.t > div { padding: 0 16px; height: 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 21px; color: var(--text); white-space: nowrap; }
+.t .h { font-weight: 800; color: var(--navy); font-size: 19px; background: var(--pale); }
+.t .r { justify-content: flex-end; }
+.t .hl { background: #F1E6D6; color: #8A3B12; font-weight: 700; }
+.t .k { font-weight: 800; color: var(--navy); }
+.big { position: absolute; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; padding: 26px 30px; }
+.big .n { font-size: 96px; font-weight: 800; color: var(--blue); letter-spacing: -2px; line-height: 1.1; }
+.big .m { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 8px; }
+.big .s { font-size: 20px; color: var(--text); margin-top: 6px; line-height: 1.45; }
+.big .sep { height: 1px; background: var(--line); margin: 22px 0 16px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">07&nbsp; 성능 평가&nbsp; |&nbsp; 지식 검색 결과</div><h1>의미 검색을 더하니 hit@5 0.593 → 0.741</h1><div class="lead">held-out 30문항 한 번 측정, 공정별로 모두 오름</div>
+
+<div class="big" style="left:100px; top:280px; width:580px; height:480px;">
+  <div class="m" style="margin-top:0">hit@5</div>
+  <div class="n" style="font-size:84px">0.741</div>
+  <div class="s">키워드만 <b style="color:var(--navy)">0.593</b> → 키워드 + 의미 검색 <b style="color:var(--blue)">0.741</b></div>
+  <div class="sep"></div>
+  <div class="s">맞는 근거가 위 5개 안에 들어온 비율<br>질문 90개 중 held-out 30문항, 한 번 측정</div>
+</div>
+<div class="lab" style="left:760px; top:272px;">공정별 hit@5 (held-out)</div>
+<div style="position:absolute; left:1440px; top:270px; width:22px; height:22px; background:#BEB5A8"></div><div style="position:absolute; left:1470px; top:266px; font-size:19px; color:var(--muted)">키워드만</div>
+<div style="position:absolute; left:1590px; top:270px; width:22px; height:22px; background:var(--blue)"></div><div style="position:absolute; left:1620px; top:266px; font-size:19px; color:var(--muted)">+ 의미 검색</div>
+<div style="position:absolute; left:760px; top:352px; font-size:26px; font-weight:800; color:var(--navy)">도배</div><div style="position:absolute; left:900px; top:330px; width:492px; height:40px; background:#BEB5A8"></div><div style="position:absolute; left:1404px; top:332px; font-size:22px; color:var(--muted)">0.600</div><div style="position:absolute; left:900px; top:378px; width:656px; height:40px; background:var(--blue)"></div><div style="position:absolute; left:1568px; top:380px; font-size:22px; font-weight:800; color:var(--blue)">0.800</div><div style="position:absolute; left:760px; top:482px; font-size:26px; font-weight:800; color:var(--navy)">목공</div><div style="position:absolute; left:900px; top:460px; width:328px; height:40px; background:#BEB5A8"></div><div style="position:absolute; left:1240px; top:462px; font-size:22px; color:var(--muted)">0.400</div><div style="position:absolute; left:900px; top:508px; width:410px; height:40px; background:var(--blue)"></div><div style="position:absolute; left:1322px; top:510px; font-size:22px; font-weight:800; color:var(--blue)">0.500</div><div style="position:absolute; left:760px; top:612px; font-size:26px; font-weight:800; color:var(--navy)">공통</div><div style="position:absolute; left:900px; top:590px; width:703px; height:40px; background:#BEB5A8"></div><div style="position:absolute; left:1615px; top:592px; font-size:22px; color:var(--muted)">0.857</div><div style="position:absolute; left:900px; top:638px; width:820px; height:40px; background:var(--blue)"></div><div style="position:absolute; left:1732px; top:640px; font-size:22px; font-weight:800; color:var(--blue)">1.000</div>
+<div class="row" style="top:872px;"><strong>보조 지표</strong>hit@1 0.296 → 0.407 · MRR 0.599 → 0.647 · nDCG@5 0.366 → 0.459</div>
+<div class="src">자료: evaluation/rag/README.md (2026.11.13, 질문 90 중 held-out 30)</div>
+<div class="page">r55</div></body></html>

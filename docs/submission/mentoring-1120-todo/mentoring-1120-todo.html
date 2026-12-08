@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 11-20 멘토링 피드백 할 일</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #1d2330; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1d5bd6; color: #12347a; }
+  .sub { color: #5b6475; font-size: 9.5pt; margin-bottom: 14px; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.3pt; }
+  th, td { border: 1px solid #cfd6e3; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #eef3fc; font-weight: 700; }
+  tr { page-break-inside: avoid; }
+  .box { border: 1px solid #cfd6e3; background: #f7f9fd; border-radius: 6px; padding: 10px 14px; margin: 8px 0 12px; }
+  .box.blue { border-color: #1d5bd6; background: #f0f5ff; }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 1px 7px; border-radius: 10px; background: #e3e8f2; color: #3a4357; white-space: nowrap; }
+  .tag.m { background: #dff3e6; color: #1b6b3a; }
+  .tag.p { background: #e8e3fb; color: #4b3a9a; }
+  .tag.t { background: #fff2d6; color: #8a5a00; }
+  .pb { page-break-before: always; }
+  .small { font-size: 8.8pt; color: #5b6475; }
+  .avoid { page-break-inside: avoid; }
+  td.n { text-align: center; font-weight: 700; color: #12347a; }
+</style>
+</head>
+<body>
+
+<h1>11/20 멘토링 피드백 할 일</h1>
+<div class="sub">2026-11-21 작성, 임형준 (AI 상담, 에이전트 담당), 기준: 노션 "11/20" 멘토링 기록</div>
+
+<div class="box blue">
+  <b>요약</b>
+  <ul>
+    <li>피드백 핵심 3가지: AI를 옆 칸 채팅이 아닌 "인테리어 비서"로 주 화면에 둘 것, 개선은 평가로 증명할 것, 도배 단일 공정으로 범위를 줄일 것</li>
+    <li>새 에이전트를 만들지 않고 v3의 기존 카드 구조에 "행동(도구)"을 얹는 방향</li>
+    <li>일정: 11/25 동작 시연, 11/27 도배 시나리오 완성과 기능 동결, 12/8 최종 발표</li>
+  </ul>
+  <div class="small">표기: <span class="tag m">멘토</span> 멘토가 직접 말한 것, <span class="tag p">제안</span> 구현 방향으로 잡은 것, <span class="tag t">팀 결정</span> 합의가 먼저 필요한 것</div>
+</div>
+
+<h2>1. 화면 (UI, UX)</h2>
+<table>
+  <tr><th style="width:36%">피드백</th><th>할 일</th></tr>
+  <tr><td><span class="tag m">멘토</span> AI 채팅이 오른쪽 옆 칸이라 보조처럼 보임</td><td>비서를 가운데 주 화면으로 배치, 표준견적서와 업체 목록 같은 수동 화면은 옆 또는 아래 시트로 이동 <span class="tag t">팀 결정</span></td></tr>
+  <tr><td><span class="tag m">멘토</span> 채팅 안에서 카드와 버튼으로 진행</td><td>표준견적서 요약 카드, 업체 가견적 카드 추가. 실측 초안 카드의 "보내기"를 채팅 안에서 바로 실행</td></tr>
+  <tr><td><span class="tag m">멘토</span> LLM 대기 중에도 다른 탐색 가능</td><td>비서 패널을 프로젝트 레이아웃에 한 번만 두어 페이지를 옮겨도 대화와 진행 중 요청 유지</td></tr>
+  <tr><td><span class="tag m">멘토</span> 진입 문구 "표준견적서 받기"가 어색함</td><td>"인테리어 시작하기"류로 변경</td></tr>
+  <tr><td><span class="tag m">멘토</span> Pickle 앱 참고</td><td>화면을 열면 비서가 먼저 다음 할 일을 제안. 할 일은 코드가 프로젝트 단계로 고르고 문장은 정해진 글 사용 (LLM 비용 없음)</td></tr>
+</table>
+
+<h2>2. 에이전트 기능</h2>
+<table>
+  <tr><th style="width:36%">피드백</th><th>할 일</th></tr>
+  <tr><td><span class="tag m">멘토</span> 비서처럼 대신 해 주기</td><td>화면 도구: 고객이 한 줄로 말하면 평형, 등급, 거주 여부 칸이 채워지고 고객은 확인만 누름. 모델은 값만 내고 입력은 화면 코드가 수행</td></tr>
+  <tr><td><span class="tag m">멘토</span> 채팅에만 얽매이지 말 것</td><td><span class="tag p">제안</span> 견적 비교 리포트: 업체 견적서가 도착하면 표준견적서와의 차이를 자동 정리. 1차는 업체가 적은 칸(금액, 기간)만 비교</td></tr>
+  <tr><td><span class="tag m">멘토</span> 중개 과정 자동화</td><td><span class="tag p">제안</span> 업체에 대신 물어보기: 질문 초안, 고객 승인, 채팅 발송, 답 요약 순서. 전화는 같은 흐름의 채널 추가로 발표 로드맵에만 기재</td></tr>
+  <tr><td><span class="tag p">제안</span> 구조</td><td>역할(가이드, 공종, 견적 설명, 일정)은 유지하고 도구를 따로 추가. 명령 갈래에서만 LLM 사용 <span class="tag t">팀 결정</span></td></tr>
+  <tr><td>지킬 규칙</td><td>제출, 확정, 발송은 고객이 누른 버튼으로만 실행. 금액과 기간은 계산 엔진 결과만 표시</td></tr>
+</table>
+
+<h2 class="pb">3. 평가</h2>
+<table>
+  <tr><th style="width:36%">피드백</th><th>할 일</th></tr>
+  <tr><td><span class="tag m">멘토</span> "가독성이 좋아졌다"는 증명이 아님</td><td>평가 기준을 글로 정의 (예: 쉬운 말, 근거 제시, 다음 행동 안내, 금액 정확성)</td></tr>
+  <tr><td><span class="tag m">멘토</span> 데이터셋은 팀이 직접 작성</td><td>도배 시나리오 질문 세트 작성, 기한은 다음 주</td></tr>
+  <tr><td><span class="tag m">멘토</span> 채점은 LLM 판정</td><td>판정 지시문과 채점 스크립트 정리 (<code>evaluation/v3/judge_packs</code> 작업의 연장)</td></tr>
+  <tr><td><span class="tag m">멘토</span> 개선을 숫자로 증명</td><td>기능을 바꾸기 전에 기준 점수를 먼저 측정하고, 바꾼 뒤 같은 세트로 다시 측정해 비교표 작성</td></tr>
+</table>
+
+<h2>4. 범위 (MVP)</h2>
+<table>
+  <tr><th style="width:36%">피드백</th><th>할 일</th></tr>
+  <tr><td><span class="tag m">멘토</span> 도배 단일 공정에 집중</td><td>목공 등 다른 공정은 시연 흐름에서 제외</td></tr>
+  <tr><td><span class="tag m">멘토</span> 업체는 1~2곳이면 충분</td><td>시연용 업체 데이터 1~2곳 준비</td></tr>
+  <tr><td><span class="tag m">멘토</span> 불필요한 입력 제거 (자재 사입 등)</td><td>입력 항목을 도배 견적 계산에 실제로 쓰는 것만 남김</td></tr>
+</table>
+
+<h2 class="pb">5. 작업 순서</h2>
+<p class="small">앞 단계가 끝나야 다음 단계가 의미 있는 순서로 배치. 1번(기준 점수)을 기능 변경보다 먼저 두는 이유: 바꾼 뒤에는 "바꾸기 전" 점수를 다시 잴 수 없음.</p>
+<table>
+  <tr><th style="width:5%">#</th><th style="width:27%">작업</th><th>내용</th><th style="width:15%">담당</th><th style="width:12%">목표</th></tr>
+  <tr><td class="n">0</td><td>팀 합의</td><td>비서 주 화면 배치, 명령 갈래 LLM 사용 여부, 입력에서 뺄 항목 확정</td><td>팀</td><td>11/23</td></tr>
+  <tr><td class="n">1</td><td>평가 기준과 기준 점수</td><td>평가 기준 정의, 도배 질문 초안 20~30개, 현재 상태로 LLM 판정 1회 실행</td><td>형준</td><td>11/23</td></tr>
+  <tr><td class="n">2</td><td>입력 줄이기와 진입 문구</td><td>자재 사입 등 불필요 입력 제거, "인테리어 시작하기"로 문구 변경</td><td>성민, 형준</td><td>11/24</td></tr>
+  <tr><td class="n">3</td><td>비서 첫 인사</td><td>프로젝트 단계별 다음 할 일 카드를 서버가 먼저 제공</td><td>형준</td><td>11/24</td></tr>
+  <tr><td class="n">4</td><td>채팅 안 입력</td><td>화면 도구로 평형, 등급, 거주 여부 채우기와 확인 버튼</td><td>형준, 성민</td><td>11/25 오전</td></tr>
+  <tr><td class="n">5</td><td>시연 리허설</td><td>도배 한 줄기를 처음부터 끝까지 로컬에서 2회 이상 실행</td><td>팀</td><td>11/25</td></tr>
+  <tr><td class="n">6</td><td>채팅 안 카드</td><td>표준견적서 요약 카드, 업체 가견적 카드, 실측 초안 "보내기" 실행</td><td>형준, 성민</td><td>11/26</td></tr>
+  <tr><td class="n">7</td><td>비서 주 화면 배치</td><td>패널을 프로젝트 레이아웃으로 올리고 수동 화면을 시트로 이동</td><td>성민</td><td>11/27</td></tr>
+  <tr><td class="n">8</td><td>평가 데이터셋 완성</td><td>질문 세트 확정, 팀 검수, dev와 held-out 2:1 분할</td><td>형준, 팀</td><td>11/27</td></tr>
+  <tr><td class="n">9</td><td>기능 동결과 QA</td><td>도배 시나리오 전체 점검, 버그 수정만 진행</td><td>팀</td><td>11/27 이후</td></tr>
+  <tr><td class="n">10</td><td>견적 비교 리포트</td><td>견적 도착 시 worker가 표준견적서와 차이 설명 생성 (칸 비교)</td><td>형준</td><td>12/2</td></tr>
+  <tr><td class="n">11</td><td>개선 비교표와 발표 자료</td><td>같은 세트로 재측정, 전후 비교표, 로드맵(업체에 대신 물어보기, 전화 채널)</td><td>형준, 팀</td><td>12/5</td></tr>
+</table>
+
+<div class="box avoid">
+  <b>확인 필요</b>
+  <ul>
+    <li>시연과 동결 날짜의 요일: 기록에는 11/25(화), 11/27(목)로 적혀 있으나 달력으로는 11/25가 수요일, 11/27이 금요일. 날짜와 요일 중 어느 쪽이 맞는지 확인 필요</li>
+    <li>3~4번은 다른 작업 세션에서 이미 시작했을 수 있어 중복 여부 확인 후 한쪽에서만 진행</li>
+    <li>목표 날짜와 담당은 초안이며 0번 합의에서 조정</li>
+    <li>10번에서 견적서 파일(PDF, 사진) 읽기는 "숫자는 계산 엔진 결과만 표시" 규칙과 관련되어 별도 합의 뒤 진행</li>
+  </ul>
+</div>
+
+</body>
+</html>

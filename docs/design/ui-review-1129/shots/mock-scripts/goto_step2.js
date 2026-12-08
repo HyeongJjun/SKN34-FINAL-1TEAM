@@ -1,0 +1,12 @@
+const w=ms=>new Promise(r=>setTimeout(r,ms));
+const setv=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))};
+document.querySelector('.mk-pick').click();await w(500);
+let dl=[...document.querySelectorAll('dialog[open]')].pop();
+dl.querySelector('input[value=seoul]').click();await w(300);
+[...dl.querySelectorAll('input')].find(i=>i.value==='seoul/노원구').click();await w(200);
+[...dl.querySelectorAll('button')].find(b=>b.innerText.trim()==='선택').click();await w(400);
+setv(document.querySelector('.mk-area input'),'84.9');await w(200);
+[...document.querySelectorAll('.mk-chips label')].find(l=>l.innerText.includes('살면서')).click();await w(200);
+[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='다음').click();await w(900);
+const part=[...document.querySelectorAll('label')].find(l=>l.innerText.trim()==='부분');if(part)part.click();await w(500);
+document.querySelectorAll('[class]').forEach(e=>{for(const c of [...e.classList]){const m=c.match(/__([A-Za-z0-9]+)$/);if(m)e.classList.add('mk-'+m[1])}});

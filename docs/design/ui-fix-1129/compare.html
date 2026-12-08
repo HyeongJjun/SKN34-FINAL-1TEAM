@@ -1,0 +1,106 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>고객 화면 UI/UX 수정 전 · 후 (2026-11-29)</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6eb;--text:#1b1f24;--mute:#5b6470;--red:#b42318;--green:#067647}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:24px 20px 40px}h1{font-size:20px;margin:0 0 2px}.lead{color:var(--mute);margin:0 0 4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.meta span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:12.5px;color:var(--mute)}
+.case{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px;break-inside:avoid;page-break-inside:avoid}
+.case+.case{page-break-before:always;break-before:page}
+h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.no{display:inline-grid;place-items:center;min-width:30px;height:24px;padding:0 6px;border-radius:12px;background:var(--text);color:#fff;font-size:12.5px}
+.tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:#eef2f7;color:var(--mute)}
+.file{margin:0 0 10px 40px;color:var(--mute);font:12px/1.5 ui-monospace,Consolas,monospace}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
+.pair{display:grid;grid-template-columns:repeat(2,205px);gap:16px}
+.pair.web{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair.web img{max-height:360px;object-fit:cover;object-position:top}
+figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+figcaption{font-size:13px;font-weight:700}figcaption.b{color:var(--red)}figcaption.a{color:var(--green)}
+figure img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+.changes{display:flex;flex-direction:column;gap:10px}
+.changes div{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.changes h3{font-size:12.5px;margin:0 0 4px}.changes .x h3{color:var(--red)}.changes .o h3{color:var(--green)}
+.web-changes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+ul{margin:0;padding-left:18px}li{margin:1px 0;font-size:13px}
+.note{color:var(--mute);font-size:12.5px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f5f8}
+@media print{body{background:#fff}main{max-width:none;padding:0 4px}@page{size:A4 landscape;margin:8mm}}
+</style></head><body><main>
+<h1>고객 화면 UI/UX 수정 전 · 후</h1>
+<p class="lead">왼쪽 = dev 지금 화면(3000), 오른쪽 = 실제로 고친 코드(3200). 같은 고객 · 같은 공사 · 같은 너비로 찍음</p>
+<div class="meta"><span>기준 dev fd09a305 (#244)</span><span>브랜치 fix-ui-audit-1129 (커밋 안 함)</span><span>폰 360 · 웹 1280</span><span>범위: ui-review-1129/issues.md 이슈 1~3 + 11/29 점검 8개 + 실측 달력</span></div>
+
+<section class="case"><h2><span class="no">1</span>재재 화면(폰): 화면 높이 고정 · 답 모양 · 입력 칸 <span class="tag">이슈 1 · 점검 2 · 3 · 4</span></h2>
+<p class="file">secretary/ProjectFlow.tsx · PastAnswer.tsx(새 파일) · flow.module.css</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/01-assistant-phone-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/01-assistant-phone-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>페이지 전체가 스크롤, '4/8 · 내 도배 플랜' 띠가 위로 사라짐</li><li>답에 <code>[목공]</code> · <code>[도배]</code> · '업체에:'가 글자 그대로</li><li>입력 칸 예시 문구 둘째 줄이 반만 보임</li><li>들어오면 단추가 '대화 불러오는 중'으로 바뀜</li><li>입력 칸 아래 백과 칩 줄이 한 줄 더</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>화면 높이 고정, 대화 칸 안에서만 스크롤. 플랜 띠 · 입력 칸 늘 보임</li><li>공정은 파란 배지, '업체에:' 줄은 '업체에 물어볼 말' 회색 상자</li><li>예시 문구 '궁금한 걸 물어보세요' 한 줄</li><li>단추 글은 '보내기' 그대로, 불러오는 중은 대화 칸 안 한 줄</li><li>아래 백과 칩 줄 뺌(위 추천 질문 줄만)</li></ul></div></div></div>
+<p class="note">불러오는 동안 보내기를 막는 동작은 그대로임(답 엇갈림 방지). 글만 바꿈.</p></section>
+
+<section class="case"><h2><span class="no">2</span>재재 화면(웹): 단계 한 번만 · 대화만 스크롤 · 할 일 이름 <span class="tag">이슈 1 · 점검 7</span></h2>
+<p class="file">secretary/Plan.tsx · flow.module.css · visit/band.ts · lib/api/project.ts</p>
+<div class="pair web"><figure><figcaption class="b">전</figcaption><img src="shots/02-assistant-web-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/02-assistant-web-after.jpg"></figure></div>
+<div class="web-changes changes"><div class="x"><h3>전</h3><ul><li>위 띠 8단계 + 오른쪽 플랜 1~8 동그라미 = 두 번</li><li>플랜 높이를 숫자(64px · 61px)로 박아 띠 높이와 안 맞음</li><li>같은 일을 '날짜 고르기' · '실측 반나절 고르기' · '집에 계실 반나절'로 다르게 부름</li><li>'업체에 연락할 차례예요' 카드와 '날짜 고르기'가 같이 보임</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>웹에서 동그라미 줄 숨김, 패널 제목 옆 ‹ › 로 단계 이동(폰은 그대로)</li><li>화면 높이 = 100dvh − 머리 · 띠 높이 토큰, 채팅과 플랜이 따로 스크롤</li><li>위 띠 · 패널 제목 · 채팅 카드 단추 모두 '실측 날짜 고르기'</li><li>할 일 문구 '실측 날짜를 정하는 중이에요 · 도배'(서버 schedule.service)</li></ul></div></div></section>
+
+<section class="case"><h2><span class="no">3</span>실측 달력 <span class="tag">사용자 요청 · 이슈 3</span></h2>
+<p class="file">visit/HalfCalendar.tsx · HalfCalendar.module.css(재재 보드 · 실측 요청 카드 둘 다 이 달력)</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/03-calendar-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/03-calendar-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>일요일 칸이 테두리 없는 '29 · 6 · 13'만 있어 주 번호처럼 보임</li><li>'11.30 · 12.1 · 1.1'(월.일)과 '2 · 3'(날짜만)이 섞임</li><li>몇 월인지 머리가 없음</li><li>모든 날에 파란 점 → 점이 뜻이 없음</li><li>토요일 색 구분 없음</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>달마다 '11월 · 12월' 머리, 칸에는 날짜 숫자만</li><li>요일 머리 한 번(맨 위), 1일 앞은 빈칸으로 요일 맞춤</li><li>고를 수 있는 날 = 테두리 칸, 못 고르는 날 = 흐린 숫자</li><li>점 뺌. 반나절 하나만 남은 날에만 '오전' / '오후' 작게</li><li>일요일 빨강 · 토요일 파랑, 고른 날 아래 오전/오후 단추 칸은 옅은 파랑 바탕</li></ul></div></div></div>
+<p class="note">고를 수 있는 날 · 반나절은 여전히 서버 값 그대로(화면은 요일 자리만 맞춤).</p></section>
+
+<section class="case"><h2><span class="no">4</span>내 공사 카드 <span class="tag">이슈 3 · 점검 1</span></h2>
+<p class="file">my/ProjectCards.tsx · my/text.ts · backend schedule/service.py(할 일 문구)</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/04-my-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/04-my-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>'업체에 연락할 차례예요 · 연락처 보기'와 업체 줄 '날짜 고를 차례'가 동시에</li><li>단계는 실측인데 큰 단추는 연락처</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>할 일 문구 '실측 날짜를 정하는 중이에요 · 도배'</li><li>고객 차례 업체가 있으면 큰 단추 하나 '정담도배 실측 날짜 고르기'</li><li>업체 줄 칩은 짧게 '날짜 고를 차례' 유지(길면 왼쪽 글이 세 줄로 밀림)</li></ul></div></div></div></section>
+
+<section class="case"><h2><span class="no">5</span>채팅 목록 <span class="tag">이슈 3 · 점검 5</span></h2>
+<p class="file">thread/ThreadList.tsx · backend thread(repository · service · schemas: project_label 추가) · schema.d.ts(gen:api)</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/05-chat-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/05-chat-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>글 없는 대화는 업체 이름만 → 줄 높이 들쭉날쭉</li><li>같은 업체가 여러 줄인데 어느 공사 대화인지 없음</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>이름 옆 '· 노원구 · 도배'(고객 화면만, 업체 화면엔 안 줌)</li><li>글이 없으면 '아직 대화 없음'</li></ul></div></div></div>
+<p class="note">시험 공사가 모두 노원구 도배라 이름표가 같아 보임. 공사 id 없이 만든 옛 대화 한 줄은 이름표 없음.</p></section>
+
+<section class="case"><h2><span class="no">6</span>믿집 백과(폰) <span class="tag">이슈 3 · 점검 6</span></h2>
+<p class="file">guide/guide.module.css</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/06-guide-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/06-guide-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>2열이라 '견적서 / 읽기' · '자주 묻는 / 질문'처럼 제목이 꺾임</li><li>설명이 2~3줄로 쪼개짐</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>480px 아래는 1열, 제목 · 설명 한 줄씩</li><li>낱말 중간 줄바꿈 막음(keep-all). 웹은 그대로</li></ul></div></div></div></section>
+
+<section class="case"><h2><span class="no">7</span>홈 <span class="tag">점검 8</span></h2>
+<p class="file">app/page.tsx · home/home.module.css</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/07-home-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/07-home-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>진행 중 공사가 있는데 바로 아래 '견본 21평 407만 원'</li><li>내 금액(492만 8,000원)과 다른 숫자가 나란히</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>진행 중 공사가 있으면 견본 대신 '내 표준견적서' 칸(공사 이름 + 표준견적서 보기)</li><li>금액은 넣지 않음(홈에서 따로 불러오지 않음)</li><li>공사가 없는 손님 · 새 고객은 견본 그대로</li></ul></div></div></div></section>
+
+<section class="case"><h2><span class="no">8</span>표준견적서 받기 1단계 <span class="tag">이슈 2</span></h2>
+<p class="file">start/StepForm.tsx · StepForm.module.css · app/start/page.tsx · site/Frame.tsx(PageHead)</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/08-start-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/08-start-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>화면 이름 '인테리어 받기'(홈 단추 · 메뉴는 '표준견적서 받기')</li><li>웹: 경로 '인테리어 받기' + 제목 '인테리어 받기' 두 번</li><li>'살면서 공사 / 빈 집'만 왼쪽 칩 모양</li><li>입력 칸 안 'm²' + 옆 단위 단추 중복, 웹에서 입력 칸이 다른 칸보다 좁음</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>이름 '표준견적서 받기'로 통일(폰 머리 · 웹 제목 · 탭 제목)</li><li>PageHead: 한 칸짜리 경로가 제목과 같으면 경로 안 그림(같은 모양 화면 모두)</li><li>공급/전용 · 살면서/빈 집 모두 꽉 찬 묶음 단추</li><li>입력 칸 안 단위 글자 뺌, 입력 칸 최대 폭 제한 뺌</li></ul></div></div></div></section>
+
+<section class="case"><h2><span class="no">9</span>표준견적서 창 <span class="tag">이슈 2</span></h2>
+<p class="file">v2/market/MarketQuote.tsx · MarketQuote.module.css · start/StandardSheet.tsx · secretary/StandardDialog.tsx</p>
+<div class="row"><div class="pair"><figure><figcaption class="b">전</figcaption><img src="shots/09-standard-before.jpg"></figure><figure><figcaption class="a">후</figcaption><img src="shots/09-standard-after.jpg"></figure></div>
+<div class="changes"><div class="x"><h3>전</h3><ul><li>실측 요청 뒤 잠겼는데 '조건 바꾸기'</li><li>'180만 4,000원'(만 원 꼴)과 '4,135,200원'(쉼표 꼴) 섞임</li><li>공정 합계 '4,135,200원'만 왼쪽 아래</li></ul></div>
+<div class="o"><h3>후</h3><ul><li>잠긴 공사는 '조건 보기'(넣은 값만 보기), 좁으면 금액 아래로 내려 겹치지 않음</li><li>만 원 꼴은 맨 위 큰 합계 하나, 나머지 쉼표 꼴</li><li>공정 합계는 줄 금액과 같은 오른쪽 열</li><li>'·'가 줄 맨 앞에 떨어지지 않게 항목별로 묶음</li></ul></div></div></div></section>
+
+<section class="case"><h2><span class="no">10</span>이번에 안 한 것 · 확인한 것</h2>
+<table><tr><th style="width:34%">안 한 것</th><th>이유 · 다음</th></tr>
+<tr><td>2단계 방 고르기를 '방 개수 1~5 + 거실 · 주방 · 복도 · 현관'으로(이슈 2)</td><td>공간 값(spaces)을 서버가 계산에 씀. 데이터 모양이 바뀌어 따로 작업</td></tr>
+<tr><td>도움말 ⓘ 한 줄 말풍선 · '자세히'를 같은 화면 백과 칸으로(이슈 2)</td><td>Tip 컴포넌트 동작 변경, 따로 작업</td></tr>
+<tr><td>면적 '84.9㎡(25.7평)' 한 꼴 · 벽지 '벽면 86평'(이슈 2)</td><td>표준견적서 줄 글은 서버가 만듦(qty_why). 서버 문구 변경 필요</td></tr>
+<tr><td>내 공사 제목 아래 '11.26 시작'(이슈 3)</td><td>목록 응답에 만든 날이 없음</td></tr>
+<tr><td>재재 답 '결론 한 줄 먼저' · '벽지 수명' 엉뚱한 답(점검 2)</td><td>에이전트 답 품질. 화면은 모양만 바꿈</td></tr>
+<tr><td>이슈 4 목공 단가 화면 · 이슈 5 목공 → 도배 순서 검사 · 이슈 6 mock 정리</td><td>기능 · 서버 작업이라 화면 전후 대상 아님</td></tr>
+</table>
+<table style="margin-top:12px"><tr><th style="width:34%">확인</th><th>결과</th></tr>
+<tr><td>frontend typecheck · lint</td><td>통과(오류 0)</td></tr>
+<tr><td>backend ruff check · format</td><td>통과</td></tr>
+<tr><td>pytest(thread · calc_progress · 업체 보기 보안 · ai_api)</td><td>33 통과 · 1 실패(test_v3_ai_api 스트림 테스트, dev 원본에서도 같은 실패라 이번 변경과 무관)</td></tr>
+<tr><td>gen:api</td><td>schema.d.ts 다시 만듦(ThreadRowOut.project_label 5줄)</td></tr>
+<tr><td>화면</td><td>폰 360 · 웹 1280에서 위 9쌍 직접 확인. 업체 · 관리자 화면은 안 봄</td></tr>
+</table></section>
+</main></body></html>

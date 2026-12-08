@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>29 입구 관문</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="deck.css">
+<style>
+.o4 { position: absolute; left: 640px; top: 262px; width: 1010px; height: 450px; border: 3px solid var(--navy); background: #fff; }
+.o4 .head { background: var(--navy); color: #fff; height: 70px; padding: 0 28px; display: flex; align-items: center; font-size: 32px; font-weight: 800; }
+.o4 .grp { position: absolute; left: 30px; font-size: 19px; font-weight: 700; color: var(--muted); }
+.o4 .t { position: absolute; top: 132px; width: 300px; height: 120px; border: 2px solid var(--blue); border-top-width: 8px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: var(--blue); }
+.o4 .c { position: absolute; top: 322px; width: 300px; height: 90px; border: 2px solid var(--line); background: #fff; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; }
+.b4 { position: absolute; border: 2px solid var(--line); background: #fff; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 27px; font-weight: 800; line-height: 1.3; }
+.b4.dash { border-style: dashed; font-size: 22px; color: var(--text); font-weight: 700; }
+.hl { position: absolute; border: 5px solid #C9962B; z-index: 6; }
+.hlt { position: absolute; background: #C9962B; color: #fff; font-size: 22px; font-weight: 800; padding: 6px 18px; z-index: 7; }
+[data-k]{opacity:.2} [data-k="gate"]{opacity:1}.o4{border-color:#E3DED5}</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 입구 관문</div><h1>입구 관문</h1><div class="lead">고객 질문이 처음 들어오는 곳</div>
+<svg width="1920" height="1080" style="z-index:5"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#82725F"/></marker></defs><g stroke="#82725F" stroke-width="2" fill="none"><line x1="300" y1="440" x2="342" y2="440" marker-end="url(#a)"/><line x1="595" y1="440" x2="637" y2="440" marker-end="url(#a)"/><line x1="470" y1="500" x2="470" y2="557" marker-end="url(#a)"/><line x1="1650" y1="440" x2="1687" y2="440" marker-end="url(#a)"/><line x1="1755" y1="500" x2="1755" y2="557" marker-end="url(#a)"/></g></svg>
+<div class="b4" data-k="in" style="left:100px; top:380px; width:200px; height:120px;">고객 질문</div>
+<div class="b4" data-k="gate" style="left:345px; top:380px; width:250px; height:120px;">입구 관문</div>
+<div class="b4 dash" data-k="gate" style="left:345px; top:560px; width:250px; height:100px;">안내 · 되묻기</div>
+<div class="o4">
+  <div class="head" data-k="orch">오케스트레이터</div>
+  <div class="grp" data-k="trade" style="top:94px;">공정 에이전트</div>
+  <div class="t" data-k="trade" style="left:30px;">도배</div>
+  <div class="t" data-k="trade" style="left:352px;">목공</div>
+  <div class="t" data-k="trade" style="left:674px;">마루</div>
+  <div class="grp" data-k="common" style="top:284px;">공통 담당</div>
+  <div class="c" data-k="common" style="left:30px;">가이드</div>
+  <div class="c" data-k="common" style="left:352px;">견적 설명</div>
+  <div class="c" data-k="common" style="left:674px;">일정</div>
+</div>
+<div class="b4" data-k="out" style="left:1690px; top:380px; width:130px; height:120px; font-size:23px;">출력<br>검사</div>
+<div class="b4" data-k="out" style="left:1690px; top:560px; width:130px; height:100px;">답</div>
+<div class="bar" data-k="base" style="top:800px;"><span><strong>계산 엔진</strong>금액 · 날짜</span><span><strong>지식 검색</strong>시방서 · 법령</span></div>
+<div class="hl" style="left:330px; top:368px; width:280px; height:312px;"></div>
+<div class="page">29</div></body></html>

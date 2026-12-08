@@ -1,0 +1,170 @@
+<title>믿집 dev 옮기기 체크리스트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style id="css">
+/* 레이아웃: 한 줄 머리 + 진행 막대 + 묶음별 체크 목록(폰은 한 줄로 쌓임) */
+:root{--bg:#f5f6f4;--panel:#ffffff;--fg:#1d2321;--sub:#5d6662;--muted:#8b938f;--line:#dde1de;--accent:#2f6b57;--accent-bg:#e4efe9;--warn:#8a5a00;--warn-bg:#fbf1dc;--no:#8b3a3a;--no-bg:#f6e6e4;--done:#9aa39f}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141816;--panel:#1c211f;--fg:#e6ebe8;--sub:#a7b0ac;--muted:#7d8682;--line:#2e3532;--accent:#7fc3a6;--accent-bg:#1f3129;--warn:#e3b45c;--warn-bg:#33291a;--no:#e09b94;--no-bg:#352220;--done:#5f6864;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141816;--panel:#1c211f;--fg:#e6ebe8;--sub:#a7b0ac;--muted:#7d8682;--line:#2e3532;--accent:#7fc3a6;--accent-bg:#1f3129;--warn:#e3b45c;--warn-bg:#33291a;--no:#e09b94;--no-bg:#352220;--done:#5f6864;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:24px;margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--sub);margin:0 0 18px;max-width:68ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 18px}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:0}
+.fact b{display:block;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.02em;margin:0 0 2px}
+.prog{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.status{font-size:13px;color:var(--muted);margin:0 0 22px;min-height:1.4em}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.filters button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:5px 12px;cursor:pointer}
+.filters button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:600}
+.filters button:focus-visible,.it input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.g{margin:0 0 26px}
+.gh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px}
+.gh h2{font-size:17px;margin:0}
+.gh span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gd{font-size:13px;color:var(--sub);margin:0 0 10px}
+ul.list{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px;border-top:1px solid var(--line);align-items:start}
+.it:first-child{border-top:0}
+.it input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
+.it label{cursor:pointer;min-width:0}
+.it .t{font-weight:600}
+.it .d{display:block;font-size:13px;color:var(--sub);margin:2px 0 0}
+.it.done .t{color:var(--done);text-decoration:line-through}
+.tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.tag{font-size:12px;border-radius:6px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.t-step{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.t-later{background:var(--warn-bg);color:var(--warn)}
+.t-no{background:var(--no-bg);color:var(--no)}
+.t-iss{border:1px solid var(--line);color:var(--sub)}
+.foot{font-size:13px;color:var(--muted);margin:28px 0 0}
+@media (max-width:560px){.it{grid-template-columns:28px minmax(0,1fr)}.tags{grid-column:2;justify-content:flex-start}}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+<div id="app"></div>
+<script type="application/json" id="state">{"updated":"2026-11-25","groups":[{"id":"take","name":"가져올 것 · 성민 v4","desc":"성민 v4(3400)에서 dev로 옮길 화면 · 기능. 백엔드가 필요한 것은 다음 묶음으로 둠"},{"id":"fix","name":"개선할 것 · dev","desc":"dev에 있지만 멘토 피드백 · 11/25 회의 결정대로 바꿀 것 (B 방식: 입력 먼저, 채팅은 그 뒤)"},{"id":"add","name":"추가할 것 · 새 기능","desc":"dev에도 성민 v4에도 없는 것. 일부는 로컬 작업(dev-flow · flow-v2 · meet1125)에서 옮김"},{"id":"keep","name":"이미 있음 · dev 그대로","desc":"성민 화면설계서 · 회의 PDF에 있고 dev에도 이미 있는 것. 화면에서 한 번씩 눌러 확인"},{"id":"skip","name":"안 가져옴 · 결정 기록","desc":"성민 v4에 있지만 가져오지 않기로 한 것. 팀이 합의했으면 체크"}],"items":[{"id":"t1","g":"take","t":"백과 용어 칸을 보던 화면 위에서 열기 · 복사 단추 빼기","d":"?term= 주소, 스크롤 유지, 용어 카드 테두리 고침. 커밋 cef46bfd, PR 대기","step":"1","issue":"#191 · PR #198","done":false},{"id":"t2","g":"take","t":"성민 폼 카드 모양 단계 화면 (우리 집 → 원하는 공사 → 표준견적서)","d":"채팅 없이 카드만. 단계 띠 · [다음] · [이전]. 기본정보 고치기도 같은 카드","step":"2","issue":"#192","done":false},{"id":"t3","g":"take","t":"면적 ㎡ | 평 고르기 + 바꾼 값 표시","d":"'평으로 넣기' 시트 대신 칸 옆에서 단위 고르기","step":"2","issue":"#192","done":false},{"id":"t4","g":"take","t":"칸 옆 ? 용어 풀이 (백과 용어 사전 글)","d":"면적 · 벽지 · 철거 범위 등. 누르면 이 화면 위에 용어 칸","step":"2","issue":"#192","done":false},{"id":"t5","g":"take","t":"업체 자세히 리뷰 정렬 · 시공 사례 손질","d":"리뷰는 맨 아래 점수 높은 순, 외부 리뷰 숨김, 시공 사례 hover (성민 89c0a156)","step":"다음 묶음","issue":"","done":false},{"id":"t6","g":"take","t":"화면별 상태 이름표 · 색 통일","d":"취소 · 기다림 · 끝남 등을 같은 이름표와 색으로 (성민 57a7f5b6)","step":"다음 묶음","issue":"","done":false},{"id":"t7","g":"take","t":"방 개수 · 철거 범위 칸","d":"성민 v4 백엔드에만 있는 값. dev로 오려면 DB 칸(migration)부터","step":"다음 묶음","issue":"","done":false},{"id":"t8","g":"take","t":"v4 계산 기능 (벽지 롤 수 · 받은 견적서 비교 · 직접 할 일)","d":"필요해질 때 기능 하나씩 따로 PR","step":"필요할 때","issue":"","done":false},{"id":"f1","g":"fix","t":"/start 새로 시작에서 채팅 빼기","d":"지금 dev /start는 왼쪽 재재 대화 + 오른쪽 칸. 칸 화면만 남김","step":"2","issue":"#192","done":false},{"id":"f2","g":"fix","t":"기본정보 받은 뒤에 채팅 시작","d":"로그인 고객은 만든 뒤 /projects/{id}/assistant로. /assistant는 공사가 없으면 /start로","step":"2","issue":"#192","done":false},{"id":"f3","g":"fix","t":"공정 고르기 열기: 도배 · 목공","d":"'목공 준비 중' 칩을 열고 목공 할 곳(몰딩 · 걸레받이 · 문 · 벽 평탄화) 칸. dev 백엔드는 이미 받음. 표준견적서 목공 줄 확인","step":"3","issue":"#193","done":false},{"id":"f4","g":"fix","t":"재재 대화 안 단계 카드 · 입력을 오른쪽 보드로","d":"업체 담기 · 실측 요청 · 반나절 고르기 · 확정 단추를 보드로. 대화는 글 · 사진만","step":"6","issue":"#196","done":false},{"id":"f5","g":"fix","t":"대화와 오른쪽 보드 연동","d":"AI가 말한 업체 · 일정을 보드에서 강조, 업체 칸을 공정별 탭으로","step":"7","issue":"#197","done":false},{"id":"f6","g":"fix","t":"실측 요청 때 채팅방 열기","d":"지금은 반나절 확정 때 열림. 업체 하나 = 채팅방 하나","step":"5","issue":"#195","done":false},{"id":"f7","g":"fix","t":"실측 요청 답 기한 48시간 → 24시간","d":"문구: '실측 요청은 24시간 동안 유효해요'. 팀 값 확정 뒤","step":"다음 묶음","issue":"","done":false},{"id":"f8","g":"fix","t":"메뉴 이름 '표준견적서 받기' / '인테리어 받기' 정하기","d":"백과 글 단추 이름도 같이 바꿈","step":"다음 묶음","issue":"","done":false},{"id":"a1","g":"add","t":"업체 보기 업체 찾기 칸","d":"상호 · 동네 낱말로 거름. 로컬 dev-flow에서 옮김","step":"4","issue":"#194","done":false},{"id":"a2","g":"add","t":"업체 영업일 등록","d":"영업 요일 · 쉬는 날, DB 0038, 업체 메뉴 '영업일'. 로컬 dev-flow에서 옮김","step":"5","issue":"#195","done":false},{"id":"a3","g":"add","t":"담은 업체의 영업일 중 실측 날짜 고르기","d":"업체별 반나절을 고르면 바로 잡힘. 쉬는 날 · 잡힌 반나절은 409","step":"5","issue":"#195","done":false},{"id":"a4a","g":"add","t":"바닥(마루) 틀 미리 만들기","d":"공정 칩 '바닥(마루) · 준비 중', 마루 종류 · 기존 바닥 철거 칸 자리, 표준견적서 공정 줄 자리. 계산 · 에이전트는 건드리지 않음(바닥 에이전트는 에이전트 팀 작업)","step":"3","issue":"#193","done":false},{"id":"a4","g":"add","t":"바닥(마루) 공정 열기","d":"바닥 계산 엔진 · 기준 자료 · 에이전트 준비되면 틀의 '준비 중'을 풀고 연결","step":"다음 묶음","issue":"","done":false},{"id":"a5","g":"add","t":"공정 순서 타임라인 (목공 → 도배 → 바닥)","d":"겹침 · 순서 뒤집힘 빨간 표시, 뒤 공정은 앞 공정 끝난 다음 날부터","step":"다음 묶음","issue":"","done":false},{"id":"a6","g":"add","t":"요청 뒤 고객 연락처 업체에 공개","d":"공개 시점(요청 때 자동 / 업체마다 동의) 팀 확정 필요","step":"다음 묶음","issue":"","done":false},{"id":"a7","g":"add","t":"취소 규칙 (고객 실측 3시간 · 공사 24시간, 업체 언제든)","d":"로컬 meet1125에 일부. 시간 값 팀 확정 필요","step":"다음 묶음","issue":"","done":false},{"id":"a8","g":"add","t":"채팅 카드 새 종류","d":"visit_requested · visit_offered · work_* · final_quote_sent · review_asked","step":"다음 묶음","issue":"","done":false},{"id":"a9","g":"add","t":"최종 견적서 업로드 · 확인","d":"업체 완료 올림에 파일 + 최종 금액, 실측 견적서와 나란히 보기","step":"다음 묶음","issue":"","done":false},{"id":"a10","g":"add","t":"공사 완료 화면에 하자 가이드 링크","d":"백과 '하자 점검과 접수' 글로 연결","step":"다음 묶음","issue":"","done":false},{"id":"k1","g":"keep","t":"비회원 표준견적서 · 가입하면 같은 답으로 공사 만들기","d":"/start/standard · /signup","step":"","issue":"","done":false},{"id":"k2","g":"keep","t":"공사 화면 (왼쪽 재재 대화 + 오른쪽 보드)","d":"/projects/{id}/assistant","step":"","issue":"","done":false},{"id":"k3","g":"keep","t":"표준견적서 창 · 예상 공정표","d":"/projects/{id}/standard · /plan","step":"","issue":"","done":false},{"id":"k4","g":"keep","t":"업체 보기 · 3곳 담기 · 업체 자세히 · 가견적","d":"/projects/{id}/vendors","step":"","issue":"","done":false},{"id":"k5","g":"keep","t":"현장 정보 (주차 · 엘리베이터) · 업체 화면에 보임","d":"dev 0036","step":"","issue":"","done":false},{"id":"k6","g":"keep","t":"실측 견적서 비교 · 업체 확정","d":"/projects/{id}/quotes · confirm","step":"","issue":"","done":false},{"id":"k7","g":"keep","t":"공사 날짜 받기 · 공사 중 · 끝 확인 · 추가 금액","d":"/projects/{id}/schedule","step":"","issue":"","done":false},{"id":"k8","g":"keep","t":"리뷰 · 업체 답글","d":"/projects/{id}/review","step":"","issue":"","done":false},{"id":"k9","g":"keep","t":"업체 가입 · 관리자 승인 · 도배 단가표 · 견적서 보내기","d":"/signup/vendor · /vendor/prices · /vendor/requests","step":"","issue":"","done":false},{"id":"k10","g":"keep","t":"믿집 백과 (글 · 용어 사전 · 찾기 창)","d":"/guide","step":"","issue":"","done":false},{"id":"s1","g":"skip","t":"대화형 시작 화면 (채팅 말풍선 안 입력 폼)","d":"멘토 피드백 '채팅에 폼 두지 않기'와 충돌 → B 방식으로 결정","step":"","issue":"","done":false},{"id":"s2","g":"skip","t":"v4 비서 백엔드 (assistant/ · usage/ · migration 0036~0062)","d":"dev 재재(agent/v3 · /ai/turns)와 겹치고 migration 번호가 부딪침","step":"","issue":"","done":false},{"id":"s3","g":"skip","t":"업체 홈 '비서 소식' (답 초안 승인)","d":"v4 비서 백엔드 기능","step":"","issue":"","done":false},{"id":"s4","g":"skip","t":"고객이 희망 기간을 보내고 업체가 기간으로 답하는 실측 방식","d":"업체가 영업일을 미리 등록하고 고객이 고르는 방식으로 바꿈","step":"","issue":"","done":false}]}</script>
+<script id="main">
+(function(){
+  var TITLE = "믿집 dev 옮기기 체크리스트";
+  var RESET = ":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}";
+  var S = JSON.parse(document.getElementById("state").textContent);
+  var filter = "all";
+  var readOnly = false;
+  var timer = null;
+  var app = document.getElementById("app");
+  var apiP = (window.claude && window.claude.use) ? window.claude.use("artifact") : Promise.resolve(null);
+
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function stepTag(st){
+    if (!st) return null;
+    if (/^\d+$/.test(st)) return el("span", "tag t-step", "순서 " + st);
+    return el("span", "tag t-later", st);
+  }
+
+  function render(){
+    app.textContent = "";
+    var w = el("div", "wrap");
+    w.appendChild(el("h1", null, TITLE));
+    w.appendChild(el("p", "lead", "성민 v4(3400) · dev(3000) · 회의 PDF 2개 · 성민 화면설계서를 대조해 나눈 목록이에요. 시작 화면은 B 방식(입력 먼저, 채팅은 그 뒤)으로 정했어요. 체크하면 이 페이지를 보는 모두에게 저장돼요."));
+    var facts = el("div", "facts");
+    [["결정","B 방식: 채팅 없는 단계 입력 → 표준견적서 → 공사 화면(채팅 + 오른쪽 보드)"],["공정","도배 · 목공 먼저, 바닥(마루)은 계산 기준 자료 뒤. 순서 목공 → 도배 → 바닥"],["멘토 피드백","채팅에 폼 두지 않기 · 정보 입력 후 채팅 · 업체 탐색 공간 · 오른쪽 패널 연동"]].forEach(function(f){
+      var d = el("div", "fact"); d.appendChild(el("b", null, f[0])); d.appendChild(document.createTextNode(f[1])); facts.appendChild(d);
+    });
+    w.appendChild(facts);
+
+    var total = S.items.length, done = S.items.filter(function(i){return i.done;}).length;
+    var pr = el("div", "prog");
+    var bar = el("div", "bar"); var fill = el("i"); fill.style.width = (total ? Math.round(done/total*100) : 0) + "%"; bar.appendChild(fill);
+    pr.appendChild(bar); pr.appendChild(el("span", null, done + " / " + total));
+    w.appendChild(pr);
+    var st = el("p", "status"); st.id = "status"; st.setAttribute("role","status");
+    st.textContent = readOnly ? "보기 전용이에요. 체크는 이 화면에만 남고 저장되지 않아요." : ("마지막 저장 " + S.updated);
+    w.appendChild(st);
+
+    var fl = el("div", "filters"); fl.setAttribute("role","group"); fl.setAttribute("aria-label","보기 고르기");
+    [["all","전체"],["todo","남은 것"],["now","이번 작업(순서 1~7)"],["later","다음 묶음"]].forEach(function(o){
+      var b = el("button", null, o[1]); b.type = "button"; b.setAttribute("aria-pressed", String(filter === o[0]));
+      b.addEventListener("click", function(){ filter = o[0]; render(); });
+      fl.appendChild(b);
+    });
+    w.appendChild(fl);
+
+    S.groups.forEach(function(g){
+      var items = S.items.filter(function(i){
+        if (i.g !== g.id) return false;
+        if (filter === "todo") return !i.done;
+        if (filter === "now") return /^\d+$/.test(i.step || "");
+        if (filter === "later") return i.step && !/^\d+$/.test(i.step);
+        return true;
+      });
+      if (!items.length) return;
+      var sec = el("section", "g");
+      var gh = el("div", "gh"); gh.appendChild(el("h2", null, g.name));
+      var all = S.items.filter(function(i){return i.g === g.id;});
+      gh.appendChild(el("span", null, all.filter(function(i){return i.done;}).length + " / " + all.length));
+      sec.appendChild(gh);
+      sec.appendChild(el("p", "gd", g.desc));
+      var ul = el("ul", "list");
+      items.forEach(function(it){
+        var li = el("li", "it" + (it.done ? " done" : ""));
+        var cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "c-" + it.id; cb.checked = !!it.done;
+        cb.addEventListener("change", function(){ it.done = cb.checked; changed(); });
+        var lb = document.createElement("label"); lb.htmlFor = cb.id;
+        lb.appendChild(el("span", "t", it.t));
+        if (it.d) lb.appendChild(el("span", "d", it.d));
+        var tags = el("div", "tags");
+        var s1 = stepTag(it.step); if (s1) tags.appendChild(s1);
+        if (it.issue) tags.appendChild(el("span", "tag t-iss", it.issue));
+        if (g.id === "skip") tags.appendChild(el("span", "tag t-no", "안 함"));
+        li.appendChild(cb); li.appendChild(lb); li.appendChild(tags);
+        ul.appendChild(li);
+      });
+      sec.appendChild(ul);
+      w.appendChild(sec);
+    });
+    w.appendChild(el("p", "foot", "번호는 팀 저장소 이슈 · PR이에요. 다음 묶음은 팀이 값(24시간 · 연락처 공개 시점 · 취소 시간 · 바닥 기준 자료)을 정한 뒤 이슈로 나눠요."));
+    app.appendChild(w);
+  }
+
+  function setStatus(t){ var s = document.getElementById("status"); if (s) s.textContent = t; }
+
+  function changed(){
+    var d = new Date(); var p = function(n){return (n<10?"0":"")+n;};
+    S.updated = d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    render();
+    if (readOnly) { setStatus("보기 전용이에요. 체크는 이 화면에만 남고 저장되지 않아요."); return; }
+    setStatus("저장 준비 중이에요");
+    clearTimeout(timer);
+    timer = setTimeout(save, 1500);
+  }
+
+  function buildDoc(){
+    var css = document.getElementById("css").textContent;
+    var main = document.getElementById("main").textContent;
+    var json = JSON.stringify(S).replace(/</g, "\\u003c");
+    return "<!doctype html><html><head><meta charset=utf8><meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><style>" + RESET + "</style></head><body>"
+      + "<title>" + TITLE + "</title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n<style id=\"css\">" + css + "</style>\n<div id=\"app\"></div>\n"
+      + "<script type=\"application/json\" id=\"state\">" + json + "<\/script>\n<script id=\"main\">" + main + "<\/script></body></html>";
+  }
+
+  function save(){
+    setStatus("저장하고 있어요");
+    apiP.then(function(api){
+      if (!api) { readOnly = true; setStatus("여기서는 저장할 수 없어요. 체크는 이 화면에만 남아요."); return; }
+      return api.publish(buildDoc()).then(function(){ setStatus("저장했어요"); }, function(e){
+        var c = e && e.code;
+        if (c === "conflict") { setStatus("다른 사람이 먼저 저장해서 새 내용으로 바뀌어요"); return; }
+        if (c === "not_writer" || c === "not_granted" || c === "not_declared" || c === "capability_disabled" || c === "consent_required") {
+          readOnly = true; setStatus("보기 전용이에요. 체크는 이 화면에만 남고 저장되지 않아요."); return;
+        }
+        if (c === "rate_limited") { setStatus("저장이 잦아요. 잠시 뒤 다시 체크해 주세요."); return; }
+        setStatus("저장하지 못했어요. 다시 체크해 주세요.");
+      });
+    });
+  }
+
+  render();
+})();
+</script>

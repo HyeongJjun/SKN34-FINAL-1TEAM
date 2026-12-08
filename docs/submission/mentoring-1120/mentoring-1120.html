@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 멘토링 자료 11-20</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #1d2330; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1d5bd6; color: #12347a; }
+  h3 { font-size: 11pt; margin: 14px 0 6px; color: #1d2330; }
+  .sub { color: #5b6475; font-size: 9.5pt; margin-bottom: 14px; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.3pt; }
+  th, td { border: 1px solid #cfd6e3; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #eef3fc; font-weight: 700; }
+  .box { border: 1px solid #cfd6e3; background: #f7f9fd; border-radius: 6px; padding: 10px 14px; margin: 8px 0 12px; }
+  .box.blue { border-color: #1d5bd6; background: #f0f5ff; }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 1px 7px; border-radius: 10px; background: #e3e8f2; color: #3a4357; white-space: nowrap; }
+  .tag.ok { background: #dff3e6; color: #1b6b3a; }
+  .tag.wait { background: #fff2d6; color: #8a5a00; }
+  .tag.plan { background: #e8e3fb; color: #4b3a9a; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 8px 0 10px; }
+  .step { border: 1px solid #9fb3dc; background: #fff; border-radius: 6px; padding: 6px 8px; font-size: 8.8pt; line-height: 1.4; width: 118px; }
+  .step b { display: block; font-size: 9.3pt; color: #12347a; }
+  .step.llm { border-color: #7a5fd0; background: #f5f2ff; }
+  .step.llm b { color: #4b3a9a; }
+  .step.safe { border-color: #3b9a63; background: #f1faf4; }
+  .step.safe b { color: #1b6b3a; }
+  .arrow { align-self: center; color: #7d8799; font-size: 13pt; padding: 0 3px; }
+  .fig { text-align: center; margin: 8px 0 4px; }
+  .fig img { max-width: 100%; border: 1px solid #cfd6e3; border-radius: 6px; }
+  .cap { text-align: center; font-size: 8.8pt; color: #5b6475; margin-bottom: 12px; }
+  .two { display: flex; gap: 12px; }
+  .two > div { flex: 1; }
+  .pb { page-break-before: always; }
+  .qa dt { font-weight: 700; margin-top: 9px; color: #12347a; }
+  .qa dd { margin: 2px 0 0 0; padding-left: 12px; border-left: 3px solid #d7deeb; }
+  .small { font-size: 8.8pt; color: #5b6475; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f6; padding: 0 3px; border-radius: 3px; }
+  .avoid { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>믿집 멘토링 자료</h1>
+<div class="sub">2026-11-20 · 임형준 (AI 상담 · 에이전트 담당) · 기준: 팀 저장소 dev + 오늘 작업 브랜치</div>
+
+<div class="box blue">
+  <b>요약</b>
+  <ul>
+    <li>지난 요청(11/12): 숨고 · 오늘의집 견적 문의, 시장 가격 조사, 도배 흐름 시연 → 조사 · 가격 계산 방법 · v3 시연까지 진행</li>
+    <li>견적 문의에서 가장 큰 어려움: 업체마다 견적서 양식 · 포함 항목이 달라 <b>같은 조건으로 비교가 안 됨</b></li>
+    <li>오늘 작업: AI 상담 답 품질 4건 (한글 금액 검사, 몰딩 답, 쉬운 용어 사전, 견적서 질문 답 설계)</li>
+    <li>다음 단계: 근거를 모아 LLM 1번으로 답 쓰기 (설계 · 시험 완료, 구현 전)</li>
+  </ul>
+</div>
+
+<h2>1. 지난 멘토링 요청과 진행</h2>
+<table>
+  <tr><th style="width:24%">요청 (11/12)</th><th>한 것</th><th style="width:14%">상태</th></tr>
+  <tr><td>숨고 · 오늘의집 업체 견적 문의 (도배)</td><td>두 플랫폼의 요청 → 견적 → 계약 흐름, 업체 과금, 고객 보호 장치 조사. 공개된 견적 · 시공 사례 수집</td><td><span class="tag ok">조사 완료</span></td></tr>
+  <tr><td>시장 가격 조사</td><td>실견적 761행(출처 14곳)으로 벽지 평당 시장가 계산 방법 확정. 팀원이 업체 견적서 235건 중앙값으로 시장 견적서 계산(PR #164)</td><td><span class="tag wait">#164 리뷰 중</span></td></tr>
+  <tr><td>도배 흐름 시연 (11/19)</td><td>v3 화면 · API · 에이전트 dev 병합(PR #151). 견적 → 업체 → 실측 → 채팅 → 확정 → 일정 → 리뷰</td><td><span class="tag ok">로컬 시연</span></td></tr>
+  <tr><td>에이전트 도메인 분리</td><td>관문 → 담당(가이드 · 공종 · 견적 설명 · 일정) 구조로 v3 구현</td><td><span class="tag ok">구현</span></td></tr>
+</table>
+
+<h2>2. 숨고 · 오늘의집 견적 문의에서 본 것</h2>
+
+<h3>2-1. 플랫폼 흐름 비교</h3>
+<table>
+  <tr><th style="width:12%"></th><th>숨고</th><th>오늘의집</th><th>믿집 (지금)</th></tr>
+  <tr><td><b>흐름</b></td>
+      <td>요청서 → 48시간 안에 여러 업체 견적 → 채팅 · 안심번호 → 고용 · 숨고페이</td>
+      <td>상담 신청 → 책임보장 업체 우선 연결 → 견적 · 실측 · 시공</td>
+      <td>표준견적서(계산) → 업체 담기 → 실측 날짜 선택 → 채팅 → 견적 비교 · 확정 → 일정</td></tr>
+  <tr><td><b>견적서</b></td>
+      <td>업체가 채팅방에 자유 양식으로 보냄</td>
+      <td>표준견적서(스탠다드)를 운영자가 줄마다 검수</td>
+      <td>믿집이 계산한 표준견적서 + 업체는 자기 양식 파일과 금액 칸만</td></tr>
+  <tr><td><b>개인정보</b></td>
+      <td>안심번호(가상 번호)</td>
+      <td>업체 견적 화면에서 고객 정보 숨김</td>
+      <td>업체에는 구 · 동까지만. 연락처는 고객이 업체별 동의할 때만</td></tr>
+  <tr><td><b>업체 부담</b></td>
+      <td>고객이 견적을 열면 과금 (견적 1건 4~6천 원 사례)</td>
+      <td>입점 심사 (사업자 · 면허 대조)</td>
+      <td>사업자등록증 + 관리자 승인</td></tr>
+</table>
+
+<h3>2-2. 문의 · 수집하며 겪은 어려움</h3>
+<table>
+  <tr><th style="width:26%">어려움</th><th>내용</th></tr>
+  <tr><td>문의 단계에선 확정 금액 없음</td><td>업체 대부분 "정보로 1차 견적 → 현장 실측에서 더하고 빼서 확정". 처음 받는 금액은 대략 범위라 비교 기준이 흔들림</td></tr>
+  <tr><td>견적서 양식이 제각각</td><td>인건비를 한 줄 금액으로 쓰는 곳 / 품(기술자 1명 하루) × 일당으로 쓰는 곳. 부자재 · 철거 · 폐기물 포함 여부도 다름 → 싼 견적이 항목을 뺀 값일 수 있음</td></tr>
+  <tr><td>면적 기준 혼선</td><td>공급 / 전용 평형 차이 약 30%. 자료에 따라 '평'이 바닥 평형인지 벽 면적인지 불분명</td></tr>
+  <tr><td>숨은 추가비</td><td>짐 이동 5~10만 원, 철거 평당 2~3만 원, 퍼티 평당 1~2만 원 등이 따로 붙음 (숨고 블로그 기준)</td></tr>
+  <tr><td>가격 자료 수집</td><td>견적이 사진이라 숫자 판독 불가한 글 다수 · 특정 업체 게시판 2곳이 실크 자료의 46% · 커뮤니티 견적에 인테리어 회사 턴키가 섞여 평당가가 높게 나옴 · 오늘의집 페이지는 자동 수집 차단</td></tr>
+  <tr><td>용어 장벽</td><td>품 · 초배 · 퍼티 · 정배 · 마이너스 몰딩 등 업체 용어가 그대로 견적서에 나옴. 처음 고객은 뭘 물어야 할지 모름</td></tr>
+  <tr><td>플랫폼 책임</td><td>공정위가 6개 인테리어 플랫폼(오늘의집 · 숨고 포함) 약관 시정: '중개자라 시공 책임 없음', 부정 후기 임의 삭제 등</td></tr>
+</table>
+
+<h3>2-3. 믿집에 반영한 것</h3>
+<ul>
+  <li><b>시장 기준 금액</b>: 실크 평당 86,129원(가중 중앙값, 한 출처는 30건까지만 셈, 출처 하나씩 빼고 맞혀 보는 방식으로 검증)</li>
+  <li><b>비교 기준 제공</b>: 견적서 줄마다 '이 집 값 · 확인할 점' 표 + 업체에 그대로 보낼 문장</li>
+  <li><b>쉬운 말</b>: 용어 사전 66개, 답에 나온 업체 용어는 처음 한 번 괄호로 풀이</li>
+  <li><b>연락처 보호</b>: 업체에는 구 · 동까지만, 연락처는 고객 동의 때만</li>
+</ul>
+
+<h2 class="pb">3. 오늘 작업 (11/20)</h2>
+<table>
+  <tr><th style="width:17%">작업</th><th style="width:31%">문제</th><th>바꾼 것</th><th style="width:15%">상태</th></tr>
+  <tr><td>① 한글 금액 검사</td>
+      <td>AI가 "오만 원", "일주일"처럼 한글로 쓰면 숫자 검사를 통과 → 계산 엔진에 없는 금액이 나갈 수 있음</td>
+      <td>한글 금액 · 기간도 계산 결과와 대조. "하루에", "하루 시공량", "이만 원래" 같은 일상 표현은 제외</td>
+      <td><span class="tag wait">PR #163</span></td></tr>
+  <tr><td>② 몰딩 답 (#159)</td>
+      <td>"몰딩이 뭐야?" → 무몰딩 설명(오답). "몰딩 종류좀 알려줘" → 모름. 군말 때문에 카드 점수 미달</td>
+      <td>카드에 비교표 추가, "몰딩 추천" → 공사 범위 되묻기 → 고른 답에 맞는 다음 카드</td>
+      <td><span class="tag wait">브랜치</span></td></tr>
+  <tr><td>③ 쉬운 용어 사전</td>
+      <td>답에 이음매 · 덧방 · 퍼티 같은 말이 풀이 없이 나옴. LLM이 풀이를 지어내면 안 됨</td>
+      <td>66개(용어 · 쉬운 뜻 · 다른 이름 · 근거 번호), 직접 검수. 근거 번호는 테스트로 확인</td>
+      <td><span class="tag wait">브랜치</span></td></tr>
+  <tr><td>④ LLM 답 쓰기 설계</td>
+      <td>초보 질문 227개 중 102개(45%)가 "확인하지 못했어요"</td>
+      <td>버려지던 근거를 모아 LLM 1번으로 정해진 틀에 맞춰 쓰기. 검사 실패하면 기존 답</td>
+      <td><span class="tag plan">설계 · 시험</span></td></tr>
+</table>
+
+<h3>모름 102개 원인 (227개 기준)</h3>
+<table>
+  <tr><th>원인</th><th style="width:12%">개수</th><th>예</th></tr>
+  <tr><td>맞는 카드가 있는데 공종 거르기 · 점수 기준선에서 버려짐</td><td>17</td><td>"전셋집인데 제 돈으로 벽지 바꿔도 돼요?" (카드는 철거, 관문은 도배)</td></tr>
+  <tr><td>비슷한 카드가 있는데 글자 비교로 못 맞춤</td><td>24</td><td>"인테리어 견적에 부가세를 꼭 따로 내야 해요?" ↔ "부가세는 따로 내요?"</td></tr>
+  <tr><td>맞는 카드 없고 검색 근거도 엉뚱함</td><td>64</td><td>"장판에 염색약 튀었는데 지울 수 있어요?"</td></tr>
+</table>
+<div class="small">원인 분류는 저장소 색인 기준(모름 105개)이라 합이 102와 다름</div>
+
+<h2 class="pb">4. 화면 예시</h2>
+<div class="fig avoid"><img src="img/quote_4pum.png" style="width:74%"></div>
+<div class="cap">그림 1. 견적서 질문 "도배 인건비는 왜 4품이야?" — 왼쪽 지금 답(모름), 오른쪽 설계대로 바꾼 답(시험 코드). 결론 한 줄 → 설명 → 확인할 항목 표 → 업체에 보낼 문장 → 출처</div>
+
+<div class="two avoid">
+  <div>
+    <div class="fig"><img src="img/molding.png" style="width:62%"></div>
+    <div class="cap">그림 2. "몰딩 종류 알려줘" — 비교표 카드 (폰 너비에서 칸 이름 · 값으로 쌓음)</div>
+  </div>
+  <div>
+    <div class="fig" style="margin-top:40px"><img src="img/mokgong.png"></div>
+    <div class="cap">그림 3. 목공 인건비 '확인할 항목' 표 (시험 중 화면). 계수 · 곱셈식이 그대로 보여 고객이 이해하기 어려움 → 설계에서 계수는 빼기로 결정</div>
+  </div>
+</div>
+
+<h2>5. 지금 구성 (기술 질문 대비)</h2>
+
+<h3>5-1. 전체 구조</h3>
+<table>
+  <tr><th style="width:22%">부분</th><th>역할</th></tr>
+  <tr><td>Next.js (frontend)</td><td>화면만. DB · LLM · 금액 계산 안 함</td></tr>
+  <tr><td>FastAPI (backend)</td><td>유일한 API. 기능별 패키지로 나눈 모듈러 모놀리스 (견적 · 실측 · 일정 · 채팅 · 리뷰 · 신고)</td></tr>
+  <tr><td>calc (계산 엔진)</td><td>금액 · 수량 · 기간은 여기서만. DB · 시계를 모르는 순수 함수라 테스트 쉬움</td></tr>
+  <tr><td>agent (AI)</td><td>관문 + 담당. DB에 쓰지 않음. LLM 호출은 <code>llm.py</code> 한 곳</td></tr>
+  <tr><td>PostgreSQL + pgvector</td><td>원본 데이터 + 지식 조각 3,245개(임베딩 포함). Redis는 큐 · 요청 제한 · 실시간 알림</td></tr>
+  <tr><td>worker (arq)</td><td>1분마다 기한 일 처리 (실측 · 견적 · 공사 기한)</td></tr>
+</table>
+
+<h3>5-2. AI 상담 한 턴 (지금 v3)</h3>
+<div class="flow avoid">
+  <div class="step"><b>질문</b>POST /ai/turns</div><div class="arrow">→</div>
+  <div class="step"><b>관문</b>의도 분류 모델 + 공종 낱말 + 규칙. LLM 없음</div><div class="arrow">→</div>
+  <div class="step"><b>담당</b>가이드 · 공종(도배 · 목공 · 그 밖 10개) · 견적 설명 · 일정 · 복합</div><div class="arrow">→</div>
+  <div class="step"><b>근거</b>카드(사람이 만든 답 조각) + 키워드 검색 + 계산 결과</div><div class="arrow">→</div>
+  <div class="step safe"><b>출력 검사</b>숫자 · 근거 번호 · 금지 표현, 전화 · 동호수 · 계좌 가림</div><div class="arrow">→</div>
+  <div class="step"><b>저장 → 전송</b>commit 뒤 문장 · 카드 · 완료 순(SSE)</div>
+</div>
+<ul>
+  <li><b>무료 모드(기본)</b>: 카드 · 검색 · 계산 결과만으로 답. LLM 호출 0</li>
+  <li><b>LLM 모드</b>: 카드 점수가 낮을 때만 일부 답을 LLM이 다시 씀. 카드 점수가 높으면 LLM을 안 부름 → 카드를 잘못 고르면 오답이 그대로 나감(몰딩 사례)</li>
+</ul>
+
+<h3>5-3. 지키는 원칙</h3>
+<ul>
+  <li>금액 · 기간 숫자는 계산 엔진 결과에 있는 것만. LLM이 만든 숫자는 문장째 뺌</li>
+  <li>문장마다 근거 번호. 근거 없는 문장은 뺌</li>
+  <li>LLM이 실패하면 지어낸 설명으로 채우지 않고 기존 답</li>
+  <li>업체 · 제품 추천, 하자 판정은 하지 않음 (기준 · 확인 방법만)</li>
+  <li>사용자 · 프로젝트 id는 서버가 세션으로 고정. LLM 출력으로 받지 않음</li>
+</ul>
+
+<h2>6. 앞으로 할 흐름 (설계 agent-08)</h2>
+<div class="flow avoid">
+  <div class="step"><b>질문 임베딩</b>DB 세션 열기 전 1번</div><div class="arrow">→</div>
+  <div class="step"><b>근거 모으기</b>대화 2턴 · 이 집 견적서 · 키워드 + 의미 검색</div><div class="arrow">→</div>
+  <div class="step"><b>관문 · 담당</b>지금 그대로. 무료 답 만듦</div><div class="arrow">→</div>
+  <div class="step llm"><b>LLM 1번</b>근거 묶음으로 정해진 틀(JSON) 작성</div><div class="arrow">→</div>
+  <div class="step safe"><b>검사</b>숫자 · 근거 · 쉬운 말. 걸리면 1번 다시</div><div class="arrow">→</div>
+  <div class="step"><b>실패 시</b>무료 답 그대로</div>
+</div>
+<table>
+  <tr><th style="width:22%">항목</th><th>내용</th></tr>
+  <tr><td>켜는 범위</td><td>도배 · 목공 · 가이드 · 견적 설명만. 나머지 공종은 지식 안내만 (기준 넘으면 하나씩 추가)</td></tr>
+  <tr><td>답 틀</td><td>결론 한 줄 → 이유 1~2문장 → 표(순서 · 비교) → 주의 → 우리 집 상황 질문 + 버튼 → 업체에 보낼 문장 → 출처</td></tr>
+  <tr><td>근거 묶음</td><td>카드 후보 3장 · 근거 조각 6개(키워드 + 의미 검색 합침) · 계산 값 · 정책 글 · 용어 풀이 · 출처 등급</td></tr>
+  <tr><td>출처 우선순위</td><td>믿집 규칙 · 계산 &gt; 법령 · 표준시방서 &gt; 제조사 &gt; 시공 안내서 &gt; 후기. 후기만 있으면 결론에 안 씀</td></tr>
+  <tr><td>비용 · 시간</td><td>턴당 LLM 1~2번 + 임베딩 1번. 시험에서 한 턴 4~7초</td></tr>
+  <tr><td>순서</td><td>#163(한글 금액 검사) 병합 → #164(시장 견적서) 병합 → 구현 → 227개 다시 평가</td></tr>
+</table>
+
+<h3>시험 결과 (시험 코드, 실제 LLM, 11/20)</h3>
+<ul>
+  <li>목공 · 가이드 10개: 전에 모름이던 4개가 답이 됨. 지어낸 숫자 0</li>
+  <li>도배 · 가이드 대화 9개(13턴): "곰팡이 핀 벽에 바로 도배?", "도배 전에 뭐 준비?"가 답이 됨. "그럼 곰팡이는 어떻게 없애요?"처럼 앞 턴을 이어 받음</li>
+  <li>집 문제 질문 12개: 10개 새로 씀, 9개에 '업체에 이렇게 요청해 보세요' 문장</li>
+  <li>견적서 질문 8개(18평): 8개 모두 시장 견적서 숫자로 답, 업체 부탁 2줄씩</li>
+  <li>남은 문제: "쉬운 말로" 지시만으로는 용어가 안 풀림 → 코드로 검사 · 다시 쓰기. 천장 물자국 · 콘센트 그을림은 근거 부족</li>
+</ul>
+
+<h2 class="pb">7. 고도화 방향 (기능 넓히기)</h2>
+<table>
+  <tr><th style="width:26%">방향</th><th>내용</th></tr>
+  <tr><td>의미 검색 합치기</td><td>지식 조각 임베딩은 이미 있음. 키워드 순위 + 벡터 순위를 RRF로 합쳐 "부가세 꼭 내요?" 같은 다른 말투도 찾기</td></tr>
+  <tr><td>업체 채팅 연결</td><td>'업체에 보낼 문장'을 복사 대신 업체 채팅방으로 바로 보내기</td></tr>
+  <tr><td>공종 넓히기</td><td>공종마다 카드 · 용어 검수 + 지어낸 숫자 0 + 쉬운 말 0.8 이상이면 하나씩 켜기</td></tr>
+  <tr><td>일정 MCP</td><td>업체 한 곳이 연기하면 뒤 공정 영향 미리보기 → 고객 승인 → 재조정 (지금은 빈 파일)</td></tr>
+  <tr><td>견적 도착 자동 설명</td><td>업체 실측 견적서가 오면 worker가 표준견적서와 차이를 풀이</td></tr>
+  <tr><td>비회원 견적서 질문</td><td>손님 화면 견적서도 근거로 받기 (화면은 집 정보만, 서버가 다시 계산)</td></tr>
+</table>
+
+<h2>8. 개선 방향 (지금 약점)</h2>
+<table>
+  <tr><th style="width:26%">약점</th><th>개선</th></tr>
+  <tr><td>근거 자체가 없음 (64개)</td><td>자료 채우기 우선. 답 쓰기를 바꿔도 근거가 없으면 못 답함</td></tr>
+  <tr><td>카드 매칭이 글자 비교</td><td>군말("좀 · 알려줘")에 약함 → 의미 검색 · 카드 열쇠 보강</td></tr>
+  <tr><td>되묻기를 거의 안 함</td><td>되물어야 할 질문 36개 중 거의 0 → "우리 집에 따라 갈리면 꼭 하나 묻기"로 지시 · 검사</td></tr>
+  <tr><td>정해 둔 안내가 질문을 피함</td><td>"벽 한 면만 해도 비싼데 원래 그래요?" → "기본 정보를 넣으면 계산해 드려요". 질문에 먼저 답하게</td></tr>
+  <tr><td>용어 뜻이 둘인 말</td><td>도장(페인트 · 계약 도장), 실크(벽지 · 옷감) 구분 못 함</td></tr>
+  <tr><td>시장가 자료 쏠림</td><td>합지 자료가 한 가게뿐 → 합지 100건 · 새 출처 3곳 이상 모이면 다시 계산</td></tr>
+  <tr><td>평가</td><td>목표: 모름 절반 이하, 지어낸 숫자 · 추천 · 하자 단정 0, 판정자 '쉬운 말' 0.8 이상, 이어 받기 8/10. 평가 세트는 dev : held-out = 2 : 1</td></tr>
+</table>
+
+<h2>9. 예상 질문</h2>
+<dl class="qa">
+  <dt>Q. 왜 금액을 LLM에 계산시키지 않나?</dt>
+  <dd>숫자가 한 번 틀리면 서비스 신뢰가 깨짐. 계산은 순수 함수(calc)로 두고 테스트로 고정. LLM 답의 숫자는 계산 결과와 대조해서 없으면 문장째 뺌. 오늘 "오만 원"처럼 한글로 쓴 금액도 잡도록 고침</dd>
+  <dt>Q. 왜 에이전트 루프(도구 여러 번 호출)가 아니라 LLM 1번인가?</dt>
+  <dd>루프는 턴당 2~4번 호출, 매번 결과가 달라 평가가 어려움. 분석해 보니 막히는 곳은 '근거 찾기'라서 루프보다 검색 보강 + 1번 쓰기가 효과적. 비용 · 시간 예측 가능(턴당 최대 2번, 4~7초)</dd>
+  <dt>Q. 의도 분류는 어떻게 하나?</dt>
+  <dd>직접 학습한 분류 모델(라벨 5개: 가이드 · 공종 · 견적 설명 · 일정 · 범위 밖) + 공종 낱말 + 규칙. v3 관문은 LLM을 부르지 않음. 범위 밖이어도 도배 · 목공 낱말이 있으면 공종 상담으로 보냄</dd>
+  <dt>Q. 할루시네이션은 어떻게 막나?</dt>
+  <dd>근거 번호가 붙은 문장만 남김, 넘겨준 번호만 인용 가능, 숫자 검사, 결론이 검사에서 빠지면 답 전체를 버리고 기존 답. 시장 시세 금액(후기 글 속 "30~110만 원")은 근거 글에 있어도 허용 안 함</dd>
+  <dt>Q. 카드는 뭔가?</dt>
+  <dd>사람이 근거 자료를 보고 만든 짧은 답 조각(419장). 질문과 열쇠 문장을 비교해 고름. 무료 모드의 주력이고, LLM 모드에서도 비교표 · 다음 할 일 조각은 그대로 붙임</dd>
+  <dt>Q. 시장 가격은 어떻게 정했나?</dt>
+  <dd>실견적 761행. 한 업체 게시판이 많아서 한 출처는 30건까지만 세는 가중 중앙값. 출처 하나씩 빼고 나머지로 맞혀 보는 방식으로 다른 계산법과 비교해 고름</dd>
+  <dt>Q. 개인정보는?</dt>
+  <dd>답과 LLM 입력에서 전화번호 · 동호수 · 계좌 가림. 업체에는 구 · 동까지만. 업체가 쓴 글은 지시문에 넣지 않고 데이터로만 넘김</dd>
+</dl>
+
+</body>
+</html>

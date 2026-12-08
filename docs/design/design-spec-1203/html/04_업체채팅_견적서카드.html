@@ -1,0 +1,43 @@
+<!doctype html><html lang='ko'><head><meta charset='utf-8'><style>
+@page { size: A3 landscape; margin: 9mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, 'Malgun Gothic', sans-serif; color: #111827; font-size: 12.5px; line-height: 1.45; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #9ca3af; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #e5e7eb; white-space: nowrap; font-weight: 700; }
+.meta th { width: 90px; } .meta td { width: auto; }
+.title { font-size: 20px; font-weight: 800; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.shot { border: 1px solid #9ca3af; }
+.shot h3 { margin: 0; padding: 4px 10px; font-size: 14px; border-bottom: 1px solid #9ca3af; }
+.shot.b h3 { background: #f3f4f6; } .shot.a h3 { background: #1d4ed8; color: #fff; }
+.frame { position: relative; }
+.frame img { width: 100%; display: block; }
+.rect { position: absolute; border: 2.5px solid #dc2626; border-radius: 4px; }
+.shot.a .rect { border-color: #dc2626; }
+.badge { position: absolute; transform: translate(-55%, -55%); width: 22px; height: 22px; border-radius: 50%;
+  background: #dc2626; color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px #fff; }
+.shot.b .badge { background: #4b5563; } .shot.b .rect { border-color: #4b5563; border-style: dashed; }
+.desc td.no { width: 36px; text-align: center; font-weight: 800; }
+.desc td.n { width: 36px; text-align: center; }
+.desc .bn { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; color: #fff; text-align: center; font-weight: 800; font-size: 12px; line-height: 20px; }
+.bn.b { background: #4b5563; } .bn.a { background: #dc2626; }
+h2 { font-size: 16px; margin: 12px 0 6px; }
+.note { color: #4b5563; font-size: 12px; margin: 6px 0 0; }
+.phones { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.phones figure { margin: 0; width: 230px; }
+.phones img { width: 100%; border: 1px solid #9ca3af; display: block; }
+.phones figcaption { font-size: 12px; margin-top: 4px; }
+.tag { display: inline-block; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 700; margin-right: 4px; }
+.tag.b { background: #e5e7eb; color: #374151; } .tag.a { background: #1d4ed8; color: #fff; }
+ul { margin: 4px 0; padding-left: 18px; } li { margin: 2px 0; }
+</style></head><body><section class="page">
+<table class="meta">
+<tr><td colspan="6" class="title">04. 업체 채팅 — 채팅 안 견적서 카드(보기 · 확인 · 비교)</td></tr>
+<tr><th>화면 ID</th><td>D1203-04</td><th>화면명</th><td>고객 · 업체 채팅</td><th>작성일</th><td>2026-12-03</td></tr>
+<tr><th>근거</th><td colspan="3">11/30 멘토 피드백 #11-1</td><th>해상도</th><td>웹 1440×900 · 폰 360</td></tr>
+<tr><th>비교 기준</th><td colspan="5">전 = 3800 스택(worktree ui1201) · 후 = 3900 스택(worktree mentor1203, 브랜치 feat-mentor-all-1203)</td></tr>
+</table><div class="shots"><div class="shot b"><h3>전 · 알약 글만</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/before-w-chat.png"><div class="rect" style="left:57.639%;top:30.444%;width:9.444%;height:3.333%"></div><div class="badge" style="left:57.639%;top:30.444%">1</div><div class="rect" style="left:75.417%;top:10.444%;width:5.972%;height:2.889%"></div><div class="badge" style="left:75.417%;top:10.444%">2</div></div></div><div class="shot a"><h3>후 · 견적서 카드 + 단추</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/after-w-chat2.png"><div class="rect" style="left:47.083%;top:30.556%;width:30.556%;height:13.222%"></div><div class="badge" style="left:47.083%;top:30.556%">1</div><div class="rect" style="left:62.014%;top:37.778%;width:6.667%;height:4.667%"></div><div class="badge" style="left:62.014%;top:37.778%">2</div><div class="rect" style="left:68.819%;top:37.778%;width:7.986%;height:4.667%"></div><div class="badge" style="left:68.819%;top:37.778%">3</div></div></div></div><h2>변경 내용</h2><table class='desc'><tr><th>전</th><th>후</th><th>영역</th><th>전 (Before)</th><th>후 (After)</th><th>근거 · 까닭</th></tr><tr><td class='n'><span class="bn b">1</span></td><td class='n'><span class="bn a">1</span></td><td>대화 가운데</td><td>&#x27;실측 견적서가 왔어요&#x27; 회색 알약 글</td><td>견적서 카드: PDF 표시 · &#x27;○○가 실측 견적서를 보냈어요&#x27; · 보낸 시각</td><td>#11-1 업체 채팅에서 견적서 확인</td></tr><tr><td class='n'><span class="bn b">2</span></td><td class='n'><span class="bn a">2</span></td><td>견적서 카드 단추</td><td>머리 &#x27;견적서 보기&#x27; 링크로만 이동</td><td>카드 안 &#x27;견적서 보기&#x27;</td><td>견적서가 온 자리에서 바로 열기</td></tr><tr><td class='n'>-</td><td class='n'><span class="bn a">3</span></td><td>견적서 카드 단추</td><td>-</td><td>&#x27;확인 · 비교하기&#x27;(확인 전에만). 확정 뒤에는 &#x27;견적서 보기&#x27;만</td><td>확인 → 비교 흐름을 채팅에서 끝냄</td></tr><tr><td class='n'>-</td><td class='n'>-</td><td>업체 쪽 채팅 머리</td><td>견적서 올리기는 업체 화면에서만</td><td>업체 채팅 머리에 &#x27;견적서 올리기&#x27;</td><td>#11-1 업체 채팅에서 견적서 올리기</td></tr></table></section><section class="page"><h2>확정 뒤 · 폰 360</h2><div class='shots'><div class='shot a'><h3>후 · 업체 확정 뒤(확인 단추 없음)</h3><div class="frame"><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/after-w-chat.png"></div></div><div><div class="phones"><figure><img src="file:///C:/Users/playdata2/SKN34-FINAL-1TEAM/docs/design/mentor-all-1203/img/after-m-chat.png"><figcaption><span class="tag a">후</span>폰 360 · 채팅 견적서 카드</figcaption></figure></div></div></div></section></body></html>

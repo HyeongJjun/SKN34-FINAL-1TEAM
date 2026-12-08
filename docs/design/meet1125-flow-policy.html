@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 11/25 회의 반영: 화면 흐름 · 정책 · 소통 방식</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Malgun Gothic", "맑은 고딕", sans-serif; color: #1c2430; font-size: 9.8pt; line-height: 1.45; }
+h1 { font-size: 19pt; margin: 0 0 2mm; }
+h2 { font-size: 14pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #1c2430; }
+h3 { font-size: 11pt; margin: 4mm 0 1.5mm; }
+p { margin: 0 0 2mm; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.sub { color: #5b6675; font-size: 9.5pt; }
+.legend { display: flex; gap: 5mm; margin: 2mm 0 4mm; font-size: 9pt; align-items: center; }
+.tag { display: inline-block; padding: 0 2mm; border-radius: 2mm; font-size: 8pt; font-weight: 700; line-height: 1.7; }
+.new { background: #dcefe3; color: #17603a; }
+.chg { background: #dde9fb; color: #1b4f96; }
+.rec { background: #fdecc8; color: #7a4d06; }
+.same { background: #eceef1; color: #5b6675; }
+.lane { display: grid; grid-template-columns: 17mm repeat(7, 1fr); gap: 2mm; margin-bottom: 3mm; }
+.who { writing-mode: vertical-rl; text-orientation: mixed; display: flex; align-items: center; justify-content: center; font-weight: 700; border-radius: 2mm; font-size: 11pt; letter-spacing: 2px; }
+.who.c { background: #1b4f96; color: #fff; }
+.who.v { background: #7a4d06; color: #fff; }
+.step { text-align: center; font-size: 8.5pt; font-weight: 700; color: #5b6675; }
+.frame { border: 1.2px solid #b9c1cc; border-radius: 3mm; background: #fff; padding: 2mm; min-height: 52mm; display: flex; flex-direction: column; gap: 1.2mm; }
+.frame.hit { border-color: #1b4f96; border-width: 1.8px; }
+.frame.vhit { border-color: #7a4d06; border-width: 1.8px; }
+.bar { height: 2mm; width: 12mm; background: #d5dae1; border-radius: 1mm; margin: 0 auto 0.5mm; }
+.t { font-weight: 700; font-size: 9pt; }
+.l { font-size: 8pt; color: #3a4553; }
+.btn { border-radius: 1.5mm; padding: 0.6mm 1.5mm; font-size: 7.8pt; font-weight: 700; text-align: center; background: #1b4f96; color: #fff; }
+.btn.g { background: #eceef1; color: #3a4553; }
+.btn.r { background: #fbe1e1; color: #8f1d1d; }
+.note { margin-top: auto; font-size: 7.6pt; color: #5b6675; border-top: 1px dashed #d5dae1; padding-top: 1mm; }
+table { width: 100%; border-collapse: collapse; font-size: 8.6pt; }
+th, td { border: 1px solid #c9d0d9; padding: 0.9mm 2mm; vertical-align: top; text-align: left; }
+th { background: #eef1f5; font-weight: 700; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.box { border: 1.2px solid #b9c1cc; border-radius: 3mm; padding: 3mm; }
+.box.pick { border: 2px solid #17603a; }
+ul { margin: 0 0 2mm; padding-left: 5mm; }
+li { margin-bottom: 0.8mm; }
+.arrow { text-align: center; color: #9aa4b1; font-size: 8pt; }
+.tl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; margin: 2mm 0 3mm; }
+.tl div { border-radius: 2mm; padding: 2mm; font-size: 8.8pt; background: #eef1f5; }
+.tl div b { display: block; font-size: 9.5pt; }
+.tl .on { background: #dcefe3; }
+.tl .mid { background: #dde9fb; }
+</style>
+</head>
+<body>
+
+<section class="page">
+<h1>믿집 11/25 회의 반영: 화면 흐름 · 정책 · 소통 방식</h1>
+<p class="sub">기준: dev 4d14482 + worktree meet1125 (브랜치 feat-visit-cancel-contact, 커밋 전) · 2026-11-25 · 도배 한 공종 기준 화면</p>
+<div class="legend">
+<span><span class="tag new">새로</span> 이번에 구현</span>
+<span><span class="tag chg">바뀜</span> 기존 동작을 고침</span>
+<span><span class="tag rec">추천</span> 아직 구현 안 함</span>
+<span><span class="tag same">그대로</span> 기존과 같음</span>
+</div>
+
+<div class="lane">
+<div></div>
+<div class="step">1 실측 요청</div><div class="step">2 업체 답</div><div class="step">3 날짜 확정</div><div class="step">4 실측 · 견적서</div><div class="step">5 업체 확정 · 공사 날짜</div><div class="step">6 공사</div><div class="step">7 끝 · 리뷰</div>
+</div>
+
+<div class="lane">
+<div class="who c">고객 화면</div>
+<div class="frame hit"><div class="bar"></div><div class="t">재재 비서</div><div class="l">왼쪽: 대화(한 줄 안내)</div><div class="l">오른쪽: 지금 할 일</div><div class="btn g">업체 담기 (3곳까지)</div><div class="btn">실측 날짜 물어보기</div><div class="note"><span class="tag chg">바뀜</span> 폼을 채팅 밖 오른쪽으로<br><span class="tag new">새로</span> "24시간 동안 유효해요"</div></div>
+<div class="frame hit"><div class="bar"></div><div class="t">답 기다림</div><div class="l">업체가 24시간 안에 기간을 답해요</div><div class="btn g">요청 취소</div><div class="note"><span class="tag chg">바뀜</span> 답 기한 48 → 24시간<br><span class="tag rec">추천</span> 요청 때 채팅 열기</div></div>
+<div class="frame hit"><div class="bar"></div><div class="t">반나절 고르기</div><div class="l">12.14(월) 오전 · 오후</div><div class="btn">이 반나절로 보내기</div><div class="btn r">실측 취소 (3시간 안)</div><div class="note"><span class="tag new">새로</span> 확정 + 3시간 뒤에는 취소 단추 대신 "채팅으로 부탁" 안내</div></div>
+<div class="frame"><div class="bar"></div><div class="t">실측 받음</div><div class="btn g">실측 받았어요</div><div class="l">견적서 2곳 비교</div><div class="btn">이 업체로 확정</div><div class="note"><span class="tag same">그대로</span><br><span class="tag rec">추천</span> 확정 때 연락처 공개 동의</div></div>
+<div class="frame hit"><div class="bar"></div><div class="t">공사 날짜</div><div class="l">12.21 ~ 12.22 · 2일 · 2명</div><div class="btn">수락</div><div class="btn g">다른 날짜 요청</div><div class="btn r">공사 취소 · 다시 고르기</div><div class="note"><span class="tag chg">바뀜</span> 수락 뒤에도 3시간은 취소 가능 (전에는 수락하면 끝)</div></div>
+<div class="frame"><div class="bar"></div><div class="t">공사 중</div><div class="l">진행 사진 · 추가 금액 승인</div><div class="l">중간 과정은 서로 직접</div><div class="note"><span class="tag same">그대로</span><br><span class="tag new">새로</span> 업체가 취소하면 알림 → 업체 다시 고르기</div></div>
+<div class="frame"><div class="bar"></div><div class="t">끝 확인</div><div class="btn">확인했어요, 완료</div><div class="btn g">리뷰 쓰기</div><div class="note"><span class="tag same">그대로</span><br><span class="tag rec">추천</span> 최종견적서 보기</div></div>
+</div>
+
+<div class="lane"><div></div><div class="arrow">▼ 알림</div><div class="arrow">▲ 기간 답</div><div class="arrow">▼▲ 수락 · 취소</div><div class="arrow">▲ 견적서</div><div class="arrow">▲ 날짜 · ▼ 수락</div><div class="arrow">▼▲ 채팅</div><div class="arrow">▲ 끝 알림</div></div>
+
+<div class="lane">
+<div class="who v">업체 화면</div>
+<div class="frame"><div class="bar"></div><div class="t">작업함</div><div class="l">새 실측 요청 · 상계동 69㎡</div><div class="l">고객 이름 · 번호는 안 보여요</div><div class="note"><span class="tag same">그대로</span></div></div>
+<div class="frame vhit"><div class="bar"></div><div class="t">기간 답하기</div><div class="l">되는 기간 · 빼는 날</div><div class="btn">기간 보내기</div><div class="btn g">못 받아요</div><div class="note"><span class="tag chg">바뀜</span> 24시간 안에 답 (지나면 요청이 닫힘)</div></div>
+<div class="frame vhit"><div class="bar"></div><div class="t">실측 확정</div><div class="l">12.14(월) 오전</div><div class="btn g">채팅 열기</div><div class="btn r">실측 취소하기</div><div class="note"><span class="tag new">새로</span> 답한 뒤 ~ 실측 확정까지 업체가 취소 (이유 선택)</div></div>
+<div class="frame"><div class="bar"></div><div class="t">실측 견적서</div><div class="l">파일 + 금액 · 기간 · 유효기간</div><div class="btn">견적서 보내기</div><div class="note"><span class="tag same">그대로</span></div></div>
+<div class="frame vhit"><div class="bar"></div><div class="t">공사 한 건</div><div class="btn">공사 날짜 올리기</div><div class="btn r">이 공사 취소하기</div><div class="l">취소 이유 한 줄(고객에게 보여요)</div><div class="note"><span class="tag new">새로</span> 공사 끝 알리기 전까지 취소</div></div>
+<div class="frame"><div class="bar"></div><div class="t">공사 중</div><div class="btn g">진행 사진 올리기</div><div class="btn g">추가 금액 올리기</div><div class="note"><span class="tag same">그대로</span></div></div>
+<div class="frame"><div class="bar"></div><div class="t">공사 끝</div><div class="btn">공사 끝 알리기</div><div class="l">남길 말 · 사진</div><div class="note"><span class="tag rec">추천</span> 최종견적서 파일 올리기 (회의 항목, 미구현)</div></div>
+</div>
+</section>
+
+<section class="page">
+<h2>1. 취소 정책: 누가 · 언제까지</h2>
+<div class="tl">
+<div class="on"><b>요청 ~ 날짜 고르기</b>고객: 언제든 취소<br>업체: 못 받아요 · 취소</div>
+<div class="mid"><b>실측 확정 + 3시간</b>고객: 직접 취소<br>업체: 취소</div>
+<div><b>그 뒤 ~ 실측</b>고객: 채팅으로 부탁<br>업체만 취소</div>
+<div class="mid"><b>공사 날짜 수락 + 3시간</b>고객: 직접 취소<br>업체: 취소</div>
+<div><b>그 뒤 ~ 공사 끝 알림 전</b>고객: 채팅으로 부탁<br>업체만 취소(이유 한 줄)</div>
+</div>
+<p>취소되면 확정이 풀리고 담기 칸 3개가 비어 고객이 업체를 다시 고릅니다. 공사 날짜를 수락한 뒤였으면 그 공정을 뺀 확정 공정표 새 버전이 생깁니다. "3시간"은 회의의 "몇 시간"을 임시로 정한 값이며 상수 한 줄(CUSTOMER_CANCEL_HOURS)로 바꿉니다.</p>
+
+<h3>레퍼런스에서 가져온 것</h3>
+<table>
+<tr><th style="width:18%">서비스</th><th style="width:42%">정책</th><th>우리에게 맞는 부분</th></tr>
+<tr><td>미소 · 청소연구소 (원문 확인)</td><td>전날 18시까지 무료 취소, 그 뒤 요금의 30%</td><td>시간 컷오프. 돈은 못 받으니 "직전 취소" 기록으로 대체</td></tr>
+<tr><td>당근알바 (검색 요약)</td><td>약속 24시간 안 일방 취소 · 불참은 노쇼, 점수 감점 · 누적 시 이용 제한</td><td>돈 대신 신뢰 점수 · 누적 제한</td></tr>
+<tr><td>Airbnb (일부 원문)</td><td>호스트 취소 시 수수료 · 해당 날짜 달력 차단 · 등급 상실</td><td>업체 쪽도 대칭으로 불이익(노출 순서)</td></tr>
+<tr><td>Thumbtack (검색 요약)</td><td>24시간 안 취소 · 노쇼에 정액 수수료, 프로 취소 시 재매칭</td><td>취소 뒤 바로 다른 업체로 이어 주기</td></tr>
+</table>
+<p class="sub">오늘의집 · 집닥의 실측 취소 규정은 확인하지 못했습니다. 반복 취소를 횟수로 막는 명문 규정은 조사한 곳 어디에도 없었습니다.</p>
+
+<h3>고객 · 업체 악용 경우와 대응</h3>
+<table>
+<tr><th style="width:24%">경우</th><th style="width:30%">지금 막는 장치</th><th>추가 추천</th></tr>
+<tr><td>3곳에 실측 잡고 직전 취소</td><td><span class="tag new">새로</span> 확정 + 3시간 뒤 직접 취소 불가</td><td>실측 전날 18시 이후 취소는 "직전 취소"로 기록, 업체 화면에 고객의 최근 취소 횟수 표시</td></tr>
+<tr><td>요청 · 취소 반복</td><td><span class="tag same">그대로</span> 같은 업체 재요청 2번까지</td><td>고객별 30일 취소 3회면 새 요청 7일 제한</td></tr>
+<tr><td>고객 실측 노쇼</td><td>없음 (업체 노쇼만 기록)</td><td>업체도 "고객이 없었어요"를 기록, 사진 1장 첨부</td></tr>
+<tr><td>실측만 받고 직거래</td><td><span class="tag same">그대로</span> 업체 글의 계좌 · 현금 · 오픈채팅 낱말에 주의 줄</td><td>연락처는 실측 확정 뒤에만, 약관에 직거래 제재 명시</td></tr>
+<tr><td>업체의 확정 뒤 취소 · 노쇼</td><td><span class="tag new">새로</span> 이유를 기록에 남김</td><td>취소율을 업체 카드에 표시, 누적되면 추천 순서 내림</td></tr>
+<tr><td>업체가 24시간 무응답</td><td><span class="tag chg">바뀜</span> 요청 닫힘 · 칸 비움 · 고객 알림</td><td>닫힐 때 "다음 순위 업체 담기" 단추, 무응답률을 업체 카드에 표시</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h2>2. 고객–업체 소통: 채팅 · 연락처 · 쪽지</h2>
+<div class="two">
+<div class="box pick">
+<h3 style="margin-top:0">추천안: 채팅 하나로 시작 → 연락처는 단계 공개 → 쪽지는 만들지 않음</h3>
+<ul>
+<li><b>채팅</b>: 실측 <u>요청</u> 때 연다(지금은 실측 확정 때). 날짜 · 주차 · 벽 상태를 확정 전에 물을 수 있다.</li>
+<li><b>연락처</b>: 실측 <u>확정</u> 때, 고객이 동의한 그 업체에만 공개. 취소 · 닫힘이면 바로 가린다.</li>
+<li><b>쪽지</b>: 채팅과 역할이 겹친다. 조사한 플랫폼에도 별도 쪽지는 없었다. 자리에 없을 때 온 글은 화면 알림(종)으로 충분하다.</li>
+</ul>
+</div>
+<div class="box">
+<h3 style="margin-top:0">채팅이 제대로 되는가: 로컬에서 직접 확인한 것</h3>
+<ul>
+<li>고객이 글 보내기 201, 같은 글 다시 보내기 200(같은 글 · 번호 4 그대로, 중복 없음)</li>
+<li>업체 실시간 줄기(SSE)에 msg 이벤트 도착, 안 읽은 수 1 → 2</li>
+<li>이미 있는 기능: 사진, 읽음, 고객의 업체 차단, 취소 · 닫힘 때 읽기만, 직거래 낱말 주의 줄</li>
+<li>약한 곳: 문자 · 메일 · 푸시가 없어 화면을 닫으면 모른다. 개발 서버는 실시간 연결이 열려 있으면 자동 재시작이 멈춘다(운영과 무관, 이번에 겪음).</li>
+</ul>
+</div>
+</div>
+
+<h3>수단별 구현 난이도 (지금 코드 기준)</h3>
+<table>
+<tr><th style="width:17%">할 일</th><th style="width:38%">지금 상태</th><th style="width:27%">고칠 곳</th><th>예상</th></tr>
+<tr><td>채팅을 요청 때 열기</td><td>채팅은 실측 확정(_book) 때 열림. 취소 · 거절 · 기한 지남 때 읽기만 처리는 이미 있음</td><td>visit/flow.request에서 업체마다 대화 열기, 채팅 머리 글 "실측 전 문의", 테스트</td><td>반나절~1일</td></tr>
+<tr><td>연락처 단계 공개</td><td>v2용 동의 칸(share_contact · consent) · 공개 판정 함수가 남아 있고 v3는 안 씀</td><td>요청 폼 동의 체크, 공개 시점을 확정으로, 업체 화면 표시, 문구 버전</td><td>반나절~1일</td></tr>
+<tr><td>쪽지</td><td>없음</td><td>새 표 · API · 화면 · 알림 · 신고 연결</td><td>2~3일 (비추천)</td></tr>
+<tr><td>안심번호(050)</td><td>없음</td><td>외부 유료 서비스 계약 · 연동</td><td>범위 밖</td></tr>
+<tr><td>최종견적서 올리기</td><td>'공사 끝 알리기'에 남길 말 · 사진만 있음</td><td>deals 칸 + migration, 파일 종류, 내려받기 권한, 업체 · 고객 화면</td><td>1일</td></tr>
+</table>
+
+<h3>요청 때 채팅을 열면 생기는 경우와 처리</h3>
+<table>
+<tr><th style="width:26%">경우</th><th>처리</th></tr>
+<tr><td>3곳과 동시에 대화</td><td>채팅 목록에 "실측 전 문의" 이름표. 업체가 답하기 전에는 고객 글 5개까지만(도배 방지)</td></tr>
+<tr><td>업체가 채팅으로 번호 · 계좌를 물음</td><td>지금 있는 주의 줄(고객 화면에만)을 유지하고, 고객 글에 번호 꼴이 있으면 "확정하면 믿집이 대신 전해요" 안내</td></tr>
+<tr><td>24시간 무응답 · 거절 · 취소</td><td>대화를 읽기만으로(지금 처리 그대로). 다시 요청하면 같은 대화를 다시 엶</td></tr>
+<tr><td>확정 안 된 2곳</td><td>다른 업체를 확정하면 읽기만(지금 처리 그대로), 연락처는 처음부터 안 감</td></tr>
+<tr><td>채팅으로만 "취소할게요"</td><td>말로는 상태가 안 바뀜. 업체 화면에 "실측 취소하기" 단추로 유도하는 시스템 카드</td></tr>
+</table>
+</section>
+
+<section class="page">
+<h2>3. 업체 고르기 개선 · 3공종 충돌</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">업체 고르기: 경우와 추천 기능</h3>
+<table>
+<tr><th style="width:36%">경우</th><th>추천</th></tr>
+<tr><td>고를 업체가 0곳</td><td>인근 구까지 넓혀 보기, "업체가 생기면 알림"</td></tr>
+<tr><td>1~2곳뿐</td><td>표준견적서 대비 ±%를 비교 기준으로 앞에</td></tr>
+<tr><td>가견적 최저가만 보고 고름</td><td>카드에 포함 여부 칩(철거 · 폐기물 · 몰딩)</td></tr>
+<tr><td>재재 추천만 보임</td><td>추천 이유 한 줄 + 전체 목록 정렬(가견적 · 별점 · 가장 빠른 실측일)</td></tr>
+<tr><td>한 곳이 무응답 · 취소</td><td>빈 칸에 "다음 순위 업체 담기"</td></tr>
+<tr><td>업체가 확정 뒤 취소</td><td>이전에 담았던 업체 한 번에 다시 담기</td></tr>
+<tr><td>고른 이유가 안 남음</td><td>결정 기록에 고른 이유 한 줄(가격 · 날짜 · 후기)</td></tr>
+<tr><td>업체 신뢰를 모름</td><td>카드에 응답 시간 · 취소율 · 견적서 기한 지킴</td></tr>
+</table>
+</div>
+<div>
+<h3 style="margin-top:0">3공종(목공 → 도배 → 바닥) 충돌</h3>
+<table>
+<tr><th style="width:34%">경우</th><th>추천 처리</th></tr>
+<tr><td>뒤 공정을 먼저 확정</td><td>앞 공정이 미확정이면 수락 때 경고, 앞 공정 끝 + 건조일 전은 막기</td></tr>
+<tr><td>앞 공정 연기</td><td>뒤 공정 업체에 재확인 요청(일정 MCP, 후속)</td></tr>
+<tr><td>가운데 공정 취소</td><td>뒤 공정 날짜 유지 + "앞 공정 다시 고르는 중" 표시</td></tr>
+<tr><td>실측 날이 제각각</td><td>같은 반나절에 묶어 추천</td></tr>
+<tr><td>한 업체가 두 공종</td><td>묶음 확정 · 묶음 취소</td></tr>
+<tr><td>한 공종만 취소</td><td>확인 창에 "뒤 공정 N건에 영향"</td></tr>
+<tr><td>건조 · 양생</td><td>공종 사이 최소 간격을 계산 엔진 데이터로</td></tr>
+<tr><td>바닥재 종류</td><td>장판은 도배 뒤, 마루는 보통 도배 앞: 순서를 자재로 갈라야 함(자료 확인 필요)</td></tr>
+</table>
+<p class="sub">바닥 추가는 DB 제약(공정 값이 도배 · 목공 둘) · 계산 엔진 · 업체 단가 · 화면을 모두 고쳐야 해 가장 큰 작업입니다.</p>
+</div>
+</div>
+
+<h3>검증 상태와 남은 일</h3>
+<table>
+<tr><th style="width:22%">구분</th><th>내용</th></tr>
+<tr><td>로컬에서 확인</td><td>새 취소 규칙 테스트 7건 포함 관련 15건 통과, 화면 타입 검사 · lint 통과, 브라우저에서 고객 공사 화면 취소 안내 · 비서 화면 오른쪽 폼 확인, 채팅 송수신 확인</td></tr>
+<tr><td>아직 확인 못 함</td><td>실측 · 공사 전체 테스트 묶음(직전 57건 통과 · 1건 실패를 고친 뒤 다시 도는 중), 업체 취소 단추를 화면에서 직접 누르기, 폰 360px</td></tr>
+<tr><td>구현 안 함</td><td>최종견적서 올리기, 요청 때 채팅 열기, 연락처 공개, 바닥 공종, 3공종 우선순위 화면, 취소 횟수 집계</td></tr>
+<tr><td>팀 확정 필요</td><td>고객 직접 취소 시간(지금 3시간), 연락처 공개 시점(추천: 실측 확정), 쪽지를 안 만드는 것</td></tr>
+</table>
+</section>
+</body>
+</html>

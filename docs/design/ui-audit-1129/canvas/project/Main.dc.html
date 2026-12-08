@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>dev 화면 UI/UX 점검</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1E63D6}a:hover{color:#164CA8}
+</style>
+</helmet>
+<main style="width: 1440px; height: 3100px; box-sizing: border-box; padding: 64px; background: #F4F6F9; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1F24; display: flex; flex-direction: column; gap: 40px">
+
+<header style="display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-size: 15px; color: #5B6573; letter-spacing: 0.01em">믿집 · dev <span style="font-family: 'JetBrains Mono', ui-monospace, monospace">fd09a305</span> (#244까지) · 2026.11.29</p>
+<h1 style="margin: 0; font-size: 52px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em">dev 화면 UI/UX 점검</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.6; color: #3A424D; max-width: 960px">고객 계정 · 폰 360px · 웹 1280px로 화면 14곳 확인. 자동 검사(가로 넘침 · 글자 잘림 · 40px 미만 단추)와 스크린샷 대조를 같이 함. 순서는 고객이 막히거나 헷갈리는 정도.</p>
+</header>
+
+<section aria-label="요약" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 44px; font-weight: 800; line-height: 1.1">0</span>
+<span style="font-size: 15px; color: #5B6573">가로 넘침 · 14곳 자동 검사</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 44px; font-weight: 800; line-height: 1.1">0</span>
+<span style="font-size: 15px; color: #5B6573">40px 미만 단추 · 입력 칸</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 44px; font-weight: 800; line-height: 1.1">8</span>
+<span style="font-size: 15px; color: #5B6573">눈으로 찾은 잘림 · 불편</span>
+</div>
+<div style="background: #FDECEA; border: 1px solid #F6C9C4; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 44px; font-weight: 800; line-height: 1.1; color: #B42318">3</span>
+<span style="font-size: 15px; color: #7A1F15">먼저 고칠 것</span>
+</div>
+</section>
+
+<section aria-label="찾은 것" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px"><img src="/_blob/12f4a57a7dce27806eeb9abd2a6b64b9" alt="내 공사 카드: 업체에 연락할 차례와 날짜 고를 차례가 같이 보임" style="display: block; width: 240px; height: 414px; object-fit: cover; object-position: top"></div>
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #FDECEA; color: #B42318; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">먼저 1</span><span style="font-size: 14px; color: #5B6573">폰 · 내 공사 · 재재</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">할 일이 두 개로 엇갈림</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">같은 카드에 '업체에 연락할 차례예요 · 도배 [연락처 보기]'와 '정담도배 · 날짜 고를 차례'가 같이 뜸. 웹 '지금 할 일'은 날짜 고르기. 업체가 날짜를 보낸 뒤에도 할 일이 visit_requested로 남음.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 업체가 날짜를 보냈으면 할 일을 '정담도배 날짜 고르기' 하나로. 연락처 보기는 업체 줄 안으로.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">backend/app/schedule/service.py:2745 · components/my/text.ts:23</code>
+</div>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px"><img src="/_blob/4a57df079dd7082831e2ba26b7968125" alt="재재 답에 [목공] [도배] 꼬리표가 글자 그대로 보임" style="display: block; width: 240px; height: 414px; object-fit: cover; object-position: top"></div>
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #FDECEA; color: #B42318; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">먼저 2</span><span style="font-size: 14px; color: #5B6573">폰 · 재재 대화</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">답에 [목공] [도배]가 글자 그대로</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">공정 꼬리표 · '업체에:' 줄이 줄바꿈만 된 채 한 덩어리 글로 보임. 360px에서 한 답이 화면 절반 넘게 차지. '벽지 수명' 질문에 표준견적서 설명이 먼저 나옴.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> [공정]은 작은 이름표로, '업체에:' 문장은 복사할 수 있는 회색 상자로 따로. 결론 한 줄을 맨 위에.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">components/secretary/ProjectFlow.tsx · flow.module.css:140</code>
+</div>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px; display: flex; align-items: center"><img src="/_blob/cb8d8bf467c6d0a5356bb2c3b029ab13" alt="입력 칸 예시 문구 둘째 줄이 반만 보임" style="display: block; width: 240px; height: auto"></div>
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #FDECEA; color: #B42318; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">먼저 3</span><span style="font-size: 14px; color: #5B6573">폰 · 재재 입력 칸</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">입력 칸 예시 문구가 반쯤 잘림</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">한 줄짜리 입력 칸(rows=1)에 두 줄 예시. '예: 가견적이 비싼데 줄일 방법…' 둘째 줄이 위아래로 잘려 보임. 웹 너비에선 한 줄이라 안 보이는 문제.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 예시는 '궁금한 걸 물어보세요' 한 줄만. 예시 질문은 위 칩 줄이 이미 맡음.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">components/secretary/ProjectFlow.tsx:774</code>
+</div>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px"><img src="/_blob/ad1e8675654a063eff776c7bd6fdc770" alt="보내기 단추가 대화 불러오는 중으로 막혀 있고 입력 위아래로 칩 줄이 있음" style="display: block; width: 240px; height: 414px; object-fit: cover; object-position: bottom"></div>
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #FFF3DC; color: #8A5100; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">다음 4</span><span style="font-size: 14px; color: #5B6573">폰 · 재재 입력 영역</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">들어오면 몇 초간 보낼 수 없음</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">지난 대화를 불러오는 2~5초 동안 단추가 '대화 불러오는 중'으로 막힘. 다 불러오면 화면이 맨 아래로 튀어 '4/8 · 내 도배 플랜' 띠가 사라짐. 입력 칸 위아래 칩 두 줄 포함 약 200px가 입력 영역.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 쓰기는 바로 받고 보내기만 불러온 뒤에. 단계 띠는 위에 고정, 백과 칩 줄은 폰에서 접기.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">components/secretary/ProjectFlow.tsx:776</code>
+</div>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px"><img src="/_blob/a1194fa2a84c10027d5d60704c2f21df" alt="채팅 목록에 업체 이름만 있는 빈 줄과 같은 업체 여러 줄" style="display: block; width: 240px; height: 414px; object-fit: cover; object-position: top"></div>
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #FFF3DC; color: #8A5100; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">다음 5</span><span style="font-size: 14px; color: #5B6573">폰 · 채팅 목록</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">빈 줄 · 같은 업체가 여러 줄</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">아직 글이 없는 대화는 업체 이름만 덩그러니(미리보기 · 시각 없음). 정담도배가 네 줄인데 어느 공사 · 공정 대화인지 표시 없음.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 빈 대화는 '아직 나눈 말이 없어요'. 줄마다 '노원구 아파트 · 도배' 같은 공사 이름 한 줄.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">components/thread/ThreadList.tsx:25-27</code>
+</div>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px"><img src="/_blob/b2f786b34cca0bcf7a86934e459a2e2a" alt="백과 찾아볼래요 두 칸 카드에서 제목이 낱말 중간에서 줄바꿈" style="display: block; width: 240px; height: 414px; object-fit: cover; object-position: top"></div>
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #FFF3DC; color: #8A5100; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">다음 6</span><span style="font-size: 14px; color: #5B6573">폰 · 믿집 백과</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">'찾아볼래요' 두 칸 카드가 비좁음</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">360px에서 제목이 낱말 중간에서 꺾임('견적서 / 읽기', '자주 묻는 / 질문'). 설명은 '합지 · 실크 · / 순서'처럼 세 줄로 쪼개짐.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 400px 아래는 한 칸 목록(아이콘 · 제목 · 설명 한 줄), 또는 아이콘을 제목 위로.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">app/guide/page.tsx:41 · guide.module.css</code>
+</div>
+</div>
+</article>
+
+<article style="grid-column: span 2; background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; height: 470px; box-sizing: border-box">
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden; height: 414px"><img src="/_blob/d3b4767115fd3f520ad51a97547a437b" alt="웹 오른쪽 보드의 1~8 단계 동그라미와 실측 달력" style="display: block; width: 300px; height: 414px; object-fit: cover; object-position: top"></div>
+<div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #EEF1F5; color: #475467; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">나중 7</span><span style="font-size: 14px; color: #5B6573">웹 1280 · 재재 화면</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">진행 단계가 한 화면에 두 번</h3>
+<div style="background: #EEF1F5; border-radius: 10px; overflow: hidden"><img src="/_blob/736f8354037537f005d48aab268088fe" alt="웹 위쪽 집부터 완료까지 단계 띠와 오른쪽 보드 단계 동그라미가 같이 보임" style="display: block; width: 100%; height: auto"></div>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">위쪽 띠(집 ~ 완료 8칸)와 오른쪽 보드 동그라미(1 ~ 8)가 같은 정보. 오른쪽 위 '지금 할 일'까지 세 군데가 지금 단계를 말함.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 웹에선 위쪽 띠 하나만 두고 보드 동그라미는 폰에서만. 보드는 '4. 실측' 제목부터 시작.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">components/secretary/ProjectFlow.tsx · components/my/Steps</code>
+</div>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px; height: 470px; box-sizing: border-box">
+<div style="display: flex; gap: 10px; align-items: center"><span style="background: #EEF1F5; color: #475467; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">나중 8</span><span style="font-size: 14px; color: #5B6573">폰 · 웹 · 홈</span></div>
+<h3 style="margin: 0; font-size: 22px; line-height: 1.35">진행 중 공사가 있어도 홈에 견본 금액</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">홈 맨 위는 '노원구 아파트 도배 · 진행 중'인데 바로 아래 '표준견적서 · 견본 21평 407만 원'. 내 표준견적서는 492만 8,000원이라 숫자 두 개가 나란히 보임. '견본' 글씨가 작아서 내 금액으로 읽힐 수 있음.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3A424D">표준견적서 창에서도 '도배 413만 5,200원'과 '4,135,200원'처럼 같은 금액이 두 형식으로 보임.</p>
+<div style="margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><b style="color: #1E63D6">고칠 방향</b> 공사가 있으면 견본 대신 내 표준견적서 요약. 금액 표기는 한 형식으로.</p>
+<code style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #5B6573; word-break: break-all">app/page.tsx · components/project/StandardDoc.tsx</code>
+</div>
+</article>
+
+<aside style="background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 20px; height: 470px; box-sizing: border-box">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 20px; line-height: 1.35">괜찮았던 것</h3>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #3A424D">
+<li>표준견적서 · 공정표 창: 360px에서 안 잘림, 아래 두 단추 고정</li>
+<li>시작 · 내 정보 · 알림 · FAQ · 용어 사전: 넘침 없음</li>
+<li>왼쪽 아래 'N' 동그라미는 Next 개발 표시, 배포 화면엔 없음</li>
+</ul>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #EEF1F5; padding-top: 20px">
+<h3 style="margin: 0; font-size: 20px; line-height: 1.35">이번에 못 본 것</h3>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #3A424D">
+<li>업체 화면(/vendor) · 관리자 화면: 로그인을 바꾸면 쓰던 고객 세션이 풀려서 제외</li>
+<li>로그인 전 첫 방문 흐름</li>
+<li>실제 폰 기기(브라우저 너비 흉내만)</li>
+</ul>
+</div>
+</aside>
+
+</section>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3100}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

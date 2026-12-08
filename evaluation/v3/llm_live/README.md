@@ -64,3 +64,17 @@ uv run --no-sync --with anthropic python ../evaluation/v3/llm_live/run_claude.py
 - 문장 수 평균: Opus 3.83 · Sonnet 4.0 · Haiku 3.28. 4문장을 넘긴 답은 없어요.
 - 질문별 답 전체(무료 모드 · 흉내 · 세 모델): `report.md`
 - 판정자 채점은 아직 하지 않았어요. 위 품질 느낌은 리드가 몇 문항을 읽어 본 것이에요.
+
+## 제품 공급자(OpenAI)로 다시 잼 (2026-11-20)
+
+- `run_openai.py`: 같은 18몫을 제품 `model_for`가 고르는 OpenAI 모델로 보내요(공종 → `gpt-6-luna`, 가이드 → `gpt-6.1-terra`). 검사는 같아요.
+- 결과: 18몫 모두 검사 그대로 통과(문장 뺌 0 · 모양 오류 0), 평균 2.13초, 합계 약 0.0044달러(OpenAI 공식 가격으로 계산)
+- 파일: `runs/openai/{outputs,usage}.jsonl` · `openai_report.md` · `../results/openai_live.json`
+- 판정자 채점은 아직 하지 않았어요.
+
+### 판정자 채점 (2026-11-20)
+
+- `build_openai_pack.py` → `judge_packs/e3o_dev.jsonl`(30문항, e3d와 같은 질문) → 판정자 A(Opus) · B(Sonnet) → `judge_results/{A,B}_e3o.jsonl`
+- `score_openai.py` → `results/openai_judge.json`
+- 핵심에 답함(yes): 무료 C 0.267 / 0.300 → OpenAI 0.533 / 0.467. 핵심 + 일부는 0.767 / 0.733 → 0.700 / 0.700. 문장 받침 0.963 / 0.964 → 0.825 / 0.881
+- 같은 질문 짝: OpenAI 나음 10 / 9 · 같음 16 / 16 · 못함 4 / 5. 지어낸 숫자 · 추천 · 하자 단정 0. A · B 답함 κ 0.89

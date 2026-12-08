@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.stage { position: absolute; left: 84px; right: 84px; top: 236px; height: 560px; }
+svg.wires { position: absolute; inset: 0; overflow: visible; }
+.n { position: absolute; background: #fff; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0 1px 2px rgba(60,45,25,.06), 0 8px 22px rgba(60,45,25,.07); }
+.n b { font-size: 21px; font-weight: 800; }
+.n small { font-size: 13.5px; color: var(--sub); margin-top: 5px; line-height: 1.4; }
+.hub { position: absolute; left: 616px; top: 176px; width: 200px; height: 200px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0 0 0 12px rgba(200,149,43,.14), 0 18px 40px rgba(28,28,30,.25); }
+.hub b { font-size: 22px; font-weight: 800; }
+.hub small { font-size: 13px; color: #CFC8BC; margin-top: 8px; line-height: 1.45; }
+.trade { position: absolute; width: 176px; height: 104px; border-radius: 14px; background: #fff; border-top: 6px solid var(--c); padding: 12px 14px; text-align: center; box-shadow: 0 1px 2px rgba(60,45,25,.06), 0 8px 22px rgba(60,45,25,.07); }
+.trade b { display: block; font-size: 24px; font-weight: 800; color: var(--c); }
+.trade small { display: block; font-size: 13px; color: var(--sub); margin-top: 6px; line-height: 1.4; }
+.com { position: absolute; width: 176px; height: 76px; border-radius: 38px; border: 1.5px solid var(--line); background: #FDFCF9; text-align: center; padding-top: 13px; }
+.com b { display: block; font-size: 18px; font-weight: 800; }
+.com small { display: block; font-size: 12.5px; color: var(--sub); margin-top: 2px; }
+.lab { position: absolute; font-size: 13px; font-weight: 800; letter-spacing: .06em; color: var(--mute); }
+.ask { position: absolute; border: 1.5px dashed #C9BFAF; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: var(--sub); }
+.tools { position: absolute; left: 0; top: 440px; width: 400px; height: 110px; border-radius: 14px; background: #EFEADF; padding: 16px 20px; }
+.tools .t { font-size: 13px; font-weight: 800; color: var(--brown); letter-spacing: .06em; }
+.tools .r { display: flex; gap: 10px; margin-top: 10px; }
+.chip { background: #fff; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 800; }
+.chip span { font-weight: 500; color: var(--sub); margin-left: 4px; }
+.tools .note { font-size: 12.5px; color: var(--sub); margin-top: 8px; }
+</style></head><body><div class="slide">
+<div class="eyebrow">05 에이전트 플로우 &nbsp;|&nbsp; 큰 그림</div>
+<h1>멀티 에이전트 구조</h1>
+<p class="lead">의도 분류가 보낼 곳을 정하고, 오케스트레이터가 담당을 부름</p>
+
+<div class="stage">
+  <svg class="wires" viewBox="0 0 1432 560">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8F877B"/></marker></defs>
+    <!-- 들어오고 나가는 흐름 -->
+    <g stroke="#B7AD9E" stroke-width="2" fill="none" marker-end="url(#ar)">
+      <path d="M150 276 H180"/>
+      <path d="M388 276 H604"/>
+      <path d="M828 276 H1060"/>
+      <path d="M1260 276 H1282"/>
+      <path d="M284 322 V362"/>
+    </g>
+    <!-- 바퀴살: 공종 · 공통 -->
+    <g stroke="#CFC5B5" stroke-width="2" fill="none">
+      <path d="M716 176 C 716 150, 516 150, 516 120"/>
+      <path d="M716 176 V120"/>
+      <path d="M716 176 C 716 150, 916 150, 916 120"/>
+      <path d="M716 376 C 716 410, 516 410, 516 436"/>
+      <path d="M716 376 V436"/>
+      <path d="M716 376 C 716 410, 916 410, 916 436"/>
+    </g>
+  </svg>
+
+  <div class="n" style="left:0;top:232px;width:150px;height:88px"><b>고객 질문</b></div>
+  <div class="n" style="left:186px;top:232px;width:196px;height:88px"><b>의도 분류</b><small>규칙 + 학습한 분류기</small></div>
+  <div class="ask" style="left:204px;top:368px;width:160px;height:52px">안내 · 되묻기</div>
+
+  <span class="lab" style="left:1104px;top:58px">공종 에이전트</span>
+  <div class="trade" style="--c:var(--mok);left:428px;top:16px"><b>목공</b><small>승인한 근거로만 답하고<br>따로 검증</small></div>
+  <div class="trade" style="--c:var(--maru);left:628px;top:16px"><b>마루</b><small>LLM은 도구를 고르고<br>코드가 실행</small></div>
+  <div class="trade" style="--c:var(--dobae);left:828px;top:16px"><b>도배</b><small>조건을 먼저 읽고<br>근거가 맞을 때만 답함</small></div>
+
+  <div class="hub"><b>오케스트레이터</b><small>단일은 바로 부르고<br>복합은 나눠서 합침</small></div>
+
+  <div class="com" style="left:428px;top:440px"><b>가이드</b><small>다음 할 일 안내</small></div>
+  <div class="com" style="left:628px;top:440px"><b>견적 설명</b><small>견적서가 왜 다른지</small></div>
+  <div class="com" style="left:828px;top:440px"><b>일정</b><small>공정표 · 실측 일정</small></div>
+  <span class="lab" style="left:1104px;top:470px">공통 담당<br>숫자는 만들지 않음</span>
+
+  <div class="n" style="left:1068px;top:232px;width:186px;height:88px"><b>출력 검사</b></div>
+  <div class="n" style="left:1290px;top:232px;width:142px;height:88px;background:var(--ink);color:#fff"><b>답</b></div>
+
+  <div class="tools"><div class="t">함께 쓰는 도구</div>
+    <div class="r"><span class="chip">계산 엔진<span>금액 · 날짜</span></span><span class="chip">지식 검색<span>시방서 · 법령</span></span></div>
+    <div class="note">금액 · 날짜는 계산 엔진만 만듦</div>
+  </div>
+</div>
+<div class="foot">23</div>
+</div></body></html>

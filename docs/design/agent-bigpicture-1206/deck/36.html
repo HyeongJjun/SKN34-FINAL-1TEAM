@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>36 설계 근거</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="deck.css">
+<style>
+.card { gap: 0; }
+.big-n { font-size: 64px; font-weight: 800; color: var(--navy); letter-spacing: -1px; line-height: 1.1; }
+.what { font-size: 21px !important; color: var(--text); margin-top: 12px !important; line-height: 1.45; }
+.who { font-size: 16px !important; color: var(--muted) !important; margin-top: 14px !important; font-weight: 700; }
+.card.blue h3 { font-size: 28px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 설계 근거</div><h1>왜 오케스트레이터는 나누고 합치기만 하나</h1><div class="lead">연구 결과 세 가지 → 믿집 설계 세 가지</div>
+<svg width="1920" height="1080" style="z-index:5"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#82725F"/></marker></defs><g stroke="#82725F" stroke-width="2" fill="none"><line x1="372" y1="556" x2="372" y2="597" marker-end="url(#a)"/><line x1="959" y1="556" x2="959" y2="597" marker-end="url(#a)"/><line x1="1547" y1="556" x2="1547" y2="597" marker-end="url(#a)"/></g></svg>
+<div class="lbl" style="left:100px; top:258px;">연구에서 본 것</div>
+<div class="card" style="left:100px; top:288px; width:545px; height:268px;"><div class="big-n">약 15배</div><p class="what">멀티 에이전트는 채팅보다 토큰을 약 15배 씀</p><p class="who">Anthropic (2025)</p></div>
+<div class="card" style="left:687px; top:288px; width:545px; height:268px;"><div class="big-n">최대 −70%</div><p class="what">순서대로 풀어야 하는 과제에서 다중 구조 성능이 39~70% 떨어짐</p><p class="who">Kim et al. · Google Research (2025)</p></div>
+<div class="card" style="left:1275px; top:288px; width:545px; height:268px;"><div class="big-n">약 +50%</div><p class="what">감독자가 하위 답을 다시 쓰지 않고 그대로 넘기자 성능이 오름</p><p class="who">LangChain (2025)</p></div>
+<div class="lbl" style="left:100px; top:576px; color:var(--blue);">믿집 설계</div>
+<div class="card blue" style="left:100px; top:606px; width:545px; height:200px;"><h3>단일 질문은 바로 담당에게</h3><p>나누기 · 합치기를 건너뜀<br>오케스트레이터 LLM 호출 0</p></div>
+<div class="card blue" style="left:687px; top:606px; width:545px; height:200px;"><h3>되물은 담당이 이어서</h3><p>상담은 주고받는 순차 대화<br>한 담당이 다음 답까지 맡음</p></div>
+<div class="card blue" style="left:1275px; top:606px; width:545px; height:200px;"><h3>합칠 때 다시 쓰지 않음</h3><p>담당 답을 공정 순서로 이어 붙임<br>담당이 확인한 조건이 빠지지 않음</p></div>
+<div class="note"><strong>확인</strong>한 공종 질문을 잘못 나눈 경우 0/10 · 공정 순서 위반 0 &nbsp;<span style="color:var(--muted); font-size:17px">(E4 평가, 2026.11.19)</span></div>
+<div class="src">Anthropic, How we built our multi-agent research system · Kim et al., Towards a Science of Scaling Agent Systems (arXiv 2512.08296) · LangChain, Benchmarking Multi-Agent Architectures</div>
+
+<div class="page">36</div></body></html>

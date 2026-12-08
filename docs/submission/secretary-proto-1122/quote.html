@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도배공사 견적서</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1b222c; font-size: 13px; line-height: 1.5; background: #fff; }
+  .sheet { max-width: 760px; margin: 0 auto; }
+  .demo { text-align: right; color: #8a94a3; font-size: 12px; }
+  h1 { text-align: center; font-size: 26px; letter-spacing: 8px; margin: 6px 0 2px; }
+  .kind { text-align: center; margin-bottom: 14px; }
+  .kind span { display: inline-block; padding: 2px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; background: #e8eefc; color: #12347a; }
+  .kind.final span { background: #e2f4ea; color: #036b3b; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #c9cfd8; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #f1f3f6; font-weight: 600; white-space: nowrap; width: 84px; }
+  .total { margin: 14px 0; border: 2px solid #1b222c; padding: 10px 14px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+  .total b { font-size: 22px; }
+  .total small { color: #495563; }
+  h2 { font-size: 15px; margin: 16px 0 6px; border-left: 4px solid #12347a; padding-left: 8px; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .list th { width: auto; text-align: center; }
+  .list tfoot td { font-weight: 700; background: #f8f9fb; }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  .foot { margin-top: 14px; color: #616c7b; font-size: 12px; }
+  @media (max-width: 560px) { body { padding: 12px; font-size: 12px; } .top { grid-template-columns: 1fr; } h1 { font-size: 22px; letter-spacing: 4px; } th, td { padding: 4px 5px; } .hide-s { display: none; } }
+</style>
+</head>
+<body>
+<div class="sheet" id="sheet"></div>
+<script>
+/* 시연용 견적서 한 장. 주소 # 뒤에 넘겨받은 값을 그대로 그려요. 금액을 여기서 만들지 않아요 */
+const won = (n) => n.toLocaleString("ko-KR");
+let d;
+try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch (e) { d = null; }
+if (!d) document.getElementById("sheet").innerHTML = "<p>견적서 값이 없어요. 시안 화면에서 열어 주세요.</p>";
+else {
+  const est = d.kind === "est";
+  document.title = `${est ? "가견적서" : "실측 견적서"}_${d.vendor}`;
+  const groups = [];
+  for (const r of d.rows) { const g = groups.find((x) => x[0] === r[0]); g ? (g[1] += r[6]) : groups.push([r[0], r[6]]); }
+  document.getElementById("sheet").innerHTML = `
+    <div class="demo">시연용 예시 견적서 · 실제 업체 문서가 아니에요</div>
+    <h1>도배공사 견적서</h1>
+    <div class="kind ${est ? "" : "final"}"><span>${est ? "가견적서 · 실측 전" : "실측 견적서"}</span></div>
+    <div class="top">
+      <table>
+        <tr><th>수신</th><td>고객님 귀하</td></tr>
+        <tr><th>현장</th><td>${d.home}</td></tr>
+        <tr><th>공사 범위</th><td>${d.scope}</td></tr>
+        <tr><th>${est ? "계산일" : "실측일"}</th><td>${est ? d.date : d.visit || d.date}</td></tr>
+        ${est ? "" : `<tr><th>공사 기간</th><td>${d.days}일</td></tr><tr><th>유효기간</th><td>${d.valid}</td></tr>`}
+      </table>
+      <table>
+        <tr><th>상호</th><td>${d.vendor}</td></tr>
+        <tr><th>사업자번호</th><td>000-00-00000 (예시)</td></tr>
+        <tr><th>대표</th><td>예시 대표</td></tr>
+        <tr><th>업종</th><td>도배 · 실내 마감</td></tr>
+        <tr><th>만든 곳</th><td>${est ? "믿집 계산 엔진 (업체가 확인한 단가)" : "업체가 직접 작성"}</td></tr>
+      </table>
+    </div>
+    <div class="total"><span>견적 합계 (부가세 포함)</span><b>${won(d.total)}원</b>
+      <small>공급가 ${won(d.sup)}원 + 부가세 ${won(d.vatAmt)}원${d.vat === "별도" ? " · 업체는 부가세 별도로 적었어요" : ""}</small></div>
+    <h2>공종별 요약</h2>
+    <table class="list"><thead><tr><th>구분</th><th>금액(원)</th></tr></thead>
+      <tbody>${groups.map((g) => `<tr><td>${g[0]}</td><td class="num">${won(g[1])}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>공급가 합계</td><td class="num">${won(d.sup)}</td></tr></tfoot></table>
+    <h2>상세 내역</h2>
+    <table class="list"><thead><tr><th>구분</th><th>품명</th><th class="hide-s">내용</th><th>수량</th><th>단가(원)</th><th>금액(원)</th></tr></thead>
+      <tbody>${d.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="hide-s">${r[2]}</td><td class="num">${r[3]}${r[4]}</td><td class="num">${won(r[5])}</td><td class="num">${won(r[6])}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="4" class="hide-s"></td><td>공급가</td><td class="num">${won(d.sup)}</td></tr>
+        <tr><td colspan="4" class="hide-s"></td><td>부가세</td><td class="num">${won(d.vatAmt)}</td></tr>
+        <tr><td colspan="4" class="hide-s"></td><td>합계</td><td class="num">${won(d.total)}</td></tr></tfoot></table>
+    <h2>참고</h2>
+    <ul>${(est
+      ? ["집을 재기 전의 금액이에요. 업체가 확인한 단가에 표준 수량을 곱해 믿집이 계산했어요.", "실제 금액은 실측 뒤 업체가 내는 실측 견적서로 정해져요.", "벽 상태(곰팡이 · 갈라짐)와 짐 양에 따라 달라질 수 있어요."]
+      : [d.note, "실측한 수량으로 적었어요. 뜯어 본 뒤 새로 보이는 문제는 고객 승인을 받고 추가 금액으로 요청해요.", `이 견적은 ${d.valid} 유효해요.`]).map((x) => `<li>${x}</li>`).join("")}</ul>
+    <p class="foot">믿집 시안의 예시 문서예요. 상호 · 사업자번호 · 금액은 시연을 위해 넣은 값이에요.</p>`;
+}
+</script>
+</body>
+</html>

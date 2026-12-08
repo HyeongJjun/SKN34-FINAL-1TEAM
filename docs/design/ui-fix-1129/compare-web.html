@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고객 화면 UI/UX 수정 전 · 후 (웹 1280)</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1a1d23;--sub:#5b6470;--line:#e3e6ea;--before:#8a929c;--after:#1a5fd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 Pretendard,"Malgun Gothic",system-ui,sans-serif}
+main{max-width:1680px;margin:0 auto;padding:32px 28px 60px}
+h1{font-size:24px;margin:0 0 6px}
+.lead{color:var(--sub);margin:0 0 4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 28px}
+.meta span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--sub)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px 22px;margin-bottom:22px;break-inside:avoid;page-break-inside:avoid}
+h2{font-size:18px;margin:0 0 14px;display:flex;align-items:baseline;gap:10px}
+h2 .no{color:var(--after);font-variant-numeric:tabular-nums}
+h2 small{font-size:12.5px;color:var(--sub);font-weight:500}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pair.narrow{grid-template-columns:repeat(2,minmax(0,440px));justify-content:start}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,440px));gap:16px}
+.phones{display:grid;grid-template-columns:repeat(4,minmax(0,300px));gap:16px}
+h3{font-size:14.5px;margin:18px 0 8px;color:#333}
+figure{margin:0}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 9px;border-radius:6px;margin-bottom:6px;color:#fff}
+.b .tag{background:var(--before)} .a .tag{background:var(--after)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.a img{border-color:#b9cff3}
+ul{margin:10px 0 0;padding-left:18px;color:#333}
+li{margin:2px 0}
+.note{margin-top:10px;font-size:12.5px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:600;width:42%}
+@media print{body{background:#fff}main{padding:12px}section{border-color:#ccc}}
+</style>
+</head>
+<body>
+<main>
+<h1>고객 화면 UI/UX 수정 전 · 후 (웹 1280px)</h1>
+<p class="lead">왼쪽은 dev 지금 화면(3000), 오른쪽은 실제로 고친 코드(3200)예요. 같은 고객 · 같은 공사를 같은 너비로 찍었어요.</p>
+<div class="meta"><span>기준 dev fd09a305 (#244)</span><span>브랜치 fix-ui-audit-1129 (커밋 안 함)</span><span>웹 1280 × 800</span><span>공사 노원구 아파트 도배 · 실측 단계</span><span>폰 360 비교는 compare.pdf</span></div>
+
+<section>
+<h2><span class="no">1</span> 재재 화면 처음 <small>이슈 1 · 점검 7</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/03-calendar-before.jpg" alt="재재 화면 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/03-calendar-after.jpg" alt="재재 화면 수정 후"></figure>
+</div>
+<ul>
+<li>단계 표시: 위 띠 8단계 + 오른쪽 플랜 1~8 동그라미로 두 번 → 동그라미 줄을 숨기고 패널 제목 옆 ‹ › 로 단계 이동</li>
+<li>할 일 이름: '날짜 고르기' · '실측 반나절 고르기' · '집에 계실 반나절' → 위 띠 · 패널 · 채팅 카드 모두 '실측 날짜 고르기'</li>
+<li>할 일 카드: 실측 단계인데 '업체에 연락할 차례예요' → '실측 날짜를 정하는 중이에요 · 도배'</li>
+<li>답 안 <code>[도배]</code> 글자 → 파란 공정 배지</li>
+<li>입력 칸 예시 문구 → '궁금한 걸 물어보세요'</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">2</span> 실측 달력 (오른쪽 플랜 확대) <small>사용자 요청 · 이슈 3</small></h2>
+<div class="trio">
+<figure class="b"><span class="tag">전</span><img src="web-shots/10-plan-before.jpg" alt="실측 달력 수정 전"></figure>
+<figure class="a"><span class="tag">후 · 처음</span><img src="web-shots/10-plan-after.jpg" alt="실측 달력 수정 후 11월"></figure>
+<figure class="a"><span class="tag">후 · › 누름</span><img src="web-shots/10-plan-after-next.jpg" alt="실측 달력 수정 후 12월"></figure>
+</div>
+<ul>
+<li>한 달씩 보기: 머리 '‹ 2026년 11월 ›', 화살표로 앞뒤 달 이동(네이버 예약 모양). 고를 수 있는 날이 있는 달까지만 넘어가요</li>
+<li>처음 여는 달은 이미 고른 날의 달, 없으면 고를 수 있는 첫 날의 달</li>
+<li>'11.30 · 12.1'(월.일)과 '2 · 3'(날짜만)이 섞임 → 칸에는 날짜 숫자만, 그 달 1일 ~ 말일을 모두 그림</li>
+<li>테두리 없는 일요일 칸 '29 · 6 · 13'이 주 번호처럼 보임 → 1일 앞은 빈칸, 요일 머리는 맨 위에 한 번</li>
+<li>모든 날에 파란 점 → 점을 빼고, 고를 수 있는 날은 테두리 칸, 못 고르는 날은 흐린 숫자</li>
+<li>일요일 빨강 · 토요일 파랑</li>
+</ul>
+<p class="note">고를 수 있는 날 · 반나절은 서버 값 그대로예요. 화면은 요일 자리만 맞췄어요.</p>
+</section>
+
+<section>
+<h2><span class="no">3</span> 재재 화면 끝까지 스크롤 <small>이슈 1 · 점검 2 · 3 · 4</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/02-assistant-end-before.jpg" alt="재재 화면 스크롤 끝 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/02-assistant-end-after.jpg" alt="재재 화면 스크롤 끝 수정 후"></figure>
+</div>
+<ul>
+<li>페이지 전체가 스크롤돼서 플랜 패널이 같이 올라감 → 화면 높이 고정(100dvh − 머리 · 띠 높이 토큰), 대화와 플랜이 따로 스크롤</li>
+<li>입력 칸 아래 백과 칩 줄 → 뺌(위 추천 질문 줄만 남김)</li>
+<li>'업체에:' 줄 글자 → '업체에 물어볼 말' 회색 상자</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">4</span> 내 공사 <small>이슈 3 · 점검 1</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/04-my-before.jpg" alt="내 공사 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/04-my-after.jpg" alt="내 공사 수정 후"></figure>
+</div>
+<ul>
+<li>실측 단계인데 큰 단추가 '연락처 보기' → 고객이 고를 차례인 업체가 있으면 큰 단추 하나 '○○ 실측 날짜 고르기'</li>
+<li>할 일 문구 '업체에 연락할 차례예요' → '실측 날짜를 정하는 중이에요 · 도배'</li>
+<li>업체 줄 칩은 짧게 '날짜 고를 차례' 그대로</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">5</span> 채팅 목록 <small>이슈 3 · 점검 5</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/05-chat-before.jpg" alt="채팅 목록 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/05-chat-after.jpg" alt="채팅 목록 수정 후"></figure>
+</div>
+<ul>
+<li>글 없는 대화는 이름만 있어서 줄 높이가 들쭉날쭉 → '아직 대화 없음'</li>
+<li>같은 업체가 여러 줄인데 어느 공사인지 안 보임 → 이름 옆 '· 노원구 · 도배'(고객 화면만)</li>
+</ul>
+<p class="note">시험 공사가 모두 노원구 도배라 이름표가 같아 보여요.</p>
+</section>
+
+<section>
+<h2><span class="no">6</span> 홈 <small>점검 8</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/07-home-before.jpg" alt="홈 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/07-home-after.jpg" alt="홈 수정 후"></figure>
+</div>
+<ul>
+<li>진행 중 공사가 있는데 견본 '21평 407만 원'이 보여서 내 금액(492만 8,000원)과 헷갈림 → 진행 중 공사가 있으면 '내 표준견적서' 칸(공사 이름 + 표준견적서 보기)</li>
+<li>공사가 없는 손님 · 새 고객은 견본 그대로</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">7</span> 표준견적서 받기 1단계 <small>이슈 2</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/08-start-before.jpg" alt="표준견적서 받기 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/08-start-after.jpg" alt="표준견적서 받기 수정 후"></figure>
+</div>
+<ul>
+<li>경로 '인테리어 받기' + 제목 '인테리어 받기' 두 번 → 제목 '표준견적서 받기' 한 번(한 칸 경로가 제목과 같으면 경로를 그리지 않음)</li>
+<li>공급/전용 · 살면서/빈 집이 서로 다른 모양 → 모두 꽉 찬 묶음 단추</li>
+<li>입력 칸 안 'm²' + 옆 단위 단추 중복 → 입력 칸 안 단위 글자 뺌</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">8</span> 표준견적서 창 <small>이슈 2</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/09-standard-before.jpg" alt="표준견적서 창 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/09-standard-after.jpg" alt="표준견적서 창 수정 후"></figure>
+</div>
+<ul>
+<li>실측 요청 뒤 잠겼는데 '조건 바꾸기' → '조건 보기'(넣은 값만 보기)</li>
+<li>'180만 4,000원'(만 원 꼴)과 '4,135,200원'(쉼표 꼴)이 섞임 → 만 원 꼴은 맨 위 큰 합계 하나, 나머지 쉼표 꼴</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">9</span> 믿집 백과 <small>이슈 3 · 점검 6</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/06-guide-before.jpg" alt="백과 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/06-guide-after.jpg" alt="백과 수정 후"></figure>
+</div>
+<p class="note">웹은 그대로예요. 폰(480px 아래)만 주제 타일을 1열로 바꿔서 '견적서 / 읽기'처럼 제목이 꺾이지 않게 했어요.</p>
+</section>
+
+<section>
+<h2><span class="no">10</span> 도움말 ⓘ · '자세히' <small>이슈 2 · 표준견적서 받기 2단계 '벽지'</small></h2>
+<h3>웹: ⓘ에 마우스 올리기</h3>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/11-tip-web-1hover-before.jpg" alt="도움말 마우스 올림 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/11-tip-web-1hover-after.jpg" alt="도움말 마우스 올림 수정 후"></figure>
+</div>
+<h3>웹: 말풍선 안 '자세히' 누르기</h3>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/11-tip-web-2more-before.jpg" alt="자세히 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/11-tip-web-2more-after.jpg" alt="자세히 수정 후"></figure>
+</div>
+<h3>폰: ⓘ 누르기 → '자세히' 누르기</h3>
+<div class="phones">
+<figure class="b"><span class="tag">전 · ⓘ</span><img src="web-shots/11-tip-phone-1tap-before.jpg" alt="폰 도움말 수정 전"></figure>
+<figure class="b"><span class="tag">전 · 자세히</span><img src="web-shots/11-tip-phone-2more-before.jpg" alt="폰 자세히 수정 전"></figure>
+<figure class="a"><span class="tag">후 · ⓘ</span><img src="web-shots/11-tip-phone-1tap-after.jpg" alt="폰 도움말 수정 후"></figure>
+<figure class="a"><span class="tag">후 · 자세히</span><img src="web-shots/11-tip-phone-2more-after.jpg" alt="폰 자세히 수정 후"></figure>
+</div>
+<ul>
+<li>웹: 전에는 ⓘ를 눌러야 열림 → 마우스만 올려도 한 줄 설명이 뜨고, 떠나면 닫힘(말풍선 안으로 옮겨 '자세히'를 누를 틈 0.2초)</li>
+<li>'자세히': 전에는 새 탭으로 백과 '용어 사전' 페이지가 열려 쓰던 화면을 떠남 → 같은 화면 위에 설명 칸(웹 오른쪽 · 폰 아래 시트)만 열리고, 닫으면 쓰던 칸 그대로</li>
+<li>폰은 지금처럼 ⓘ를 눌러서 열어요(마우스가 없는 기기)</li>
+<li>설명 칸 내용은 백과 용어 칸과 같은 것(TermDetail)을 그대로 써요</li>
+</ul>
+<p class="note">전 화면 '자세히' 사진은 새 탭으로 열리는 주소를 같은 탭에서 열어 찍었어요.</p>
+<h3>ⓘ에 마우스를 올렸을 때 칸 이름 글자 (1단계 '면적')</h3>
+<div class="pair narrow">
+<figure class="b"><span class="tag">전</span><img src="web-shots/13-tip-circle-before.png" alt="면적 글자가 회색 원에 가려짐"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/13-tip-circle-after.png" alt="면적 글자가 다 보임"></figure>
+</div>
+<ul>
+<li>전: 누를 곳(40px) 전체에 회색 원이 깔려 '면적'의 '적'을 덮음</li>
+<li>후: 누를 곳 40px · 아이콘 18px은 그대로, 회색 원만 아이콘 둘레 24px로 줄여 글자가 다 보임</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">11</span> 업체 목공 단가 <small>이슈 4 · 업체 화면 /vendor/prices/mokgong</small></h2>
+<div class="pair">
+<figure class="b"><span class="tag">전</span><img src="web-shots/12-mok-web-before.jpg" alt="목공 단가 수정 전"></figure>
+<figure class="a"><span class="tag">후</span><img src="web-shots/12-mok-web-after.jpg" alt="목공 단가 수정 후"></figure>
+</div>
+<div class="phones" style="margin-top:16px">
+<figure class="b"><span class="tag">전 · 폰</span><img src="web-shots/12-mok-phone-before.jpg" alt="폰 목공 단가 수정 전"></figure>
+<figure class="a"><span class="tag">후 · 폰</span><img src="web-shots/12-mok-phone-after.jpg" alt="폰 목공 단가 수정 후"></figure>
+</div>
+<ul>
+<li>전: '목공 단가표는 준비 중이에요'만 있어서 시드 업체 말고는 목공 가견적을 만들 수 없었음</li>
+<li>후: 도배 단가와 같은 모양. 목공 줄 10개(천장 평탄화 · 방문 · 문선 · 몰딩 · 걸레받이와 자재)마다 단가 · 다른 줄에 포함 · 빼기</li>
+<li>'확인하고 저장' 한 번으로 바로 고객 가견적에 써요(근거 파일 없이). 확인 전 단가는 고객에게 안 보여요</li>
+<li>고른 일이 '빼기'인 업체는 그 집에 가견적 준비 중으로 보여요. 업체 첫 화면에 '목공 단가 넣기' 줄(목공 업체만)</li>
+</ul>
+</section>
+
+<section>
+<h2>이번에 안 한 것</h2>
+<table>
+<tr><th>안 한 것</th><td>이유</td></tr>
+<tr><th>2단계 방 고르기 '방 개수 + 거실 · 주방 · 복도 · 현관'</th><td>공간 값(spaces)을 서버가 계산에 써요. 데이터 모양이 바뀌어서 따로 작업해요.</td></tr>
+<tr><th>면적 '84.9㎡(25.7평)' 한 꼴 · 벽지 '벽면 86평'</th><td>표준견적서 줄 글을 서버가 만들어서(qty_why) 서버 문구를 바꿔야 해요.</td></tr>
+<tr><th>내 공사 제목 아래 '11.26 시작'</th><td>목록 응답에 만든 날이 없어요.</td></tr>
+<tr><th>이슈 4 목공 단가 · 이슈 5 목공 → 도배 순서 · 이슈 6 mock 정리</th><td>기능 · 서버 작업이라 화면 전후 대상이 아니에요.</td></tr>
+</table>
+</section>
+</main>
+</body>
+</html>

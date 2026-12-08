@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>
+body{margin:0;width:1920px;height:600px;background:#EEF2F7;font-family:"Noto Sans KR";word-break:keep-all;display:flex;gap:20px;padding:24px;box-sizing:border-box}
+figure{margin:0;flex:1;background:#fff;border:1px solid #CFD8E3;padding:16px;display:flex;flex-direction:column}
+figcaption{font-size:24px;font-weight:800;color:#172233}
+figcaption span{display:block;font-weight:500;color:#46546A;font-size:17px;margin-top:2px}
+img{width:100%;border:1px solid #CFD8E3;display:block;margin-top:12px}
+ul{margin:14px 0 0;padding-left:0;list-style:none;font-size:16.5px;color:#46546A;line-height:1.55}
+li{padding-left:24px;position:relative}
+li b{position:absolute;left:0;font-weight:800}
+.ok b{color:#2D6CB5}.no b{color:#C2410C}.mid b{color:#7A8699}
+</style></head><body>
+<figure><figcaption>A안 · 오케스트레이터 아래에 담당<span>관문 → 오케스트레이터 한 줄, 단일은 통과 줄</span></figcaption>
+<img src="bigpicture.png"><ul>
+<li class="ok"><b>○</b>코드와 맞음: 단일은 바로, 복합만 나누고 합침</li>
+<li class="ok"><b>○</b>멘토 6 · 7번: 관문 → 오케스트레이터, 공정 3개 따로</li>
+<li class="mid"><b>△</b>"오케스트레이터 안에 담당"이라는 멘토님 생각과는 모양이 다름</li></ul></figure>
+<figure><figcaption>B안 · 담당을 오케스트레이터 안에<span>멘토님이 알고 계신 모양 + 단일 · 복합 두 갈래</span></figcaption>
+<img src="bigpicture-b.png"><ul>
+<li class="ok"><b>○</b>코드와 맞음: 담당 목록(AGENTS)이 orchestrator.py 안에 있음</li>
+<li class="ok"><b>○</b>나누기 · 부르기 · 합치기와 확장까지 한 장에</li>
+<li class="mid"><b>△</b>상자 안 글이 많아 공정 차이는 다음 장에서 크게</li></ul></figure>
+<figure><figcaption>C안 · 멘토 피드백 그대로<span>노션 12/04 20 · 21번 설명을 그대로 그림</span></figcaption>
+<img src="bigpicture-c.png"><ul>
+<li class="no"><b>✕</b>분류는 오케스트레이터가 아니라 입구 관문이 함</li>
+<li class="no"><b>✕</b>합치기는 코드, LLM은 담당 몫마다 따로 다듬음</li>
+<li class="no"><b>✕</b>가이드 · 견적 설명 · 일정, 범위 밖 · 되묻기가 빠짐</li>
+<li class="ok"><b>○</b>가장 단순하고 확장 그림(멘토 8번)이 들어감</li></ul></figure>
+</body></html>

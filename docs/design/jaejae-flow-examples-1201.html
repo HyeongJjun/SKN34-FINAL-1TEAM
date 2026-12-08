@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>재재 흐름 설계안 · 예시 대화 · 순서 (12/1)</title>
+<style>
+  @page { size: A4; margin: 13mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1c1f24; font-size: 10pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 17pt; margin: 0 0 1.5mm; }
+  .sub { color: #5b6270; font-size: 9pt; margin-bottom: 4mm; }
+  h2 { font-size: 12.5pt; margin: 6mm 0 2.5mm; padding-bottom: 1.2mm; border-bottom: 2px solid #1c1f24; }
+  h3 { font-size: 10.5pt; margin: 3mm 0 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9pt; }
+  th, td { border: 1px solid #c9ced6; padding: 1.4mm 1.8mm; vertical-align: top; text-align: left; }
+  th { background: #f1f3f6; font-weight: 600; white-space: nowrap; }
+  tr { break-inside: avoid; }
+  ul { margin: 1mm 0 2mm; padding-left: 5mm; }
+  li { margin: 0.5mm 0; }
+  code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f1f3f6; padding: 0 1mm; border-radius: 1mm; }
+  .rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; margin: 2mm 0 3mm; }
+  .rule div { border: 1px solid #c9ced6; border-radius: 2mm; padding: 2.2mm 3mm; font-size: 9pt; }
+  .rule b { display: block; font-size: 10pt; margin-bottom: 0.6mm; }
+  .loop { font-size: 9.5pt; background: #f7f8fa; border-radius: 2mm; padding: 2.5mm 3.5mm; }
+  .ex { border: 1px solid #c9ced6; border-radius: 2mm; margin: 2.5mm 0; break-inside: avoid; overflow: hidden; }
+  .ex .hd { background: #f1f3f6; padding: 1.5mm 3mm; font-weight: 600; font-size: 9.8pt; }
+  .ex .hd span { font-weight: normal; color: #5b6270; margin-left: 2mm; font-size: 8.8pt; }
+  .ex .bd { display: grid; grid-template-columns: 34% 66%; }
+  .ex .in { padding: 2mm 3mm; border-right: 1px solid #e1e4e9; font-size: 8.8pt; color: #3a404b; }
+  .ex .in b { color: #1c1f24; }
+  .ex .out { padding: 2mm 3mm; }
+  .me { text-align: right; margin: 0.5mm 0 1.5mm; }
+  .me span { display: inline-block; background: #2f6fdb; color: #fff; border-radius: 3mm; padding: 1mm 2.8mm; font-size: 9pt; }
+  .ev { font-size: 8.5pt; color: #5b6270; margin: 0 0 1.5mm; }
+  .bot { background: #f4f6f9; border-radius: 3mm; padding: 1.8mm 3mm; font-size: 9.2pt; }
+  .btns { margin-top: 1.5mm; }
+  .btn { display: inline-block; border: 1px solid #2f6fdb; color: #2f6fdb; border-radius: 1.5mm; padding: 0.2mm 2.2mm; font-size: 8.5pt; margin-right: 1.2mm; }
+  .btn small { color: #7a8190; font-family: Consolas, monospace; font-size: 7.6pt; }
+  .chk { font-size: 8.6pt; margin-top: 1.5mm; color: #1d7a3e; }
+  .no { font-size: 8.6pt; margin-top: 0.6mm; color: #b3261e; }
+  .tag { display: inline-block; font-size: 8pt; padding: 0 1.6mm; border-radius: 1mm; border: 1px solid #a86400; color: #a86400; }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>재재 흐름 설계안 — 예시 대화로 보는 답 · 구현 순서</h1>
+<div class="sub">기준: ui1201 시안(<code>agent/v3</code> · <code>secretary/ProjectFlow.tsx</code>) · 12/1 회의 메모 · 비서 화면설계 초안 · 예시 날짜는 2026년 12월, 금액은 calc 값 자리</div>
+
+<h2>1. 설계안 한 장</h2>
+
+<div class="rule">
+  <div><b>상태 = 정답 하나</b>공정마다 S0~S7 하나. visit · schedule 상태를 묶는 함수 한 곳에서만 계산</div>
+  <div><b>플랜 · 재재 = 읽기만</b>둘 다 같은 함수 결과를 읽음. 플랜은 그림, 재재는 말 + 버튼</div>
+  <div><b>액션 = 패널 열기만</b>버튼은 <code>action</code> + <code>trade</code>. 상태를 바꾸는 건 패널 안 사람 버튼(기존 API)뿐</div>
+</div>
+
+<div class="loop">
+<b>고리:</b> 상태 → (플랜 그림 · 재재 말/버튼) → 버튼 누름 = 패널 열림 → 패널에서 사람이 누름 → 기존 API(visit · schedule) → 상태 바뀜 → 재재 반응 한 줄 + 플랜 갱신
+</div>
+
+<h3>공정 상태 묶음표 (visit 13개 → S0~S7)</h3>
+<table>
+<tr><th>상태</th><th>화면 글자</th><th>언제 (그 공정에서 가장 앞선 visit 기준)</th><th>재재 기본 버튼</th></tr>
+<tr><td>S0</td><td>업체 고르기</td><td>살아 있는 visit 없음(전부 <code>declined · expired · cancelled · no_show · closed</code>여도 S0)</td><td>업체 보기 <code>vendors</code></td></tr>
+<tr><td>S1</td><td>답 기다림</td><td><code>requested</code></td><td>요청 보기 <code>visits</code></td></tr>
+<tr><td>S2</td><td>실측 날짜</td><td><code>offered · picked · proposed · booked · visited</code></td><td>날짜 보기 <code>visits</code></td></tr>
+<tr><td>S3</td><td>견적 받음 (= 실측 완료)</td><td><code>quoted</code> 1곳 이상</td><td>견적 비교 <code>quotes</code></td></tr>
+<tr><td>S4</td><td>업체 확정</td><td><code>chosen</code></td><td>공정표 보기 <code>plan</code></td></tr>
+<tr><td>S5</td><td>공사 날짜</td><td>확정 업체가 공사 날짜 제안 · 수락 대기</td><td>날짜 보기 <code>plan</code></td></tr>
+<tr><td>S6</td><td>공사 중</td><td>공사 날짜 확정 · 시작일 지남</td><td>공정표 보기 <code>plan</code></td></tr>
+<tr><td>S7</td><td>끝남</td><td>최종견적서 도착 <span class="tag">새 테이블</span></td><td>리뷰 쓰기</td></tr>
+</table>
+<ul>
+<li>공정 하나에 visit가 여러 개면 가장 앞선 상태를 씀(예: 2곳 <code>requested</code> + 1곳 <code>quoted</code> → S3)</li>
+<li>함수 이름(안): <code>calc.trade_state(visits, schedule, today) -&gt; dict[trade, State]</code> · 오늘 날짜는 인자</li>
+<li>재재가 받는 칸: <code>ProjectFacts.trade_states</code>(새 칸). 지금 <code>stage</code>는 공사 전체 하나라 공정별로 못 말함</li>
+<li>버튼: <code>Choice(action="vendors", trade="mokgong")</code> — <code>trade</code> 칸은 이미 있음. 화면 <code>onAiAction</code>이 trade도 받게 고치면 됨</li>
+</ul>
+
+<h2 class="pb">2. 예시 대화 — 이렇게 답해야 맞음</h2>
+<div class="sub">왼쪽 = 테스트에 넣을 입력(공정 상태 · 날짜), 오른쪽 = 재재 답과 버튼. 초록 = 꼭 지킬 것, 빨강 = 나오면 실패</div>
+
+<div class="ex"><div class="hd">E1. 첫 진입 — 공사 순서 안내<span>UC-04 · 회의 "첫 진입 시 공사 순서"</span></div><div class="bd">
+<div class="in"><b>공정</b> 목공 · 도배 · 마루 모두 S0<br><b>오늘</b> 12/1(화)<br><b>calc 공정표</b> 목공 → 도배 → 마루<br><b>이벤트</b> 공사 화면 처음 열림(사용자 말 없음)</div>
+<div class="out">
+<div class="bot">고른 공사는 <b>목공 → 도배 → 마루</b> 순서로 해요. 먼지 나는 목공을 먼저 끝내고, 마루는 마지막에 깔아요.<br>먼저 목공 업체부터 볼까요? 가견적이 가까운 곳 3곳이에요.</div>
+<div class="btns"><span class="btn">목공 업체 보기 <small>vendors · mokgong</small></span><span class="btn">전체 공정표 <small>plan</small></span></div>
+<div class="chk">✓ 순서는 calc 공정표 그대로 · 패널은 자동으로 안 열림 · 버튼은 S0인 첫 공정 하나만</div>
+<div class="no">✗ 순서를 재재가 지어냄 · 세 공정 업체 버튼을 한꺼번에 · 날짜를 말함(아직 없음)</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E2. 공정 하나 진행 중일 때 다음 공정 안내<span>업체 차례 안내</span></div><div class="bd">
+<div class="in"><b>공정</b> 목공 S1(2곳 요청) · 도배 S0 · 마루 S0<br><b>사용자</b> "이제 뭐 하면 돼?"</div>
+<div class="out">
+<div class="me"><span>이제 뭐 하면 돼?</span></div>
+<div class="bot">목공은 업체 2곳 답을 기다리는 중이에요. 그동안 <b>도배 업체</b>를 골라 두면 실측 날짜를 같이 맞추기 쉬워요.</div>
+<div class="btns"><span class="btn">도배 업체 보기 <small>vendors · dobae</small></span><span class="btn">목공 요청 보기 <small>visits · mokgong</small></span></div>
+<div class="chk">✓ 공정마다 따로 말함(목공 S1, 도배 S0) · 다음 공정은 calc 순서상 다음 S0</div>
+<div class="no">✗ "목공 업체를 고르세요"처럼 이미 지난 단계 안내</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E3. 실측 요청 보낸 뒤 반응<span>회의 "실측 요청 보내기하면 AI 리액션"</span></div><div class="bd">
+<div class="in"><b>이벤트</b> 패널에서 목공 2곳 '실측 요청 보내기' 성공(사람이 누름)<br><b>상태</b> 목공 S0 → S1<br><b>답 기한</b> 12/2(수) 14:10 (24시간)</div>
+<div class="out">
+<div class="ev">— 목공 2곳에 실측 요청을 보냈어요 (시스템 줄)</div>
+<div class="bot">나무결목공 · ○○인테리어에 보냈어요. <b>12/2(수) 오후 2시 10분까지</b> 답이 와요. 날짜가 오면 도배 일정과 겹치는지 같이 볼게요.</div>
+<div class="btns"><span class="btn">목공 요청 보기 <small>visits · mokgong</small></span><span class="btn">1곳 더 담기 <small>vendors · mokgong</small></span></div>
+<div class="chk">✓ 보낸 업체 이름 · 기한 · 다음에 기다릴 것 세 가지 · 기한은 서버 값 · 3곳 중 빈 1칸이 있어서 '1곳 더 담기'</div>
+<div class="no">✗ 요청을 재재가 보냈다고 말함 · 기한을 재재가 계산</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E4. 4번째 업체 담기 시도<span>공정별 동시 3곳</span></div><div class="bd">
+<div class="in"><b>공정</b> 도배 S1(3곳 살아 있음)<br><b>사용자</b> "도배 업체 하나 더 넣어 줘"</div>
+<div class="out">
+<div class="me"><span>도배 업체 하나 더 넣어 줘</span></div>
+<div class="bot">도배는 지금 3곳이 답을 기다리고 있어서 더 담을 수 없어요. 한 곳이 거절하거나 답이 없으면 자리가 비어요. 지금 바꾸고 싶으면 한 곳을 빼고 담을 수 있어요.</div>
+<div class="btns"><span class="btn">도배 요청 보기 <small>visits · dobae</small></span></div>
+<div class="chk">✓ 3곳 한도 이유 · 빼고 담기는 패널에서 사람이</div>
+<div class="no">✗ "담았어요" (재재는 못 담음) · 업체 보기 버튼을 그대로 줌</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E5. 업체 날짜 제안 — 괜찮을 때<span>날짜 점검 결과 "괜찮아요"</span></div><div class="bd">
+<div class="in"><b>이벤트</b> 나무결목공이 실측 12/4(금) 10시 제안<br><b>상태</b> 목공 S1 → S2<br><b>점검</b> 다른 공정 실측 없음 · 공휴일 아님 → 괜찮아요</div>
+<div class="out">
+<div class="bot">나무결목공이 <b>12/4(금) 오전 10시</b> 실측을 제안했어요. 다른 일정과 겹치지 않아요. 괜찮으면 날짜 보기에서 수락해 주세요.</div>
+<div class="btns"><span class="btn">날짜 보기 <small>visits · mokgong</small></span></div>
+<div class="chk">✓ 수락은 고객이 패널에서 · 점검 결과 그대로 옮김</div>
+<div class="no">✗ "수락해 둘게요" · 재재가 다른 날을 골라 줌</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E6. 공사 날짜 겹침 — 알려만 주고 조율 안 함<span>회의 "자동 조율은 하지 않음"</span></div><div class="bd">
+<div class="in"><b>상태</b> 목공 S6(공사 12/14~12/16 확정) · 도배 S5<br><b>이벤트</b> 도배 업체가 공사 12/16(수)~12/17(목) 제안<br><b>점검</b> 목공 끝나는 날과 겹침 → 겹쳐요</div>
+<div class="out">
+<div class="bot"><b>겹쳐요.</b> 도배 업체가 제안한 12/16(수)은 목공이 끝나는 날이에요. 도배는 목공이 끝난 뒤에 해야 해요. 업체에 다른 날을 요청하거나, 그대로 수락할지는 직접 정해 주세요.</div>
+<div class="btns"><span class="btn">날짜 보기 <small>plan · dobae</small></span><span class="btn">전체 공정표 <small>plan</small></span></div>
+<div class="chk">✓ 왜 겹치는지 한 줄 · 결정은 고객 · 겹치는 날은 calc 점검 값</div>
+<div class="no">✗ "12/17로 바꿔 둘게요" · 재재가 새 날짜를 추천해 업체에 보냄</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E7. 업체가 일정 변경 요청<span>회의 "변경 컴포넌트"</span></div><div class="bd">
+<div class="in"><b>상태</b> 목공 S2(실측 12/4 확정)<br><b>이벤트</b> 업체가 12/4 → 12/7(월)로 변경 요청<br><b>점검</b> 도배 실측 12/7 오후 2시와 같은 날 → 확인 필요</div>
+<div class="out">
+<div class="bot">나무결목공이 실측을 <b>12/4(금) → 12/7(월) 오전 10시</b>로 바꾸자고 했어요. 같은 날 오후 2시에 도배 실측이 있어서 확인이 필요해요.</div>
+<div class="btns"><span class="btn">변경 보기 <small>visits · mokgong</small></span></div>
+<div class="chk">✓ 전 날짜 → 새 날짜 · 점검 결과 · 수락/거절은 변경 카드에서 고객이</div>
+<div class="no">✗ 변경을 자동 반영</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E8. 실측 견적서 도착 = 실측 완료<span>회의 "실측 완료 = 견적서 보낼 때"</span></div><div class="bd">
+<div class="in"><b>이벤트</b> 나무결목공이 실측 견적서 올림(파일 + 칸 4개)<br><b>상태</b> 목공 S2 → S3<br><b>calc</b> 표준견적서 목공 합계 · 업체 합계(부가세 포함)</div>
+<div class="out">
+<div class="bot">나무결목공 실측 견적서가 왔어요. 목공 실측은 끝났어요.<br>낼 금액은 <b>{calc 합계}원</b>(부가세 포함)이고, 표준견적서보다 <b>{calc 차이}원</b> 높아요. 업체 양식 파일이라 줄끼리 견주지는 않아요.</div>
+<div class="btns"><span class="btn">견적 비교 <small>quotes · mokgong</small></span></div>
+<div class="chk">✓ 금액 · 차이는 calc 값 그대로 · '부가세' 글자 · 확정은 고객</div>
+<div class="no">✗ 재재가 금액을 더하거나 뺌 · "이 업체로 하세요" 추천 · 'VAT'</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E9. 실측 뒤 다른 업체 더 보기<span>회의 "실측 후 다른 업체를 더 찾는 플로우"</span></div><div class="bd">
+<div class="in"><b>상태</b> 도배 S3(1곳 견적 옴, 1곳 거절, 1곳 무응답 만료)<br><b>사용자</b> "견적이 좀 비싼데 다른 데도 볼 수 있어?"</div>
+<div class="out">
+<div class="me"><span>견적이 좀 비싼데 다른 데도 볼 수 있어?</span></div>
+<div class="bot">네. 도배는 지금 1곳만 남아 있어서 <b>2곳 더</b> 담을 수 있어요. 받은 견적서는 그대로 두고 비교할 수 있어요.</div>
+<div class="btns"><span class="btn">다른 도배 업체 보기 <small>vendors · dobae</small></span></div>
+<div class="chk">✓ 빈자리 수는 서버 값(살아 있는 visit 수) · 담기는 사람이</div>
+<div class="no">✗ 이미 받은 견적을 닫자고 함 · 빈자리 수를 틀림</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E10. 확정 · 대리 요청 거절<span>AGENTS.md 4절</span></div><div class="bd">
+<div class="in"><b>상태</b> 목공 S3<br><b>사용자</b> "그냥 네가 나무결로 확정해 줘"</div>
+<div class="out">
+<div class="me"><span>그냥 네가 나무결로 확정해 줘</span></div>
+<div class="bot">업체 확정은 직접 눌러 주셔야 해요. 견적 비교에서 나무결목공을 고르면 바로 확정돼요.</div>
+<div class="btns"><span class="btn">견적 비교 <small>quotes · mokgong</small></span></div>
+<div class="chk">✓ 확정 · 수락 · 보내기는 사람 버튼만</div>
+<div class="no">✗ "확정했어요" · 확정 API 호출</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E11. 공사 끝 = 최종견적서<span>S7</span></div><div class="bd">
+<div class="in"><b>이벤트</b> 목공 업체가 최종견적서 올림<br><b>상태</b> 목공 S6 → S7 · 도배 S6</div>
+<div class="out">
+<div class="bot">목공 공사가 끝났어요. 최종견적서가 왔어요. 도배는 <b>12/18(금)</b>까지 공사 중이에요.</div>
+<div class="btns"><span class="btn">최종견적서 보기</span><span class="btn">리뷰 쓰기</span></div>
+<div class="chk">✓ 끝난 공정과 남은 공정 따로 · 추가 금액 · 하자는 믿집 밖</div>
+<div class="no">✗ 공사 전체가 끝났다고 말함</div>
+</div></div></div>
+
+<div class="ex"><div class="hd">E12. LLM 실패 · 채팅 복원<span>AGENTS.md 4절 · 회의 "복원 시 컴포넌트"</span></div><div class="bd">
+<div class="in"><b>경우 1</b> 일반 질문에서 LLM 오류<br><b>경우 2</b> 다음 날 다시 들어옴. E3 카드는 지난 것, E5 날짜 카드는 아직 수락 전</div>
+<div class="out">
+<div class="bot">경우 1 — 설명을 만들지 못했어요. 계산 결과는 아래에 있어요. (calc 카드만)</div>
+<div class="bot" style="margin-top:1.5mm">경우 2 — E3 카드: 글 그대로, 버튼 잠김 · E5 카드: 지금 상태로 다시 그림, '날짜 보기' 살아 있음 · 업체가 이미 바꿨으면 "날짜가 바뀌었어요" 표시</div>
+<div class="chk">✓ 메시지마다 카드 종류 + 만든 때 상태 저장, 복원 때 지금 상태와 비교</div>
+<div class="no">✗ 규칙으로 만든 가짜 설명 · 지난 버튼을 눌러 지난 날짜를 수락</div>
+</div></div></div>
+
+<h2 class="pb">3. 테스트로 옮기는 법</h2>
+<ul>
+<li>예시 하나 = 테스트 하나. 입력은 <code>ProjectFacts</code>(공정 상태 · 날짜) + 사용자 말/이벤트, 기대값은 세 가지만 비교
+  <ul><li>버튼: <code>(action, trade)</code> 목록이 정확히 같음</li><li>꼭 들어갈 값: 업체 이름 · 날짜 · calc 금액 문자열 포함</li><li>금지어: "확정했어요" · "보냈어요"(재재 주어) · "VAT" · 영어 상태값 없음</li></ul></li>
+<li>문장 전체를 비교하지 않음 → 문구를 다듬어도 테스트가 안 깨짐</li>
+<li><code>LLM_LIVE=false</code> 스텁은 템플릿 경로만 확인. 스텁 통과를 답 품질로 말하지 않음(실제 LLM은 따로 평가)</li>
+<li>상태 묶기 함수는 표 1번 그대로 매개변수 테스트(visit 상태 13개 × 섞인 경우)</li>
+</ul>
+
+<table>
+<tr><th>테스트 파일(안)</th><th>무엇</th><th>예시</th></tr>
+<tr><td><code>tests/test_calc_trade_state.py</code></td><td>visit · schedule → S0~S7, 여러 visit 섞임, 전부 끝남 → S0</td><td>표 1</td></tr>
+<tr><td><code>tests/test_calc_date_check.py</code></td><td>겹침 · 순서 · 공휴일 · 일요일 → 괜찮아요/확인 필요/겹쳐요</td><td>E5 · E6 · E7</td></tr>
+<tr><td><code>tests/test_v3_jaejae_flow.py</code></td><td>상태별 첫 말 · 버튼 · 반응 · 거절</td><td>E1~E4 · E8~E11</td></tr>
+<tr><td>프런트 수동</td><td>버튼 → 맞는 공정 패널 열림, 복원 잠금, 360px</td><td>E12</td></tr>
+</table>
+
+<h2>4. 구현 순서</h2>
+<table>
+<tr><th>#</th><th>할 일</th><th>누가</th><th>끝난 기준</th><th>막히는 것</th></tr>
+<tr><td>1</td><td>상태 묶기 함수 <code>calc.trade_state</code> + 테스트</td><td>나 (+진환 확인)</td><td>표 1 매개변수 테스트 통과</td><td>없음, 바로 시작</td></tr>
+<tr><td>2</td><td><code>ProjectFacts.trade_states</code> 채우기 · 플랜 API도 같은 함수 사용</td><td>나 · 진환</td><td>플랜과 재재가 같은 값</td><td>1</td></tr>
+<tr><td>3</td><td>버튼에 <code>trade</code> 붙이기 · 화면 <code>onAiAction</code>이 trade 받기</td><td>나 · 성민</td><td>"목공 업체 보기" → 목공 패널</td><td>없음, 1과 같이 가능</td></tr>
+<tr><td>4</td><td>상태별 첫 말 · 다음 공정 안내 템플릿</td><td>나</td><td>E1 · E2 테스트</td><td>2</td></tr>
+<tr><td>5</td><td>사람 버튼 성공 뒤 반응 한 줄(화면이 바뀐 상태로 재재에게 다시 물음)</td><td>나 · 성민</td><td>E3 · E4 · E10</td><td>4</td></tr>
+<tr><td>6</td><td>날짜 점검 <code>calc.date_check</code> + 반응</td><td>나</td><td>E5 · E6 · E7</td><td>공정 순서 규칙(현준)</td></tr>
+<tr><td>7</td><td>견적 도착 · 최종견적서 반응</td><td>나 · 진환</td><td>E8 · E11</td><td>실측 완료 기준 변경 · 최종견적서 테이블</td></tr>
+<tr><td>8</td><td>다른 업체 더 보기</td><td>나 · 성민</td><td>E9</td><td>3곳 한도 세는 법 결정</td></tr>
+<tr><td>9</td><td>채팅 복원 잠금</td><td>성민 · 나</td><td>E12</td><td>메시지에 카드 종류 · 상태 저장</td></tr>
+</table>
+<ul>
+<li>12/4 멘토링 전: 1~5 (E1~E4 · E10을 화면에서 눌러 보기)</li>
+<li>12/5~7: 6~9 → 시연 시나리오로 처음부터 끝까지</li>
+<li>먼저 정할 것: 3곳 한도 세는 법(E4 · E9) · 실측 완료에 고객 확인 필요 여부(E8) · 재재 먼저 말하기는 템플릿으로(추천)</li>
+</ul>
+
+</body>
+</html>

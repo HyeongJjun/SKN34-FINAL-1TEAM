@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 실제 앱 시연 안내 (11/24)</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.5pt; line-height: 1.6; color: #1f2933; margin: 0; word-break: keep-all; }
+  h1 { font-size: 19pt; margin: 0 0 4px; letter-spacing: -0.5px; }
+  .sub { color: #52606d; margin: 0 0 14px; font-size: 10pt; }
+  h2 { font-size: 13pt; margin: 20px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1f2933; }
+  h3 { font-size: 11pt; margin: 14px 0 6px; }
+  ul { margin: 4px 0 8px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.6pt; }
+  th, td { border: 1px solid #9aa5b1; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #f3ece4; font-weight: 700; }
+  td.n { width: 34px; text-align: center; }
+  code { font-family: Consolas, "Malgun Gothic", monospace; font-size: 9pt; background: #f1f3f5; padding: 0 3px; border-radius: 3px; }
+  .box { border: 1px solid #9aa5b1; border-left: 4px solid #3b82f6; padding: 8px 12px; margin: 8px 0; background: #f8fafc; }
+  .warn { border-left-color: #d64545; background: #fff7f7; }
+  .page-break { }
+  td.t { white-space: nowrap; }
+  tr { page-break-inside: avoid; }
+  .small { font-size: 9pt; color: #52606d; }
+</style>
+</head>
+<body>
+
+<h1>믿집 실제 앱 시연 안내</h1>
+<p class="sub">2026-11-24 / 도배 한 건을 고객, 업체 두 화면으로 처음부터 끝까지 / SKN34 1팀</p>
+
+<div class="box">
+  <b>파일 3개</b>
+  <ul>
+    <li><code>믿집_고객흐름_실제앱_1124.mp4</code>: 손님 시작부터 리뷰까지 고객 화면 (약 2분 43초)</li>
+    <li><code>믿집_업체흐름_실제앱_1124.mp4</code>: 새 실측 요청부터 리뷰 답글까지 업체 화면 (약 3분 16초)</li>
+    <li><code>믿집_멘토시연안내_1124.pdf</code>: 이 문서</li>
+  </ul>
+  위치: 바탕화면, 원본은 <code>docs/submission/mentor-demo-1124/</code>
+</div>
+
+<h2>1. 영상과 시안의 차이</h2>
+<ul>
+  <li>지난 영상(<code>웹시연.mp4</code>, <code>모바일시연.mp4</code>, <code>업체시연.mp4</code>)은 화면 시안 녹화. 서버 호출 없이 대사와 버튼이 HTML 안에 미리 들어 있음</li>
+  <li>이번 두 영상은 실제 앱 녹화. 화면, API, DB, 재재(AI 칸), 계산 엔진이 실제로 동작한 결과</li>
+  <li>실제 앱은 날짜가 지나야 다음 단계로 감(실측 날 이후 견적서, 공사 날 이후 공사 끝). 영상은 녹화용 사본에서 서버 시계를 앞으로 당겨 이어 찍음. 화면 위 자막의 ⏩ 표시가 시간을 건너뛴 지점</li>
+  <li>녹화용 사본: 3176과 같은 코드, 같은 시연 데이터 복사본(<code>mitjip_rec</code>). 3176 시연 DB는 건드리지 않음</li>
+</ul>
+
+<h2>2. 영상 흐름</h2>
+<h3>2.1 고객 영상</h3>
+<table>
+  <tr><th class="n">#</th><th>화면</th><th>보여 줄 점</th></tr>
+  <tr><td class="n">1</td><td>손님 재재 화면에 "노원구 24평 아파트 도배, 살고 있어요" 한 줄 입력</td><td>한 줄에서 지역, 평형, 거주 여부를 위 칸에 채움. 도배 유형만 되물음</td></tr>
+  <tr><td class="n">2</td><td>조건 확인 후 표준견적서</td><td>금액은 계산 엔진 값. 재재는 숫자를 만들지 않음</td></tr>
+  <tr><td class="n">3</td><td>업체 보기 → 가입</td><td>가입 전 입력이 그대로 이어짐</td></tr>
+  <tr><td class="n">4</td><td>가견적 업체 중 두 곳 담기, 실측 희망 기간 보내기</td><td>업체 추천 없이 가견적, 후기, 시공 수만 보여 줌</td></tr>
+  <tr><td class="n">5</td><td>업체가 보낸 기간에서 반나절 고르기</td><td>업체가 낸 날만 고를 수 있음. 고르면 바로 확정</td></tr>
+  <tr><td class="n">6</td><td>⏩ 이틀 뒤 실측 견적서 도착 → 업체 확정</td><td>표준견적서, 가견적과 나란히 비교. 확정은 고객이 직접 누름</td></tr>
+  <tr><td class="n">7</td><td>업체가 올린 공사 날짜 수락</td><td>수락 뒤 확정 공정표, 공사 전 할 일 목록</td></tr>
+  <tr><td class="n">8</td><td>⏩ 공사 3일째 추가 금액 승인</td><td>승인 전에는 합계에 넣지 않음</td></tr>
+  <tr><td class="n">9</td><td>공사 끝 확인, 하자 질문, 리뷰</td><td>하자 판정은 하지 않고 확인할 곳 안내</td></tr>
+</table>
+
+<h3>2.2 업체 영상</h3>
+<table>
+  <tr><th class="n">#</th><th>화면</th><th>보여 줄 점</th></tr>
+  <tr><td class="n">1</td><td>로그인 → 작업함의 새 실측 요청</td><td>동, 호수, 연락처는 안 보임(동네까지만)</td></tr>
+  <tr><td class="n">2</td><td>달력으로 갈 수 있는 기간 보내기</td><td>고객 희망 기간 표시, 고를 수 있는 반나절 수 계산</td></tr>
+  <tr><td class="n">3</td><td>⏩ 실측 뒤 견적서 파일 올리기 + 도우미로 칸 채우기</td><td>"견적 398만 원, 부가세 포함, 공사 3일" 한 줄로 칸 채움. 합계, 부가세는 계산 엔진. 보내기는 업체가 직접</td></tr>
+  <tr><td class="n">4</td><td>공사 날짜 올리기(도우미)</td><td>"11/30부터 12/2까지, 2명" → 달력 표시</td></tr>
+  <tr><td class="n">5</td><td>⏩ 공사 중 추가 금액(사진 포함)</td><td>항목, 이유, 금액을 말로 채움</td></tr>
+  <tr><td class="n">6</td><td>공사 끝 알리기(사진, 남길 말)</td><td>고객 확인이 없으면 7일 뒤 자동으로 끝남</td></tr>
+  <tr><td class="n">7</td><td>리뷰 답글</td><td>믿집 공사 확인 리뷰만 표시</td></tr>
+</table>
+
+<h2 class="page-break">3. 멘토 시연 순서 (권장 15분)</h2>
+<table>
+  <tr><th class="n">#</th><th>할 일</th><th>시간</th><th>비고</th></tr>
+  <tr><td class="n">1</td><td>고객 영상 재생</td><td class="t">2분 43초</td><td>2.1 표의 "보여 줄 점"을 짚으며 진행</td></tr>
+  <tr><td class="n">2</td><td>업체 영상 재생</td><td class="t">3분 16초</td><td>도우미(말로 칸 채우기)와 "확정, 보내기는 사람이 누름" 강조</td></tr>
+  <tr><td class="n">3</td><td>라이브 1: 로그아웃 상태로 <code>localhost:3176/assistant</code>에서 한 줄 입력 → 표준견적서</td><td class="t">3분</td><td>영상이 실제 앱이라는 확인용</td></tr>
+  <tr><td class="n">4</td><td>라이브 2: 단계별 시연 계정으로 원하는 단계 바로 열기</td><td class="t">5분</td><td>질문 받은 단계만. 아래 4장 표</td></tr>
+</table>
+
+<h3>3.1 시연 전 확인</h3>
+<ul>
+  <li>Docker Desktop 실행, <code>demo1124_web</code> 컨테이너(3176) 실행 중</li>
+  <li>API(8176) 실행 중: 브라우저에서 <code>http://localhost:8176/health/ready</code> 응답 확인</li>
+  <li>DB 컨테이너 <code>mitjip-v4-db-1</code> 실행 중(5433)</li>
+  <li>계정, 비밀번호: 바탕화면 <code>믿집_시연계정.txt</code></li>
+  <li>브라우저 두 개 준비: 고객용 일반 창, 업체용 시크릿 창(로그인 분리)</li>
+  <li>영상 두 개는 바탕화면에서 바로 열 수 있게 미리 띄워 둠</li>
+</ul>
+
+<h2>4. 라이브용 단계별 계정 (3176)</h2>
+<p class="small">실제 시간은 못 건너뛰어서, 단계마다 미리 만들어 둔 계정으로 바로 연다. 자세한 주소는 <code>믿집_시연계정.txt</code>.</p>
+<table>
+  <tr><th>보여 줄 단계</th><th>고객 계정</th><th>업체 계정</th></tr>
+  <tr><td>표준견적서만 있음</td><td>v3-c01 (김처음)</td><td>-</td></tr>
+  <tr><td>업체 두 곳 담음</td><td>v3-c02 (이담기)</td><td>-</td></tr>
+  <tr><td>실측 요청, 업체 답 기다림</td><td>v3-c03 (박요청)</td><td>v3-maru, v3-gyeol</td></tr>
+  <tr><td>업체 기간 도착, 반나절 고르기</td><td>v3-c04 (최기간)</td><td>v3-gyeol</td></tr>
+  <tr><td>실측 확정, 채팅, 재재 사진 버튼</td><td>v3-c05 (정확정)</td><td>v3-gyeol</td></tr>
+  <tr><td>실측 끝, 견적서 올리기(업체 도우미)</td><td>v3-c06 (강실측)</td><td>v3-maru</td></tr>
+  <tr><td>견적서 2곳 비교</td><td>v3-c07 (조견적)</td><td>-</td></tr>
+  <tr><td>업체 확정, 공사 날짜 도착</td><td>v3-c08 (윤확정)</td><td>v3-maru</td></tr>
+  <tr><td>공사 중, 추가 금액</td><td>v3-c09 (장공사)</td><td>v3-maru</td></tr>
+  <tr><td>공사 끝 확인 기다림</td><td>v3-c10 (임끝남)</td><td>v3-maru</td></tr>
+  <tr><td>리뷰, 답글</td><td>v3-c11 (한리뷰)</td><td>v3-maru</td></tr>
+</table>
+
+<h2>5. 라이브에서 피할 것 (11/24 확인)</h2>
+<div class="box warn">
+<ul>
+  <li>재재 시작 칩 "처음이라 순서를 알고 싶어요": 맞는 카드 점수가 기준(0.62)에 못 미쳐 "믿집 자료로 확인하지 못했어요"로 끝남. 되물음 선택지 4개 모두 같은 문제</li>
+  <li>업체 이름을 넣은 질문("결도배, 마루와벽, 새벽도배 중 어디서 하는 게 좋을까?"): 업체 추천 규칙이 "어디서 ~ 좋"을 못 잡아 되물음으로 빠짐. "어느 업체가 좋아요?"는 고르는 기준 안내로 감</li>
+  <li>견적 비교 화면 칩 "표준견적서와 업체 견적서는 왜 달라요?": 답 안의 표준견적서 금액(437만 8천 원)이 화면 금액(260만 원)과 다름</li>
+  <li>3176 시연 DB에는 지식 자료(rag_chunks)가 0건. 카드에 없는 질문은 자료 문장으로도 답하지 못함</li>
+  <li>재재 일반 답은 무료 모드(LLM 재작성 없음). 문장이 딱딱한 것은 의도된 동작이라고 설명</li>
+</ul>
+</div>
+
+<h2>6. 질문 대비</h2>
+<ul>
+  <li>AI가 하는 일: 한 줄에서 집 정보 뽑기, 업체 도우미의 칸 채우기, 용어 설명, 정해 둔 정책 안내(추천, 하자 판정, 일반 시세 거절)</li>
+  <li>AI가 안 하는 일: 금액, 기간 계산(계산 엔진), 확정, 보내기, 승인(사람이 직접 누름), DB 쓰기</li>
+  <li>시간 건너뛰기: 영상만 해당. 실제 서비스는 기한 일(<code>jobs</code>)을 worker가 1분마다 처리</li>
+  <li>남은 일: 위 5장 세 가지 답 품질 문제, 업체와 채팅 장면 영상 추가</li>
+</ul>
+
+</body>
+</html>

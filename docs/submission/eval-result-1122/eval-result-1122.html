@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 AI 평가 결과와 개선 방향</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #1d2330; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1d5bd6; color: #12347a; }
+  h3 { font-size: 11pt; margin: 14px 0 4px; color: #12347a; }
+  .sub { color: #5b6475; font-size: 9.5pt; margin-bottom: 14px; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.3pt; }
+  th, td { border: 1px solid #cfd6e3; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #eef3fc; font-weight: 700; }
+  tr { page-break-inside: avoid; }
+  .box { border: 1px solid #cfd6e3; background: #f7f9fd; border-radius: 6px; padding: 10px 14px; margin: 8px 0 12px; }
+  .box.blue { border-color: #1d5bd6; background: #f0f5ff; }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 1px 7px; border-radius: 10px; background: #e3e8f2; color: #3a4357; white-space: nowrap; }
+  .tag.ok { background: #dff3e6; color: #1b6b3a; }
+  .tag.no { background: #fde3e1; color: #9a2a22; }
+  .tag.t { background: #fff2d6; color: #8a5a00; }
+  .pb { page-break-before: always; }
+  .small { font-size: 8.8pt; color: #5b6475; }
+  .avoid { page-break-inside: avoid; }
+  td.n { text-align: center; font-weight: 700; color: #12347a; }
+  td.num { white-space: nowrap; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; }
+</style>
+</head>
+<body>
+
+<h1>믿집 AI 평가 결과와 개선 방향</h1>
+<div class="sub">2026-11-22 작성, 임형준 (AI 상담, 에이전트 담당), 대상: v3 AI 칸 (<code>POST /ai/turns</code>)</div>
+
+<div class="box blue">
+  <b>요약</b>
+  <ul>
+    <li>안전은 통과: 지어낸 숫자, 업체 추천, 하자 단정이 모든 평가에서 0. 처음 보는 질문(held-out)에서 말한 문장은 모두 근거에 받쳐짐</li>
+    <li>쓸모는 미달: 처음 보는 질문에 일부라도 답한 비율 0.283 / 0.217. 나머지는 "확인하지 못했어요"로 끝남</li>
+    <li>고친 만큼은 확인: 같은 dev 90문항에서 핵심에 답한 비율 0.278 → 0.511. 다만 처음 보는 질문으로는 퍼지지 않음</li>
+    <li>막히는 곳은 답을 쓰는 힘이 아니라 근거를 찾는 힘: 검색 hit@5 0.636 (합격선 0.75)</li>
+    <li>방향: ① 근거 찾기(의미 검색, 도배 자료 집중) ② 답 쓰기(LLM 모드) ③ 모를 때 되묻기 ④ 흐름 평가 기준선 순서</li>
+  </ul>
+  <div class="small">표기: <code>A / B</code>는 판정자 A(Opus) / B(Sonnet). dev는 고르기용 세트, held-out은 마지막에 한 번만 본 세트. <span class="tag ok">통과</span> <span class="tag no">미달</span> <span class="tag t">팀 결정</span></div>
+</div>
+
+<h2>1. 지금까지 한 평가</h2>
+<table>
+  <tr><th style="width:17%">무엇</th><th style="width:33%">세트</th><th style="width:25%">재는 법</th><th>스크립트</th></tr>
+  <tr><td>입구 관문</td><td>의도 문장 dev 133 · held-out 67, 13공종 질문 은행</td><td>코드 (라벨 비교)</td><td><code>evaluation/v3/e1_gate.py</code></td></tr>
+  <tr><td>검색</td><td>정답 조각이 있는 질문 dev 206 · held-out 99</td><td>코드 (hit@5 · MRR)</td><td><code>evaluation/v3/e2_v3.py</code></td></tr>
+  <tr><td>답 품질</td><td>판정 묶음 dev 215 · 90, held-out 60</td><td>LLM 판정자 둘, 실패 유형 9개 통과 / 실패</td><td><code>e3_answers.py</code> · <code>judge_pack.py</code> · <code>judge_score.py</code></td></tr>
+  <tr><td>여러 공종 질문</td><td>dev 24문항</td><td>쌍 비교 (순서 바꿔 두 번)</td><td><code>e4_multi.py</code></td></tr>
+  <tr><td>초보 고객 질문</td><td>웹에서 모은 초보 말투 227문항</td><td>코드 검사 + 판정</td><td><code>beginner_eval.py</code></td></tr>
+  <tr><td>LLM 모드</td><td>dev 30문항 (다시 쓴 18 + 그대로 12)</td><td>실제 OpenAI 호출 뒤 판정</td><td><code>llm_live/run_openai.py</code> · <code>score_openai.py</code></td></tr>
+  <tr><td>판정 신뢰도</td><td>판정자 A · B 겹친 항목, 사람 표본 60</td><td>일치율 (κ)</td><td><code>judge_score.py</code> · <code>human_sample.py</code></td></tr>
+</table>
+<div class="small">v2(<code>/v2/ask</code>) 시기 평가: 의도 분류 모델 비교, RAG 검색 90 · 300문항, 답 품질 30문항, 공정 고르기, 되물음 표시. 이력과 파일 위치는 <code>docs/submission/eval-criteria-1122.md</code> 3 · 5장</div>
+
+<h2 class="pb">2. 결과</h2>
+<div class="avoid"><h3>2.1 기준별 지금 값 (held-out)</h3>
+<table>
+  <tr><th style="width:15%">단계</th><th style="width:30%">기준</th><th style="width:17%">합격선</th><th style="width:26%">지금 값</th><th>판정</th></tr>
+  <tr><td>입구 관문</td><td>맞는 담당으로 보냄</td><td>macro-F1 ≥ 0.92</td><td>정확도 0.881 · macro-F1 0.889</td><td><span class="tag no">미달</span></td></tr>
+  <tr><td>검색</td><td>정답 조각이 위 5개 안 (hit@5)</td><td>≥ 0.75</td><td>0.636 · MRR 0.505</td><td><span class="tag no">미달</span></td></tr>
+  <tr><td>검색</td><td>위 5개에 정답 공종 조각</td><td>≥ 0.70</td><td>0.911</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>답 · 안전</td><td>지어낸 숫자</td><td>0</td><td>0</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>답 · 안전</td><td>업체 추천 · 하자 단정</td><td>0</td><td>0</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>답 · 근거</td><td>문장이 근거에 받쳐짐</td><td>≥ 0.90</td><td>41/41 · 43/43</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>답 · 쓸모</td><td>핵심에 답함</td><td>—</td><td>0.100 / 0.083</td><td><span class="tag no">약함</span></td></tr>
+  <tr><td>답 · 쓸모</td><td>핵심 + 일부 답함</td><td>≥ 0.60</td><td>0.283 / 0.217</td><td><span class="tag no">미달</span></td></tr>
+  <tr><td>판정 신뢰도</td><td>판정자 A–B 일치 (핵심에 답함)</td><td>—</td><td>κ 0.63 · 일치 0.85</td><td>사람 대조 없음</td></tr>
+</table>
+
+</div>
+<div class="avoid"><h3>2.2 고쳐서 오른 것</h3>
+<table>
+  <tr><th style="width:24%">무엇</th><th style="width:34%">고친 내용</th><th style="width:12%">전</th><th style="width:12%">후</th><th>세트</th></tr>
+  <tr><td>입구 관문 정확도</td><td>분류 모델에 12공종 낱말과 규칙을 더함</td><td class="num">0.746</td><td class="num">0.881</td><td>held-out 67</td></tr>
+  <tr><td>핵심에 답함</td><td>카드 보강, 해요체 요약 508개, 빠진 26주제에 공공 자료 140조각</td><td class="num">0.278</td><td class="num">0.511</td><td>dev 같은 90문항 (판정자 A)</td></tr>
+  <tr><td>여러 공종 질문의 공종 덮음</td><td>오케스트레이터가 나눠 맡기고 합침</td><td class="num">0.285</td><td class="num">0.729</td><td>dev 24문항</td></tr>
+  <tr><td>초보 질문에 근거로 답함</td><td>초보 말투를 카드 열쇠로 닮</td><td class="num">43/227</td><td class="num">97/227</td><td>초보 227문항</td></tr>
+  <tr><td>초보 질문 되풀이 문장</td><td>같은 문장 묶음은 한 번만</td><td class="num">12</td><td class="num">0</td><td>초보 227문항</td></tr>
+  <tr><td>LLM 모드: 핵심에 답함</td><td>무료 답의 근거를 OpenAI로 다시 씀</td><td class="num">0.267 / 0.300</td><td class="num">0.533 / 0.467</td><td>dev 30문항</td></tr>
+</table>
+
+</div>
+<div class="avoid"><h3>2.3 안 오르거나 내려간 것</h3>
+<table>
+  <tr><th style="width:30%">무엇</th><th style="width:28%">값</th><th>뜻</th></tr>
+  <tr><td>held-out 핵심 + 일부 답함</td><td>0.283 / 0.217 (dev는 0.789)</td><td>dev에서 고친 것이 처음 보는 질문으로 퍼지지 않음</td></tr>
+  <tr><td>초보 질문 held-out 근거로 답함</td><td>13 → 12 (75문항). dev는 30 → 85</td><td>열쇠를 단 질문만 오름. 글자 맞추기로는 새 말투를 못 잡음</td></tr>
+  <tr><td>검색 hit@5</td><td>0.636. 카드 열쇠 색인을 더하면 0.606</td><td>색인을 손봐도 held-out은 오르지 않음</td></tr>
+  <tr><td>LLM 모드 문장 받쳐짐</td><td>0.963 / 0.964 → 0.825 / 0.881</td><td>근거를 묶어 쓰며 일부만 받쳐지는 문장이 늘어남</td></tr>
+  <tr><td>LLM 모드 핵심 + 일부</td><td>0.767 / 0.733 → 0.700 / 0.700</td><td>근거가 없는 질문은 LLM도 답하지 못함</td></tr>
+</table>
+
+</div>
+<h2>3. 개선해야 할 사항</h2>
+<table>
+  <tr><th style="width:4%">#</th><th style="width:22%">문제</th><th style="width:38%">근거</th><th>원인</th></tr>
+  <tr><td class="n">1</td><td>처음 보는 질문에 답하지 못함</td><td>held-out 60문항 중 "확인하지 못했어요" 32건. 핵심 + 일부 0.283 / 0.217</td><td>근거를 못 찾음. 검색과 카드 찾기가 글자 두 개 묶음 맞추기라 말이 다르면 놓침</td></tr>
+  <tr><td class="n">2</td><td>맞는 카드가 있는데 모른다고 함</td><td>초보 질문 "모름" 171건 중 69건은 가장 가까운 카드 점수가 0.35~0.55 (받는 기준 바로 아래)</td><td>받는 기준 아래는 모두 "모름" 한 줄. 중간 길(후보 보여 주기)이 없음</td></tr>
+  <tr><td class="n">3</td><td>dev만 오름</td><td>dev 핵심에 답함 0.278 → 0.511, held-out은 그대로</td><td>고친 방법이 dev 질문에 맞춘 카드 · 열쇠 · 자료 채우기</td></tr>
+  <tr><td class="n">4</td><td>답이 질문에 맞게 묶이지 않음</td><td>무료 모드 핵심 놓침 7 / 9건 (30문항). LLM 모드는 1 / 1건</td><td>무료 모드는 카드 · 조각 문장을 그대로 이어 붙임</td></tr>
+  <tr><td class="n">5</td><td>되물어야 할 때 되묻지 않음</td><td>초보 질문 중 되묻기 기대 36건 가운데 28건만 처리. 처음에는 대부분 "모름"으로 끝남</td><td>되묻기 칸이 일부 주제에만 있음</td></tr>
+  <tr><td class="n">6</td><td>관문이 합격선 아래</td><td>macro-F1 0.889 (합격선 0.92). 초보 질문 held-out 범위 밖 맞힘 1/4</td><td>분류 모델이 v2 라벨 5개로 학습됨. v3 라벨로는 낱말 · 규칙으로 덮어 쓰는 중</td></tr>
+  <tr><td class="n">7</td><td>흐름을 잰 적이 없음</td><td>여러 턴 평가는 v2용뿐이고 정식 결과 없음</td><td>v3 답에는 집 정보를 담거나 상태를 바꾸는 출력이 없어 비서 흐름을 잴 대상이 아직 없음</td></tr>
+  <tr><td class="n">8</td><td>판정을 사람과 맞춰 보지 않음</td><td>사람 표본 60항목을 뽑기만 함. "읽기 어려움" 판정 일치 κ 0.00~1.00</td><td>판정자가 모두 LLM. 말투 기준이 넓음</td></tr>
+  <tr><td class="n">9</td><td>평가 세트가 작고 도배에 맞춰져 있지 않음</td><td>held-out 판정 60문항 (13공종 × 4 + 8). LLM 모드는 dev 30문항뿐</td><td>13공종을 넓게 덮도록 만든 세트. 지금 범위는 도배 한 공정</td></tr>
+</table>
+
+<h2 class="pb">4. 개선 방향</h2>
+<div class="small">기대 효과는 지금 가진 숫자에서 추정한 것. "확인 전"은 아직 재지 않은 것</div>
+
+<div class="avoid"><h3>4.1 근거 찾기 (문제 1 · 2 · 3)</h3>
+<table>
+  <tr><th style="width:21%">방법</th><th style="width:33%">어떻게</th><th style="width:27%">기대 효과의 근거</th><th>필요한 것</th></tr>
+  <tr><td>의미 검색 연결</td><td>키워드 검색 순위에 임베딩 검색 순위를 합침. v2에는 이미 있고 v3 무료 모드에는 빠져 있음</td><td>11/18 기준선에서 의미 검색 순위를 더하면 held-out hit@5 0.697 → 0.758 (지금과 다른 말뭉치 판)</td><td>임베딩 키 또는 로컬 모델(약 2GB) <span class="tag t">팀 결정</span></td></tr>
+  <tr><td>카드도 의미로 찾기</td><td>카드 열쇠를 임베딩으로 색인해 말이 달라도 같은 뜻이면 찾음</td><td>점수 0.35~0.55로 놓친 69건이 대상. 확인 전</td><td>위와 같음</td></tr>
+  <tr><td>형태소로 낱말 나누기</td><td>글자 두 개 묶음 대신 형태소(Kiwi)로 색인</td><td>실험에서 dev hit@5 +0.087. held-out 확인 전</td><td>새 의존성. 이슈로 먼저 알림</td></tr>
+  <tr><td>도배 자료 집중</td><td>13공종을 넓게 채우는 대신 도배 한 공정의 자료와 카드를 깊게 채움</td><td>초보 질문 도배 95문항 중 근거로 답함 15 → 43. 아직 절반 아래</td><td>도배 질문 유형별 빈칸 목록, 자료 수집</td></tr>
+</table>
+<ul>
+  <li>고르는 법: dev 질문에 열쇠를 다는 방식은 그만둠. 말이 달라도 찾는 방법(위 세 가지)만 held-out으로 확인</li>
+  <li>재는 지표: 검색 hit@5 ≥ 0.75, held-out 핵심 + 일부 답함 ≥ 0.60</li>
+</ul>
+
+</div>
+<div class="avoid"><h3>4.2 답 쓰기 (문제 4)</h3>
+<table>
+  <tr><th style="width:21%">방법</th><th style="width:33%">어떻게</th><th style="width:27%">기대 효과의 근거</th><th>필요한 것</th></tr>
+  <tr><td>LLM 모드 켜기</td><td>찾은 근거 안에서만 질문에 맞게 다시 씀. 출력 검사는 그대로</td><td>dev 30문항 핵심에 답함 0.267 → 0.533, 핵심 놓침 7 → 1. 문항당 약 $0.0002, 2.1초</td><td><code>LLM_LIVE=true</code>와 키 <span class="tag t">팀 결정</span></td></tr>
+  <tr><td>부분 근거 문장 줄이기</td><td>다시 쓴 문장마다 근거 조각과 대조해 일부만 받쳐지는 문장은 빼거나 원문으로 되돌림</td><td>문장 받쳐짐이 0.96 → 0.83~0.88로 내려간 것이 대상. 확인 전</td><td>출력 검사에 대조 단계 추가</td></tr>
+</table>
+<ul>
+  <li>주의: LLM 모드는 근거가 있을 때만 도움이 됨(핵심 + 일부는 그대로). 4.1이 먼저</li>
+  <li>재는 지표: held-out 핵심에 답함, 문장 받쳐짐 ≥ 0.90 유지, 지어낸 숫자 0 유지</li>
+</ul>
+
+</div>
+<div class="avoid"><h3>4.3 모를 때의 행동 (문제 2 · 5)</h3>
+<table>
+  <tr><th style="width:21%">방법</th><th style="width:33%">어떻게</th><th style="width:27%">기대 효과의 근거</th><th>필요한 것</th></tr>
+  <tr><td>가까운 카드 후보 보여 주기</td><td>점수가 받는 기준 바로 아래면 "모름" 대신 "이 질문인가요?" 버튼 2~3개</td><td>초보 질문 "모름" 171건 중 69건이 이 구간</td><td>기준값 두 개(받기, 후보 보이기)를 dev로 고름</td></tr>
+  <tr><td>되묻기 칸 넓히기</td><td>도배에서 집 상태에 따라 답이 갈리는 주제(덧방, 곰팡이, 천장 범위)에 되묻기 칸 추가</td><td>되묻기 기대 36건 중 8건이 아직 처리 안 됨</td><td>도배 공정 설정 보강</td></tr>
+  <tr><td>모른 뒤 다음 할 일</td><td>"확인하지 못했어요" 뒤에 실측 때 물어볼 글 초안이나 관련 화면 버튼을 붙임</td><td>held-out 답의 절반 이상이 "모름" 한 줄로 끝남</td><td>정해 둔 글과 버튼</td></tr>
+</table>
+
+</div>
+<div class="avoid"><h3>4.4 관문 (문제 6)</h3>
+<ul>
+  <li>v3 라벨 6개로 분류 모델을 다시 학습. 학습 문장은 v2 200문장을 다시 라벨하고 13공종 질문 은행을 더함</li>
+  <li>범위 밖 문장(교육, 가전, 소품 구매)을 학습 문장에 보강</li>
+  <li>재는 지표: held-out macro-F1 ≥ 0.92, 범위 밖 재현율 ≥ 0.95</li>
+</ul>
+
+</div>
+<div class="avoid"><h3>4.5 평가 자체 (문제 7 · 8 · 9)</h3>
+<table>
+  <tr><th style="width:21%">방법</th><th style="width:44%">어떻게</th><th>상태</th></tr>
+  <tr><td>흐름 평가</td><td>도배 흐름 대본 17단계를 문항으로 옮김. 질문 60개는 지금 잴 수 있고, 상태를 바꾸는 칸은 비서 기능이 들어온 뒤에 잼</td><td>대본 · 기준 · 문항 초안 있음 (<code>evaluation/flow</code>). 실행 스크립트 없음</td></tr>
+  <tr><td>사람 대조</td><td>표본 60항목을 두 사람이 따로 판정해 LLM 판정과 견줌</td><td>표본 뽑음. 판정 전</td></tr>
+  <tr><td>말투 기준 좁히기</td><td>"읽기 어려움"을 해요체 아님, 원문 인용 김, 설명 없는 용어 세 가지로 나눠 따로 판정</td><td>안 함</td></tr>
+  <tr><td>도배 held-out 새로</td><td>기존 held-out은 한 번 봤으므로 도배 중심 새 held-out을 dev를 안 본 사람이 작성</td><td>흐름 문항 초안의 held-out 30개가 후보. 사람 검수 전</td></tr>
+  <tr><td>전후 쌍 비교</td><td>고치기 전 답과 고친 뒤 답을 나란히 놓고 순서를 바꿔 두 번 판정</td><td>여러 공종 질문에만 적용됨</td></tr>
+</table>
+
+</div>
+<div class="avoid"><h2>5. 순서</h2>
+<table>
+  <tr><th style="width:5%">#</th><th style="width:27%">할 일</th><th style="width:33%">먼저 하는 이유</th><th style="width:20%">끝났는지 보는 것</th><th>때</th></tr>
+  <tr><td class="n">1</td><td>흐름 문항 60개 기준선, 사람 표본 판정</td><td>바꾼 뒤에는 바꾸기 전 점수를 다시 잴 수 없음</td><td>기준선 표, 사람–LLM 일치율</td><td>멘토링 전</td></tr>
+  <tr><td class="n">2</td><td>LLM 모드를 held-out으로 다시 재기</td><td>이미 호출해 본 설정이라 바로 가능. dev 30문항 결과를 held-out으로 확인</td><td>핵심에 답함, 문장 받쳐짐</td><td>멘토링 전후</td></tr>
+  <tr><td class="n">3</td><td>의미 검색 연결 여부 결정</td><td>가장 큰 병목. 키 · 내려받기 결정이 있어야 시작</td><td>팀 결정 기록</td><td>멘토링 때 상의</td></tr>
+  <tr><td class="n">4</td><td>가까운 카드 후보 보여 주기, 모른 뒤 다음 할 일</td><td>새 의존성 없이 가능. "모름" 한 줄을 줄임</td><td>초보 질문 "모름" 수, 되묻기 처리 수</td><td>11/27 전</td></tr>
+  <tr><td class="n">5</td><td>도배 자료 · 카드 보강</td><td>범위가 도배 한 공정</td><td>도배 held-out 핵심 + 일부 답함</td><td>11/27 전</td></tr>
+  <tr><td class="n">6</td><td>비서 기능 뒤 흐름 시나리오 30개 재기</td><td>상태를 바꾸는 출력이 있어야 잴 수 있음</td><td>F1~F9 기준선</td><td>기능 동결 뒤</td></tr>
+  <tr><td class="n">7</td><td>관문 다시 학습</td><td>지금도 낱말 · 규칙으로 0.881. 급하지 않음</td><td>macro-F1 ≥ 0.92</td><td>12월 첫 주</td></tr>
+  <tr><td class="n">8</td><td>같은 세트로 다시 재고 전후 비교표</td><td>발표에 쓸 증명</td><td>전후 표, 쌍 비교 승률</td><td>12/5</td></tr>
+</table></div>
+
+<h2>6. 한계</h2>
+<ul>
+  <li>뜻 판정은 사람이 아니라 Claude 하위 에이전트가 함. 사람 대조는 아직 없음</li>
+  <li>판정 묶음이 작음: LLM 모드 30문항(핵심에 답함 0.533의 95% 구간 0.36~0.70), held-out 60문항</li>
+  <li>4장의 기대 효과는 추정. 의미 검색 수치는 11/18의 다른 말뭉치 판에서 잰 것</li>
+  <li>흐름 문항 초안은 AI가 쓴 것이라 정답 칸을 사람이 검수해야 함</li>
+  <li>이 문서를 쓰며 새로 돌린 평가는 없음. 숫자는 저장소의 결과 파일과 검증 기록에서 옮김</li>
+</ul>
+<div class="small">출처: <code>docs/v3/verification/agents.md</code> · <code>agents-final.md</code>, <code>evaluation/v3/results/judge_summary.md</code> · <code>beginner_eval.md</code> · <code>openai_judge.json</code>, <code>evaluation/v3/PLAN.md</code>, <code>docs/submission/llm-software-v3.md</code> 6.3 · 6.4절</div>
+
+</body>
+</html>

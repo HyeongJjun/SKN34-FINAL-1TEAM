@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>1장 · 큰 그림</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .orch { position: absolute; left: 640px; top: 262px; width: 1010px; height: 560px; border: 3px solid var(--navy); background: #fff; }
+  .orch .head { background: var(--navy); color: #fff; height: 70px; padding: 0 26px; display: flex; align-items: center; gap: 22px; }
+  .orch .head b { font-size: 32px; font-weight: 800; }
+  .chip { font-size: 20px; font-weight: 700; padding: 6px 16px; border: 2px solid #8DB1E2; color: #E6ECF5; }
+  .chip.multi { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .grp { position: absolute; left: 30px; font-size: 18px; font-weight: 700; color: var(--muted); }
+  .trade { position: absolute; top: 132px; width: 300px; height: 170px; border: 2px solid var(--blue); border-top-width: 8px; padding: 22px 24px; }
+  .trade b { font-size: 40px; font-weight: 800; color: var(--blue); display: block; }
+  .trade span { font-size: 20px; color: var(--text); margin-top: 10px; display: block; }
+  .common { position: absolute; top: 368px; width: 300px; height: 80px; border: 2px solid var(--line); padding: 0 24px; display: flex; align-items: center; font-size: 26px; font-weight: 800; }
+  .grow { position: absolute; left: 30px; top: 474px; width: 944px; height: 50px; border: 2px dashed var(--line); display: flex; align-items: center; padding: 0 20px; font-size: 19px; color: var(--muted); }
+  .grow strong { color: var(--navy); margin-right: 12px; }
+</style>
+</head>
+<body>
+  <div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 큰 그림</div>
+  <h1>멀티 에이전트 구조</h1>
+  <div class="lead">관문이 보낼 곳을 정하고, 오케스트레이터가 담당을 부름</div>
+
+  <svg width="1920" height="1080">
+    <defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#46546A"/></marker></defs>
+    <g stroke="#46546A" stroke-width="2" fill="none">
+      <line x1="300" y1="375" x2="342" y2="375" marker-end="url(#a)"/>
+      <line x1="595" y1="375" x2="637" y2="375" marker-end="url(#a)"/>
+      <line x1="470" y1="450" x2="470" y2="532" marker-end="url(#a)"/>
+      <line x1="1650" y1="375" x2="1697" y2="375" marker-end="url(#a)"/>
+      <line x1="1760" y1="450" x2="1760" y2="517" marker-end="url(#a)"/>
+    </g>
+  </svg>
+
+  <div class="box" style="left:100px; top:300px; width:200px; height:150px;"><b>고객 메시지</b><span>+ 보던 화면</span></div>
+  <div class="box" style="left:345px; top:300px; width:250px; height:150px;"><b>입구 관문</b><span>규칙 + 의도 분류기</span></div>
+  <div class="box dash" style="left:345px; top:544px; width:250px; height:112px;"><b style="font-size:23px">범위 밖 · 애매함</b><span>안내 · 되묻기</span></div>
+
+  <div class="orch">
+    <div class="head"><b>오케스트레이터</b><span class="chip">단일 → 바로 호출</span><span class="chip multi">복합 → 나누고 합침</span></div>
+    <div class="grp" style="top:98px;">공정 에이전트</div>
+    <div class="trade" style="left:30px;"><b>도배</b><span>조건 해석 → 생성</span></div>
+    <div class="trade" style="left:352px;"><b>목공</b><span>자체 검색 · 검증</span></div>
+    <div class="trade" style="left:674px;"><b>마루</b><span>도구 판단 루프</span></div>
+    <div class="grp" style="top:334px;">공통 담당</div>
+    <div class="common" style="left:30px;">가이드</div>
+    <div class="common" style="left:352px;">견적 설명</div>
+    <div class="common" style="left:674px;">일정</div>
+    <div class="grow"><strong>+ 확장</strong>타일 · 욕실 → 나머지 공종</div>
+  </div>
+
+  <div class="box" style="left:1700px; top:300px; width:120px; height:150px; padding:0 14px;"><b style="font-size:23px">출력 검사</b><span style="font-size:17px">숫자 · 개인정보</span></div>
+  <div class="box" style="left:1700px; top:529px; width:120px; height:120px; padding:0 14px;"><b>답</b><span style="font-size:17px">글 · 카드</span></div>
+
+  <div class="bar">
+    <span><strong>계산 엔진</strong>금액 · 날짜</span>
+    <span><strong>지식 검색</strong>시방서 · 법령</span>
+    <span><strong>답변 카드</strong>검증한 답</span>
+  </div>
+  <div class="page">28</div>
+</body>
+</html>

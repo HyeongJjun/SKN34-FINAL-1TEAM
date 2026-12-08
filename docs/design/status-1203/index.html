@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>12/3 현황 · 남은 것 · 멘토 피드백 대조</title>
+<style>
+@page { size: A3 landscape; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, 'Malgun Gothic', sans-serif; color: #111827; font-size: 13px; line-height: 1.5; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 0 0 10px; } h3 { font-size: 14px; margin: 0 0 4px; }
+.sub { color: #4b5563; margin: 0 0 14px; }
+.page { page-break-after: always; padding: 4px 2px; }
+.page:last-child { page-break-after: auto; }
+.kpi { display: flex; gap: 10px; margin: 10px 0 16px; }
+.kpi div { flex: 1; border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 14px; }
+.kpi b { display: block; font-size: 26px; } .kpi small { color: #4b5563; }
+.ok b { color: #047857; } .part b { color: #b45309; } .miss b { color: #b91c1c; } .wait b { color: #1d4ed8; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+figure { margin: 0; } img { width: 100%; border: 1px solid #d1d5db; border-radius: 6px; display: block; }
+figcaption { font-size: 12px; color: #374151; margin-top: 4px; }
+figcaption b { color: #111827; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d1d5db; padding: 5px 8px; vertical-align: top; text-align: left; }
+th { background: #f3f4f6; white-space: nowrap; }
+td.n { white-space: nowrap; color: #4b5563; width: 44px; }
+.t { display: inline-block; border-radius: 6px; padding: 0 7px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.t.ok { background: #ecfdf3; color: #047857; } .t.part { background: #fffbeb; color: #b45309; } .t.miss { background: #fef2f2; color: #b91c1c; } .t.q { background: #f3f4f6; color: #4b5563; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+ol, ul { margin: 0; padding-left: 18px; } li { margin: 3px 0; }
+.box { border: 1px solid #d1d5db; border-radius: 10px; padding: 12px 14px; }
+.box.hot { border-color: #1d4ed8; box-shadow: 0 0 0 3px #dbeafe; }
+.note { color: #6b7280; font-size: 12px; }
+</style></head><body>
+
+<section class="page">
+  <h1>12/3 현황 · 남은 것 · 멘토 피드백 대조</h1>
+  <p class="sub">기준: 3800 스택(worktree ui1201, 브랜치 fix-bugs-design-1203 = dev bf8f56f6 #304 병합 + 커밋 안 한 변경) · 대조 기준: 11/30 멘토 말 · 12/1 정리(docs/design/mentor-feedback-1201.md) 할 일 23개(+세부 4개) · 웹 1440×900</p>
+  <div class="kpi">
+    <div class="ok"><b>16</b><small>됨 · 화면에서 동작 확인</small></div>
+    <div class="part"><b>8</b><small>일부 · 있지만 멘토 말과 다름</small></div>
+    <div class="miss"><b>2</b><small>빠짐 · 아직 없음</small></div>
+    <div class="wait"><b>1</b><small>확인 안 함</small></div>
+  </div>
+  <h2>1. 된 것 — 처음부터 끝까지</h2>
+  <div class="grid4">
+    <figure><img src="img/01-home.png"><figcaption><b>홈</b> · 공사 타일 여러 개 고르기 + 한 줄로 말하기</figcaption></figure>
+    <figure><img src="img/04-guest-say.png"><figcaption><b>가입 전 재재 채팅</b> · 칸을 하나씩 물어 노트에 채움</figcaption></figure>
+    <figure><img src="img/06-guest-market.png"><figcaption><b>가입 전 시장견적서</b> · 앞 2줄만, 나머지 흐림 + 가입 · 로그인 하나</figcaption></figure>
+    <figure><img src="img/09-order.png"><figcaption><b>가입 뒤 첫 카드</b> · 공사 순서 막대 + 공정별 금액, 업체 카드</figcaption></figure>
+    <figure><img src="img/11-vendor.png"><figcaption><b>업체 고르기</b> · 공정별 체크리스트 3가지 · 정렬 · 3곳까지</figcaption></figure>
+    <figure><img src="img/13-visit-mokgong.png"><figcaption><b>실측 날짜</b> · 업체 × 날짜 표, 하루 몰기 제안</figcaption></figure>
+    <figure><img src="img/22-dates.png"><figcaption><b>공사 날짜</b> · 업체 날짜를 한 축에, 안 겹치면 한 번에 수락</figcaption></figure>
+    <figure><img src="img/25-final.png"><figcaption><b>최종견적서</b> · 공정별 확정 · 변경 금액, 공사 끝 확인</figcaption></figure>
+  </div>
+</section>
+
+<section class="page">
+  <h2>2. 오늘 바뀐 것 · 지금 화면</h2>
+  <div class="grid">
+    <figure><img src="img/mid-w1440.png"><figcaption><b>오른쪽 '진행' 패널(오늘 넣음)</b> · 끝난 단계 한 줄 접기 → 지금 할 일 카드(공정 줄 · 업체 ●○○) → 다음 · 남은 단계 → 금액 · 기간 → 우리 집. 검은 상자 뺌</figcaption></figure>
+    <figure><img src="img/done-w1440-past.png"><figcaption><b>끝난 공사 · 접기 펼침</b> · 공사 날짜 단계부터 공정별 날짜 막대. 끝난 단계는 이름만(누가 · 언제는 서버 기록 없음)</figcaption></figure>
+    <figure><img src="img/tour-my.png"><figcaption><b>내 공사</b> · 카드 크기 같음 · 공정별 8칸 막대 됨. 하지만 '시장견적서 새로 받기' · '업체 고르기'가 아직 있고, 업체 수 표시 없음</figcaption></figure>
+    <figure><img src="img/tour-chat.png"><figcaption><b>업체 채팅</b> · 재재 채팅과 따로 있음. 견적서 올리기 · 확인은 채팅 안이 아니라 업체 화면 · 재재 카드에서</figcaption></figure>
+    <figure><img src="img/tour-demo.png"><figcaption><b>시연 순서(/demo)</b> · 단계별 공사로 잇는 안내만 있고 3단계부터 "맞는 공사가 없어요". 업체 쪽 행동을 누르는 조종 화면은 없음(지금은 스크립트)</figcaption></figure>
+    <figure><img src="img/mid-m360.png" style="width:38%"><figcaption><b>폰 360</b> · 진행 패널은 위로 펼치는 칸, 가로 스크롤 없음 · 단추 40px 이상</figcaption></figure>
+  </div>
+</section>
+
+<section class="page">
+  <h2>3. 멘토 피드백 대조(12/1 정리 23개 + 세부)</h2>
+  <table>
+    <tr><th>#</th><th>멘토 말 · 할 일</th><th>지금</th><th>근거 · 빠진 부분</th></tr>
+    <tr><td class="n">1</td><td>공정 여러 개 고르기 → 고른 공정 칸만 하나씩</td><td><span class="t ok">됨</span></td><td>홈 타일 다중 선택 + 재재가 칸을 하나씩 물어 노트에 채움</td></tr>
+    <tr><td class="n">2</td><td>공정별 입력 칸 정의 한 곳으로</td><td><span class="t q">확인 안 함</span></td><td>코드 위치만 보고 따로 확인 못 함</td></tr>
+    <tr><td class="n">3</td><td>가입 전 표준견적서 화면 다시 그리기</td><td><span class="t ok">됨</span></td><td>앞 2줄만 열고 나머지 흐림, '가입하면 나머지 14줄'</td></tr>
+    <tr><td class="n">4</td><td>마루 목업 업체 3곳 + 패널</td><td><span class="t ok">됨</span></td><td>마루 업체 · 가견적 있음(목공 · 마루 · 도배)</td></tr>
+    <tr><td class="n">5</td><td>첫 진입은 빈 채팅 + 추천 질문</td><td><span class="t part">일부</span></td><td>탭에 걸리는 문제는 없어짐. 첫 화면은 공사 순서 카드, 추천 질문 칩은 시안대로 뺌</td></tr>
+    <tr><td class="n">6</td><td>내 공사 카드 크기 통일</td><td><span class="t ok">됨</span></td><td>같은 높이</td></tr>
+    <tr><td class="n">7</td><td>카드 안 공정별 미니 진행 막대</td><td><span class="t ok">됨</span></td><td>공정마다 8칸 막대 + n/8</td></tr>
+    <tr><td class="n">8</td><td>카드 전체를 누를 수 있게</td><td><span class="t part">일부</span></td><td>제목 링크 · 화살표만. 카드 전체 클릭 · 호버 없음</td></tr>
+    <tr><td class="n">9</td><td>'업체 고르기' · '표준견적서 새로 받기' 빼기, '채팅하러 가기' 단추</td><td><span class="t miss">빠짐</span></td><td>둘 다 아직 있음, '채팅하러 가기' 단추 없음</td></tr>
+    <tr><td class="n">10</td><td>지역 대신 아파트명, 확인한 업체 수</td><td><span class="t part">일부</span></td><td>공사 이름을 직접 정함(연희동 우리 집). 업체 수 표시 없음</td></tr>
+    <tr><td class="n">11</td><td>공정 탭 없애고 AI 비서 채팅 하나 + 플랜</td><td><span class="t ok">됨</span></td><td>탭 없앰 · 오른쪽 '진행' 패널(오늘)</td></tr>
+    <tr><td class="n">11-1</td><td>비서 채팅과 업체 채팅 나누기(업체 채팅에서 견적서 올리기 · 확인)</td><td><span class="t part">일부</span></td><td>업체 채팅은 따로 있음. 견적서는 채팅 안이 아니라 업체 화면에서 올리고 재재 카드에서 봄</td></tr>
+    <tr><td class="n">11-2</td><td>가입 전: '업체 보기' 없애고 가입 하나</td><td><span class="t ok">됨</span></td><td>'가입 · 로그인' 하나</td></tr>
+    <tr><td class="n">12</td><td>고른 공정으로 공사 순서</td><td><span class="t ok">됨</span></td><td>첫 카드 공사 순서 막대(계산 엔진 값)</td></tr>
+    <tr><td class="n">13</td><td>업체 고르기를 오른쪽 패널에서 + 체크리스트</td><td><span class="t part">일부</span></td><td>체크리스트 3가지 · 맞춘 수 됨. 고르기는 대화 카드에서 함 → '패널 역할 한 장' 결정 대기</td></tr>
+    <tr><td class="n">13-1</td><td>번호 대신 단추 · 체크, 확정 · 미정 점(●), 지난 메시지 다시 보기</td><td><span class="t part">일부</span></td><td>단추 · 지난 카드 접기 됨. 채팅에 점 표시 없음</td></tr>
+    <tr><td class="n">13-2</td><td>표준견적서와 실측견적서 차이를 비서가 설명</td><td><span class="t part">일부</span></td><td>'시장견적서보다 n%' 숫자만. 왜 다른지 비서 설명 없음</td></tr>
+    <tr><td class="n">14</td><td>플랜 한 장 진행표</td><td><span class="t ok">됨</span></td><td>'진행' 패널 + 8칸 띠</td></tr>
+    <tr><td class="n">15</td><td>실측 요청 뒤 비서 반응</td><td><span class="t ok">됨</span></td><td>"○○에 실측 날짜를 물어봤어요…" 카드</td></tr>
+    <tr><td class="n">16</td><td>날짜 점검(순서 · 겹침 · 기한)</td><td><span class="t ok">됨</span></td><td>calc check_days, 실측 하루 몰기 · 공사 날짜 겹침</td></tr>
+    <tr><td class="n">17</td><td>실측 완료 = 견적서 받고 고객 확인</td><td><span class="t ok">됨</span></td><td>"확인하면 실측 완료예요"</td></tr>
+    <tr><td class="n">18</td><td>업체 견적서 보내는 방법(①업체 화면 업로드)</td><td><span class="t ok">됨</span></td><td>업체 화면 파일 + 칸 4개</td></tr>
+    <tr><td class="n">19</td><td>공사 일정 = 실측 일정과 같은 흐름</td><td><span class="t ok">됨</span></td><td>업체 제안 → 고객 수락, 한 축 보기</td></tr>
+    <tr><td class="n">20</td><td>공사 완료 = 최종견적서</td><td><span class="t ok">됨</span></td><td>최종견적서 업로드 · 부가세 방식별 계산</td></tr>
+    <tr><td class="n">21</td><td>새 업체 더 알아보기(안 온 경우 포함)</td><td><span class="t ok">됨</span></td><td>안 오거나 답 없으면 재재가 먼저 말하고 새 업체로, 다시 고르기</td></tr>
+    <tr><td class="n">22</td><td>업체 행동을 단추로 일으키는 시연 조종 화면</td><td><span class="t miss">빠짐</span></td><td>지금은 스크립트(API 호출)로만</td></tr>
+    <tr><td class="n">23</td><td>시연 시나리오 3개 + 업체 각 3곳, 배포 서버에도</td><td><span class="t part">일부</span></td><td>로컬 시연 계정 · 녹화 있음. /demo 단계별 공사 비어 있음, 배포 서버 안 함</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h2>4. 남은 것 — 12/4 멘토 전화 · 12/8 발표 전</h2>
+  <div class="cols">
+    <div>
+      <div class="box hot">
+        <h3>먼저 정할 것</h3>
+        <ul>
+          <li><b>패널 역할</b>: 업체 고르기 · 실측 요청을 패널에서 할지(스케줄링 세션 '패널역할-한장') vs 지금처럼 대화 카드에서 할지 → 멘토 #13은 패널 쪽</li>
+          <li><b>시연 조종 화면</b>을 만들지, 스크립트 + 녹화로 갈지(#22)</li>
+        </ul>
+      </div>
+      <h3 style="margin-top:14px">멘토 말 중 빠진 것(작은 순)</h3>
+      <ol>
+        <li>내 공사: '시장견적서 새로 받기' · '업체 고르기' 빼고 '채팅하러 가기' 단추(#9)</li>
+        <li>내 공사: 카드 전체 클릭 · 호버(#8), 담은 업체 수(#10)</li>
+        <li>채팅에 확정 · 미정 점(●) 표시(#13-1)</li>
+        <li>견적서가 왔을 때 시장견적서와 왜 다른지 비서 설명(#13-2, 금액은 계산 엔진, 설명만 LLM)</li>
+        <li>업체 고르기를 패널로(#13, 결정 뒤)</li>
+        <li>업체 채팅에서 견적서 보기 · 확인(#11-1)</li>
+        <li>시연: 조종 화면 또는 시나리오 3개 시드 · /demo 채우기 · 배포 서버(#22 · #23)</li>
+      </ol>
+    </div>
+    <div>
+      <h3>진행 패널 남은 것</h3>
+      <ul>
+        <li>패널 접기(80px 레일)는 시안만, 구현 안 함</li>
+        <li>끝난 단계에 누가 · 언제: 서버가 단계별 기록을 안 남겨 이름만</li>
+        <li>실측 단계 시간 막대: 서버가 실측 시각을 패널에 안 넘겨 공사 날짜 단계부터만</li>
+        <li>끝난 시연 공사에서 '공사 12.14~12.27'과 공정 날짜 11.18~11.30이 다름 → 시연 데이터 확인 필요</li>
+      </ul>
+      <h3 style="margin-top:14px">정리 · 올리기</h3>
+      <ul>
+        <li>ui1201(fix-bugs-design-1203)에 커밋 안 한 변경 231개 파일(스케줄링 세션 작업 + 오늘 패널) → 기능별로 나눠 커밋 · PR</li>
+        <li>바꾼 범위 검사: 오늘 패널은 tsc · oxlint 통과, 백엔드 pytest는 이번에 안 돌림</li>
+      </ul>
+      <p class="note" style="margin-top:14px">'됨'은 오늘 3800 화면 · 12:28 전체 흐름 캡처(spec-shots)와 코드로 확인한 것. '확인 안 함'은 화면에서 보지 못한 것.</p>
+    </div>
+  </div>
+</section>
+</body></html>

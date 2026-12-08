@@ -1,0 +1,29 @@
+{
+  "models": {
+    "gpt-6-luna": {
+      "calls": 17,
+      "input": 16660,
+      "cached": 0,
+      "output": 1985,
+      "reasoning": 0,
+      "secs": 35.220000000000006,
+      "secs_avg": 2.07
+    },
+    "gpt-6.1-terra": {
+      "calls": 1,
+      "input": 1081,
+      "cached": 0,
+      "output": 129,
+      "reasoning": 25,
+      "secs": 3.08,
+      "secs_avg": 3.08
+    }
+  },
+  "calls": 18,
+  "check_status": {
+    "kept": 18
+  },
+  "sentences_avg": 2.06,
+  "dropped": [],
+  "parse_errors": 0
+}

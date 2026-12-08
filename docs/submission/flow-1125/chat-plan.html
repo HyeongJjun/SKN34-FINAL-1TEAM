@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 업체 채팅 흐름 · 구현 계획 (11/25)</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", sans-serif; color: #1f2430; font-size: 10.2pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 14pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #2f6fed; }
+  h3 { font-size: 11pt; margin: 0 0 1.5mm; }
+  .sub { color: #5b6475; margin: 0 0 5mm; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .two { display: flex; gap: 5mm; }
+  .two > div { flex: 1; }
+  .box { border: 1px solid #d5dae3; border-radius: 2.5mm; padding: 3mm 4mm; }
+  .box.blue { border-color: #2f6fed; background: #f4f7ff; }
+  .box ul { margin: 1mm 0 0; padding-left: 4.5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.2pt; }
+  th, td { border: 1px solid #d5dae3; padding: 1.6mm 2.2mm; vertical-align: top; text-align: left; }
+  th { background: #eef2fb; }
+  td ul { margin: 0; padding-left: 4mm; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f1f3f7; padding: 0 1mm; border-radius: 1mm; }
+  .new { color: #fff; background: #2f6fed; border-radius: 1mm; padding: 0 1.2mm; font-size: 8pt; font-weight: 700; }
+  .chg { color: #fff; background: #d98a00; border-radius: 1mm; padding: 0 1.2mm; font-size: 8pt; font-weight: 700; }
+  .ok { color: #fff; background: #3a9a5b; border-radius: 1mm; padding: 0 1.2mm; font-size: 8pt; font-weight: 700; }
+  .small { font-size: 8.8pt; color: #5b6475; }
+
+  /* 시간 흐름 */
+  .tl { display: flex; gap: 0; margin: 2mm 0 4mm; }
+  .tl .s { flex: 1; border-top: 3px solid #2f6fed; padding: 2mm 2mm 0 0; position: relative; }
+  .tl .s:before { content: ""; position: absolute; top: -2.3mm; left: 0; width: 3.6mm; height: 3.6mm; border-radius: 50%; background: #2f6fed; }
+  .tl .s.end { border-top-color: #8a93a6; }
+  .tl .s.end:before { background: #8a93a6; }
+  .tl .t { font-weight: 700; font-size: 10pt; margin-top: 1mm; }
+  .tl .c { font-size: 8.8pt; color: #2f6fed; font-weight: 700; }
+  .tl ul { margin: 1mm 0 0; padding-left: 3.6mm; font-size: 8.8pt; }
+
+  /* 채팅방 그림 */
+  .phone { border: 1.5px solid #c3c9d4; border-radius: 4mm; padding: 3mm; background: #fafbfd; font-size: 8.8pt; }
+  .phone .bar { font-weight: 700; border-bottom: 1px solid #d5dae3; padding-bottom: 1.5mm; margin-bottom: 2mm; }
+  .phone .bar span { font-weight: 400; color: #5b6475; }
+  .card { border: 1px solid #2f6fed; border-radius: 2mm; background: #fff; padding: 1.5mm 2mm; margin: 1.5mm 0; }
+  .card b { color: #2f6fed; }
+  .btns { margin-top: 1mm; }
+  .btns span { display: inline-block; border: 1px solid #2f6fed; border-radius: 1.5mm; padding: 0 2mm; margin-right: 1mm; color: #2f6fed; font-size: 8.2pt; }
+  .me, .you { border-radius: 2.5mm; padding: 1.2mm 2.4mm; margin: 1.2mm 0; max-width: 78%; }
+  .me { background: #2f6fed; color: #fff; margin-left: auto; }
+  .you { background: #e9ecf2; }
+  .p2 th, .p2 td { padding: 1mm 2mm; font-size: 8.6pt; }
+  .p2 code { font-size: 8.2pt; }
+  .p2 .box li { font-size: 9pt; }
+  .sys { text-align: center; color: #5b6475; font-size: 8.2pt; margin: 1.5mm 0; }
+</style>
+</head>
+<body>
+
+<!-- 1쪽 -->
+<section class="page">
+  <h1>업체 채팅 흐름</h1>
+  <p class="sub">11/25 회의 반영안 · 고객 ↔ 업체 소통은 채팅 하나로 · 쪽지는 만들지 않음</p>
+
+  <div class="two" style="margin-bottom:4mm">
+    <div class="box blue">
+      <h3>결정</h3>
+      <ul>
+        <li><b>쪽지 없이 채팅 하나</b>. 안 읽은 수 · 종 알림이 쪽지 역할을 함</li>
+        <li><b>실측 요청 때 채팅방 열기</b> (지금은 실측 확정 때 열림)</li>
+        <li>업체 하나 = 채팅방 하나. 실측부터 리뷰까지 한 방에 시간 순서로 남음</li>
+        <li>요청 · 날짜 · 견적서 · 공사 일정 · 최종 견적서는 채팅 안의 <b>카드</b>로 옴. 버튼은 카드에만</li>
+        <li>채팅 입력은 글 · 사진만. 입력 폼 없음</li>
+        <li>AI 비서 채팅과는 다른 메뉴로 분리</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>쪽지를 안 만드는 이유</h3>
+      <ul>
+        <li>구현: 채팅은 v3에 이미 있음(<code>thread</code> · <code>realtime</code> SSE · 읽음 · 차단 · 밖 거래 주의 줄). 쪽지는 저장 · 권한 · 알림 · 검사를 한 벌 더 만들어야 함</li>
+        <li>흐름: 고객에게 채팅과 쪽지는 둘 다 "업체에게 말 보내기". 두 개면 어디로 보낼지 헷갈림</li>
+        <li>상대가 없을 때 남겨 두는 기능은 채팅의 안 읽은 글 + 알림으로 충분</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>시간 흐름 (업체 한 곳 기준)</h2>
+  <div class="tl">
+    <div class="s">
+      <div class="t">① 실측 요청</div>
+      <div class="c">채팅방 열림</div>
+      <ul><li>요청 카드: 희망 기간 · 평수 · 주차 · 엘리베이터 · 사진</li><li>연락처 공개</li><li>24시간 안에 업체 답</li></ul>
+    </div>
+    <div class="s">
+      <div class="t">② 업체 답</div>
+      <div class="c">답 카드</div>
+      <ul><li>수락: 가능한 반나절 제시</li><li>날짜 변경 제안</li><li>거절 → 방은 읽기만</li></ul>
+    </div>
+    <div class="s">
+      <div class="t">③ 조율 · 확정</div>
+      <div class="c">자유 대화 + 확정 카드</div>
+      <ul><li>현장 조건 · 시간 대화</li><li>고객이 반나절 고르면 확정</li><li>변경 · 취소 카드</li></ul>
+    </div>
+    <div class="s">
+      <div class="t">④ 실측 견적서</div>
+      <div class="c">견적서 카드</div>
+      <ul><li>견적서 도착 → 비교 화면 링크</li><li>업체 확정 / 다른 업체 고르기</li></ul>
+    </div>
+    <div class="s">
+      <div class="t">⑤ 공사 일정</div>
+      <div class="c">일정 카드</div>
+      <ul><li>업체가 일정 제안</li><li>고객: 확정 · 수정 요청 · 취소</li><li>공사 중 대화는 자유</li></ul>
+    </div>
+    <div class="s">
+      <div class="t">⑥ 공사 완료</div>
+      <div class="c">최종 견적서 카드</div>
+      <ul><li>업체가 최종 견적서 올림</li><li>리뷰 쓰기 카드</li><li>하자 가이드 링크</li></ul>
+    </div>
+    <div class="s end">
+      <div class="t">방 닫힘 (읽기만)</div>
+      <div class="c">글은 남음</div>
+      <ul><li>거절 · 기한 지남 · 취소</li><li>다른 업체 확정</li><li>차단 · 탈퇴 · 관리자</li></ul>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="box">
+      <h3>여러 업체일 때</h3>
+      <ul>
+        <li>실측 요청을 3곳에 보내면 채팅방 3개가 열림</li>
+        <li>한 업체를 확정하면 같은 공정의 다른 방은 "다른 업체를 골랐어요" 카드 후 읽기만</li>
+        <li>공정이 다르면(도배 업체 · 목공 업체) 방이 따로 열림. 공사 일정 겹침은 내 공사보드에서 봄</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>믿집이 하지 않는 것</h3>
+      <ul>
+        <li>대화 내용 중재 · 판정 · AI 대신 답장</li>
+        <li>공사 중 문제 해결 (고객과 업체가 직접)</li>
+        <li>대화 내용을 AI 비서에 넘기기 (업체 글은 지시문에 넣지 않음)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 2쪽 -->
+<section class="page p2">
+  <h2>채팅방 화면 · 카드 종류</h2>
+  <div class="two">
+    <div style="flex:0 0 88mm">
+      <div class="phone">
+        <div class="bar">결도배 <span>· 노원구 상계동 69.4㎡ · 실측 12.16(수) 오후</span></div>
+        <div class="card"><b>실측 요청을 보냈어요</b><br>희망 12.14 ~ 12.20 · 32평 · 주차 가능 · 엘리베이터 있음<br><span class="small">실측 요청은 24시간 동안 유효해요</span></div>
+        <div class="card"><b>날짜 변경 제안</b><br>엘리베이터 사용 신청 때문에 오후가 좋아요<br>12.16(수) 오후 · 12.17(목) 오전
+          <div class="btns"><span>12.16 오후</span><span>12.17 오전</span></div></div>
+        <div class="me">16일 오후로 할게요. 관리사무소에는 제가 말해 둘게요</div>
+        <div class="you">네, 2시쯤 도착할게요</div>
+        <div class="sys">실측이 12.16(수) 오후로 정해졌어요</div>
+        <div class="card"><b>실측 견적서가 왔어요</b><br>부가세 포함 금액 · 공사 기간 · 유효기간
+          <div class="btns"><span>견적서 비교</span></div></div>
+        <div class="card"><b>공사 일정 제안</b><br>도배 1.04(월) ~ 1.05(화)
+          <div class="btns"><span>확정</span><span>수정 요청</span><span>취소</span></div></div>
+        <div class="card"><b>최종 견적서가 올라왔어요</b>
+          <div class="btns"><span>최종 견적서 보기</span><span>리뷰 쓰기</span></div></div>
+        <div class="sys">[ 글 입력 · 사진 ]</div>
+      </div>
+    </div>
+    <div>
+      <table>
+        <thead><tr><th style="width:42mm">카드 (system_code)</th><th>언제</th><th style="width:22mm">상태</th></tr></thead>
+        <tbody>
+          <tr><td><code>visit_requested</code></td><td>고객이 실측 요청 → 방 열림 + 첫 카드</td><td><span class="new">새로</span></td></tr>
+          <tr><td><code>visit_offered</code></td><td>업체가 가능한 반나절 · 변경 제안을 보냄</td><td><span class="new">새로</span></td></tr>
+          <tr><td><code>visit_declined</code> · <code>visit_expired</code></td><td>업체 거절 · 24시간 지남 → 방 읽기만, "다른 업체 고르기" 버튼</td><td><span class="new">새로</span></td></tr>
+          <tr><td><code>visit_booked</code></td><td>반나절 확정</td><td><span class="ok">있음</span></td></tr>
+          <tr><td><code>change_requested</code> · <code>change_done</code> · <code>change_countered</code></td><td>실측 날짜 변경 요청 · 완료 · 다시 제안</td><td><span class="ok">있음</span></td></tr>
+          <tr><td><code>visit_cancelled</code></td><td>실측 취소</td><td><span class="ok">있음</span></td></tr>
+          <tr><td><code>quote_sent</code></td><td>실측 견적서 도착</td><td><span class="ok">있음</span></td></tr>
+          <tr><td><code>extra_sent</code> · <code>extra_asked</code></td><td>추가 금액</td><td><span class="ok">있음</span></td></tr>
+          <tr><td><code>deal_confirmed</code> · <code>other_chosen</code></td><td>업체 확정 · 다른 업체 확정</td><td><span class="ok">있음</span></td></tr>
+          <tr><td><code>work_proposed</code> · <code>work_confirmed</code> · <code>work_cancelled</code></td><td>공사 일정 제안 · 확정 · 취소 (지금은 화면에만 있고 채팅 카드 없음)</td><td><span class="new">새로</span></td></tr>
+          <tr><td><code>final_quote_sent</code></td><td>업체가 최종 견적서 업로드</td><td><span class="new">새로</span></td></tr>
+          <tr><td><code>review_asked</code></td><td>최종 견적서 뒤 리뷰 요청 + 하자 가이드 링크</td><td><span class="new">새로</span></td></tr>
+        </tbody>
+      </table>
+      <div class="box" style="margin-top:3mm">
+        <h3>화면 원칙</h3>
+        <ul>
+          <li>방 위 띠: 업체 상호 · 지역 · 평수 · 현재 단계(실측 날짜 / 공사 일정)</li>
+          <li>버튼은 카드에만. 처리된 카드는 버튼을 숨기고 결과 한 줄로 바뀜</li>
+          <li>입력 칸은 글 · 사진만. 폼 · 선택 칸 없음</li>
+          <li>안 읽은 수: 채팅 목록 · 하단 메뉴 · 종 알림에 표시</li>
+          <li>업체 화면에는 고객 이름 대신 "상계동 고객". 연락처는 요청 이후 따로 보기</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3쪽 -->
+<section class="page">
+  <h2>구현 계획 · 지금 코드와 바꿀 곳</h2>
+  <table>
+    <thead><tr><th style="width:30mm">영역</th><th style="width:38%">지금 (dev 기준 코드 확인)</th><th>바꿀 것</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>방 여는 시점</b></td>
+        <td><code>visit/flow.py</code> <code>_book()</code>이 반나절 확정(booked) 때 <code>thread_service.open()</code> 호출</td>
+        <td><span class="chg">바꿈</span> <code>visit/flow.py</code> <code>request()</code>에서 업체마다 <code>open()</code> + <code>visit_requested</code> 카드. <code>_book()</code>은 <code>open()</code> 그대로 두고(이미 있으면 visit_id만 바뀜) <code>visit_booked</code> 카드만</td>
+      </tr>
+      <tr>
+        <td><b>방 모델</b></td>
+        <td><code>thread/models.py</code>: (공사, 업체) 유일 · 상태 open / read_only · 닫힌 이유 6종 · 글 종류 text / photo / system</td>
+        <td><span class="chg">바꿈</span> <code>RO_REASONS</code>에 <code>expired</code> 추가 → CHECK 바뀜이라 <b>새 migration 0036</b>. <code>SYSTEM_CODES</code>에 새 카드 코드 추가(코드 목록은 CHECK 없음, 스키마 Literal만 확인)</td>
+      </tr>
+      <tr>
+        <td><b>업체 답 · 거절 · 기한</b></td>
+        <td><code>answer_window()</code> · <code>propose()</code> · 기한 일은 <code>jobs</code>가 처리. 요청 답 기한은 지금 48시간</td>
+        <td><span class="chg">바꿈</span> 답 · 제안 때 <code>visit_offered</code> 카드, 거절 · 만료 때 카드 + <code>set_read_only(declined / expired)</code>. 답 기한 48 → <b>24시간</b>(jobs 기한 · 화면 문구 같이)</td>
+      </tr>
+      <tr>
+        <td><b>연락처 공개</b></td>
+        <td>업체 화면에는 고객 이름 · 연락처 없음(이름표 사본)</td>
+        <td><span class="chg">바꿈</span> 요청 이후 업체가 방 머리(<code>GET /threads/{id}</code>)에서 고객 연락처를 볼 수 있게. 동의 칸은 요청 화면에 한 줄</td>
+      </tr>
+      <tr>
+        <td><b>공사 일정 카드</b></td>
+        <td><code>schedule/service.py</code> <code>_card()</code>가 채팅에 올리는 카드는 <code>deal_confirmed</code> · <code>other_chosen</code> · <code>extra_*</code>뿐. 공사 날짜 제안 · 수락은 화면에만 있음</td>
+        <td><span class="new">새로</span> 날짜 제안 · 확정 · 수정 요청 · 취소 때 <code>_card()</code>로 <code>work_*</code> 카드. 고객 취소는 확정 뒤 정한 시간 안만</td>
+      </tr>
+      <tr>
+        <td><b>최종 견적서</b></td>
+        <td>최종 견적서 코드 없음. 공사 완료는 <code>schedule</code>에 있음(업체 완료 올림 <code>done_posted</code> → 고객 확인 <code>checked</code> / <code>fixing</code>)</td>
+        <td><span class="new">새로</span> 업체 완료 올림에 최종 견적서 파일 + 최종 금액 칸을 붙임 → <code>final_quote_sent</code> 카드 → 고객 확인 뒤 <code>review_asked</code> 카드. 파일 처리는 <code>files.service</code> 재사용</td>
+      </tr>
+      <tr>
+        <td><b>화면</b></td>
+        <td><code>components/thread/</code>: ChatShell · ThreadList · Conversation · MessageList · Composer · ChangeCard. 카드 글은 <code>text.ts</code> <code>systemText()</code></td>
+        <td><span class="chg">바꿈</span> 새 코드별 카드 글 · 버튼(<code>MessageList</code> 분기). 처리된 카드 버튼 숨김. 목록 · 메뉴 안 읽은 수. AI 비서 메뉴와 분리</td>
+      </tr>
+      <tr>
+        <td><b>안내 글</b></td>
+        <td><code>agent/cards/service.jsonl</code> <code>chat-open</code>: "실측이 확정되면 채팅이 열려요"</td>
+        <td><span class="chg">바꿈</span> "실측 요청을 보내면 그 업체와 채팅이 열려요"로. 카드 판(version) 올림</td>
+      </tr>
+      <tr>
+        <td><b>그대로 씀</b></td>
+        <td colspan="2"><span class="ok">있음</span> 글 번호(seq) · 같은 글 두 번 막기(client_key) · 읽음 · 차단 · 밖 거래 주의 줄 · 동호수 감지 · SSE 실시간 · 사진 권한 404 · 탈퇴 시 읽기만</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small">호출 흐름(바뀐 뒤): 브라우저 → <code>/api/projects/{id}/visits</code> → <code>visit.flow.request</code> → <code>thread.service.open</code> · <code>post_system(visit_requested)</code> · <code>notify.service.add</code> · <code>jobs</code>(24시간) → PostgreSQL → commit 뒤 <code>realtime</code> 알림</p>
+</section>
+
+<!-- 4쪽 -->
+<section class="page">
+  <h2>작업 순서 · 테스트 · 정할 것</h2>
+  <div class="two">
+    <div>
+      <table>
+        <thead><tr><th style="width:8mm">#</th><th>작업 (커밋 하나씩)</th><th style="width:24mm">범위</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>방을 실측 요청 때 열기 + <code>visit_requested</code> 카드</td><td>backend</td></tr>
+          <tr><td>2</td><td>업체 답 · 제안 · 거절 · 만료 카드, 거절 · 만료 시 읽기만 (migration 0036)</td><td>backend</td></tr>
+          <tr><td>3</td><td>요청 답 기한 24시간 + 문구</td><td>backend · 화면</td></tr>
+          <tr><td>4</td><td>요청 이후 업체에 고객 연락처 보이기</td><td>backend · 화면</td></tr>
+          <tr><td>5</td><td>새 카드 글 · 버튼, 처리된 카드 버튼 숨김, 안 읽은 수</td><td>화면</td></tr>
+          <tr><td>6</td><td>공사 일정 카드(제안 · 확정 · 수정 요청 · 취소) 채팅에 올리기</td><td>backend · 화면</td></tr>
+          <tr><td>7</td><td>최종 견적서 업로드 · 카드 · 리뷰 요청</td><td>backend · 화면</td></tr>
+          <tr><td>8</td><td>안내 카드 <code>chat-open</code> 글 바꾸기</td><td>agent 카드</td></tr>
+        </tbody>
+      </table>
+      <p class="small">API를 바꾸면 <code>pnpm gen:api</code>. 1 · 2는 같은 PR 가능, 7은 따로 PR</p>
+    </div>
+    <div>
+      <div class="box" style="margin-bottom:3mm">
+        <h3>테스트 (AGENTS.md 7장 기준)</h3>
+        <ul>
+          <li>실측 요청 3곳 → 방 3개 · 요청 카드 3개 · 같은 요청 두 번은 방 하나(유일 제약)</li>
+          <li>업체 거절 · 24시간 지남 → 방 읽기만, 글 쓰기 409</li>
+          <li>같은 (공사, 업체)에 다시 요청 → 같은 방이 다시 열림. 차단한 방은 안 열림</li>
+          <li>다른 업체 확정 → 나머지 방 <code>other_chosen</code> 카드 + 읽기만</li>
+          <li>권한: 남의 방 404, 다른 역할 403, 업체는 요청 전 연락처 못 봄</li>
+          <li>최종 견적서: 파일 형식 · 크기 · 사진 위치 정보 지움, 남의 공사 404</li>
+          <li>동시 요청 · 같은 글 두 번(client_key) → 500 없이 409 또는 한 번만</li>
+        </ul>
+      </div>
+      <div class="box blue">
+        <h3>정할 것</h3>
+        <ul>
+          <li>요청 답 기한: 24시간으로 바꾸는지 (지금 코드 48시간)</li>
+          <li>업체 가능 날짜를 미리 등록하는 방식으로 바꾸는지 (지금은 요청 뒤 업체가 가능 기간 답)</li>
+          <li>연락처 공개: 요청 때 자동인지, 고객이 업체마다 동의할 때만인지 (AGENTS.md는 동의)</li>
+          <li>공사 완료 뒤 방을 닫는지, 하자 연락용으로 계속 열어 두는지</li>
+          <li>고객이 공사 일정을 취소할 수 있는 시간 (지난 회의안 3시간)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <p class="small" style="margin-top:3mm">작성 2026-11-25 · 코드는 작업 브랜치 fix-guard-hangul-numbers(dev 이후) 기준으로 읽음. 계획안이며 구현 전</p>
+</section>
+
+</body>
+</html>

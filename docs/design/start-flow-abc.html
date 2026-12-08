@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시작 화면 A · B · C 흐름</title>
+<style>
+:root{--text:#1f2328;--sub:#5b6170;--muted:#8a909c;--line:#d5d9e0;--bg:#f4f5f7;--card:#fff;--acc:#2563eb;--accbg:#e8f0fe;--ok:#1a7f37;--bad:#c62828;--warn:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 24px;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.lead{color:var(--sub);font-size:14px;margin:0 0 28px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 20px}
+.rec{border:2px solid var(--acc)}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 4px}
+.tag{font-size:13px;font-weight:600;padding:2px 10px;border-radius:6px;background:var(--bg);color:var(--sub)}
+.tag.r{background:var(--accbg);color:var(--acc)}
+.nm{font-size:17px;font-weight:600}
+.note{font-size:13px}
+.desc{font-size:13px;color:var(--sub);margin:0 0 14px}
+.fl{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr);align-items:start}
+.ar{text-align:center;color:var(--muted);font-size:22px;padding-top:110px}
+.sc{border:1px solid var(--line);border-radius:12px;background:#fafbfc;height:250px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.cap{font-size:13px;color:var(--sub);margin:8px 0 0;text-align:center}
+.top{height:8px;border-radius:4px;background:#e6e8ec}
+.cols{display:flex;gap:8px;flex:1;min-height:0}
+.l{flex:1.1;display:flex;flex-direction:column;gap:6px}
+.r{flex:1;display:flex;flex-direction:column;gap:6px;border-left:1px dashed var(--line);padding-left:8px}
+.ai{align-self:flex-start;background:#eceef2;border-radius:8px;padding:5px 8px;color:var(--text);max-width:95%}
+.me{align-self:flex-end;background:var(--acc);color:#fff;border-radius:8px;padding:5px 8px}
+.fd{border:1px solid var(--line);border-radius:6px;padding:4px 7px;color:var(--sub);background:#fff}
+.card{border:1px solid var(--line);border-radius:8px;padding:7px;display:flex;flex-direction:column;gap:5px;background:#fff}
+.btn{align-self:flex-start;background:var(--text);color:#fff;border-radius:6px;padding:3px 10px;font-size:12px}
+.hi{border-color:var(--acc);background:var(--accbg);color:var(--acc);font-weight:600}
+.done{border-color:#b7dfc2;color:var(--ok)}
+.lb{font-size:11px;color:var(--muted)}
+.inp{margin-top:auto;border:1px solid var(--line);border-radius:6px;padding:4px 7px;color:var(--muted);background:#fff}
+.formbox{outline:2px dashed var(--bad);outline-offset:2px}
+.pros{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 0;font-size:13px}
+.pros div{background:var(--bg);border-radius:8px;padding:8px 12px}
+.pros b{display:block;font-size:12px;margin:0 0 2px}
+@media (max-width:760px){.fl{grid-template-columns:1fr}.ar{padding:4px 0;transform:rotate(90deg)}.pros{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>시작 화면 A · B · C 흐름</h1>
+<p class="lead">멘토 피드백(채팅에 폼 두지 않기 · 정보 입력 후 채팅 · 오른쪽 패널 연동)과 11/25 회의 결정을 놓고 비교</p>
+
+<section class="row">
+  <div class="hd"><span class="tag">A</span><span class="nm">채팅 안 순차 입력</span><span class="note" style="color:var(--bad)">채팅에 폼 있음 · 피드백 1과 충돌</span></div>
+  <p class="desc">성민 v4 · v5 /start 방식. AI 말풍선 안에 입력 칸이 나오고 [다음]으로 한 단계씩</p>
+  <div class="fl">
+    <div><div class="sc"><div class="top"></div><div class="ai">우리 집 정보를 골라 주세요</div><div class="card formbox"><span class="lb">우리 집</span><span class="fd">지역</span><span class="fd">면적 ㎡ | 평</span><span class="fd">방 개수</span><span class="fd">살면서 | 빈 집</span><span class="btn">다음</span></div><div class="inp">글 입력</div></div><p class="cap">1. 말풍선 안 칸 채우기</p></div>
+    <div class="ar">→</div>
+    <div><div class="sc"><div class="top"></div><div class="ai">원하는 공사를 골라 주세요</div><div class="card formbox"><span class="lb">원하는 공사</span><span class="fd">벽지 실크 | 합지</span><span class="fd">기존 벽지 철거</span><span class="fd">희망 시기</span><span class="btn">다음</span></div><div class="inp">글 입력</div></div><p class="cap">2. 다음 말풍선 칸</p></div>
+    <div class="ar">→</div>
+    <div><div class="sc"><div class="top"></div><div class="ai">표준견적서가 나왔어요</div><div class="card"><span class="lb">표준견적서</span><span>부가세 포함 금액</span><span>예상 기간 · 큰 줄 3개</span><span class="btn">가입하고 이어 하기</span></div><div class="inp">글 입력</div></div><p class="cap">3. 결과도 말풍선 안</p></div>
+  </div>
+  <div class="pros"><div><b>좋은 점</b>대화처럼 한 단계씩 이끌어 줌</div><div><b>걸리는 점</b>채팅에 폼이 생김. 입력 칸과 글 입력 칸이 같이 있어 어디에 쓸지 헷갈림</div></div>
+</section>
+
+<section class="row rec">
+  <div class="hd"><span class="tag r">B · 추천</span><span class="nm">입력 먼저, 채팅은 그 뒤</span><span class="note" style="color:var(--ok)">회의 PDF · 피드백 1 · 2와 같음</span></div>
+  <p class="desc">처음엔 채팅 없는 칸 화면 한 장(기본정보 고치기와 같은 형식) → 표준견적서 → 공사 화면(왼쪽 채팅 · 오른쪽 보드)</p>
+  <div class="fl">
+    <div><div class="sc"><div class="top"></div><span class="lb">기본 정보 · 채팅 없음</span><span class="fd">공사 종류 · 도배</span><span class="fd">지역</span><span class="fd">면적 ㎡ | 평 <b style="color:var(--acc)">?</b></span><span class="fd">살면서 | 빈 집</span><span class="fd">도배 유형 · 희망 시기</span><span class="btn" style="margin-top:auto">표준견적서 보기</span></div><p class="cap">1. 칸 화면 한 장 (? = 백과 용어 풀이)</p></div>
+    <div class="ar">→</div>
+    <div><div class="sc"><div class="top"></div><span class="lb">표준견적서</span><div class="card"><span>부가세 포함 금액</span><span>줄마다 수량 · 단가 · 금액</span><span>예상 공정표</span></div><span class="btn" style="margin-top:auto">재재와 이어 하기</span></div><p class="cap">2. 표준견적서 · 가입</p></div>
+    <div class="ar">→</div>
+    <div><div class="sc"><div class="top"></div><div class="cols"><div class="l"><div class="ai">32평 도배 견적이 나왔어요. 업체를 볼까요?</div><div class="me">네</div><div class="ai">오른쪽에 맞는 업체 3곳을 띄웠어요</div><div class="inp">글 · 사진만</div></div><div class="r"><span class="lb">내 공사 보드</span><span class="fd">집 정보 · 고치기</span><span class="fd hi">업체 3곳 · 찾기</span><span class="fd">실측 일정</span><span class="fd">공사 일정</span></div></div></div><p class="cap">3. 왼쪽 채팅 · 오른쪽 보드 연동</p></div>
+  </div>
+  <div class="pros"><div><b>좋은 점</b>처음 할 일이 하나라 헷갈리지 않음. 채팅은 정보를 안 상태로 시작. 업체 탐색 · 일정은 오른쪽 보드에서 직접</div><div><b>걸리는 점</b>대화로 이끄는 느낌은 줄어듦</div></div>
+</section>
+
+<section class="row">
+  <div class="hd"><span class="tag">C</span><span class="nm">채팅이 오른쪽 칸을 안내</span><span class="note" style="color:var(--warn)">만들 것 가장 많음</span></div>
+  <p class="desc">왼쪽 채팅은 말만 하고, 입력은 오른쪽 칸에만. 채팅이 다음 칸을 하나씩 강조</p>
+  <div class="fl">
+    <div><div class="sc"><div class="top"></div><div class="cols"><div class="l"><div class="ai">오른쪽에서 지역을 골라 주세요</div><div class="inp">글 입력</div></div><div class="r"><span class="fd hi">지역</span><span class="fd">면적</span><span class="fd">방 개수</span><span class="fd">살면서 | 빈 집</span></div></div></div><p class="cap">1. 채팅이 칸을 가리킴</p></div>
+    <div class="ar">→</div>
+    <div><div class="sc"><div class="top"></div><div class="cols"><div class="l"><div class="ai">좋아요. 이제 면적을 넣어 주세요</div><div class="inp">글 입력</div></div><div class="r"><span class="fd done">지역 · 노원구 ✓</span><span class="fd hi">면적</span><span class="fd">방 개수</span><span class="fd">살면서 | 빈 집</span></div></div></div><p class="cap">2. 한 칸씩 강조</p></div>
+    <div class="ar">→</div>
+    <div><div class="sc"><div class="top"></div><div class="cols"><div class="l"><div class="ai">다 채웠어요. 표준견적서를 볼까요?</div><div class="me">네</div><div class="inp">글 입력</div></div><div class="r"><span class="lb">표준견적서</span><div class="card"><span>부가세 포함 금액</span><span>큰 줄</span></div></div></div></div><p class="cap">3. 같은 화면에서 이어감</p></div>
+  </div>
+  <div class="pros"><div><b>좋은 점</b>순차 안내와 폼 분리를 둘 다 지킴</div><div><b>걸리는 점</b>눈이 두 곳을 오감. 채팅 · 칸 연동을 새로 만들어야 해서 일이 가장 많음</div></div>
+</section>
+</div>
+</body>
+</html>

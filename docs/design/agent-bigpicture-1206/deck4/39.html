@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>39 설계 근거</title>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="deck.css">
+<style>
+.card { gap: 0; }
+.big-n { font-size: 64px; font-weight: 800; color: var(--navy); letter-spacing: -1px; line-height: 1.1; }
+.what { font-size: 21px !important; color: var(--text); margin-top: 12px !important; line-height: 1.45; }
+.who { font-size: 16px !important; color: var(--muted) !important; margin-top: 14px !important; font-weight: 700; }
+.card.blue h3 { font-size: 28px; }
+</style></head><body>
+<div class="topline"></div><div class="footrule"></div><div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 설계 근거</div><h1>왜 나누고 합치기만 하나</h1><div class="lead">연구 결과 세 가지 → 믿집 설계 세 가지</div>
+<svg width="1920" height="1080" style="z-index:5"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#82725F"/></marker></defs><g stroke="#82725F" stroke-width="2" fill="none"><line x1="372" y1="586" x2="372" y2="627" marker-end="url(#a)"/><line x1="959" y1="586" x2="959" y2="627" marker-end="url(#a)"/><line x1="1547" y1="586" x2="1547" y2="627" marker-end="url(#a)"/></g></svg>
+<div class="lbl" style="left:100px; top:262px; font-size:20px;">연구에서 본 것</div>
+<div class="card" style="left:100px; top:296px; width:545px; height:290px;"><div class="big-n">약 15배</div><p class="what">다중 에이전트는 토큰을 약 15배 씀</p><p class="who">Anthropic (2025)</p></div>
+<div class="card" style="left:687px; top:296px; width:545px; height:290px;"><div class="big-n">최대 −70%</div><p class="what">순서대로 푸는 과제에선 성능이 떨어짐</p><p class="who">Kim et al. · Google (2025)</p></div>
+<div class="card" style="left:1275px; top:296px; width:545px; height:290px;"><div class="big-n">약 +50%</div><p class="what">하위 답을 다시 쓰지 않으면 오름</p><p class="who">LangChain (2025)</p></div>
+<div class="lbl" style="left:100px; top:606px; font-size:20px; color:var(--blue);">믿집 설계</div>
+<div class="card blue" style="left:100px; top:640px; width:545px; height:200px;"><h3>단일은 바로 담당에게</h3><p>나누기 · 합치기 건너뜀</p></div>
+<div class="card blue" style="left:687px; top:640px; width:545px; height:200px;"><h3>되물은 담당이 이어서</h3><p>대화는 순서대로</p></div>
+<div class="card blue" style="left:1275px; top:640px; width:545px; height:200px;"><h3>합칠 때 다시 안 씀</h3><p>공정 순서로 이어 붙임</p></div>
+
+<div class="page">39</div></body></html>

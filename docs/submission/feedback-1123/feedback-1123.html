@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>믿집 시연 피드백 정리</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1b222c; font-size: 11.5px; line-height: 1.45; }
+  h1 { font-size: 19px; margin: 0 0 6px; } h1 small { font-size: 12px; font-weight: 500; color: #616c7b; margin-left: 8px; }
+  h2 { font-size: 14px; margin: 12px 0 4px; border-left: 4px solid #12347a; padding-left: 7px; }
+  .key { border: 2px solid #12347a; background: #f3f6fd; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  .key ul { margin: 2px 0 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #d5dae2; padding: 4px 7px; text-align: left; vertical-align: top; } th { background: #f1f3f6; white-space: nowrap; }
+  td:first-child { width: 21%; font-weight: 600; } td:nth-child(2) { width: 33%; } td:nth-child(4) { width: 9%; white-space: nowrap; }
+  .t { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
+  .has { background: #e2f4ea; color: #0b6b43; } .fix { background: #fff3c4; color: #7a5200; } .new { background: #e8eefc; color: #12347a; } .out { background: #fde8e8; color: #9b1c1c; } .ask { background: #e7e9ee; color: #333c48; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .sec { border: 1px solid #dfe3ea; border-radius: 10px; padding: 7px 11px; } .sec h3 { margin: 0 0 3px; font-size: 13px; } .sec ul { margin: 0; padding-left: 17px; }
+  .pb { page-break-before: always; }
+  .note { color: #616c7b; font-size: 10.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>믿집 시연 피드백 정리 <small>시안 영상(고객 · 업체)에 대한 의견 21건 · 2026-11-23</small></h1>
+<div class="key"><b>세 갈래로 묶임</b><ul>
+  <li>비서가 해 줘도 사람이 직접 할 길을 남길 것(업체 직접 검색, 날짜 · 견적서 직접 입력)</li>
+  <li>결정한 내용을 기록으로 남길 것(확정 · 일정 변경 · 추가 금액 승인 이력, 원문 바로가기)</li>
+  <li>실측 · 공사 · 하자 단계의 빈 곳을 채울 것(방문 정보, 준비사항 공유, 하자 보수)</li></ul></div>
+<p class="note">상태 표기: <span class="t has">있음</span> 코드에서 확인 · <span class="t fix">보완</span> 일부 있고 손볼 것 · <span class="t new">새로</span> 없음 · <span class="t out">범위 밖</span> 팀 규칙상 지금 안 함 · <span class="t ask">확인</span> 더 읽어야 함. '성민 v4'는 feat-v4-secretary 브랜치(팀 dev 병합 전) 기준</p>
+
+<h2>1. 사람이 직접 할 길 남기기</h2>
+<table><tr><th>피드백</th><th>정리</th><th>지금 상태와 할 일</th><th>상태</th></tr>
+<tr><td>업체 수동 검색 · 선택 폼</td><td>비서가 고른 업체만 보이면 노출이 쏠려 업체 불만 가능. 랜덤은 편의에 맞지 않음</td><td>업체 목록 화면은 있음(/projects/{id}/vendors). 비서가 추천해도 전체 목록으로 가는 길을 카드에 항상 표시</td><td><span class="t fix">보완</span></td></tr>
+<tr><td>업체가 날짜 직접 선택</td><td>비서가 채워 주되 업체가 입력 · 수정 가능</td><td>기간 답하기 달력을 직접 누를 수 있음. 비서 제안은 승인 카드로 따로 옴(성민 v4)</td><td><span class="t has">있음</span></td></tr>
+<tr><td>업체가 견적서 직접 입력</td><td>위와 같음</td><td>견적서 칸 4개를 직접 적음. 비서는 금액을 제안하지 않고 빠진 항목만 짚음(성민 v4)</td><td><span class="t has">있음</span></td></tr>
+<tr><td>채팅 기능을 따로 만드는지</td><td>질문</td><td>고객 ↔ 업체 채팅은 이미 있음(thread). 시안의 '채팅으로 보내기'는 그 채팅을 쓰는 것</td><td><span class="t has">있음</span></td></tr></table>
+
+<h2>2. 기록과 증거 남기기</h2>
+<table><tr><th>피드백</th><th>정리</th><th>지금 상태와 할 일</th><th>상태</th></tr>
+<tr><td>주요 대화 자동 기록 · 수동 저장</td><td>견적 확정 · 일정 변경 · 추가 비용 승인을 별도 목록으로</td><td>승인한 행동은 행으로 남음(성민 v4 대기 행동). '비서가 기억하는 것'은 고객 말의 취향 · 조건 9종이라 용도가 다름. 결정 목록 화면은 따로 필요</td><td><span class="t fix">보완</span></td></tr>
+<tr><td>기록에서 원문 바로가기</td><td>요약을 누르면 실제 채팅 위치로 이동</td><td>대화 기록은 턴 번호로 읽음. 결정 목록에서 그 턴으로 가는 연결은 확인 필요</td><td><span class="t ask">확인</span></td></tr>
+<tr><td>승인 · 변경 이력 보존</td><td>승인자 · 시간 · 금액 · 변경 내용을 분쟁 증거로</td><td>상태 변경은 이력 행을 남기는 것이 팀 규칙. 승인은 멱등 키 · 본 판과 함께 저장(성민 v4). 고객이 보는 이력 화면이 필요</td><td><span class="t fix">보완</span></td></tr>
+<tr><td>가견적과 최종 견적 구분</td><td>예상 금액인지 확정 금액인지 표시</td><td>용어는 나뉘어 있음(가견적 · 실측 견적서). 금액 옆에 '실측 전' · '확정' 꼬리표를 더 분명히</td><td><span class="t fix">보완</span></td></tr></table>
+
+<h2>3. 고객 쪽</h2>
+<table><tr><th>피드백</th><th>정리</th><th>지금 상태와 할 일</th><th>상태</th></tr>
+<tr><td>실측 방문 상세 안내</td><td>시간 · 담당자 · 인원 · 준비사항</td><td>날짜 · 반나절 · 준비사항은 있음. 담당자 · 인원은 업체가 적는 칸이 없음</td><td><span class="t new">새로</span></td></tr>
+<tr><td>자재 선택 보완</td><td>실크 · 합지 비교에 실제 시공 사례 추가</td><td>믿집 백과 그림(용어 126장)과 조사 담당의 제조사 그림이 있음(성민 v4). 실제 시공 사진은 출처 규칙을 먼저 정해야 함</td><td><span class="t fix">보완</span></td></tr>
+<tr><td>추가 공사 승인 보류</td><td>승인 · 거절 외에 설명 요청 · 재협의</td><td>추가 금액 카드에 승인 · 거절 · 업체에 묻기 단추가 있음(성민 v4). '보류' 상태로 남기는지는 확인 필요</td><td><span class="t has">있음</span></td></tr>
+<tr><td>주요 진행 알림</td><td>견적 도착 · 방문 확정 · 공사 시작 · 추가 비용</td><td>알림이 오면 비서가 대화에서 먼저 말함(성민 v4 먼저 말 걸기). 공사 전날 · 무응답 알림도 있음</td><td><span class="t has">있음</span></td></tr>
+<tr><td>'왜 이 공정을 해요?' 질문</td><td>알림을 받고 바로 물을 수 있게</td><td>알림에서 대화로 이어지고, 공정 질문은 지식 답으로 받음</td><td><span class="t has">있음</span></td></tr>
+<tr><td>공사 준비사항 공유</td><td>고객이 준비를 끝내면 업체도 확인</td><td>공사 7일 전 할 일 안내는 있음(성민 v4). 고객이 체크한 것을 업체가 보는 연결은 없음</td><td><span class="t new">새로</span></td></tr></table>
+
+<h2 class="pb">4. 업체 쪽</h2>
+<table><tr><th>피드백</th><th>정리</th><th>지금 상태와 할 일</th><th>상태</th></tr>
+<tr><td>실측 방문 정보 제공</td><td>주소 · 주차 · 엘리베이터 · 출입 방법</td><td>주차 · 엘리베이터 · 출입 방법은 칸을 더해 제공 가능. 정확한 주소는 아래 '규칙과 부딪히는 것' 참고</td><td><span class="t new">새로</span></td></tr>
+<tr><td>실측 결과 기록 양식</td><td>실제 면적 · 벽 상태 · 현장 사진을 적고 견적에 활용</td><td>없음. 범위가 커서 후속</td><td><span class="t new">새로</span></td></tr>
+<tr><td>현장 사진 일괄 등록</td><td>여러 장을 한 번에, 공정별 구분</td><td>사진 올리기는 있음. 묶음 올리기와 공정 구분이 없음</td><td><span class="t fix">보완</span></td></tr>
+<tr><td>고객 응답 지연 관리</td><td>답이 없으면 재알림</td><td>무응답 48시간 · 3일 알림을 시스템이 보냄(성민 v4). 업체가 직접 누르는 재알림은 없음</td><td><span class="t fix">보완</span></td></tr>
+<tr><td>취소 · 일정 변경 대응</td><td>변경 내역 · 취소 사유 관리</td><td>실측 요청에 취소 상태와 취소 사유 코드가 있음. 공사 날짜 바꾸기 요청 → 업체 날짜 보내기도 있음(성민 v4)</td><td><span class="t has">있음</span></td></tr>
+<tr><td>최종 공사비 정산</td><td>견적 + 추가 금액 합산, 청구 · 입금 확인</td><td>최종 금액 표시(확정 견적 + 승인된 추가 금액)까지만. 청구 · 입금은 범위 밖</td><td><span class="t out">범위 밖</span></td></tr>
+<tr><td>하자 보수 요청 관리</td><td>사진 확인 · 보수 일정 조율, 1년간 대화 유지</td><td>공사 끝 점검표 · 끝 확인 카드는 있음(성민 v4). 완료 뒤 하자 접수 · 보수 일정은 없음</td><td><span class="t new">새로</span></td></tr>
+<tr><td>하자 보수 기간 알림</td><td>'시공한 지 n개월, 기간이 끝나가요'</td><td>시간 트리거에 한 줄 더하면 됨. 하자 보수 기간 칸(견적서의 하자 보수 6 · 12 · 24개월)을 씀</td><td><span class="t new">새로</span></td></tr></table>
+
+<div class="two" style="margin-top:10px">
+  <div class="sec"><h3>팀 규칙과 부딪히는 것</h3><ul>
+    <li>고객 주소: 업체에는 구 · 동까지만 보이고 동호수 · 연락처는 고객이 업체마다 동의했을 때만 전달. 정확한 주소는 실측 확정 뒤 고객 동의로 여는 방식 유지</li>
+    <li>정산: 전자계약 · 결제는 1차 범위 밖. 입금 확인은 넣지 않음</li>
+    <li>시공 사례 사진: 백과는 공공 자료 출처 + AI 그림만 쓰기로 정해져 있음. 실제 사진을 쓰려면 출처 규칙부터 정함</li></ul></div>
+  <div class="sec"><h3>반영하지 않는 것</h3><ul>
+    <li>영상 속 견적서 PDF와 채팅 금액 불일치: 시안의 예시 값. 실제 화면에서는 같은 값이 나오는지 테스트 항목으로만 둠</li></ul></div>
+</div>
+
+<h2>우선순위 제안</h2>
+<table><tr><th>순위</th><th>묶음</th><th>이유</th><th>시점</th></tr>
+<tr><td style="width:6%">1</td><td>비서 추천 카드에 '전체 업체 보기' 길, 금액 꼬리표(실측 전 · 확정)</td><td>만들 것이 적고 업체 불만 · 고객 혼동을 바로 줄임</td><td>시연 전</td></tr>
+<tr><td>2</td><td>결정 목록(확정 · 일정 변경 · 추가 금액) + 원문 바로가기</td><td>분쟁 방지. 이미 저장된 승인 행을 보여 주는 화면</td><td>발표 전</td></tr>
+<tr><td>3</td><td>준비사항 완료를 업체에 공유, 실측 방문 정보(담당자 · 주차 · 엘리베이터)</td><td>칸 몇 개와 읽기 연결</td><td>발표 전</td></tr>
+<tr><td>4</td><td>업체가 누르는 재알림, 사진 묶음 올리기</td><td>업체 편의</td><td>발표 뒤</td></tr>
+<tr><td>5</td><td>하자 보수 접수 · 일정 · 기간 알림</td><td>가치는 크지만 1년짜리 흐름</td><td>발표 뒤</td></tr>
+<tr><td>6</td><td>실측 결과 기록 양식</td><td>범위가 큼</td><td>후속</td></tr></table>
+<p class="note">'있음(성민 v4)'은 feat-v4-secretary 브랜치의 파일 머리 설명과 경로를 읽고 적음. 화면에서 끝까지 눌러 확인한 것은 /start의 집 정보 카드뿐. '확인' 표시는 코드 본문을 더 읽어야 함</p>
+</body>
+</html>

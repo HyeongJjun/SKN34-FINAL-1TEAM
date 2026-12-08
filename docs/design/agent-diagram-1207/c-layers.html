@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.stage { position: absolute; left: 84px; right: 84px; top: 248px; }
+.band { display: grid; grid-template-columns: 210px 1fr; gap: 20px; align-items: stretch; }
+.band + .band { margin-top: 18px; }
+.side { border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; justify-content: center; }
+.side .no { font-size: 13px; font-weight: 800; color: var(--gold); letter-spacing: .08em; }
+.side b { font-size: 22px; font-weight: 800; margin-top: 2px; }
+.lane { border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(60,45,25,.05), 0 8px 22px rgba(60,45,25,.06); padding: 22px 24px; display: flex; align-items: center; gap: 16px; }
+.pill { border-radius: 12px; background: var(--soft); padding: 14px 24px; font-size: 21px; font-weight: 800; white-space: nowrap; }
+.pill small { font-weight: 500; font-size: 14px; color: var(--sub); margin-left: 8px; }
+.arr { color: #A89E8F; font-size: 20px; }
+.ask { border: 1.5px dashed #C9BFAF; border-radius: 12px; padding: 10px 18px; font-size: 15px; font-weight: 700; color: var(--sub); }
+.mid { background: var(--ink); color: #fff; }
+.mid .no { color: #E2B860; }
+.mid small { font-size: 14px; color: #CFC8BC; margin-top: 8px; line-height: 1.45; }
+.lane.big { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; padding: 18px; align-items: stretch; }
+.card { border-radius: 12px; padding: 20px 18px; background: var(--soft); position: relative; overflow: hidden; min-height: 196px; }
+.card .k { font-size: 12px; font-weight: 800; color: var(--mute); letter-spacing: .04em; }
+.card b { display: block; font-size: 27px; font-weight: 800; color: var(--c, var(--ink)); margin-top: 4px; }
+.card small { display: block; font-size: 14.5px; color: var(--sub); margin-top: 12px; line-height: 1.45; }
+.card.t::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c); }
+.card.c { background: #fff; border: 1px solid var(--line); }
+.sep { grid-column: span 6; display: none; }
+.tools { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.chip { background: #EFEADF; border-radius: 999px; padding: 11px 18px; font-size: 16px; font-weight: 800; }
+.chip span { font-weight: 500; color: var(--sub); margin-left: 4px; }
+.tl { font-size: 13px; font-weight: 800; color: var(--brown); letter-spacing: .06em; }
+.answer { background: var(--ink); color: #fff; }
+</style></head><body><div class="slide">
+<div class="eyebrow">05 에이전트 플로우 &nbsp;|&nbsp; 큰 그림</div>
+<h1>멀티 에이전트 구조</h1>
+<p class="lead">의도 분류가 보낼 곳을 정하고, 오케스트레이터가 담당을 부름</p>
+
+<div class="stage">
+  <div class="band">
+    <div class="side" style="background:#EFEADF"><span class="no">01</span><b>받기</b></div>
+    <div class="lane">
+      <span class="pill">고객 질문</span><span class="arr">→</span>
+      <span class="pill">의도 분류<small>규칙 + 학습한 분류기</small></span><span class="arr">→</span>
+      <span class="ask">안내 · 되묻기</span>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="side mid"><span class="no">02</span><b>오케스트레이터</b><small>단일은 바로 부르고<br>복합은 나눠서 합침</small></div>
+    <div class="lane big">
+      <div class="card t" style="--c:var(--mok)"><span class="k">공종</span><b>목공</b><small>승인한 근거로만 답하고 따로 검증</small></div>
+      <div class="card t" style="--c:var(--maru)"><span class="k">공종</span><b>마루</b><small>LLM은 도구를 고르고 코드가 실행</small></div>
+      <div class="card t" style="--c:var(--dobae)"><span class="k">공종</span><b>도배</b><small>조건을 먼저 읽고 근거가 맞을 때만 답함</small></div>
+      <div class="card c"><span class="k">공통</span><b>가이드</b><small>다음 할 일 안내</small></div>
+      <div class="card c"><span class="k">공통</span><b>견적 설명</b><small>견적서가 왜 다른지<br>금액은 만들지 않음</small></div>
+      <div class="card c"><span class="k">공통</span><b>일정</b><small>공정표 · 실측 일정<br>확정은 하지 않음</small></div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="side" style="background:#EFEADF"><span class="no">03</span><b>내보내기</b></div>
+    <div class="lane">
+      <span class="pill">출력 검사</span><span class="arr">→</span>
+      <span class="pill answer">답</span>
+      <div class="tools"><span class="tl">함께 쓰는 도구</span>
+        <span class="chip">계산 엔진<span>금액 · 날짜</span></span>
+        <span class="chip">지식 검색<span>시방서 · 법령</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="foot">23</div>
+</div></body></html>

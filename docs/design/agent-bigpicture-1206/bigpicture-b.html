@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>B안 · 담당을 오케스트레이터 안에</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .orch { position: absolute; left: 640px; top: 262px; width: 1010px; height: 572px; border: 3px solid var(--navy); background: #fff; }
+  .orch .head { background: var(--navy); color: #fff; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: 18px; }
+  .orch .head b { font-size: 30px; font-weight: 800; }
+  .orch .head span { font-size: 18px; color: #C9D3E0; }
+  .lane { position: absolute; left: 22px; width: 236px; padding: 14px 16px; }
+  .lane .tag { display: inline-block; font-size: 17px; font-weight: 700; padding: 3px 10px; }
+  .lane p { font-size: 19px; color: var(--text); margin-top: 8px; line-height: 1.4; }
+  .single { top: 92px; height: 150px; border: 2px solid var(--line); }
+  .single .tag { border: 1.5px solid var(--blue); color: var(--blue); }
+  .multi { top: 262px; height: 284px; background: var(--pale); border: 2px solid var(--sky); }
+  .multi .tag { background: var(--blue); color: #fff; }
+  .multi ol { list-style: none; margin-top: 10px; }
+  .multi li { font-size: 19px; color: var(--navy); padding: 7px 0; border-bottom: 1px solid var(--sky); }
+  .multi li:last-child { border-bottom: 0; }
+  .multi li em { font-style: normal; color: var(--blue); font-weight: 800; margin-right: 8px; }
+  .multi li small { display: block; font-size: 15px; color: var(--muted); }
+
+  svg { z-index: 5; }
+  .bar .note { font-size: 16px; line-height: 1.5; }
+  .grp { position: absolute; font-size: 16px; font-weight: 700; color: var(--muted); }
+  .trade { position: absolute; top: 120px; width: 222px; height: 236px; border: 2px solid var(--blue); border-top-width: 8px; padding: 14px 16px; background: #fff; }
+  .trade b { font-size: 27px; font-weight: 800; color: var(--blue); }
+  .trade ul { list-style: none; margin-top: 10px; }
+  .trade li { font-size: 17px; color: var(--text); padding: 5px 0 5px 14px; position: relative; line-height: 1.35; }
+  .trade li::before { content: ""; position: absolute; left: 0; top: 14px; width: 6px; height: 6px; background: var(--blue); }
+  .common { position: absolute; top: 400px; width: 222px; height: 74px; border: 2px solid var(--line); padding: 0 14px; display: flex; flex-direction: column; justify-content: center; }
+  .common b { font-size: 21px; font-weight: 800; }
+  .common span { font-size: 15.5px; color: var(--text); }
+  .grow { position: absolute; left: 292px; top: 496px; width: 698px; height: 48px; border: 2px dashed var(--line); display: flex; align-items: center; padding: 0 16px; font-size: 17px; color: var(--muted); }
+  .grow strong { color: var(--navy); margin-right: 10px; }
+</style>
+</head>
+<body>
+  <div class="crumb">05&nbsp; 에이전트 플로우&nbsp; |&nbsp; 큰 그림</div>
+  <h1>멀티 에이전트 구조</h1>
+  <div class="lead">오케스트레이터가 담당을 품고, 단일은 바로 · 복합은 나눠서 합침</div>
+
+  <svg width="1920" height="1080">
+    <defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#46546A"/></marker></defs>
+    <g stroke="#46546A" stroke-width="2" fill="none">
+      <line x1="300" y1="375" x2="342" y2="375" marker-end="url(#a)"/>
+      <line x1="595" y1="375" x2="637" y2="375" marker-end="url(#a)"/>
+      <line x1="470" y1="450" x2="470" y2="532" marker-end="url(#a)"/>
+      <line x1="1650" y1="375" x2="1697" y2="375" marker-end="url(#a)"/>
+      <line x1="1760" y1="450" x2="1760" y2="517" marker-end="url(#a)"/>
+      <!-- 갈래 → 담당 -->
+      <line x1="900" y1="430" x2="928" y2="430" marker-end="url(#a)"/>
+      <line x1="900" y1="660" x2="914" y2="660"/>
+      <line x1="914" y1="660" x2="914" y2="430"/>
+    </g>
+  </svg>
+
+  <div class="box" style="left:100px; top:300px; width:200px; height:150px;"><b>고객 메시지</b><span>+ 보던 화면</span></div>
+  <div class="box" style="left:345px; top:300px; width:250px; height:150px;"><b>입구 관문</b><span>규칙 + 의도 분류기</span><small>신뢰도 0.70 기준<br>LLM 켬: 문맥 해석 먼저</small></div>
+  <div class="box dash" style="left:345px; top:544px; width:250px; height:112px;"><b style="font-size:23px">범위 밖 · 애매함</b><span>정해 둔 안내 · 되묻기</span></div>
+
+  <div class="orch">
+    <div class="head"><b>오케스트레이터</b><span>담당 배정 · 나누기 · 합치기 &nbsp;|&nbsp; 코드로 동작, LLM 직접 호출 없음</span></div>
+    <div class="lane single"><span class="tag">단일 요청</span><p>담당 하나를 바로 호출<br>나누지도, 다시 쓰지도 않음</p></div>
+    <div class="lane multi"><span class="tag">복합 요청</span>
+      <ol>
+        <li><em>01</em>나누기<small>LLM 목록 · 물음표 · '그리고'</small></li>
+        <li><em>02</em>부르기<small>최대 3 · 기본 순차, LLM 켬은 동시에</small></li>
+        <li><em>03</em>합치기<small>공정 순서 · 중복 제거</small></li>
+      </ol>
+    </div>
+
+    <div class="grp" style="left:292px; top:88px;">공정 에이전트 · 공종마다 검색과 답 만드는 방식이 다름</div>
+    <div class="trade" style="left:292px;"><b>도배</b>
+      <ul><li>조건을 먼저 읽기</li><li>키워드 + 의미 검색</li><li>근거가 맞을 때만 한 번 생성</li></ul></div>
+    <div class="trade" style="left:530px;"><b>목공</b>
+      <ul><li>원질문 보존 · 위험 분리</li><li>목공 전용 색인 + 임베딩</li><li>생성 뒤 별도 검증</li></ul></div>
+    <div class="trade" style="left:768px;"><b>마루</b>
+      <ul><li>판단 루프: LLM이 도구 고르고 코드가 실행</li><li>바닥 검색 + 답변 카드</li><li>문장별 근거 판정 · 계산값</li></ul></div>
+
+    <div class="grp" style="left:292px; top:374px;">공통 담당 · 공종과 무관한 질문</div>
+    <div class="common" style="left:292px;"><b>가이드</b><span>시작 순서 · 용어 · 계약</span></div>
+    <div class="common" style="left:530px;"><b>견적 설명</b><span>견적 줄 · 금액 차이</span></div>
+    <div class="common" style="left:768px;"><b>일정</b><span>공정표 · 실측 일정 초안</span></div>
+
+    <div class="grow"><strong>+ 확장</strong>타일 · 욕실 폴더 있음, 나머지 공종은 지식 카드 → 같은 틀로 추가</div>
+  </div>
+
+  <div class="box" style="left:1700px; top:300px; width:120px; height:150px; padding:0 12px;"><b style="font-size:23px">출력 검사</b><span style="font-size:16px">숫자 · 인용<br>개인정보<br>안 한 약속</span></div>
+  <div class="box" style="left:1700px; top:529px; width:120px; height:120px; padding:0 14px;"><b>답</b><span style="font-size:17px">글 · 카드<br>버튼</span></div>
+
+  <div class="bar">
+    <span><strong>계산 엔진</strong>금액 · 수량 · 날짜</span>
+    <span><strong>지식 검색</strong>시방서 · 법령 · 제조사</span>
+    <span><strong>답변 카드</strong>검증해 둔 짧은 답</span>
+    <span class="note">LLM 켬: 담당 몫마다 문장 다듬기 (합친 글을 통째로 다시 쓰지 않음)<br>LLM 꺼짐: 목공 · 마루도 규칙 · 답변 카드로 답</span>
+  </div>
+  <div class="page">28</div>
+</body>
+</html>
